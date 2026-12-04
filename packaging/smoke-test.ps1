@@ -124,6 +124,9 @@ if (Test-Path (Join-Path $Dir "python")) { Fail "le programme est encore là apr
 Ok "programme retiré (code $uninstallCode)"
 if (Get-Process -Id $second.pid -ErrorAction SilentlyContinue) { Fail "l'application tourne encore" }
 Ok "application fermée"
+# Le désinstallateur se relance depuis un dossier temporaire (code -1 ici) : il retire la valeur à la toute fin
+$end = (Get-Date).AddSeconds(60)
+while ((Get-ItemProperty $RunKey -Name Pecule -ErrorAction SilentlyContinue) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 500 }
 if (Get-ItemProperty $RunKey -Name Pecule -ErrorAction SilentlyContinue) { Fail "lancement à l'ouverture de session encore présent" }
 Ok "lancement à l'ouverture de session retiré"
 if (-not (Test-Path (Join-Path $Base "pecule.db"))) { Fail "les données auraient dû être conservées" }
