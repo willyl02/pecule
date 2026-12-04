@@ -24,11 +24,24 @@ Empreintes SHA-256 : voir `SHA256SUMS.txt`.
 """
 
 
+def _deplier(corps: str) -> str:
+    """Une puce coupée sur plusieurs lignes (suite indentée) tient sur une seule : Pécule lit une nouveauté par
+    ligne, y compris les versions déjà installées."""
+    lignes: list[str] = []
+    for ligne in corps.splitlines():
+        if lignes and lignes[-1].strip() and ligne[:1].isspace() and ligne.strip() \
+                and not re.match(r"\s*[-*+]\s", ligne):
+            lignes[-1] = f"{lignes[-1].rstrip()} {ligne.strip()}"
+        else:
+            lignes.append(ligne)
+    return "\n".join(lignes)
+
+
 def notes(version: str, racine: Path = RACINE) -> str:
     texte = (racine / "CHANGELOG.md").read_text(encoding="utf-8")
     # « ## 0.2.0 » ne doit pas attraper « ## 0.2.0b1 » : rien de collé au numéro
     trouve = re.search(rf"^## \[?{re.escape(version)}\]?(?![\w.])[^\n]*\n(.*?)(?=^## |\Z)", texte, re.S | re.M)
-    corps = trouve.group(1).strip() if trouve else f"Pécule {version}."
+    corps = _deplier(trouve.group(1).strip()) if trouve else f"Pécule {version}."
     return corps + "\n" + PIED.format(version=version)
 
 

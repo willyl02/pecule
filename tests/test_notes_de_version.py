@@ -27,3 +27,14 @@ def test_notes_tirees_du_changelog(tmp_path):
 def test_version_absente_du_changelog(tmp_path):
     (tmp_path / "CHANGELOG.md").write_text("# Historique\n", encoding="utf-8")
     assert _module().notes("0.3.0", racine=tmp_path).startswith("Pécule 0.3.0.")
+
+
+def test_une_nouveaute_sur_deux_lignes_reste_une_nouveaute(tmp_path):
+    """Le CHANGELOG coupe ses lignes ; la page de la version (lue par tout Pécule installé) a une puce par ligne."""
+    (tmp_path / "CHANGELOG.md").write_text(
+        "# Historique\n\n## 0.2.0 — 2026-12-04\n\n- Le tableau de bord : l'année mois par mois,\n  et la projection"
+        " du mois.\n- Les échelonnés.\n\n## 0.1.0\n\n- Le socle\n", encoding="utf-8")
+    notes = _module().notes("0.2.0", racine=tmp_path)
+    assert notes.startswith("- Le tableau de bord : l'année mois par mois, et la projection du mois.\n- Les échelonnés.\n")
+    assert updates._nouveautes(notes) == ["Le tableau de bord : l'année mois par mois, et la projection du mois.",
+                                          "Les échelonnés."]
