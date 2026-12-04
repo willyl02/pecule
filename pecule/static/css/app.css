@@ -722,3 +722,41 @@ body.installation .main { border-left: 0; }
   .rc-filtres .btn { margin-left: 0; }
 }
 .rc-hors-budget { color: var(--warn); }
+
+/* ------------------------------------------------------------------ échelonnés */
+.ec-grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--gap); align-items: start; margin-top: 6px; }
+.ec-saisie { position: sticky; top: 14px; }
+.ec-champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0 12px; }
+.ec-champs .field { margin-bottom: 10px; }
+.ec-champs input, .ec-champs select { width: 100%; }
+.ec-large { grid-column: 1 / -1; }
+.ec-apercu { display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: baseline; margin: 4px 0 8px; padding: 10px 12px; border-radius: 10px;
+  background: var(--surface-2); font-size: 14px; }
+.ec-apercu > div { display: grid; gap: 1px; }
+.ec-apercu span { color: var(--muted); font-size: 12.5px; }
+.ec-apercu b { font: 600 19px var(--font-figures); }
+.ec-apercu small { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
+.ec-vide { color: var(--muted); }
+.ec-controle { display: flex; gap: 6px; align-items: flex-start; min-height: 20px; margin: 0 0 10px; font-size: 14px; color: var(--warn); }
+.ec-controle svg { width: 17px; height: 17px; flex: none; margin-top: 1px; }
+.ec-plans { display: grid; gap: 10px; min-width: 0; }
+.ec-h2 { margin: 6px 0 0; font: 600 17px var(--font-figures); }
+.ec-plan { display: grid; gap: 8px; }
+.ec-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ec-tete b { font: 600 18px var(--font-figures); overflow-wrap: anywhere; }
+.ec-sous { color: var(--ink-2); font-size: 14px; }
+.tag.ec-en-cours { color: var(--accent); }
+.tag.ec-solde { color: var(--good); }
+.ec-barre { height: 8px; border-radius: 999px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hair); overflow: hidden; }
+.ec-barre span { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.ec-chiffres { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 12px; margin: 0; }
+.ec-chiffres div { display: grid; gap: 1px; min-width: 0; }
+.ec-chiffres dt { color: var(--muted); font-size: 12.5px; }
+.ec-chiffres dd { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (max-width: 1000px) {
+  .ec-grille { grid-template-columns: minmax(0, 1fr); }
+  .ec-saisie { position: static; }
+}
+@media (max-width: 720px) {
+  .ec-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -242,3 +242,47 @@ def test_revenus_ajout(ouvrir):
 
     capturer("revenus")
     assert erreurs == []
+
+
+def test_echelonnes_ajout_et_apercu(ouvrir, demo):
+    from datetime import date
+    from pecule.echeancier import plus_mois
+
+    page, erreurs, capturer = ouvrir("echelonnes", "#ec-formulaire")
+    avant = _api(page, "/api/echelonnes")
+    assert page.locator(".ec-plan").count() == len(avant["plans"])
+    controle = "#ec-formulaire .ec-controle"
+    ajouter = "#ec-formulaire [type=submit]"
+
+    # Le premier contrôle qui échoue, dans l'ordre de la feuille ; le bouton attend qu'ils passent tous
+    assert page.inner_text(controle).strip() == "Indique le marchand."
+    assert page.is_disabled(ajouter)
+    page.fill("#ec-formulaire [name=marchand]", "Magasin Test Exemple")
+    _attendre(lambda: page.inner_text(controle).strip() == "Le montant total doit être positif.")
+    page.fill("#ec-formulaire [name=montant_total]", "100,00")
+    page.fill("#ec-formulaire [name=echeances]", "3")
+    aujourd_hui = date.today()      # la 1re échéance tombe ce mois-ci : la projection du mois la montre
+    page.fill("#ec-formulaire [name=premiere_echeance]", aujourd_hui.isoformat())
+    _attendre(lambda: page.inner_text(controle).strip() == "Choisis une catégorie.")
+    # L'aperçu en direct : 33,33 € par échéance, la dernière deux mois plus tard
+    _attendre(lambda: "33,33" in page.inner_text("#ec-apercu"))
+    assert plus_mois(aujourd_hui, 2).strftime("%d/%m/%Y") in page.inner_text("#ec-apercu")
+    page.select_option("#ec-formulaire [name=categorie]", "Shopping")
+    page.select_option("#ec-formulaire [name=paye_via]", "Compte courant")
+    _attendre(lambda: not page.is_disabled(ajouter))
+    page.click(ajouter)
+
+    _attendre(lambda: len(_api(page, "/api/echelonnes")["plans"]) == len(avant["plans"]) + 1)
+    plan = next(p for p in _api(page, "/api/echelonnes")["plans"] if p["marchand"] == "Magasin Test Exemple")
+    assert (plan["montant_echeance"], plan["echeances"], plan["paye_via"]) == (3333, 3, "Compte courant")
+    carte = page.locator(".ec-plan", has_text="Magasin Test Exemple")
+    _attendre(lambda: carte.count() == 1)
+    assert "1 / 3" in carte.inner_text() or "0 / 3" in carte.inner_text()
+    assert page.get_attribute("#ec-totaux [data-indicateur=total]", "data-valeur") == str(avant["totaux"]["total"] + 10000)
+    capturer("echelonnes")
+
+    # Il entre dans la projection du mois en cours, à sa date
+    page.goto(f"{demo}/#/tableau-de-bord")
+    page.wait_for_selector("#tb-a-venir")
+    assert "Magasin Test Exemple" in page.inner_text("#tb-projection")
+    assert erreurs == []
