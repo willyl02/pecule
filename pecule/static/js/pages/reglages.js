@@ -5,11 +5,13 @@ import { echapper } from "../format.js";
 import { icone } from "../icones.js";
 import { SECTION_CLASSEMENT } from "./reglages-classement.js";
 import { SECTIONS_REFERENTIELS } from "./reglages-referentiels.js";
+import { SECTION_SAUVEGARDES } from "./reglages-sauvegardes.js";
 
 export const SECTIONS = [
   ...SECTIONS_REFERENTIELS,
   SECTION_CLASSEMENT,
   { id: "personnes", titre: "Personnes et accès", resume: "Qui est qui sur Tailscale, qui est « ce PC »", icone: "users", afficher: personnes },
+  SECTION_SAUVEGARDES,
   { id: "affichage", titre: "Affichage", resume: "Thème, densité, centimes, page d'ouverture", icone: "palette", afficher: affichage },
 ];
 

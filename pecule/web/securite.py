@@ -9,20 +9,23 @@
 """
 from __future__ import annotations
 
+import asyncio
 import html
 import ipaddress
 import sqlite3
+import time
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 
-from .. import db
+from .. import db, sauvegardes
 from ..personnes import HOTES_LOCAUX, Personne, identifier
 
 NOMS_LOCAUX = frozenset({"127.0.0.1", "localhost", "::1"})
 METHODES_SURES = frozenset({"GET", "HEAD", "OPTIONS"})
 # Ce qu'on peut faire en mode installation (aucune personne encore) : se présenter, créer la première personne
 OUVERT_EN_INSTALLATION = frozenset({("GET", "/api/moi"), ("GET", "/api/navigation"), ("POST", "/api/personnes")})
+ATTENTE_RESTAURATION = 60  # secondes
 
 
 def nom_hote(entete: str | None) -> str:
@@ -68,6 +71,12 @@ def installer(app: FastAPI) -> None:
     async def garde(request: Request, call_next):
         chemin = request.url.path
         api = chemin.startswith("/api/")
+        # Une restauration recopie toute la base : on attend qu'elle soit finie avant de l'ouvrir
+        limite = time.monotonic() + ATTENTE_RESTAURATION
+        while sauvegardes.VERROU.locked():
+            if time.monotonic() > limite:
+                return PlainTextResponse("Pécule restaure une sauvegarde : réessaie dans un instant.", status_code=503)
+            await asyncio.sleep(0.05)
         conn = db.connecter(request.app.state.chemin_base)
         try:
             hote = nom_hote(request.headers.get("host"))

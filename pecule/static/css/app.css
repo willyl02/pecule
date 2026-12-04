@@ -388,3 +388,25 @@ body.installation .main { border-left: 0; }
   .j-form .j-large { grid-column: 1 / -1; }
   .toasts { left: 16px; right: 16px; }
 }
+
+/* Réglages → Sauvegardes */
+.sv-reglages { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 0 14px; align-items: start; margin-bottom: 14px; }
+.sv-reglages .inline-actions { grid-column: 1 / -1; }
+.sv-reglages input { width: 100%; }
+.sv-actions { margin-bottom: 14px; }
+.sv-fichier { cursor: pointer; }
+.sv-liste { background: var(--surface); border: 1px solid var(--hair); border-radius: 12px; overflow: hidden; }
+.sv-ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center;
+  padding: var(--pad-y) 12px; border-bottom: 1px solid var(--hair); }
+.sv-ligne:last-child { border-bottom: 0; }
+.sv-quand { display: grid; gap: 2px; min-width: 0; }
+.sv-quand small { color: var(--muted); font-size: 12.5px; }
+.sv-taille { color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.sv-vide { padding: 14px 12px; margin: 0; }
+.sv-confirmation { border-color: var(--warn, var(--accent)); margin-bottom: 14px; }
+.sv-confirmation h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 16px; }
+.sv-confirmation h3 svg { width: 20px; height: 20px; flex: none; color: var(--warn); }
+.sv-confirmation p { margin: 0 0 10px; max-width: 70ch; }
+@media (max-width: 720px) {
+  .sv-reglages { grid-template-columns: 1fr; }
+}
