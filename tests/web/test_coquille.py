@@ -114,3 +114,12 @@ def test_preferences_par_personne(client, deux_personnes):
     assert "theme" not in client.get("/api/moi", headers=b).json()["preferences"]
     r = client.post("/api/preferences", json={"cle": "inconnue", "valeur": "x"}, headers=ECRIRE)
     assert r.status_code == 400
+
+
+def test_cache_des_reponses(client, deux_personnes):
+    """Après une mise à jour, le navigateur revalide l'interface (pas de vieux scripts) ; l'API n'est jamais gardée."""
+    assert client.get("/").headers["cache-control"] == "no-cache"
+    assert client.get("/static/js/app.js").headers["cache-control"] == "no-cache"
+    assert client.get("/static/css/app.css").headers["cache-control"] == "no-cache"
+    assert client.get("/api/moi").headers["cache-control"] == "no-store"
+    assert client.get("/api/personnes").headers["cache-control"] == "no-store"

@@ -30,6 +30,15 @@ def create_app(chemin_base: Path | None = None) -> FastAPI:
     app = FastAPI(title="Pécule", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.chemin_base = chemin
     securite.installer(app)
+
+    @app.middleware("http")
+    async def cache(request, call_next):
+        """L'interface est revalidée à chaque ouverture (une mise à jour sert ses nouveaux scripts tout de suite,
+        sinon 304) ; les réponses de l'API ne sont jamais gardées."""
+        reponse = await call_next(request)
+        if "cache-control" not in reponse.headers:
+            reponse.headers["Cache-Control"] = "no-store" if request.url.path.startswith("/api/") else "no-cache"
+        return reponse
     app.include_router(api_personnes.routeur, prefix="/api")
     api_referentiels.installer(app)
     app.include_router(api_classement.routeur, prefix="/api")
