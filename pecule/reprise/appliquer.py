@@ -26,7 +26,7 @@ ENTITES = ("categories", "sous_categories", "comptes", "periodicites", "regles",
            "operations", "imports", "paypal")
 TABLES_REMPLACEES = ("operations", "paypal", "imports", "regles", "correspondances", "sous_categories", "categories",
                      "comptes", "periodicites", "hypotheses")
-SANS_EFFET = {"reprise du classeur", "réglage des sauvegardes"}
+SANS_EFFET = {"reprise du classeur", "réglage des sauvegardes", "accès téléphone"}
 
 
 @dataclass

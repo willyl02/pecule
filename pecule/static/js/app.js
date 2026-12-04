@@ -111,6 +111,11 @@ function peindreBarre() {
   $("#who").title = `Connecté ${ou}`;
   $("#rail-who").innerHTML = `${icone("user")}<span>${echapper(moi.nom)}</span>`;
   $("#rail-who").title = `Connecté ${ou}`;
+  let bandeau = $("#demo-bandeau");
+  if (moi.demo && !bandeau) {
+    $("#main").insertAdjacentHTML("afterbegin", `<div class="demo-bandeau" id="demo-bandeau" role="note">${icone("info")}
+      <span><b>Démo</b> : un foyer inventé, dans une base temporaire effacée en quittant. Tes vraies données ne sont pas touchées.</span></div>`);
+  } else if (!moi.demo && bandeau) bandeau.remove();
 }
 
 function pageCourante() { return location.hash.slice(2).split("?")[0]; }

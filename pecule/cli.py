@@ -1,0 +1,92 @@
+"""La commande « pecule » : sans option, l'application de bureau (icône près de l'horloge, navigateur).
+
+  --serve          le serveur seul, sans icône ni navigateur (pour essayer, ou sur une machine sans bureau)
+  --demo           une base temporaire remplie par un foyer inventé, avec un bandeau « Démo »
+  --port N         le port (8771 par défaut ; le suivant s'il est pris)
+  --no-browser     ne pas ouvrir l'interface au démarrage
+  --at-login       lancé à l'ouverture de session Windows (sans ouvrir l'interface)
+  --after-update   relancé par l'installateur après une mise à jour
+"""
+from __future__ import annotations
+
+import argparse
+import atexit
+import logging
+import os
+import shutil
+import tempfile
+from pathlib import Path
+
+from . import __version__, config, desktop
+
+
+def _analyseur() -> argparse.ArgumentParser:
+    a = argparse.ArgumentParser(prog="pecule", description="Pécule — les finances du foyer, sur ton PC.")
+    a.add_argument("--version", action="version", version=f"Pécule {__version__}")
+    a.add_argument("--serve", action="store_true", help="serveur seul, sans icône ni navigateur")
+    a.add_argument("--demo", action="store_true", help="base temporaire remplie par un foyer inventé")
+    a.add_argument("--port", type=int, default=config.PORT, help=f"port d'écoute ({config.PORT} par défaut)")
+    a.add_argument("--no-browser", action="store_true", help="ne pas ouvrir l'interface")
+    a.add_argument("--at-login", action="store_true", help=argparse.SUPPRESS)
+    a.add_argument("--after-update", action="store_true", help=argparse.SUPPRESS)
+    return a
+
+
+def preparer_demo(dossier: Path | None = None) -> Path:
+    """Une base de démonstration : le foyer fictif repris comme un classeur, deux personnes. Rien n'est écrit
+    ailleurs que dans ce dossier (effacé en quittant s'il est temporaire)."""
+    from . import db, personnes
+    from .demo.classeur import fabriquer
+    from .demo.foyer import FoyerFictif
+    from .reprise import appliquer
+    from .reprise.classeur import lire
+
+    if dossier is None:
+        dossier = Path(tempfile.mkdtemp(prefix="pecule-demo-"))
+        atexit.register(shutil.rmtree, dossier, True)
+    dossier = Path(dossier)
+    dossier.mkdir(parents=True, exist_ok=True)
+    os.environ["PECULE_DATA"] = str(dossier)
+    os.environ["PECULE_DEMO"] = "1"
+    conn = db.connecter(config.chemin_base())
+    try:
+        db.migrer(conn)
+        conn.execute("INSERT INTO meta (cle, valeur) VALUES ('dossier_sauvegardes', ?)"
+                     " ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur", (str(dossier / "sauvegardes"),))
+        a = personnes.enregistrer(conn, id=None, nom="Personne A", logins=["a@exemple.fr"], ce_pc=True)
+        personnes.enregistrer(conn, id=None, nom="Personne B", logins=["b@exemple.fr"], ce_pc=False)
+        classeur = dossier / "classeur-demo.xlsx"
+        fabriquer(classeur, FoyerFictif())
+        appliquer.remplacer_tout(conn, a, lire(classeur))
+    finally:
+        conn.close()
+    return dossier
+
+
+def serveur(*, port: int) -> int:
+    """Le serveur seul, au premier plan (Ctrl+C pour l'arrêter)."""
+    import uvicorn
+
+    from .web.app import create_app
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s : %(message)s")
+    os.environ["PECULE_PORT"] = str(port)
+    app = create_app()
+    sauvegarde = desktop.SauvegardeQuotidienne(config.chemin_base(), lambda m: logging.warning(m))
+    sauvegarde.demarrer()
+    print(f"Pécule {__version__}{' (démo)' if config.est_demo() else ''} : {desktop.url_pour(port)}")
+    try:
+        uvicorn.run(app, host=config.HOTE, port=port, log_level="warning", proxy_headers=False)
+    finally:
+        sauvegarde.arreter()
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _analyseur().parse_args(argv)
+    if args.demo:
+        preparer_demo()
+    if args.serve:
+        return serveur(port=args.port)
+    return desktop.main(port=args.port, at_login=args.at_login, after_update=args.after_update,
+                        no_browser=args.no_browser, no_tray=False)

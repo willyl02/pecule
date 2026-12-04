@@ -26,3 +26,16 @@ def dossier_donnees() -> Path:
 
 def chemin_base() -> Path:
     return dossier_donnees() / "pecule.db"
+
+
+def est_demo() -> bool:
+    """Mode démo (pecule --demo) : une base temporaire remplie par le foyer fictif."""
+    return os.environ.get("PECULE_DEMO") == "1"
+
+
+def port() -> int:
+    """Le port où l'application écoute (le suivant si 8771 était pris au démarrage)."""
+    try:
+        return int(os.environ.get("PECULE_PORT") or PORT)
+    except ValueError:
+        return PORT

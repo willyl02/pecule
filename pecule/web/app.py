@@ -1,6 +1,7 @@
 """L'application FastAPI de Pécule."""
 from __future__ import annotations
 
+import mimetypes
 from pathlib import Path
 
 from fastapi import Depends, FastAPI
@@ -9,11 +10,12 @@ from fastapi.staticfiles import StaticFiles
 
 from .. import config, db
 from . import (api_classement, api_imports, api_journal, api_personnes, api_referentiels, api_reprise, api_sauvegardes,
-               securite)
+               api_telephone, securite)
 from .navigation import menu_pour_api
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 SANS_CACHE = {"Cache-Control": "no-cache"}
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 def create_app(chemin_base: Path | None = None) -> FastAPI:
@@ -35,6 +37,7 @@ def create_app(chemin_base: Path | None = None) -> FastAPI:
     app.include_router(api_imports.routeur, prefix="/api")
     api_sauvegardes.installer(app)
     app.include_router(api_reprise.routeur, prefix="/api")
+    app.include_router(api_telephone.routeur, prefix="/api")
 
     @app.get("/api/navigation", dependencies=[Depends(securite.personne_ou_installation)])
     def navigation() -> list[dict]:

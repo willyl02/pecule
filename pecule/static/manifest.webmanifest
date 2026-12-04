@@ -1,0 +1,17 @@
+{
+  "name": "Pécule",
+  "short_name": "Pécule",
+  "description": "Les finances du foyer",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1c1a14",
+  "theme_color": "#1c1a14",
+  "icons": [
+    { "src": "/static/icons/pecule-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/static/icons/pecule-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/static/icons/pecule-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/static/icons/pecule-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
