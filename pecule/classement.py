@@ -7,6 +7,7 @@ libellé, sinon la correspondance exacte de la catégorie de la banque, sinon ce
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 import unicodedata
 from typing import Literal
@@ -295,17 +296,25 @@ def rejouer_regles(conn: sqlite3.Connection, personne_id: int | None, *, portee:
     """Applique les règles (pas les correspondances) ; jamais aux lignes classées à la main."""
     if portee not in ("a_classer", "toutes_sauf_main"):
         raise ValueError(f"Portée inconnue : « {portee} ».")
+    from .imports import paypal  # le rapprochement redonne aux lignes « PAYPAL » la catégorie de leur marchand
+
     classeur = charger_classeur(conn)
+    lire = "SELECT id, categorie, sous_categorie FROM operations WHERE classee_main = 0"
     with transaction(conn):
+        avant = {r["id"]: (r["categorie"], r["sous_categorie"]) for r in conn.execute(lire)}
         changements = []
         for r in conn.execute("SELECT id, libelle, categorie, sous_categorie FROM operations WHERE classee_main = 0"):
             if portee == "a_classer" and not non_classee(r["categorie"], r["sous_categorie"]):
                 continue
             trouve = classeur.par_regle(r["libelle"])
             if trouve and trouve != (r["categorie"], r["sous_categorie"]):
-                changements.append((*trouve, personne_id, r["id"]))
-        conn.executemany("UPDATE operations SET categorie = ?, sous_categorie = ?, modifie_par = ?,"
-                         " modifie_le = strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime') WHERE id = ?", changements)
+                changements.append((*trouve, r["id"]))
+        conn.executemany("UPDATE operations SET categorie = ?, sous_categorie = ? WHERE id = ?", changements)
+        paypal.rapprocher(conn)
+        changees = [i for i, (c, s) in ((r["id"], (r["categorie"], r["sous_categorie"])) for r in conn.execute(lire))
+                    if avant.get(i) != (c, s)]
+        conn.execute("UPDATE operations SET modifie_par = ?, modifie_le = strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
+                     " WHERE id IN (SELECT value FROM json_each(?))", (personne_id, json.dumps(changees)))
         quoi = "lignes à classer" if portee == "a_classer" else "toutes les lignes sauf celles classées à la main"
-        actions.noter(conn, personne_id, "règles rejouées", f"{quoi} : {len(changements)} lignes changées")
-    return len(changements)
+        actions.noter(conn, personne_id, "règles rejouées", f"{quoi} : {len(changees)} lignes changées")
+    return len(changees)

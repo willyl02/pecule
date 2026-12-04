@@ -1,7 +1,19 @@
+from pathlib import Path
+
 import pytest
 
 from pecule import classement, config, db, referentiels
 from pecule.demo.foyer import FoyerFictif
+
+
+@pytest.fixture(autouse=True)
+def maison_temporaire(tmp_path, monkeypatch):
+    """Le dossier personnel est un dossier temporaire : aucune sauvegarde ne part dans de vrais Documents."""
+    maison = tmp_path / "maison"
+    monkeypatch.setenv("HOME", str(maison))
+    monkeypatch.setenv("USERPROFILE", str(maison))
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: maison))
+    return maison
 
 
 @pytest.fixture

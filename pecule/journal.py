@@ -226,8 +226,10 @@ def supprimer(conn: sqlite3.Connection, personne_id: int | None, op_id: int) -> 
 
 # ===================================================================== état
 def derniere_date(conn: sqlite3.Connection) -> str | None:
-    """La date de la dernière opération : le journal est « à jour au » cette date."""
-    return conn.execute("SELECT max(date) FROM operations").fetchone()[0]
+    """Le journal est « à jour au » : la fin du dernier relevé bancaire importé (PayPal à part), à défaut la date
+    de la dernière opération."""
+    fin = conn.execute("SELECT max(fin) FROM imports WHERE lower(source) <> 'paypal'").fetchone()[0]
+    return fin or conn.execute("SELECT max(date) FROM operations").fetchone()[0]
 
 
 def annees(conn: sqlite3.Connection) -> list[int]:

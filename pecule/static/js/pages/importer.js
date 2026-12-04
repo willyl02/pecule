@@ -1,0 +1,153 @@
+// Importer : déposer les relevés (compte, cartes, PayPal), voir ce que Pécule va ajouter, importer, lire le rapport ;
+// le journal des imports dessous.
+import * as api from "../api.js";
+import { dateCourte, echapper, euros } from "../format.js";
+import { icone } from "../icones.js";
+
+const pluriel = (n, mot, pl = `${mot}s`) => `${n.toLocaleString("fr-FR")} ${n > 1 ? pl : mot}`;
+const echec = (err) => api.toast(err.message, "erreur");
+
+/** « 2026-04-05 » moins n jours, en « 2026-04-01 ». */
+function joursAvant(iso, n) {
+  const [a, m, j] = iso.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, j - n)).toISOString().slice(0, 10);
+}
+
+function badgeCouverture(f) {
+  // PayPal : la période se lit dans les transactions (un mois sans achat ressemblerait à un trou) ; les doublons
+  // se repèrent au numéro de transaction
+  if (f.genre === "paypal") {
+    return f.statut === "PREMIER" ? `<span class="im-badge">Premier relevé PayPal</span>`
+      : `<span class="im-badge bon">${icone("check")}Transactions déjà connues ignorées</span>`;
+  }
+  switch (f.statut) {
+    case "PREMIER": return `<span class="im-badge">Premier relevé de cette source</span>`;
+    case "CONTIGU": return `<span class="im-badge bon">${icone("check")}Fait suite au précédent</span>`;
+    case "JOINTIF": return `<span class="im-badge bon">${icone("check")}Reprend le dernier jour chargé</span>`;
+    case "RECOUVREMENT": return `<span class="im-badge">${pluriel(f.jours, "jour")} déjà chargé${f.jours > 1 ? "s" : ""} : les lignes connues sont ignorées</span>`;
+    case "TROU": return `<span class="im-badge trou">${icone("warning")}<span>${pluriel(f.jours, "jour")} manquant${f.jours > 1 ? "s" : ""} : retélécharge à partir du ${dateCourte(joursAvant(f.debut, f.jours))}</span></span>`;
+    default: return "";
+  }
+}
+
+function carteFichier(f) {
+  if (f.erreur && !f.genre) {
+    return `<li class="im-fichier erreur"><div class="im-titre">${icone("warning")}<b>${echapper(f.nom)}</b></div>
+      <p class="im-erreur">${echapper(f.erreur)}</p></li>`;
+  }
+  const periode = `du ${dateCourte(f.debut)} au ${dateCourte(f.fin)}`;
+  const quoi = f.genre === "paypal" ? "PayPal" : `${echapper(f.source)} → <b>${echapper(f.compte || "?")}</b>`;
+  const details = f.erreur ? `<p class="im-erreur">${echapper(f.erreur)}</p>` : `
+      <p class="im-chiffres"><b>${pluriel(f.nouvelles, "ligne nouvelle", "lignes nouvelles")}</b>${
+        f.nouvelles ? ` (${euros(f.montant)}${f.genre === "paypal" ? " d'achats" : ""})` : ""}${
+        f.connues ? ` · ${pluriel(f.connues, "déjà présente", "déjà présentes")}${f.connues_par_reference ? `, dont ${f.connues_par_reference} par référence` : ""}` : ""}${
+        f.a_classer ? ` · <span class="im-a-classer">${f.a_classer} à classer</span>` : ""}</p>
+      ${badgeCouverture(f)}`;
+  return `<li class="im-fichier${f.erreur ? " erreur" : ""}${f.statut === "TROU" ? " trou" : ""}">
+      <div class="im-titre">${icone(f.genre === "carte" ? "card" : f.genre === "paypal" ? "receipt" : "list")}<b>${echapper(f.nom)}</b></div>
+      <p class="im-source">${quoi} · ${periode}</p>${details}</li>`;
+}
+
+function rapport(r) {
+  const ajoutees = r.fichiers.reduce((s, f) => s + f.nouvelles, 0);
+  const ecarts = r.ecarts.slice(0, 6).map((e) => `<li>Règlement du ${dateCourte(e.date)}, carte ${echapper(e.carte)} :
+      ${euros(e.montant_releve)} prélevés pour ${euros(e.achats)} d'achats réglés ce jour-là</li>`).join("");
+  const p = r.paypal;
+  return `<div class="card im-rapport" role="status">
+      <h2>${icone("check")}Import terminé : ${pluriel(ajoutees, "ligne ajoutée", "lignes ajoutées")}</h2>
+      <ul class="im-points">
+        ${r.fichiers.map((f) => `<li><b>${echapper(f.nom)}</b> : ${pluriel(f.nouvelles, "ligne")}${
+          f.connues ? `, ${pluriel(f.connues, "déjà présente", "déjà présentes")}` : ""}</li>`).join("")}
+        <li>${r.neutralises ? `${pluriel(r.neutralises, "règlement de carte neutralisé", "règlements de carte neutralisés")} (hors budget : leurs achats y sont déjà)` : "Aucun nouveau règlement de carte à neutraliser"}</li>
+        ${p.lignes ? `<li>PayPal : ${pluriel(p.appariees, "ligne bancaire retrouvée", "lignes bancaires retrouvées")} sur ${p.lignes}${
+          p.classees ? `, ${pluriel(p.classees, "classée", "classées")} d'après le marchand` : ""}</li>` : ""}
+      </ul>
+      ${ecarts ? `<div class="im-ecarts"><p>${icone("warning")}<b>À vérifier</b> : un règlement ne correspond pas à ses achats
+          (détail de carte manquant, ou achats pas encore prélevés).</p><ul>${ecarts}</ul></div>` : ""}
+      <p class="im-sauvegarde">Sauvegarde faite juste avant : <code>${echapper(r.sauvegarde)}</code></p>
+      <div class="inline-actions"><a class="btn btn-primary" href="#/journal">Voir le journal</a>
+        <a class="btn btn-ghost" href="#/journal?a_classer=true&annee=toutes">Lignes à classer</a></div>
+    </div>`;
+}
+
+function journalDesImports(liste) {
+  if (!liste.length) return `<p class="cl-vide">Aucun relevé importé pour l'instant.</p>`;
+  return `<div class="im-journal">${liste.map((i) => `
+      <div class="im-ligne">
+        <span class="im-quand">${dateCourte(i.date_import)}<small>${echapper(i.personne || "Pécule")}</small></span>
+        <span class="im-src"><b>${echapper(i.source)}</b><small>${i.debut ? `du ${dateCourte(i.debut)} au ${dateCourte(i.fin)}` : ""}</small></span>
+        <span class="im-nb">${pluriel(i.lignes, "ligne")}<small>${euros(i.montant)}</small></span>
+        <span class="im-rem">${echapper(i.remarque || "")}<small>${echapper(i.fichier || "")}</small></span>
+      </div>`).join("")}</div>`;
+}
+
+export async function afficher(conteneur, parametres) {
+  conteneur.innerHTML = `<div class="head"><div><h1>Importer</h1>
+      <p class="head-sub">Dépose les relevés du compte, des cartes et de PayPal (plusieurs à la fois) : Pécule montre
+        d'abord ce qu'il va ajouter, puis importe après une sauvegarde.</p></div></div>
+    <label class="im-depot" id="im-depot">
+      <input type="file" multiple accept=".csv,text/csv" hidden>
+      ${icone("upload")}<b>Dépose tes relevés ici, ou clique pour les choisir</b>
+      <small>Compte : <code>numéro_JJMMAAAA_JJMMAAAA.csv</code> · Carte : <code>carte_NNNN_JJMMAAAA_JJMMAAAA.csv</code> ·
+        PayPal : <code>Download.csv</code></small>
+    </label>
+    <section id="im-apercu" aria-live="polite"></section>
+    <h2 class="im-h2">Journal des imports</h2>
+    <div id="im-journal"></div>`;
+  const depot = conteneur.querySelector("#im-depot");
+  const choix = depot.querySelector("input");
+  const zone = conteneur.querySelector("#im-apercu");
+  const journal = conteneur.querySelector("#im-journal");
+
+  const rechargerJournal = async () => { journal.innerHTML = journalDesImports(await api.get("/api/imports")); };
+
+  const montrer = (apercu) => {
+    const enErreur = apercu.fichiers.some((f) => f.erreur);
+    const nouvelles = apercu.fichiers.reduce((s, f) => s + (f.nouvelles || 0), 0);
+    const trous = apercu.fichiers.filter((f) => f.statut === "TROU" && f.genre !== "paypal").length;
+    zone.innerHTML = `<div class="card im-carte">
+        <h2>Aperçu : ${pluriel(apercu.fichiers.length, "fichier")}</h2>
+        <ul class="im-fichiers">${apercu.fichiers.map(carteFichier).join("")}</ul>
+        ${enErreur ? `<p class="im-erreur">${icone("warning")}Un fichier est en erreur : rien ne sera importé. Corrige-le (ou retire-le), puis dépose à nouveau.</p>` : ""}
+        ${trous && !enErreur ? `<p class="im-attention">${icone("warning")}Des jours manquent entre le dernier relevé chargé et celui-ci : ils ne seront jamais importés si tu continues.</p>` : ""}
+        <div class="inline-actions">
+          <button class="btn btn-primary" type="button" data-importer ${enErreur ? "disabled" : ""}>Importer ${pluriel(nouvelles, "ligne")}</button>
+          <button class="btn btn-ghost" type="button" data-annuler>Annuler</button>
+        </div></div>`;
+    zone.querySelector("[data-annuler]").addEventListener("click", () => { zone.innerHTML = ""; });
+    const bouton = zone.querySelector("[data-importer]");
+    bouton.addEventListener("click", async () => {
+      bouton.disabled = true;
+      bouton.textContent = "Import…";
+      try {
+        const r = await api.post(`/api/imports/${encodeURIComponent(apercu.id)}/executer`);
+        zone.innerHTML = rapport(r);
+        await Promise.all([rechargerJournal(), parametres.app.rafraichirMoi()]);
+      } catch (err) {
+        echec(err);
+        bouton.disabled = false;
+        bouton.textContent = `Importer ${pluriel(nouvelles, "ligne")}`;
+      }
+    });
+  };
+
+  const preparer = async (fichiers) => {
+    if (!fichiers.length) return;
+    const formulaire = new FormData();
+    for (const f of fichiers) formulaire.append("fichiers", f, f.name);
+    zone.innerHTML = `<p class="msg">Lecture de ${pluriel(fichiers.length, "fichier")}…</p>`;
+    try {
+      montrer(await api.envoyer("/api/imports/apercu", formulaire));
+    } catch (err) { zone.innerHTML = ""; echec(err); }
+  };
+
+  choix.addEventListener("change", () => { preparer([...choix.files]); choix.value = ""; });
+  depot.addEventListener("dragover", (e) => { e.preventDefault(); depot.classList.add("survol"); });
+  depot.addEventListener("dragleave", () => depot.classList.remove("survol"));
+  depot.addEventListener("drop", (e) => {
+    e.preventDefault();
+    depot.classList.remove("survol");
+    preparer([...e.dataTransfer.files]);
+  });
+  await rechargerJournal();
+}

@@ -163,6 +163,16 @@ def test_derniere_date(conn):
     assert J.derniere_date(conn) == "2026-03-09"
 
 
+def test_derniere_date_suit_les_releves_importes(conn):
+    """Un relevé couvre jusqu'à sa fin même sans opération ce jour-là ; une saisie à la main au-delà ne rend
+    pas le journal « à jour »."""
+    _op(conn, "2026-03-09", "B", 1)
+    _op(conn, "2026-04-02", "SAISIE", 1)
+    conn.execute("INSERT INTO imports (date_import, source, debut, fin) VALUES ('2026-04-01', 'Compte 1', '2026-03-01', '2026-03-31')")
+    conn.execute("INSERT INTO imports (date_import, source, debut, fin) VALUES ('2026-04-01', 'Carte 1111', '2026-02-01', '2026-02-28')")
+    assert J.derniere_date(conn) == "2026-03-31"
+
+
 def test_annees_de_la_premiere_a_l_an_prochain(conn):
     from datetime import date
     cette_annee = date.today().year
