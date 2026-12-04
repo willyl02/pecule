@@ -51,3 +51,19 @@ def test_api_plan_puis_appliquer(client, deux_personnes, periodicites, base):
     r = client.post("/api/charges/recurrences", json={"libelles": ["BOX EXEMPLE"]}, headers=ECRIRE).json()
     assert r == {"mis_a_jour": 0, "crees": 1}
     assert client.get("/api/charges").json()[0]["libelle"] == "Box Exemple"
+
+
+def test_api_ajouter_et_lister_les_echelonnes(client, deux_personnes):
+    corps = {"marchand": "Magasin Exemple", "montant_total": 10000, "echeances": 3, "premiere_echeance": "2026-01-10",
+             "categorie": "Équipement", "sous_categorie": "", "paye_via": "Compte courant"}
+    i = client.post("/api/echelonnes", json=corps, headers=ECRIRE).json()["id"]
+    r = client.get("/api/echelonnes").json()
+    assert r["plans"][0]["id"] == i and r["plans"][0]["montant_echeance"] == 3333
+    a = client.get("/api/echelonnes/apercu", params={"montant_total": 10000, "echeances": 3,
+                                                     "premiere": "2026-11-20"}).json()
+    assert a == {"montant_echeance": 3333, "derniere": "2027-01-20"}
+    r = client.post("/api/echelonnes", json={**corps, "echeances": 30}, headers=ECRIRE)
+    assert r.status_code == 400 and r.json()["detail"] == "Le nombre d'échéances va de 2 à 24."
+    assert client.put(f"/api/echelonnes/{i}", json={"marchand": "Autre"}, headers=ECRIRE).status_code == 200
+    assert client.delete(f"/api/echelonnes/{i}", headers=ECRIRE).status_code == 200
+    assert client.get("/api/echelonnes").json()["plans"] == []

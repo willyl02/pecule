@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Query
 from pydantic import BaseModel
 
-from .. import doublons, recurrences, recurrent
+from .. import doublons, echelonnes, recurrences, recurrent
 from ..personnes import Personne
 from .securite import conn, personne
 
@@ -42,6 +43,36 @@ def appliquer_les_recurrences(corps: Choix, c: sqlite3.Connection = Depends(conn
 @routeur.post("/charges/{id}/voulu")
 def c_est_voulu(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
     doublons.ecarter(c, qui.id, id)
+    return {"ok": True}
+
+
+@routeur.get("/echelonnes")
+def lister_echelonnes(c: sqlite3.Connection = Depends(conn)) -> dict:
+    return echelonnes.lister(c, date.today())
+
+
+@routeur.get("/echelonnes/apercu")
+def apercu_echelonne(montant_total: int = Query(..., gt=0), echeances: int = Query(..., ge=2, le=24),
+                     premiere: date = Query(...)) -> dict:
+    return echelonnes.apercu(montant_total, echeances, premiere)
+
+
+@routeur.post("/echelonnes")
+def ajouter_echelonne(corps: dict[str, Any] = Body(...), c: sqlite3.Connection = Depends(conn),
+                      qui: Personne = Depends(personne)) -> dict:
+    return {"id": echelonnes.ajouter(c, qui.id, corps)}
+
+
+@routeur.put("/echelonnes/{id}")
+def modifier_echelonne(id: int, corps: dict[str, Any] = Body(...), c: sqlite3.Connection = Depends(conn),
+                       qui: Personne = Depends(personne)) -> dict:
+    echelonnes.modifier(c, qui.id, id, corps)
+    return {"ok": True}
+
+
+@routeur.delete("/echelonnes/{id}")
+def supprimer_echelonne(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    echelonnes.supprimer(c, qui.id, id)
     return {"ok": True}
 
 
