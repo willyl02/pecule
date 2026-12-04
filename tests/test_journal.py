@@ -169,3 +169,9 @@ def test_annees_de_la_premiere_a_l_an_prochain(conn):
     assert J.annees(conn) == [cette_annee, cette_annee + 1]
     _op(conn, f"{cette_annee - 2}-05-01", "A", 1)
     assert J.annees(conn) == [cette_annee - 2, cette_annee - 1, cette_annee, cette_annee + 1]
+
+
+@pytest.mark.parametrize("texte", ["nan", "inf", "info"])
+def test_recherche_d_un_mot_qui_ressemble_a_un_nombre(conn, texte):
+    _op(conn, "2026-01-03", "VIR INFO NANTES", 100)
+    assert J.lister(conn, Filtre(texte=texte))["total"] == 1

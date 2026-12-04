@@ -18,9 +18,12 @@ def _texte_en_decimal(texte: str) -> Decimal | None:
     if i >= 0:
         t = t[:i].replace(",", "").replace(".", "") + "." + t[i + 1:]
     try:
-        return Decimal(t)
+        d = Decimal(t)
     except InvalidOperation:
-        raise ValueError(f"« {texte} » n'est pas un montant") from None
+        d = None
+    if d is None or not d.is_finite():  # « nan », « inf » : Decimal les accepte, pas nous
+        raise ValueError(f"« {texte} » n'est pas un montant")
+    return d
 
 
 def en_centimes(valeur: str | int | float | Decimal | None) -> int | None:

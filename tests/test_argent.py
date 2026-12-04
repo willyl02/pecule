@@ -32,3 +32,9 @@ def test_en_euros_avec_signe():
     assert en_euros(1200, signe=True) == "+12,00\xa0€"
     assert en_euros(-123456789, signe=True) == "-1\xa0234\xa0567,89\xa0€"
     assert en_euros(0, signe=True) == "0,00\xa0€"
+
+
+@pytest.mark.parametrize("texte", ["nan", "NaN", "inf", "-Infinity", "sNaN"])
+def test_pas_de_montant_infini_ni_nan(texte):
+    with pytest.raises(ValueError):
+        en_centimes(texte)
