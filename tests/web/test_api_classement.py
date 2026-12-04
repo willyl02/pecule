@@ -6,7 +6,7 @@ def _op(base, libelle, montant):
                  (libelle, montant))
 
 
-def test_api_reclasser_apercu_puis_appliquer(client, foyer, base):
+def test_api_reclasser_apercu_puis_appliquer(client, deux_personnes, base):
     _op(base, "CB CAFE EXEMPLE", 350)
     _op(base, "CB CAFE EXEMPLE", 450)
     demande = {"mode": "libelle", "texte": "cafe exemple"}
@@ -18,7 +18,7 @@ def test_api_reclasser_apercu_puis_appliquer(client, foyer, base):
     assert client.post("/api/reclasser/apercu", json=demande, headers=ECRIRE).json()["lignes"] == 2
 
 
-def test_api_regles_correspondances_rejouer_et_essai(client, foyer, base):
+def test_api_regles_correspondances_rejouer_et_essai(client, deux_personnes, base):
     _op(base, "CB BOULANGERIE", 120)
     r = client.post("/api/regles", json={"mot_cle": "boulangerie", "categorie": "Courses", "sous_categorie": "Pain"},
                     headers=ECRIRE)

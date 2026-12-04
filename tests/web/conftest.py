@@ -29,7 +29,7 @@ def base(chemin, client):
 
 
 @pytest.fixture
-def foyer(base):
+def deux_personnes(base):
     a = personnes.enregistrer(base, id=None, nom="Personne A", logins=["a@exemple.fr"], ce_pc=True)
     b = personnes.enregistrer(base, id=None, nom="Personne B", logins=["b@exemple.fr"], ce_pc=False)
     return {"a": a, "b": b}

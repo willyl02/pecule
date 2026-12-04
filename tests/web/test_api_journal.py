@@ -7,7 +7,7 @@ def _ops(base, n):
                      (f"2026-01-{i + 1:02d}", f"CB CAFE {i + 1}", 100 + i))
 
 
-def test_api_journal_pagination(client, foyer, base):
+def test_api_journal_pagination(client, deux_personnes, base):
     _ops(base, 12)
     r = client.get("/api/operations", params={"annee": 2026, "texte": "café", "page": 2, "par_page": 5}).json()
     assert r["total"] == 12 and [l["libelle"] for l in r["lignes"]] == [f"CB CAFE {i}" for i in range(7, 2, -1)]
@@ -17,14 +17,14 @@ def test_api_journal_pagination(client, foyer, base):
     assert client.get("/api/operations", params={"tri": "x"}).status_code == 400
 
 
-def test_api_pointer(client, foyer, base):
+def test_api_pointer(client, deux_personnes, base):
     _ops(base, 3)
     r = client.post("/api/operations/pointer", json={"ids": [1, 2], "pointee": True}, headers=ECRIRE)
     assert r.json() == {"lignes": 2}
     assert client.get("/api/operations", params={"pointee": "true"}).json()["total"] == 2
 
 
-def test_api_ajouter_modifier_supprimer_et_etat(client, foyer):
+def test_api_ajouter_modifier_supprimer_et_etat(client, deux_personnes):
     assert client.get("/api/journal/etat").json()["derniere_date"] is None
     op = client.post("/api/operations", json={"date": "2026-02-03", "type": "Dépense", "libelle": "ESPECES MARCHE",
                                               "montant": 1500, "compte": "Espèces"}, headers=ECRIRE).json()["id"]

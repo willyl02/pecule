@@ -1,7 +1,7 @@
 ECRIRE = {"X-Pecule": "1"}
 
 
-def test_api_referentiels_aller_retour(client, foyer):
+def test_api_referentiels_aller_retour(client, deux_personnes):
     r = client.post("/api/categories", json={"nom": "Courses", "type": "Dépense", "nature": "Besoin",
                                              "budget_variable": True}, headers=ECRIRE)
     assert r.status_code == 200
@@ -31,12 +31,12 @@ def test_api_referentiels_aller_retour(client, foyer):
     assert client.delete("/api/hypotheses/revalorisation_bases", headers=ECRIRE).status_code == 200
 
 
-def test_api_400_si_saisie_refusee(client, foyer):
+def test_api_400_si_saisie_refusee(client, deux_personnes):
     r = client.post("/api/categories", json={"nom": "", "type": "Dépense"}, headers=ECRIRE)
     assert r.status_code == 400 and r.json()["detail"]
 
 
-def test_api_409_si_en_usage(client, foyer, base):
+def test_api_409_si_en_usage(client, deux_personnes, base):
     c = client.post("/api/categories", json={"nom": "Courses", "type": "Dépense"}, headers=ECRIRE).json()["id"]
     for _ in range(3):
         base.execute("INSERT INTO operations (date, type, categorie, libelle, montant) VALUES ('2026-01-05', 'Dépense',"
