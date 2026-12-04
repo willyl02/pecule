@@ -1,0 +1,117 @@
+"""Tableau de bord : indicateurs de l'année et douze mois en vision budget, solde du compte suivi en vision
+trésorerie, rapprochement bancaire (docs/reference/tableau-de-bord.md § 1 à 3).
+
+Vision budget : opérations « dans le budget », tous comptes, un achat carte à sa date d'achat. Vision trésorerie :
+toutes les opérations du compte suivi, budget ou non (les règlements groupés des cartes y sont).
+"""
+from __future__ import annotations
+
+import sqlite3
+from datetime import date
+
+from . import actions, recurrent
+from .argent import diviser
+from .db import transaction
+from .referentiels import compte_courant
+
+MAINTENANT = "strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
+
+
+def compte_suivi(conn: sqlite3.Connection) -> str | None:
+    """Le compte rapproché s'il existe encore, sinon le compte courant (s'il n'y en a qu'un)."""
+    ligne = conn.execute("SELECT valeur FROM meta WHERE cle = 'compte_rapproche'").fetchone()
+    if ligne and conn.execute("SELECT 1 FROM comptes WHERE nom = ?", (ligne[0],)).fetchone():
+        return ligne[0]
+    return compte_courant(conn)
+
+
+def _depart(conn: sqlite3.Connection, compte: str) -> int:
+    ligne = conn.execute("SELECT solde_depart FROM rapprochements WHERE compte = ?", (compte,)).fetchone()
+    return ligne[0] if ligne else 0
+
+
+def solde_au(conn: sqlite3.Connection, compte: str, jour: date) -> int:
+    """Solde du compte au matin de `jour` : solde de départ + mouvements datés avant ce jour."""
+    mouvements = conn.execute("SELECT coalesce(sum(CASE type WHEN 'Revenu' THEN montant ELSE -montant END), 0)"
+                              " FROM operations WHERE compte = ? AND date < ?", (compte, jour.isoformat())).fetchone()[0]
+    return _depart(conn, compte) + mouvements
+
+
+def _budget(conn: sqlite3.Connection, annee: int) -> dict[int, dict[str, int]]:
+    """Mois → revenus et dépenses de l'année, vision budget."""
+    par_mois = {m: {"Revenu": 0, "Dépense": 0} for m in range(1, 13)}
+    for mois, genre, total in conn.execute(
+            "SELECT CAST(substr(date, 6, 2) AS INTEGER), type, sum(montant) FROM operations"
+            " WHERE budget = 1 AND date >= ? AND date < ? GROUP BY 1, 2", (f"{annee}-01-01", f"{annee + 1}-01-01")):
+        par_mois[mois][genre] = total
+    return par_mois
+
+
+def _taux(solde: int, revenus: int) -> float | None:
+    return solde / revenus if revenus else None
+
+
+def indicateurs(conn: sqlite3.Connection, annee: int) -> dict:
+    par_mois = _budget(conn, annee)
+    revenus = sum(m["Revenu"] for m in par_mois.values())
+    depenses = sum(m["Dépense"] for m in par_mois.values())
+    fixes = recurrent.charges_fixes_annuelles(conn, annee)
+    epargne = conn.execute(
+        "SELECT coalesce(sum(CASE o.type WHEN 'Dépense' THEN o.montant ELSE -o.montant END), 0) FROM operations o"
+        " JOIN categories c ON c.nom = o.categorie WHERE c.nature = 'Épargne' AND o.date >= ? AND o.date < ?",
+        (f"{annee}-01-01", f"{annee + 1}-01-01")).fetchone()[0]
+    return {"revenus": revenus, "depenses": depenses, "solde": revenus - depenses,
+            "taux_epargne": _taux(revenus - depenses, revenus), "charges_fixes": fixes,
+            "part_charges_fixes": fixes / depenses if depenses else None,
+            "reste_a_vivre": diviser(revenus - fixes, 12), "verse_epargne": epargne,
+            "epargne_estimee": None}   # arrive avec la page Épargne (lot 4)
+
+
+def douze_mois(conn: sqlite3.Connection, annee: int, compte: str | None) -> dict:
+    par_mois = _budget(conn, annee)
+    mois = []
+    for m in range(1, 13):
+        revenus, depenses = par_mois[m]["Revenu"], par_mois[m]["Dépense"]
+        suivant = date(annee + 1, 1, 1) if m == 12 else date(annee, m + 1, 1)
+        mois.append({"mois": m, "revenus": revenus, "depenses": depenses, "solde": revenus - depenses,
+                     "taux": _taux(revenus - depenses, revenus),
+                     "solde_compte": solde_au(conn, compte, suivant) if compte else None})
+    revenus, depenses = sum(x["revenus"] for x in mois), sum(x["depenses"] for x in mois)
+    return {"mois": mois, "total": {"revenus": revenus, "depenses": depenses, "solde": revenus - depenses,
+                                    "taux": _taux(revenus - depenses, revenus)}}
+
+
+def rapprochement(conn: sqlite3.Connection, compte: str | None) -> dict:
+    """Sur tout le journal : les lignes pointées reconstituent-elles le solde du relevé ?"""
+    if not compte:
+        return {"compte": None, "solde_depart": 0, "revenus_pointes": 0, "depenses_pointees": 0, "solde_theorique": 0,
+                "solde_releve": None, "ecart": None, "non_pointees": 0}
+    ligne = conn.execute("SELECT solde_depart, solde_releve FROM rapprochements WHERE compte = ?", (compte,)).fetchone()
+    depart, releve = (ligne["solde_depart"], ligne["solde_releve"]) if ligne else (0, None)
+    pointes = dict(conn.execute("SELECT type, sum(montant) FROM operations WHERE compte = ? AND pointee = 1"
+                                " GROUP BY type", (compte,)).fetchall())
+    revenus, depenses = pointes.get("Revenu") or 0, pointes.get("Dépense") or 0
+    theorique = depart + revenus - depenses
+    non_pointees = conn.execute("SELECT count(*) FROM operations WHERE compte = ? AND pointee = 0",
+                                (compte,)).fetchone()[0]
+    return {"compte": compte, "solde_depart": depart, "revenus_pointes": revenus, "depenses_pointees": depenses,
+            "solde_theorique": theorique, "solde_releve": releve,
+            "ecart": None if releve is None else theorique - releve, "non_pointees": non_pointees}
+
+
+def enregistrer_rapprochement(conn: sqlite3.Connection, personne_id: int | None, compte: str, solde_depart: int,
+                              solde_releve: int | None) -> None:
+    for nom, valeur in (("solde de départ", solde_depart), ("solde du relevé", solde_releve)):
+        if valeur is not None and (isinstance(valeur, bool) or not isinstance(valeur, int)):
+            raise ValueError(f"Le {nom} est un nombre de centimes.")
+    with transaction(conn):
+        if not conn.execute("SELECT 1 FROM comptes WHERE nom = ?", (compte,)).fetchone():
+            raise ValueError(f"Compte inconnu : « {compte} ».")
+        conn.execute("INSERT INTO rapprochements (compte, solde_depart, solde_releve, modifie_par, modifie_le)"
+                     f" VALUES (?, ?, ?, ?, {MAINTENANT}) ON CONFLICT(compte) DO UPDATE SET"
+                     " solde_depart = excluded.solde_depart, solde_releve = excluded.solde_releve,"
+                     " modifie_par = excluded.modifie_par, modifie_le = excluded.modifie_le",
+                     (compte, solde_depart or 0, solde_releve, personne_id))
+        conn.execute("INSERT INTO meta (cle, valeur) VALUES ('compte_rapproche', ?)"
+                     " ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur", (compte,))
+        actions.noter(conn, personne_id, "rapprochement enregistré", compte)
