@@ -5,8 +5,9 @@ import sqlite3
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends
+from pydantic import BaseModel
 
-from .. import doublons, recurrent
+from .. import doublons, recurrences, recurrent
 from ..personnes import Personne
 from .securite import conn, personne
 
@@ -21,6 +22,21 @@ def synthese(annee: int, c: sqlite3.Connection = Depends(conn)) -> dict:
 @routeur.post("/charges/doublons/reafficher")
 def reafficher(c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
     return {"charges": doublons.reafficher(c, qui.id)}
+
+
+class Choix(BaseModel):
+    libelles: list[str]
+
+
+@routeur.get("/charges/recurrences")
+def plan_des_recurrences(c: sqlite3.Connection = Depends(conn)) -> dict:
+    return recurrences.plan(c)
+
+
+@routeur.post("/charges/recurrences")
+def appliquer_les_recurrences(corps: Choix, c: sqlite3.Connection = Depends(conn),
+                              qui: Personne = Depends(personne)) -> dict:
+    return recurrences.appliquer(c, qui.id, corps.libelles)
 
 
 @routeur.post("/charges/{id}/voulu")

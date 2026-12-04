@@ -40,3 +40,14 @@ def test_api_c_est_voulu_et_reafficher(client, deux_personnes, periodicites):
     assert all(l["alertes"] == [] for l in client.get("/api/charges").json())
     assert client.post("/api/charges/doublons/reafficher", headers=ECRIRE).json() == {"charges": 1}
     assert client.get("/api/charges").json()[1]["alertes"][0]["autre_id"] == ids[0]
+
+
+def test_api_plan_puis_appliquer(client, deux_personnes, periodicites, base):
+    for jour in ("2026-01-08", "2026-02-08", "2026-03-08"):
+        base.execute("INSERT INTO operations (date, type, categorie, libelle, montant) VALUES"
+                     " (?, 'Dépense', 'Télécom', 'BOX EXEMPLE', 2999)", (jour,))
+    plan = client.get("/api/charges/recurrences").json()
+    assert [x["groupe"]["libelle"] for x in plan["a_creer"]] == ["BOX EXEMPLE"]
+    r = client.post("/api/charges/recurrences", json={"libelles": ["BOX EXEMPLE"]}, headers=ECRIRE).json()
+    assert r == {"mis_a_jour": 0, "crees": 1}
+    assert client.get("/api/charges").json()[0]["libelle"] == "Box Exemple"
