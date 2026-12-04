@@ -831,3 +831,23 @@ body.installation .main { border-left: 0; }
 @media (max-width: 560px) {
   .td-part { display: none; }
 }
+
+/* ===================================================== Explorateur */
+.ex-filtres { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 0 0 14px; }
+.ex-filtres select { max-width: 100%; min-width: 0; }
+.ex-filtres .check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-2); }
+.ex-resultat { display: grid; gap: var(--gap); }
+.ex-resultat .tb-tuiles { margin-bottom: 0; }
+.ex-graphiques { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--gap); }
+.ex-plus-grosses { list-style: none; margin: 0; padding: 0; display: grid; }
+.ex-plus-grosses a { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 7px 4px;
+  border-bottom: 1px solid var(--hair); color: inherit; text-decoration: none; font-size: 14px; }
+.ex-plus-grosses a:hover { background: var(--surface-2); }
+.ex-date { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+.ex-libelle { min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.ex-libelle small { display: block; color: var(--muted); font-size: 12.5px; }
+@media (max-width: 560px) {
+  .ex-filtres select { flex: 1 1 140px; }
+  .ex-plus-grosses a { grid-template-columns: minmax(0, 1fr) auto; }
+  .ex-date { grid-column: 1 / -1; }
+}

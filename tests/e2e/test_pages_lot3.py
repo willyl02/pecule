@@ -81,3 +81,50 @@ def test_tendances_s_affiche(ouvrir):
     assert page.locator("#td-5030-table tbody tr").count() == 4
     capturer("tendances")
     assert erreurs == []
+
+
+def test_explorateur_filtre(ouvrir):
+    page, erreurs, capturer = ouvrir("explorateur", "#ex-total")
+    filtres = "#ex-filtres"
+
+    def total():
+        return page.get_attribute("#ex-total", "data-valeur")
+
+    def api(params):
+        return page.evaluate("async (p) => (await fetch('/api/explorateur?' + new URLSearchParams(p))).json()",
+                             {"annee": 2026, **params})["resultat"]
+
+    # Sans filtre : toute l'année ; pas de sous-catégorie sans catégorie
+    assert int(total()) == api({})["total"]
+    assert page.is_disabled(f"{filtres} [name=sous_categorie]")
+    # Une catégorie remplit les sous-catégories et change le total
+    avant = total()
+    page.select_option(f"{filtres} [name=categorie]", "Logement")
+    attendre(lambda: total() != avant)
+    options = page.locator(f"{filtres} [name=sous_categorie] option").all_inner_texts()
+    assert {"Crédit immobilier", "Électricité"} <= set(options)
+    page.select_option(f"{filtres} [name=sous_categorie]", "Électricité")
+    page.select_option(f"{filtres} [name=periode]", "1er semestre")
+    attendre(lambda: "periode=" in page.url and "sous_categorie=" in page.url)
+    voulu = api({"periode": "1er semestre", "categorie": "Logement", "sous_categorie": "Électricité"})
+    attendre(lambda: total() == str(voulu["total"]))
+    # Deux graphiques séparés : les montants et le nombre d'opérations
+    for graphique in ("#ex-g-montants", "#ex-g-nombre"):
+        attendre(lambda: dessine(page, graphique))
+    # Les plus grosses opérations mènent au Journal
+    lignes = page.locator("#ex-plus-grosses a")
+    assert 1 <= lignes.count() <= 15 and lignes.count() == len(voulu["plus_grosses"])
+    assert lignes.first.get_attribute("href").startswith("#/journal?")
+    capturer("explorateur")
+
+    # L'adresse garde les filtres et les rejoue au rechargement
+    page.reload()
+    page.wait_for_selector("#ex-total")
+    assert (page.input_value(f"{filtres} [name=categorie]"), page.input_value(f"{filtres} [name=sous_categorie]"),
+            page.input_value(f"{filtres} [name=periode]")) == ("Logement", "Électricité", "1er semestre")
+    assert total() == str(voulu["total"])
+    # Revenir à toutes les catégories vide la sous-catégorie
+    page.select_option(f"{filtres} [name=categorie]", "")
+    attendre(lambda: "categorie=" not in page.url)
+    assert page.is_disabled(f"{filtres} [name=sous_categorie]")
+    assert erreurs == []
