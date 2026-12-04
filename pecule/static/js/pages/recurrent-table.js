@@ -1,0 +1,281 @@
+// Le tableau commun des charges et des revenus récurrents : trié au clic sur l'en-tête, filtré (texte, catégorie),
+// une ligne cliquée se déplie en formulaire ; « Ajouter » ouvre le même formulaire, vide. Les charges y ajoutent
+// leurs colonnes (Prévision, libellé bancaire, 1er mois) et leurs alertes de doublon.
+import * as api from "../api.js";
+import { MOIS, dateCourte, echapper, euros, plier, pourChamp, versCentimes } from "../format.js";
+import { icone } from "../icones.js";
+
+const NOMS = {
+  charges: { un: "charge", une: "une charge", Nouveau: "Nouvelle charge", type: "Dépense", jour: "Jour de prélèvement" },
+  revenus: { un: "revenu", une: "un revenu", Nouveau: "Nouveau revenu", type: "Revenu", jour: "Jour d'encaissement" },
+};
+
+function colonnes(quoi) {
+  const c = [
+    ["libelle", "Libellé", false], ["categorie", "Catégorie", false], ["montant", "Montant", true],
+    ["periodicite", "Périodicité", false], ["jour", "Jour", true], ["cout_annuel", "Coût annuel", true],
+    ["cout_mensuel", "Mensualisé", true], ["projection", "Projection", false],
+  ];
+  if (quoi === "charges") c.push(["prevision", "Prévision", false]);
+  return c;
+}
+
+const coche = (oui) => (oui ? `<span class="rc-oui">${icone("check", "oui")}</span>` : '<span class="rc-non">–</span>');
+
+function historique(l) {
+  const morceaux = [];
+  if (l.cree_le) morceaux.push(`Créé${l.cree_par_nom ? ` par ${l.cree_par_nom}` : ""} le ${dateCourte(l.cree_le)}`);
+  if (l.modifie_le) morceaux.push(`modifié${l.modifie_par_nom ? ` par ${l.modifie_par_nom}` : ""} le ${dateCourte(l.modifie_le)}`);
+  return morceaux.join(" · ");
+}
+
+/**
+ * Monte le tableau dans `boite`. Options : quoi (« charges » ou « revenus »), apresChangement() appelé après chaque
+ * écriture (la page met sa synthèse à jour). Rend { recharger }.
+ */
+export async function afficherTable(boite, { quoi, apresChangement = () => {} }) {
+  const noms = NOMS[quoi];
+  const cols = colonnes(quoi);
+  const etat = { lignes: [], categories: [], periodicites: [], texte: "", categorie: "", tri: null, sens: 1, ouverte: null };
+
+  boite.innerHTML = `<div class="rc-boite">
+    <div class="card rc-nouveau" id="rc-nouveau" hidden></div>
+    <form class="j-filtres rc-filtres" id="rc-filtres" role="search">
+      <input type="search" name="texte" placeholder="Libellé, commentaire…" aria-label="Chercher un libellé ou un commentaire">
+      <select name="categorie" aria-label="Catégorie"></select>
+      <button class="btn btn-accent" type="button" id="rc-ajouter">${icone("plus")}Ajouter ${noms.une}</button>
+    </form>
+    <div class="j-tableau cp-defile"><table class="table rc-table" id="rc-table"></table></div>
+  </div>`;
+  const table = boite.querySelector("#rc-table");
+  const nouveau = boite.querySelector("#rc-nouveau");
+  const filtres = boite.querySelector("#rc-filtres");
+
+  // ------------------------------------------------------------ lecture
+  async function recharger() {
+    const [lignes, categories, periodicites] = await Promise.all([
+      api.get(`/api/${quoi}`), api.get("/api/categories"), api.get("/api/periodicites")]);
+    Object.assign(etat, { lignes, categories, periodicites });
+    const choisie = etat.categorie;
+    const presentes = [...new Set(lignes.map((l) => l.categorie).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+    filtres.categorie.innerHTML = `<option value="">Toutes les catégories</option>${presentes.map((c) => `<option ${
+      c === choisie ? "selected" : ""}>${echapper(c)}</option>`).join("")}`;
+    dessiner();
+  }
+
+  function visibles() {
+    const texte = plier(etat.texte.trim());
+    let l = etat.lignes.filter((x) => (!etat.categorie || x.categorie === etat.categorie)
+      && (!texte || plier(`${x.libelle} ${x.commentaire || ""} ${x.libelle_bancaire || ""}`).includes(texte)));
+    if (etat.tri) {
+      const cle = etat.tri;
+      const valeur = (x) => (typeof x[cle] === "boolean" ? Number(x[cle]) : x[cle]);
+      l = [...l].sort((a, b) => {
+        const va = valeur(a); const vb = valeur(b);
+        if (va === vb) return 0;
+        if (va === null || va === undefined || va === "") return 1;   // les vides en dernier, dans les deux sens
+        if (vb === null || vb === undefined || vb === "") return -1;
+        return (typeof va === "string" ? va.localeCompare(vb, "fr") : va - vb) * etat.sens;
+      });
+    }
+    return l;
+  }
+
+  // ------------------------------------------------------------ dessin
+  function ligne(l) {
+    const alertes = (l.alertes || []).map((a) => `<span class="rc-alerte" title="Contrôle doublon">${icone("warning")}${
+      echapper(a.verdict)} avec « ${echapper(a.autre_libelle)} »</span>`).join("");
+    const tags = [
+      l.jour ? "" : '<span class="tag rc-sans-jour" title="Sans jour, la charge reste hors de la projection du mois">jour manquant</span>',
+      l.periodicite && !l.occurrences ? '<span class="tag hors">périodicité inconnue</span>' : "",
+      l.doublon_verifie ? '<span class="tag" title="Alerte de doublon écartée">vérifiée</span>' : "",
+    ].join("");
+    const cellules = {
+      libelle: `<td class="rc-lib"><span>${echapper(l.libelle)}</span>${l.commentaire ? `<small>${echapper(l.commentaire)}</small>` : ""}
+        ${tags ? `<span class="rc-tags">${tags}</span>` : ""}
+        ${alertes ? `<span class="rc-alertes">${alertes}<button class="btn btn-ghost rc-voulu" type="button" data-voulu="${l.id}">C'est voulu</button></span>` : ""}</td>`,
+      categorie: `<td class="rc-cat">${echapper(l.categorie || "")}${l.sous_categorie ? `<small>${echapper(l.sous_categorie)}</small>` : ""}</td>`,
+      montant: `<td class="num montant">${euros(l.montant)}</td>`,
+      periodicite: `<td>${echapper(l.periodicite || "")}${l.premier_mois ? `<small class="rc-petit">dès ${MOIS[l.premier_mois - 1]}</small>` : ""}</td>`,
+      jour: `<td class="num">${l.jour ?? ""}</td>`,
+      cout_annuel: `<td class="num montant">${euros(l.cout_annuel)}</td>`,
+      cout_mensuel: `<td class="num montant">${euros(l.cout_mensuel)}</td>`,
+      projection: `<td class="rc-case">${coche(l.projection)}</td>`,
+      prevision: `<td class="rc-case">${coche(l.prevision)}</td>`,
+    };
+    return `<tr data-id="${l.id}" data-annuel="${l.cout_annuel ?? ""}" class="${l.alertes?.length ? "rc-a-verifier" : ""}" tabindex="0"
+        title="${echapper(historique(l))}">${cols.map(([c]) => cellules[c]).join("")}</tr>
+      ${etat.ouverte === l.id ? `<tr class="rc-edition"><td colspan="${cols.length}">${formulaire(l)}</td></tr>` : ""}`;
+  }
+
+  function dessiner() {
+    const l = visibles();
+    const annuel = l.reduce((s, x) => s + (x.cout_annuel || 0), 0);
+    const mensuel = l.reduce((s, x) => s + (x.cout_mensuel || 0), 0);
+    const filtre = etat.texte || etat.categorie;
+    const fleche = (c) => (etat.tri === c ? (etat.sens > 0 ? " ↑" : " ↓") : "");
+    table.innerHTML = `<thead><tr>${cols.map(([c, titre, num]) => `<th class="${num ? "num" : ""}" aria-sort="${
+      etat.tri === c ? (etat.sens > 0 ? "ascending" : "descending") : "none"}"><button class="j-tri" type="button" data-tri="${c}">${titre}${fleche(c)}</button></th>`).join("")}</tr></thead>
+      <tbody>${l.length ? l.map(ligne).join("") : `<tr class="j-vide"><td colspan="${cols.length}">${etat.lignes.length
+    ? "Aucune ligne ne correspond aux filtres." : `Pas encore de ${noms.un} : « Ajouter » en crée ${noms.une === "une charge" ? "une" : "un"}.`}</td></tr>`}</tbody>
+      <tfoot><tr><td colspan="5">${filtre ? `Total des ${l.length} lignes affichées` : "Total"}</td>
+        <td class="num montant" data-total data-valeur="${annuel}">${euros(annuel)}</td><td class="num montant">${euros(mensuel)}</td>
+        <td colspan="${cols.length - 7}"></td></tr></tfoot>`;
+  }
+
+  // ------------------------------------------------------------ formulaire
+  function optionsCategories(choisie) {
+    const liste = etat.categories.filter((c) => c.type === noms.type || c.type === "Revenu / Dépense" || c.nom === choisie);
+    return `<option value="">—</option>${liste.map((c) => `<option ${c.nom === choisie ? "selected" : ""}>${echapper(c.nom)}</option>`).join("")}`;
+  }
+  function optionsSousCategories(categorie, choisie) {
+    const sous = etat.categories.find((c) => c.nom === categorie)?.sous_categories || [];
+    const noms_ = sous.map((s) => s.nom);
+    if (choisie && !noms_.includes(choisie)) noms_.push(choisie);
+    return `<option value="">—</option>${noms_.map((n) => `<option ${n === choisie ? "selected" : ""}>${echapper(n)}</option>`).join("")}`;
+  }
+
+  function formulaire(l) {
+    const neuf = !l.id;
+    const periodicites = etat.periodicites.map((p) => p.nom);
+    if (l.periodicite && !periodicites.includes(l.periodicite)) periodicites.push(l.periodicite);
+    const charge = quoi === "charges";
+    return `<form class="j-form rc-form" data-id="${l.id || ""}">
+      ${neuf ? `<h2 class="j-titre">${noms.Nouveau}</h2>` : ""}
+      <label class="field j-large"><span>Libellé</span><input type="text" name="libelle" value="${echapper(l.libelle || "")}" required></label>
+      <label class="field"><span>Catégorie</span><select name="categorie">${optionsCategories(l.categorie || "")}</select></label>
+      <label class="field"><span>Sous-catégorie</span><select name="sous_categorie">${optionsSousCategories(l.categorie, l.sous_categorie || "")}</select></label>
+      <label class="field"><span>Montant (€)</span><input type="text" name="montant" inputmode="decimal" value="${pourChamp(l.montant)}"
+        placeholder="par échéance"></label>
+      <label class="field"><span>Périodicité</span><select name="periodicite"><option value="">—</option>${periodicites.map((p) => `<option ${
+  p === l.periodicite ? "selected" : ""}>${echapper(p)}</option>`).join("")}</select></label>
+      <label class="field"><span>${noms.jour}</span><input type="number" name="jour" min="1" max="31" value="${l.jour ?? ""}"></label>
+      ${charge ? `<label class="field"><span>1<sup>er</sup> mois</span><select name="premier_mois"><option value="">celui de la périodicité</option>${
+    MOIS.map((m, i) => `<option value="${i + 1}" ${l.premier_mois === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select></label>
+      <label class="field"><span>Libellé bancaire</span><input type="text" name="libelle_bancaire" value="${echapper(l.libelle_bancaire || "")}"
+        placeholder="texte cherché dans le journal"></label>` : ""}
+      <label class="field j-large"><span>Commentaire</span><input type="text" name="commentaire" value="${echapper(l.commentaire || "")}"></label>
+      <div class="j-coches">
+        <label class="check"><input type="checkbox" name="projection" ${l.projection !== false ? "checked" : ""}>Compte dans la projection du mois</label>
+        ${charge ? `<label class="check"><input type="checkbox" name="prevision" ${l.prevision !== false ? "checked" : ""}>Compte dans la prévision</label>` : ""}
+      </div>
+      ${neuf ? "" : `<p class="j-histoire">${echapper(historique(l))}</p>`}
+      <div class="inline-actions">
+        <button class="btn btn-primary" type="submit">${neuf ? "Ajouter" : "Enregistrer"}</button>
+        <button class="btn" type="button" data-annuler>Annuler</button>
+        ${neuf ? "" : `<button class="btn btn-ghost btn-danger" type="button" data-supprimer="${l.id}">${icone("trash")}Supprimer</button>`}
+      </div>
+    </form>`;
+  }
+
+  function lireFormulaire(form) {
+    const f = new FormData(form);
+    const montant = versCentimes(f.get("montant"));
+    if (Number.isNaN(montant)) throw new Error("Montant illisible : écris par exemple 1 234,56.");
+    const jour = f.get("jour") ? Number(f.get("jour")) : null;
+    const champs = {
+      libelle: f.get("libelle"), categorie: f.get("categorie"), sous_categorie: f.get("sous_categorie"), montant, jour,
+      periodicite: f.get("periodicite"), commentaire: f.get("commentaire"), projection: form.projection.checked,
+    };
+    if (quoi === "charges") {
+      Object.assign(champs, { prevision: form.prevision.checked, libelle_bancaire: f.get("libelle_bancaire"),
+        premier_mois: f.get("premier_mois") ? Number(f.get("premier_mois")) : null });
+    }
+    return champs;
+  }
+
+  async function apresEcriture(message) {
+    api.toast(message, "ok");
+    await recharger();
+    await apresChangement();
+  }
+
+  // ------------------------------------------------------------ événements
+  filtres.addEventListener("input", (e) => {
+    if (e.target.name === "texte") { etat.texte = e.target.value; dessiner(); }
+  });
+  filtres.addEventListener("change", (e) => {
+    if (e.target.name === "categorie") { etat.categorie = e.target.value; dessiner(); }
+  });
+  filtres.addEventListener("submit", (e) => e.preventDefault());
+  boite.querySelector("#rc-ajouter").addEventListener("click", () => {
+    nouveau.innerHTML = formulaire({ projection: true, prevision: true });
+    nouveau.hidden = false;
+    nouveau.querySelector("[name=libelle]").focus();
+  });
+
+  boite.addEventListener("click", async (e) => {
+    const tri = e.target.closest("[data-tri]");
+    if (tri) {
+      etat.sens = etat.tri === tri.dataset.tri ? -etat.sens : 1;
+      etat.tri = tri.dataset.tri;
+      dessiner();
+      return;
+    }
+    const voulu = e.target.closest("[data-voulu]");
+    if (voulu) {
+      try {
+        await api.post(`/api/charges/${voulu.dataset.voulu}/voulu`);
+        await apresEcriture("Alerte écartée.");
+      } catch (err) { api.toast(err.message, "erreur"); }
+      return;
+    }
+    if (e.target.closest("[data-annuler]")) {
+      if (e.target.closest("#rc-nouveau")) { nouveau.hidden = true; nouveau.innerHTML = ""; } else { etat.ouverte = null; dessiner(); }
+      return;
+    }
+    const supprimer = e.target.closest("[data-supprimer]");
+    if (supprimer) {
+      const l = etat.lignes.find((x) => x.id === Number(supprimer.dataset.supprimer));
+      if (!confirm(`Supprimer « ${l?.libelle} » ? L'échéancier, la projection et la prévision ne la compteront plus.`)) return;
+      try {
+        await api.del(`/api/${quoi}/${supprimer.dataset.supprimer}`);
+        etat.ouverte = null;
+        await apresEcriture(`« ${l?.libelle} » supprimé${quoi === "charges" ? "e" : ""}.`);
+      } catch (err) { api.toast(err.message, "erreur"); }
+      return;
+    }
+    const tr = e.target.closest("tbody tr[data-id]");
+    if (tr && !e.target.closest("button, a, input, select")) {
+      const id = Number(tr.dataset.id);
+      etat.ouverte = etat.ouverte === id ? null : id;
+      dessiner();
+      table.querySelector(".rc-edition [name=libelle]")?.focus();
+    }
+  });
+  boite.addEventListener("keydown", (e) => {
+    const tr = e.target.closest?.("tbody tr[data-id]");
+    if (tr && e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tr.click(); }
+  });
+
+  // catégorie → sous-catégories (cascade)
+  boite.addEventListener("change", (e) => {
+    if (e.target.name === "categorie" && e.target.closest(".rc-form")) {
+      e.target.closest(".rc-form").sous_categorie.innerHTML = optionsSousCategories(e.target.value, "");
+    }
+  });
+
+  boite.addEventListener("submit", async (e) => {
+    const form = e.target.closest(".rc-form");
+    if (!form) return;
+    e.preventDefault();
+    try {
+      const champs = lireFormulaire(form);
+      if (form.dataset.id) {
+        await api.put(`/api/${quoi}/${form.dataset.id}`, champs);
+        etat.ouverte = null;
+        await apresEcriture("Enregistré.");
+      } else {
+        await api.post(`/api/${quoi}`, champs);
+        nouveau.hidden = true;
+        nouveau.innerHTML = "";
+        await apresEcriture(`${quoi === "charges" ? "Charge ajoutée" : "Revenu ajouté"}.`);
+      }
+    } catch (err) {
+      api.toast(err.message, "erreur");
+    }
+  });
+
+  await recharger();
+  return { recharger };
+}

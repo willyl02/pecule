@@ -15,6 +15,10 @@ export function palette() {
     ink: css("--ink"), ink2: css("--ink-2"), muted: css("--muted"), hair: css("--hair"), base: css("--base"),
     surface: css("--surface"), accent: css("--accent"), good: css("--good"), bad: css("--bad"), warn: css("--warn"),
     revenu: css("--revenu"), depense: css("--depense"), police: css("--font") || "Barlow, system-ui, sans-serif",
+    // séries : bleu pour ce qui entre (revenus, excédent), orange pour ce qui sort (dépenses, déficit) ; jamais le
+    // vert et le rouge côte à côte, que les daltoniens confondent
+    series: ["--serie-1", "--serie-2", "--serie-3", "--serie-4", "--serie-5"].map(css),
+    entree: css("--serie-1"), sortie: css("--serie-2"),
   };
 }
 

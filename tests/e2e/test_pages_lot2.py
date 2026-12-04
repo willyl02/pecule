@@ -155,3 +155,90 @@ def test_prevision_saisie_et_mode(ouvrir):
 
     capturer("prevision")
     assert erreurs == []
+
+
+def _api(page, chemin):
+    return page.evaluate("async (c) => (await fetch(c)).json()", chemin)
+
+
+def _ligne(page, libelle):
+    return page.locator("#rc-table tbody tr[data-id]", has_text=libelle).first
+
+
+def test_charges_edition_doublon_et_recurrences(ouvrir):
+    page, erreurs, capturer = ouvrir("charges", "#rc-table tbody tr[data-id]")
+    charges = _api(page, "/api/charges")
+    assert page.locator("#rc-table tbody tr[data-id]").count() == len(charges)
+    _attendre(lambda: _dessine(page, "#rc-anneau"))
+    assert page.locator("#rc-lourdes li").count() == min(12, len(charges) + 2)   # + les deux échelonnés de l'année
+    assert page.locator("#rc-table .tag.rc-sans-jour").count() == 1              # l'entretien de la chaudière
+
+    # Tri par coût annuel (croissant puis décroissant), filtre par texte
+    page.click("#rc-table th [data-tri=cout_annuel]")
+    valeurs = [int(v or 0) for v in page.eval_on_selector_all("#rc-table tbody tr[data-id]", "l => l.map(x => x.dataset.annuel)")]
+    assert valeurs == sorted(valeurs)
+    page.click("#rc-table th [data-tri=cout_annuel]")
+    valeurs = [int(v or 0) for v in page.eval_on_selector_all("#rc-table tbody tr[data-id]", "l => l.map(x => x.dataset.annuel)")]
+    assert valeurs == sorted(valeurs, reverse=True)
+    page.fill("#rc-filtres [name=texte]", "box")
+    _attendre(lambda: page.locator("#rc-table tbody tr[data-id]").count() == 2)
+    page.fill("#rc-filtres [name=texte]", "")
+
+    # Modifier un montant sur place
+    _ligne(page, "Électricité").click()
+    page.fill("#rc-table form.rc-form [name=montant]", "101,50")
+    page.click("#rc-table form.rc-form [type=submit]")
+    _attendre(lambda: next(c for c in _api(page, "/api/charges") if c["libelle"] == "Électricité")["montant"] == 10150)
+    _attendre(lambda: "101,50" in _ligne(page, "Électricité").inner_text())
+
+    # Doublon : « C'est voulu » écarte l'alerte de la paire, « Réafficher » la remet
+    box = _ligne(page, "Box internet (ancien contrat)")
+    assert "Très probable" in box.inner_text()
+    box.locator("[data-voulu]").click()
+    _attendre(lambda: page.locator("#rc-table .rc-alerte").count() == 0)
+    page.click("#rc-reafficher")
+    _attendre(lambda: page.locator("#rc-table .rc-alerte").count() >= 2)
+
+    # Récurrences détectées : le plan, cases cochées sauf les laissées, puis « Appliquer »
+    plan = _api(page, "/api/charges/recurrences")
+    page.click("#rc-recurrences")
+    page.wait_for_selector("#rc-plan input[data-libelle]")
+    a_creer = [i for i in plan["a_creer"] if not i["groupe"]["hors_budget"]]
+    assert len(a_creer) < len(plan["a_creer"])          # les règlements de carte de la démo : proposés, pas cochés
+    cochees = len(plan["a_mettre_a_jour"]) + len(a_creer) + len(plan["a_jour"])
+    assert page.locator("#rc-plan input[data-libelle]:checked").count() == cochees
+    assert page.locator("#rc-plan .rc-hors-budget").count() == len(plan["a_creer"]) - len(a_creer)
+    assert page.locator("#rc-plan .rc-laisse").count() == len(plan["laisses"])
+    assert "→" in page.inner_text("#rc-plan .rc-maj")
+    page.click("#rc-appliquer")
+    _attendre(lambda: len(_api(page, "/api/charges")) == len(charges) + len(a_creer))
+    eau = next(c for c in _api(page, "/api/charges") if c["libelle"] == "Eau")
+    assert eau["montant"] == next(i for i in plan["a_mettre_a_jour"] if i["charge_libelle"] == "Eau")["changements"]["montant"][1]
+    page.wait_for_selector("#rc-plan", state="hidden")
+    _attendre(lambda: page.locator("#rc-table tbody tr[data-id]").count() == len(charges) + len(a_creer))
+
+    capturer("charges")
+    assert erreurs == []
+
+
+def test_revenus_ajout(ouvrir):
+    page, erreurs, capturer = ouvrir("revenus", "#rc-table tbody tr[data-id]")
+    avant = _api(page, "/api/revenus")
+    page.click("#rc-ajouter")
+    formulaire = "#rc-nouveau form.rc-form"
+    page.fill(f"{formulaire} [name=libelle]", "Prime Exemple")
+    page.select_option(f"{formulaire} [name=categorie]", "Salaires")
+    page.fill(f"{formulaire} [name=montant]", "150,00")
+    page.select_option(f"{formulaire} [name=periodicite]", "Annuel")
+    page.fill(f"{formulaire} [name=jour]", "15")
+    page.click(f"{formulaire} [type=submit]")
+    _attendre(lambda: len(_api(page, "/api/revenus")) == len(avant) + 1)
+    prime = next(r for r in _api(page, "/api/revenus") if r["libelle"] == "Prime Exemple")
+    assert (prime["montant"], prime["cout_annuel"], prime["jour"], prime["projection"]) == (15000, 15000, 15, True)
+    _attendre(lambda: _ligne(page, "Prime Exemple").count() == 1)
+    total = sum(r["cout_annuel"] or 0 for r in _api(page, "/api/revenus"))
+    assert page.get_attribute("#rc-table tfoot [data-total]", "data-valeur") == str(total)
+    assert page.locator("#rc-table th [data-tri=prevision]").count() == 0       # pas de colonne propre aux charges
+
+    capturer("revenus")
+    assert erreurs == []

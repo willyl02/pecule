@@ -76,23 +76,30 @@ function graphiquesMois(dm, ind) {
   const titre = (court) => MOIS[MOIS_COURTS.indexOf(court)] || court;
   const axes = { xAxis: G.axeCategories(p, mois), yAxis: G.axeEuros(p), tooltip: G.bulleEuros(p, { titre }) };
 
-  // le solde du compte (des milliers) écraserait les flux du mois : il a son axe, à droite
+  // Deux panneaux sur le même axe des mois : le solde du compte (des milliers d'euros) en haut, les flux du mois en
+  // bas. Une seule échelle par panneau : un second axe inventerait une corrélation entre les deux.
+  const base = G.base(p);
   G.monter(document.getElementById("tb-g-flux"), {
-    ...G.base(p), ...axes,
-    yAxis: [G.axeEuros(p), { ...G.axeEuros(p), position: "right", splitLine: { show: false } }],
-    series: [G.barres(p.revenu, dm.mois.map((m) => m.revenus), { nom: "Revenus" }),
-      G.barres(p.depense, dm.mois.map((m) => m.depenses), { nom: "Dépenses" }),
-      { ...G.courbe(p.accent, dm.mois.map((m) => m.solde_compte), { nom: "Solde du compte" }), yAxisIndex: 1 }],
+    ...base,
+    axisPointer: { link: [{ xAxisIndex: "all" }] },
+    grid: [{ left: 6, right: 14, top: 30, height: "30%", containLabel: true },
+      { left: 6, right: 14, top: "50%", bottom: 4, containLabel: true }],
+    xAxis: [{ ...G.axeCategories(p, mois), gridIndex: 0, axisLabel: { show: false } }, { ...G.axeCategories(p, mois), gridIndex: 1 }],
+    yAxis: [{ ...G.axeEuros(p), gridIndex: 0, splitNumber: 2, scale: true }, { ...G.axeEuros(p), gridIndex: 1, splitNumber: 3 }],
+    tooltip: G.bulleEuros(p, { titre }),
+    series: [{ ...G.courbe(p.accent, dm.mois.map((m) => m.solde_compte), { nom: "Solde du compte" }), xAxisIndex: 0, yAxisIndex: 0 },
+      { ...G.barres(p.entree, dm.mois.map((m) => m.revenus), { nom: "Revenus" }), xAxisIndex: 1, yAxisIndex: 1 },
+      { ...G.barres(p.sortie, dm.mois.map((m) => m.depenses), { nom: "Dépenses" }), xAxisIndex: 1, yAxisIndex: 1 }],
   });
   G.monter(document.getElementById("tb-g-solde"), {
     ...G.base(p), ...axes, legend: { show: false },
-    series: [{ ...G.barres(p.good, dm.mois.map((m) => ({ value: m.solde, itemStyle: { color: m.solde < 0 ? p.bad : p.good,
+    series: [{ ...G.barres(p.entree, dm.mois.map((m) => ({ value: m.solde, itemStyle: { color: m.solde < 0 ? p.sortie : p.entree,
       borderRadius: m.solde < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0] } })), { nom: "Excédent ou déficit" }) }],
   });
   const socle = Math.round((ind.charges_fixes || 0) / 12);
   G.monter(document.getElementById("tb-g-socle"), {
     ...G.base(p), ...axes,
-    series: [G.barres(p.depense, dm.mois.map((m) => m.depenses), { nom: "Dépenses" }),
+    series: [G.barres(p.sortie, dm.mois.map((m) => m.depenses), { nom: "Dépenses" }),
       G.courbe(p.ink2, dm.mois.map(() => socle), { nom: "Charges fixes / mois", pointille: true })],
   });
 }
@@ -229,8 +236,9 @@ export async function afficher(conteneur, parametres) {
       <section class="card tb-carte"><h2>Dépenses et socle de charges fixes</h2>
         <div class="tb-graphique" id="tb-g-socle" role="img" aria-label="Dépenses par mois face aux charges fixes mensualisées"></div></section>
     </div>
-    ${lire(`<p>Le premier graphique met côte à côte ce qui entre et ce qui sort, avec le solde du compte en fin de mois.
-      Le deuxième montre l'excédent (vert) ou le déficit (rouge) de chaque mois. Le troisième compare les dépenses au
+    ${lire(`<p>Le premier graphique met côte à côte ce qui entre et ce qui sort, avec au-dessus le solde du compte en fin
+      de mois (sa propre échelle).
+      Le deuxième montre l'excédent (en bleu, au-dessus de zéro) ou le déficit (en orange, en dessous) de chaque mois. Le troisième compare les dépenses au
       <b>socle</b> des charges fixes ramené au mois : ce qui dépasse est la part variable.</p>`)}
     <section class="card tb-carte" id="tb-projection"><h2>Projection du mois${mois ? ` — ${mois}` : ""}</h2>${carteProjection(d.projection)}
       ${lire(`<p>Jour par jour, le solde du compte suivi jusqu'à la fin du mois en cours. Il est <b>réel</b> jusqu'à la

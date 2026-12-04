@@ -15,10 +15,10 @@ def qui(conn):
 
 
 def _op(conn, jour, libelle, montant, *, categorie="Loisirs", sous_categorie="Abonnements", type="Dépense",
-        recurrente=0):
-    conn.execute("INSERT INTO operations (date, type, categorie, sous_categorie, libelle, montant, compte, recurrente)"
-                 " VALUES (?, ?, ?, ?, ?, ?, 'Compte courant', ?)",
-                 (jour, type, categorie, sous_categorie, libelle, montant, recurrente))
+        recurrente=0, budget=1):
+    conn.execute("INSERT INTO operations (date, type, categorie, sous_categorie, libelle, montant, compte, recurrente,"
+                 " budget) VALUES (?, ?, ?, ?, ?, ?, 'Compte courant', ?, ?)",
+                 (jour, type, categorie, sous_categorie, libelle, montant, recurrente, budget))
 
 
 def _abonnement(conn):
@@ -152,3 +152,14 @@ def test_appliquer_cree_la_periodicite_manquante(conn, qui):
     assert tuple(p) == (2, 0)
     c = recurrent.lister(conn, "charges")[0]
     assert (c["periodicite"], c["premier_mois"], c["cout_annuel"]) == ("Semestriel", 1, 8000)
+
+
+def test_groupe_hors_budget_signale(conn, qui):
+    """Un règlement de carte (hors budget) revient tous les mois : proposé, mais signalé « hors budget » — ses achats
+    sont déjà comptés un par un, en faire une charge les compterait deux fois."""
+    for jour in ("2026-01-03", "2026-02-03", "2026-03-03"):
+        _op(conn, jour, "DEBIT DIFFERE CARTE EXEMPLE", 21000, categorie="Banque", sous_categorie="", budget=0)
+    _abonnement(conn)
+    groupes = {g["groupe"]["libelle"]: g["groupe"] for g in recurrences.plan(conn)["a_creer"]}
+    assert groupes["DEBIT DIFFERE CARTE EXEMPLE"]["hors_budget"] is True
+    assert groupes["ABONNEMENT EXEMPLE"]["hors_budget"] is False

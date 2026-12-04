@@ -36,6 +36,7 @@ class Groupe:
     periodicite: str
     premier_mois: int
     operations: list[int]
+    hors_budget: bool = False   # toutes ses lignes hors budget (règlement de carte, virement) : déjà comptées
 
 
 def _mediane(valeurs: list[float]) -> float:
@@ -57,7 +58,7 @@ def detecter(conn: sqlite3.Connection) -> list[Groupe]:
         return []
     debut = plus_mois(date.fromisoformat(derniere), -12).isoformat()
     groupes: dict[str, list] = {}
-    for r in conn.execute("SELECT id, date, libelle, montant, categorie, sous_categorie, recurrente FROM operations"
+    for r in conn.execute("SELECT id, date, libelle, montant, categorie, sous_categorie, recurrente, budget FROM operations"
                           " WHERE type = 'Dépense' AND date >= ? ORDER BY date, id", (debut,)):
         cle = (r["libelle"] or "").strip().upper()
         if cle:
@@ -78,7 +79,8 @@ def detecter(conn: sqlite3.Connection) -> list[Groupe]:
         jour = min(frequences, key=lambda d: (-frequences[d], d))
         recente = lignes[-1]
         resultat.append(Groupe(libelle, len(lignes), montant, jour, recente["categorie"], recente["sous_categorie"],
-                               periodicite, jours[-1].month, [r["id"] for r in lignes]))
+                               periodicite, jours[-1].month, [r["id"] for r in lignes],
+                               not any(r["budget"] for r in lignes)))
     return sorted(resultat, key=lambda g: g.libelle)
 
 
