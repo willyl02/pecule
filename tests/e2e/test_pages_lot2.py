@@ -107,3 +107,51 @@ def test_tableau_de_bord_s_affiche(ouvrir):
 
     capturer("tableau-de-bord")
     assert erreurs == []
+
+
+def test_prevision_saisie_et_mode(ouvrir):
+    page, erreurs, capturer = ouvrir("prevision", "#pv-table")
+    messages = []
+    page.on("dialog", lambda d: messages.append(d.message))
+
+    def prevision():
+        return page.evaluate("async () => (await fetch('/api/prevision?annee=2026')).json()")
+
+    def ligne(donnees, categorie):
+        return next(x for x in donnees["lignes"] if x["categorie"] == categorie)
+
+    # Synthèse, graphique et contrôle des mois réels
+    assert page.locator(".tb-tuiles .tb-tuile").count() == 5
+    _attendre(lambda: _dessine(page, "#pv-g"))
+    assert page.locator("#pv-table select[data-mode]").count() == 12
+
+    # Décembre en Simulation : les saisies du mois sont effacées après confirmation
+    avant = prevision()
+    page.select_option("#pv-table select[data-mode='12']", "Simulation")
+    _attendre(lambda: prevision()["mois"][11]["mode"] == "Simulation")
+    assert any("seront effacées" in m for m in messages), messages
+    page.wait_for_selector("#pv-table select[data-mode='12'] >> nth=0")
+    base = ligne(prevision(), "Sorties")
+    assert not base["saisies"][11]
+
+    # Une saisie par-dessus dans la case de décembre des Sorties, visible dans le total de la ligne
+    page.click("#pv-table [data-case][data-categorie='Sorties'][data-mois='12']")
+    page.fill("#pv-table input[data-saisie]", "999,00")
+    page.press("#pv-table input[data-saisie]", "Enter")
+    _attendre(lambda: ligne(prevision(), "Sorties")["saisies"][11])
+    apres = ligne(prevision(), "Sorties")
+    assert apres["total"] == base["total"] - base["valeurs"][11] + 99900
+    total = page.locator("#pv-table tr[data-categorie='Sorties'] td[data-total]")
+    _attendre(lambda: total.get_attribute("data-valeur") == str(apres["total"]))
+    assert page.locator("#pv-table [data-case][data-categorie='Sorties'][data-mois='12'].pv-saisie").count() == 1
+
+    # Retour en Réel : la saisie est effacée, après confirmation
+    messages.clear()
+    page.select_option("#pv-table select[data-mode='12']", "Réel")
+    _attendre(lambda: prevision()["mois"][11]["mode"] == "Réel")
+    assert messages == ["La saisie de ce mois sera effacée."]
+    assert not ligne(prevision(), "Sorties")["saisies"][11]
+    assert avant["mois"][11]["mode"] == "Auto"
+
+    capturer("prevision")
+    assert erreurs == []
