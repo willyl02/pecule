@@ -1,0 +1,102 @@
+import sqlite3
+import sys
+
+import pytest
+
+from pecule import config, db
+
+TABLES = {"personnes", "identites", "preferences", "meta", "comptes", "categories", "sous_categories",
+          "periodicites", "hypotheses", "regles", "correspondances", "imports", "operations", "paypal",
+          "actions"}
+
+
+def _tables(conn):
+    return {r[0] for r in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")}
+
+
+def _operation(conn, montant):
+    conn.execute("INSERT INTO operations (date, type, libelle, montant) VALUES ('2026-01-05', 'Dépense', 'X', ?)",
+                 (montant,))
+
+
+def test_migrer_cree_les_tables(conn):
+    assert _tables(conn) == TABLES
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+
+
+def test_migrer_est_idempotent(conn):
+    _operation(conn, 100)
+    assert db.migrer(conn) == 1
+    assert _tables(conn) == TABLES
+    assert conn.execute("SELECT count(*) FROM operations").fetchone()[0] == 1
+
+
+def test_montant_negatif_refuse(conn):
+    with pytest.raises(sqlite3.IntegrityError):
+        _operation(conn, -1)
+
+
+def test_operation_par_defaut_a_classer_et_dans_le_budget(conn):
+    _operation(conn, 250)
+    op = conn.execute("SELECT * FROM operations").fetchone()
+    assert (op["categorie"], op["sous_categorie"], op["budget"], op["pointee"], op["classee_main"]) == \
+        ("À classer", "À classer", 1, 0, 0)
+
+
+def test_transaction_annule_en_cas_d_erreur(conn):
+    with pytest.raises(RuntimeError):
+        with db.transaction(conn):
+            conn.execute("INSERT INTO personnes (nom) VALUES ('Personne A')")
+            raise RuntimeError("panne")
+    assert conn.execute("SELECT count(*) FROM personnes").fetchone()[0] == 0
+    assert not conn.in_transaction
+
+
+def test_transaction_valide(conn):
+    with db.transaction(conn):
+        conn.execute("INSERT INTO personnes (nom) VALUES ('Personne A')")
+    assert not conn.in_transaction
+    assert conn.execute("SELECT count(*) FROM personnes").fetchone()[0] == 1
+
+
+def test_transaction_imbriquee_n_annule_que_l_interieur(conn):
+    with db.transaction(conn):
+        conn.execute("INSERT INTO personnes (nom) VALUES ('Personne A')")
+        with pytest.raises(RuntimeError):
+            with db.transaction(conn):
+                conn.execute("INSERT INTO personnes (nom) VALUES ('Personne B')")
+                raise RuntimeError("panne")
+    assert [r[0] for r in conn.execute("SELECT nom FROM personnes")] == ["Personne A"]
+
+
+def test_connexion_wal_cles_etrangeres_et_lignes_nommees(conn):
+    assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    assert conn.execute("SELECT 1 AS un").fetchone()["un"] == 1
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO identites (login, personne_id) VALUES ('a@exemple.fr', 999)")
+
+
+def test_identifiant_tailscale_en_minuscules(conn):
+    conn.execute("INSERT INTO personnes (nom) VALUES ('Personne A')")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO identites (login, personne_id) VALUES ('A@Exemple.fr', 1)")
+
+
+def test_dossier_donnees_respecte_pecule_data(tmp_path, monkeypatch):
+    cible = tmp_path / "a" / "b"
+    monkeypatch.setenv("PECULE_DATA", str(cible))
+    assert config.dossier_donnees() == cible and cible.is_dir()
+    assert config.chemin_base() == cible / "pecule.db"
+    assert config.PORT == 8771
+
+
+def test_dossier_donnees_par_defaut(tmp_path, monkeypatch):
+    monkeypatch.delenv("PECULE_DATA", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    monkeypatch.setenv("HOME", str(tmp_path / "maison"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "maison"))
+    attendu = (tmp_path / "local" / "Pecule" if sys.platform == "win32"
+               else tmp_path / "maison" / ".local" / "share" / "pecule")
+    assert config.dossier_donnees() == attendu and attendu.is_dir()
