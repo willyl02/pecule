@@ -197,6 +197,23 @@ textarea { min-height: 80px; resize: vertical; width: 100%; }
 .personne-head b { font: 600 18px var(--font-figures); }
 .personne .grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 0 16px; }
 
+/* Référentiels : fiches modifiables sur place */
+.ref > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; cursor: pointer; list-style: none; }
+.ref > summary::-webkit-details-marker { display: none; }
+.ref > summary b { font: 600 17px var(--font-figures); margin-right: 4px; }
+.ref > summary small, .ref-titre small, .sc small { color: var(--muted); font-size: 12.5px; }
+.ref > summary small { margin-left: auto; }
+.ref[open] > summary { margin-bottom: 12px; }
+.ref-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 14px; align-items: start; }
+.ref-form .field { margin-bottom: 10px; }
+.ref-titre { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.ref-titre b { font: 600 17px var(--font-figures); }
+.ref-check { align-self: center; margin-bottom: 10px; }
+.ref-actions { grid-column: 1 / -1; }
+.sc-liste { display: grid; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--hair); }
+.sc { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; }
+.sc input { min-height: 32px; padding: 5px 9px; }
+
 /* ------------------------------------------------------------ « à venir » */
 .a-venir { max-width: 640px; margin: 40px auto; text-align: center; }
 .a-venir .pastille { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%;

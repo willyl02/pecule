@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .. import config, db
-from . import api_personnes, securite
+from . import api_personnes, api_referentiels, securite
 from .navigation import menu_pour_api
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
@@ -28,6 +28,7 @@ def create_app(chemin_base: Path | None = None) -> FastAPI:
     app.state.chemin_base = chemin
     securite.installer(app)
     app.include_router(api_personnes.routeur, prefix="/api")
+    api_referentiels.installer(app)
 
     @app.get("/api/navigation", dependencies=[Depends(securite.personne_ou_installation)])
     def navigation() -> list[dict]:

@@ -32,3 +32,22 @@ export function dateCourte(iso) {
 export function plier(texte) {
   return String(texte ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
+
+/** « 1 234,56 », « 1234.5 €  » → centimes (même lecture que le serveur) ; null si vide, NaN si illisible. */
+export function versCentimes(texte) {
+  let t = String(texte ?? "").replace(/[\s"'€  ]/g, "").replace("−", "-");
+  if (!t) return null;
+  const i = Math.max(t.lastIndexOf(","), t.lastIndexOf("."));
+  if (i >= 0) t = `${t.slice(0, i).replace(/[.,]/g, "")}.${t.slice(i + 1)}`;
+  if (!/^[+-]?\d*\.?\d*$/.test(t) || t === "." || t === "-" || t === "+") return NaN;
+  return Math.round(Number(t) * 100);
+}
+
+/** Centimes → texte à modifier dans un champ (« 1234,56 »). */
+export function pourChamp(centimes) {
+  if (centimes === null || centimes === undefined) return "";
+  return (centimes / 100).toFixed(2).replace(".", ",");
+}
+
+export const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
+  "novembre", "décembre"];

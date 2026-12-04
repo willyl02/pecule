@@ -1,0 +1,280 @@
+"""Référentiels : catégories et sous-catégories, comptes, périodicités, hypothèses.
+
+Catégories, sous-catégories et comptes sont désignés par leur nom dans les opérations, les règles, les
+correspondances et PayPal : renommer met à jour ces tables ; supprimer est refusé tant qu'une opération
+les utilise (EnUsage). Chaque modification est notée dans le journal des actions avec son auteur.
+"""
+from __future__ import annotations
+
+import re
+import sqlite3
+
+from . import actions
+from .db import transaction
+
+TYPES = ("Revenu", "Dépense")
+NATURES = ("Besoin", "Envie", "Épargne")
+NATURES_COMPTE = ("courant", "carte", "epargne", "autre")
+_TABLES_CLASSEES = ("operations", "regles", "correspondances", "paypal")
+_CLE_HYPOTHESE = re.compile(r"^[a-z0-9_]+$")
+
+
+class EnUsage(Exception):
+    """Suppression refusée : `n` opérations utilisent encore l'élément."""
+
+    def __init__(self, n: int, quoi: str, *, feminin: bool = True):
+        self.n = n
+        accord, pronom = ("utilisée", "la") if feminin else ("utilisé", "le")
+        pluriel = "s" if n > 1 else ""
+        super().__init__(f"{quoi} est {accord} par {n} opération{pluriel} : impossible de {pronom} supprimer.")
+
+
+def _nom(nom: str, quoi: str) -> str:
+    propre = " ".join((nom or "").split())
+    if not propre:
+        raise ValueError(f"Donne un nom {quoi}.")
+    return propre
+
+
+def _ordre_suivant(conn: sqlite3.Connection, table: str, ou: str = "1", args: tuple = ()) -> int:
+    return conn.execute(f"SELECT coalesce(max(ordre), 0) + 1 FROM {table} WHERE {ou}", args).fetchone()[0]
+
+
+# ================================================================ catégories
+def lister_categories(conn: sqlite3.Connection) -> list[dict]:
+    usage_cat = dict(conn.execute("SELECT categorie, count(*) FROM operations GROUP BY categorie").fetchall())
+    usage_sc = {(c, s): n for c, s, n in conn.execute(
+        "SELECT categorie, sous_categorie, count(*) FROM operations GROUP BY categorie, sous_categorie")}
+    sous: dict[int, list[dict]] = {}
+    for r in conn.execute("SELECT s.id, s.categorie_id, s.nom, s.ordre, c.nom AS cat FROM sous_categories s"
+                          " JOIN categories c ON c.id = s.categorie_id ORDER BY s.ordre, s.id"):
+        sous.setdefault(r["categorie_id"], []).append(
+            {"id": r["id"], "nom": r["nom"], "ordre": r["ordre"], "operations": usage_sc.get((r["cat"], r["nom"]), 0)})
+    return [{"id": r["id"], "nom": r["nom"], "type": r["type"], "nature": r["nature"],
+             "budget_variable": bool(r["budget_variable"]), "ordre": r["ordre"],
+             "operations": usage_cat.get(r["nom"], 0), "sous_categories": sous.get(r["id"], [])}
+            for r in conn.execute("SELECT * FROM categories ORDER BY ordre, id")]
+
+
+def enregistrer_categorie(conn: sqlite3.Connection, personne_id: int | None, *, id: int | None, nom: str, type: str,
+                          nature: str | None, budget_variable: bool) -> int:
+    nom = _nom(nom, "à la catégorie")
+    if type not in TYPES:
+        raise ValueError(f"Le type d'une catégorie est « Revenu » ou « Dépense », pas « {type} ».")
+    nature = nature or None
+    if nature is not None and nature not in NATURES:
+        raise ValueError(f"La nature 50/30/20 est Besoin, Envie ou Épargne, pas « {nature} ».")
+    with transaction(conn):
+        if conn.execute("SELECT 1 FROM categories WHERE lower(nom) = lower(?) AND id IS NOT ?", (nom, id)).fetchone():
+            raise ValueError(f"La catégorie « {nom} » existe déjà.")
+        if id is None:
+            id = conn.execute("INSERT INTO categories (nom, type, nature, budget_variable, ordre) VALUES (?, ?, ?, ?, ?)",
+                              (nom, type, nature, int(budget_variable), _ordre_suivant(conn, "categories"))).lastrowid
+            actions.noter(conn, personne_id, "catégorie créée", nom)
+            return id
+        ancien = conn.execute("SELECT nom FROM categories WHERE id = ?", (id,)).fetchone()
+        if ancien is None:
+            raise ValueError("Cette catégorie n'existe plus.")
+        conn.execute("UPDATE categories SET nom = ?, type = ?, nature = ?, budget_variable = ? WHERE id = ?",
+                     (nom, type, nature, int(budget_variable), id))
+        if ancien["nom"] != nom:
+            for table in _TABLES_CLASSEES:
+                conn.execute(f"UPDATE {table} SET categorie = ? WHERE categorie = ?", (nom, ancien["nom"]))
+            actions.noter(conn, personne_id, "catégorie renommée", f"{ancien['nom']} → {nom}")
+        else:
+            actions.noter(conn, personne_id, "catégorie modifiée", nom)
+    return id
+
+
+def enregistrer_sous_categorie(conn: sqlite3.Connection, personne_id: int | None, *, id: int | None,
+                               categorie_id: int, nom: str) -> int:
+    nom = _nom(nom, "à la sous-catégorie")
+    with transaction(conn):
+        cat = conn.execute("SELECT nom FROM categories WHERE id = ?", (categorie_id,)).fetchone()
+        if cat is None:
+            raise ValueError("Cette catégorie n'existe plus.")
+        if conn.execute("SELECT 1 FROM sous_categories WHERE categorie_id = ? AND lower(nom) = lower(?) AND id IS NOT ?",
+                        (categorie_id, nom, id)).fetchone():
+            raise ValueError(f"La sous-catégorie « {nom} » existe déjà dans « {cat['nom']} ».")
+        if id is None:
+            id = conn.execute("INSERT INTO sous_categories (categorie_id, nom, ordre) VALUES (?, ?, ?)",
+                              (categorie_id, nom, _ordre_suivant(conn, "sous_categories", "categorie_id = ?",
+                                                                 (categorie_id,)))).lastrowid
+            actions.noter(conn, personne_id, "sous-catégorie créée", f"{cat['nom']} / {nom}")
+            return id
+        ancien = conn.execute("SELECT nom, categorie_id FROM sous_categories WHERE id = ?", (id,)).fetchone()
+        if ancien is None:
+            raise ValueError("Cette sous-catégorie n'existe plus.")
+        if ancien["categorie_id"] != categorie_id:
+            raise ValueError("Une sous-catégorie ne change pas de catégorie : utilise le reclassement en masse.")
+        if ancien["nom"] != nom:
+            conn.execute("UPDATE sous_categories SET nom = ? WHERE id = ?", (nom, id))
+            for table in _TABLES_CLASSEES:
+                conn.execute(f"UPDATE {table} SET sous_categorie = ? WHERE categorie = ? AND sous_categorie = ?",
+                             (nom, cat["nom"], ancien["nom"]))
+            actions.noter(conn, personne_id, "sous-catégorie renommée", f"{cat['nom']} / {ancien['nom']} → {nom}")
+    return id
+
+
+def supprimer_categorie(conn: sqlite3.Connection, personne_id: int | None, id: int) -> None:
+    with transaction(conn):
+        cat = conn.execute("SELECT nom FROM categories WHERE id = ?", (id,)).fetchone()
+        if cat is None:
+            return
+        n = conn.execute("SELECT count(*) FROM operations WHERE categorie = ?", (cat["nom"],)).fetchone()[0]
+        if n:
+            raise EnUsage(n, f"La catégorie « {cat['nom']} »")
+        conn.execute("DELETE FROM categories WHERE id = ?", (id,))
+        actions.noter(conn, personne_id, "catégorie supprimée", cat["nom"])
+
+
+def supprimer_sous_categorie(conn: sqlite3.Connection, personne_id: int | None, id: int) -> None:
+    with transaction(conn):
+        sc = conn.execute("SELECT s.nom, c.nom AS cat FROM sous_categories s JOIN categories c ON c.id = s.categorie_id"
+                          " WHERE s.id = ?", (id,)).fetchone()
+        if sc is None:
+            return
+        n = conn.execute("SELECT count(*) FROM operations WHERE categorie = ? AND sous_categorie = ?",
+                         (sc["cat"], sc["nom"])).fetchone()[0]
+        if n:
+            raise EnUsage(n, f"La sous-catégorie « {sc['nom']} »")
+        conn.execute("DELETE FROM sous_categories WHERE id = ?", (id,))
+        actions.noter(conn, personne_id, "sous-catégorie supprimée", f"{sc['cat']} / {sc['nom']}")
+
+
+# =================================================================== comptes
+def _numero(texte: str | None) -> str:
+    return re.sub(r"\s", "", texte or "").upper()
+
+
+def lister_comptes(conn: sqlite3.Connection) -> list[dict]:
+    usage = dict(conn.execute("SELECT compte, count(*) FROM operations GROUP BY compte").fetchall())
+    return [{**dict(r), "operations": usage.get(r["nom"], 0)}
+            for r in conn.execute("SELECT id, nom, nature, numero_compte, numero_carte, decouvert, ordre"
+                                  " FROM comptes ORDER BY ordre, id")]
+
+
+def enregistrer_compte(conn: sqlite3.Connection, personne_id: int | None, *, id: int | None, nom: str, nature: str,
+                       numero_compte: str | None, numero_carte: str | None, decouvert: int) -> int:
+    nom = _nom(nom, "au compte")
+    if nature not in NATURES_COMPTE:
+        raise ValueError(f"Nature de compte inconnue : « {nature} ».")
+    carte = (numero_carte or "").strip() or None
+    if carte is not None and not re.fullmatch(r"\d{4}", carte):
+        raise ValueError("Le numéro de carte s'écrit avec ses 4 chiffres de fin, ceux des noms de fichiers d'export.")
+    if not isinstance(decouvert, int) or decouvert < 0:
+        raise ValueError("Le découvert autorisé est un montant positif ou nul.")
+    numero = (numero_compte or "").strip() or None
+    with transaction(conn):
+        if conn.execute("SELECT 1 FROM comptes WHERE lower(nom) = lower(?) AND id IS NOT ?", (nom, id)).fetchone():
+            raise ValueError(f"Le compte « {nom} » existe déjà.")
+        if carte:
+            autre = conn.execute("SELECT nom FROM comptes WHERE numero_carte = ? AND id IS NOT ?", (carte, id)).fetchone()
+            if autre:
+                raise ValueError(f"La carte {carte} est déjà celle du compte « {autre['nom']} ».")
+        valeurs = (nom, nature, numero, carte, decouvert)
+        if id is None:
+            id = conn.execute("INSERT INTO comptes (nom, nature, numero_compte, numero_carte, decouvert, ordre)"
+                              " VALUES (?, ?, ?, ?, ?, ?)", (*valeurs, _ordre_suivant(conn, "comptes"))).lastrowid
+            actions.noter(conn, personne_id, "compte créé", nom)
+            return id
+        ancien = conn.execute("SELECT nom FROM comptes WHERE id = ?", (id,)).fetchone()
+        if ancien is None:
+            raise ValueError("Ce compte n'existe plus.")
+        conn.execute("UPDATE comptes SET nom = ?, nature = ?, numero_compte = ?, numero_carte = ?, decouvert = ?"
+                     " WHERE id = ?", (*valeurs, id))
+        if ancien["nom"] != nom:
+            conn.execute("UPDATE operations SET compte = ? WHERE compte = ?", (nom, ancien["nom"]))
+            actions.noter(conn, personne_id, "compte renommé", f"{ancien['nom']} → {nom}")
+        else:
+            actions.noter(conn, personne_id, "compte modifié", nom)
+    return id
+
+
+def supprimer_compte(conn: sqlite3.Connection, personne_id: int | None, id: int) -> None:
+    with transaction(conn):
+        compte = conn.execute("SELECT nom FROM comptes WHERE id = ?", (id,)).fetchone()
+        if compte is None:
+            return
+        n = conn.execute("SELECT count(*) FROM operations WHERE compte = ?", (compte["nom"],)).fetchone()[0]
+        if n:
+            raise EnUsage(n, f"Le compte « {compte['nom']} »", feminin=False)
+        conn.execute("DELETE FROM comptes WHERE id = ?", (id,))
+        actions.noter(conn, personne_id, "compte supprimé", compte["nom"])
+
+
+def compte_pour_carte(conn: sqlite3.Connection, numero: str) -> str | None:
+    """Le compte d'une carte, d'après les 4 chiffres du nom du fichier d'export."""
+    ligne = conn.execute("SELECT nom FROM comptes WHERE numero_carte = ?", ((numero or "").strip(),)).fetchone()
+    return ligne["nom"] if ligne else None
+
+
+def compte_courant(conn: sqlite3.Connection, numero_compte: str | None = None) -> str | None:
+    """Le compte dont le numéro correspond (espaces et casse ignorés) ; sinon l'unique compte courant ; sinon None."""
+    voulu = _numero(numero_compte)
+    if voulu:
+        for r in conn.execute("SELECT nom, numero_compte FROM comptes WHERE numero_compte IS NOT NULL ORDER BY ordre, id"):
+            if _numero(r["numero_compte"]) == voulu:
+                return r["nom"]
+    courants = conn.execute("SELECT nom FROM comptes WHERE nature = 'courant' ORDER BY ordre, id").fetchall()
+    return courants[0]["nom"] if len(courants) == 1 else None
+
+
+# ============================================================== périodicités
+def lister_periodicites(conn: sqlite3.Connection) -> list[dict]:
+    return [{**dict(r), "mois_consecutifs": bool(r["mois_consecutifs"])}
+            for r in conn.execute("SELECT id, nom, occurrences, premier_mois, mois_consecutifs, ordre"
+                                  " FROM periodicites ORDER BY ordre, id")]
+
+
+def enregistrer_periodicite(conn: sqlite3.Connection, personne_id: int | None, *, id: int | None, nom: str,
+                            occurrences: int, premier_mois: int | None, mois_consecutifs: bool) -> int:
+    nom = _nom(nom, "à la périodicité")
+    if not isinstance(occurrences, int) or not 1 <= occurrences <= 366:
+        raise ValueError("Le nombre d'échéances par an va de 1 à 366.")
+    if premier_mois is not None and not 1 <= premier_mois <= 12:
+        raise ValueError("Le 1er mois va de 1 (janvier) à 12 (décembre).")
+    with transaction(conn):
+        if conn.execute("SELECT 1 FROM periodicites WHERE lower(nom) = lower(?) AND id IS NOT ?", (nom, id)).fetchone():
+            raise ValueError(f"La périodicité « {nom} » existe déjà.")
+        valeurs = (nom, occurrences, premier_mois, int(mois_consecutifs))
+        if id is None:
+            id = conn.execute("INSERT INTO periodicites (nom, occurrences, premier_mois, mois_consecutifs, ordre)"
+                              " VALUES (?, ?, ?, ?, ?)", (*valeurs, _ordre_suivant(conn, "periodicites"))).lastrowid
+        elif conn.execute("UPDATE periodicites SET nom = ?, occurrences = ?, premier_mois = ?, mois_consecutifs = ?"
+                          " WHERE id = ?", (*valeurs, id)).rowcount == 0:
+            raise ValueError("Cette périodicité n'existe plus.")
+        actions.noter(conn, personne_id, "périodicité enregistrée", nom)
+    return id
+
+
+def supprimer_periodicite(conn: sqlite3.Connection, personne_id: int | None, id: int) -> None:
+    with transaction(conn):
+        ligne = conn.execute("SELECT nom FROM periodicites WHERE id = ?", (id,)).fetchone()
+        if ligne:
+            conn.execute("DELETE FROM periodicites WHERE id = ?", (id,))
+            actions.noter(conn, personne_id, "périodicité supprimée", ligne["nom"])
+
+
+# ================================================================ hypothèses
+def lister_hypotheses(conn: sqlite3.Connection) -> list[dict]:
+    return [dict(r) for r in conn.execute("SELECT cle, libelle, valeur, commentaire FROM hypotheses ORDER BY cle")]
+
+
+def enregistrer_hypothese(conn: sqlite3.Connection, personne_id: int | None, *, cle: str, libelle: str,
+                          valeur: float | None, commentaire: str) -> None:
+    cle = (cle or "").strip()
+    if not _CLE_HYPOTHESE.match(cle):
+        raise ValueError("La clé d'une hypothèse s'écrit en minuscules, chiffres et « _ » (ex. taux_livret_a).")
+    with transaction(conn):
+        conn.execute("INSERT INTO hypotheses (cle, libelle, valeur, commentaire) VALUES (?, ?, ?, ?)"
+                     " ON CONFLICT (cle) DO UPDATE SET libelle = excluded.libelle, valeur = excluded.valeur,"
+                     " commentaire = excluded.commentaire",
+                     (cle, " ".join((libelle or "").split()), valeur, (commentaire or "").strip()))
+        actions.noter(conn, personne_id, "hypothèse enregistrée", f"{cle} = {valeur}")
+
+
+def supprimer_hypothese(conn: sqlite3.Connection, personne_id: int | None, cle: str) -> None:
+    with transaction(conn):
+        if conn.execute("DELETE FROM hypotheses WHERE cle = ?", (cle,)).rowcount:
+            actions.noter(conn, personne_id, "hypothèse supprimée", cle)
