@@ -64,6 +64,11 @@ def _dossier_donnees(conn: sqlite3.Connection) -> Path:
     return Path(fichier).parent
 
 
+def copie_gardee(conn: sqlite3.Connection) -> Path:
+    """Où la reprise garde une copie du classeur repris (pour la comparaison)."""
+    return _dossier_donnees(conn) / "reprise" / "derniere-copie.xlsm"
+
+
 def preparer(conn: sqlite3.Connection, chemin: Path) -> ApercuReprise:
     """Lit le classeur et décrit ce que la reprise fera ; rien n'est écrit. L'aperçu est gardé 30 minutes."""
     donnees = lire(chemin)
@@ -159,9 +164,8 @@ def remplacer_tout(conn: sqlite3.Connection, personne_id: int | None, donnees: D
         if contenu is None and donnees.chemin and donnees.chemin.exists():
             contenu = donnees.chemin.read_bytes()
         if contenu is not None:
-            dossier = _dossier_donnees(conn) / "reprise"
-            dossier.mkdir(parents=True, exist_ok=True)
-            copie = dossier / "derniere-copie.xlsm"
+            copie = copie_gardee(conn)
+            copie.parent.mkdir(parents=True, exist_ok=True)
             copie.write_bytes(contenu)
     except OSError:
         copie = None   # la copie ne sert qu'à la comparaison : la reprise est faite

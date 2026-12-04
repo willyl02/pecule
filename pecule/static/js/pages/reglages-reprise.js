@@ -3,6 +3,7 @@
 import * as api from "../api.js";
 import { dateCourte, echapper } from "../format.js";
 import { icone } from "../icones.js";
+import { afficherComparaison } from "./reglages-comparaison.js";
 
 export const SECTION_REPRISE = {
   id: "reprise", titre: "Reprise du classeur", resume: "Une seule fois, pour quitter Excel", icone: "upload",
@@ -44,10 +45,17 @@ async function reprise(boite, parametres) {
     <p class="rp-derniere">${derniere ? `${icone("clock")}Dernière reprise le <b>${heure(derniere)}</b>.`
       : `${icone("info")}Aucune reprise pour l'instant.`}</p>
     <div class="inline-actions"><label class="btn sv-fichier">${icone("upload")}Choisir le classeur…
-      <input type="file" accept=".xlsm,.xlsx" hidden></label></div>
+      <input type="file" accept=".xlsm,.xlsx" hidden></label>
+      <button class="btn btn-ghost" type="button" id="rp-comparer" ${derniere ? "" : "hidden"}>${icone("bars")}Comparer avec le classeur</button></div>
     <div id="rp-suite" aria-live="polite"></div>`;
   const suite = boite.querySelector("#rp-suite");
   const choix = boite.querySelector("input[type=file]");
+  const comparer = boite.querySelector("#rp-comparer");
+  comparer.addEventListener("click", async () => {
+    comparer.disabled = true;
+    await afficherComparaison(suite);
+    comparer.disabled = false;
+  });
 
   choix.addEventListener("change", async () => {
     const fichier = choix.files[0];
@@ -89,6 +97,7 @@ async function reprise(boite, parametres) {
         parametres.app.rafraichirMoi().catch(() => {});   // le badge « Journal à jour au »
         const quand = boite.querySelector(".rp-derniere");
         quand.innerHTML = `${icone("clock")}Dernière reprise : à l'instant.`;
+        comparer.hidden = false;
       } catch (e) {
         api.toast(e.message, "erreur");
         oui.disabled = false;
@@ -109,6 +118,7 @@ function rapport(suite, r) {
         des réglages : ajoute-le dans Réglages → Catégories, ou reclasse ces opérations.</span></p>
         ${liste("Classements absents des réglages", r.hors_liste)}` : ""}
       ${r.anomalies.length ? liste(`${nombre(r.anomalies.length)} anomalie${r.anomalies.length > 1 ? "s" : ""} du classeur`, r.anomalies) : ""}
+      <p class="rp-sauvegarde">Vérifie ensuite que Pécule retrouve les chiffres du classeur : «&nbsp;Comparer avec le classeur&nbsp;».</p>
       <div class="inline-actions"><a class="btn btn-primary" href="#/journal">Voir le journal</a></div>
     </div>`;
   api.toast("Classeur repris.", "ok");

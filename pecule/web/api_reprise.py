@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from ..personnes import Personne
-from ..reprise import appliquer
+from ..reprise import appliquer, comparaison
 from .securite import conn, personne
 
 routeur = APIRouter(dependencies=[Depends(personne)])
@@ -24,6 +24,12 @@ def _apercu_en_dict(a: appliquer.ApercuReprise) -> dict:
 @routeur.get("/reprise")
 def etat(c: sqlite3.Connection = Depends(conn)) -> dict:
     return {"reprise_le": appliquer.reprise_le(c)}
+
+
+@routeur.get("/reprise/comparaison")
+async def comparer(c: sqlite3.Connection = Depends(conn)) -> dict:
+    lignes = await run_in_threadpool(comparaison.comparer, c)
+    return {"lignes": [l.en_dict() for l in lignes], "identiques": sum(l.egal for l in lignes), "total": len(lignes)}
 
 
 @routeur.post("/reprise/apercu")

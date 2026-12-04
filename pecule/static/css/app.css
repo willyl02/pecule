@@ -483,3 +483,20 @@ body.installation .main { border-left: 0; }
 .rp-avertir svg { width: 17px; height: 17px; flex: none; margin-top: 1px; color: var(--warn); }
 .rp-avertir .rp-liste { margin: 0; }
 .rp-sauvegarde { margin: 0 0 12px; font-size: 14px; color: var(--ink-2); overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------- comparaison avec le classeur */
+.cp h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 16px; }
+.cp h3 svg { width: 20px; height: 20px; flex: none; }
+.cp-tout svg { color: var(--good); }
+.cp-pas-tout svg { color: var(--bad); }
+.cp-bloc { margin-top: 16px; }
+.cp-bloc h4 { margin: 0 0 6px; font-size: 14.5px; }
+.cp-defile { overflow-x: auto; }
+.cp-table td:first-child { white-space: normal; }
+.cp-ok { display: inline-flex; color: var(--good); }
+.cp-ok svg { width: 16px; height: 16px; }
+.cp-ko { color: var(--bad); font-weight: 500; }
+.cp-different td { background: color-mix(in srgb, var(--bad) 8%, transparent); }
+.cp-table { table-layout: fixed; min-width: 420px; }
+.cp-table th:first-child { width: 40%; }
+.cp-table th:last-child { width: 16%; }

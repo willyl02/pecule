@@ -12,6 +12,8 @@ import shutil
 import tempfile
 import warnings
 import zipfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from pathlib import Path
@@ -415,11 +417,10 @@ def _referentiels(wb, d: DonneesClasseur, lecteur: _Lecteur) -> None:
         hypothese(cle, coord, t(f"Q{n}", n, "libellé") or cle, t(f"S{n}", n, "commentaire"))
 
 
-def lire(chemin: Path) -> DonneesClasseur:
-    """Lit le classeur (sur une copie, sans le modifier)."""
+@contextmanager
+def ouvrir(chemin: Path) -> Iterator[openpyxl.Workbook]:
+    """Le classeur ouvert sur une copie (il peut rester ouvert dans Excel), avec les valeurs enregistrées."""
     chemin = Path(chemin)
-    d = DonneesClasseur(chemin=chemin)
-    lecteur = _Lecteur(d.anomalies)
     with tempfile.TemporaryDirectory(prefix="pecule-reprise-") as temp:
         copie = Path(temp) / ("classeur" + (".xlsm" if chemin.suffix.lower() == ".xlsm" else ".xlsx"))
         try:
@@ -433,12 +434,21 @@ def lire(chemin: Path) -> DonneesClasseur:
         except (InvalidFileException, zipfile.BadZipFile, KeyError, OSError):
             raise ValueError(f"« {chemin.name} » n'est pas un classeur Excel lisible.") from None
         try:
-            d.imports = _imports(wb, lecteur)
-            _referentiels(wb, d, lecteur)
-            d.operations = _operations(wb, lecteur)
-            d.paypal = _paypal(wb, lecteur)
+            yield wb
         finally:
             wb.close()
+
+
+def lire(chemin: Path) -> DonneesClasseur:
+    """Lit le classeur (sur une copie, sans le modifier)."""
+    chemin = Path(chemin)
+    d = DonneesClasseur(chemin=chemin)
+    lecteur = _Lecteur(d.anomalies)
+    with ouvrir(chemin) as wb:
+        d.imports = _imports(wb, lecteur)
+        _referentiels(wb, d, lecteur)
+        d.operations = _operations(wb, lecteur)
+        d.paypal = _paypal(wb, lecteur)
     d.anomalies[:] = _dans_l_ordre(d.anomalies)
     return d
 
