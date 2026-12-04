@@ -163,3 +163,28 @@ def test_groupe_hors_budget_signale(conn, qui):
     groupes = {g["groupe"]["libelle"]: g["groupe"] for g in recurrences.plan(conn)["a_creer"]}
     assert groupes["DEBIT DIFFERE CARTE EXEMPLE"]["hors_budget"] is True
     assert groupes["ABONNEMENT EXEMPLE"]["hors_budget"] is False
+
+
+def test_meme_rythme_garde_la_periodicite(conn, qui):
+    """Le journal ne mesure que l'écart entre deux lignes : il ne distingue pas « Mensuel (10 mois) » de « Mensuel »."""
+    conn.execute("INSERT INTO periodicites (nom, occurrences, premier_mois, mois_consecutifs) VALUES"
+                 " ('Mensuel (10 mois)', 10, 1, 1)")
+    for mois in range(1, 11):
+        _op(conn, f"2026-{mois:02d}-15", "PRLV TAXE EXEMPLE", 8150, categorie="Impôts", sous_categorie="")
+    i = recurrent.enregistrer(conn, qui, "charges", id=None, champs={
+        "libelle": "Taxe exemple", "categorie": "Impôts", "montant": 8000, "periodicite": "Mensuel (10 mois)",
+        "jour": 15, "libelle_bancaire": "PRLV TAXE EXEMPLE"})
+    [m] = recurrences.plan(conn)["a_mettre_a_jour"]
+    assert m["charge_id"] == i and m["changements"] == {"montant": [8000, 8150]}
+    recurrences.appliquer(conn, qui, ["PRLV TAXE EXEMPLE"])
+    assert conn.execute("SELECT periodicite FROM charges WHERE id = ?", (i,)).fetchone()[0] == "Mensuel (10 mois)"
+
+
+def test_autre_rythme_change_la_periodicite(conn, qui):
+    _abonnement(conn)
+    conn.execute("UPDATE periodicites SET premier_mois = 1 WHERE nom = 'Trimestriel'")
+    i = recurrent.enregistrer(conn, qui, "charges", id=None, champs={
+        "libelle": "Mon abonnement", "categorie": "Loisirs", "montant": 999, "periodicite": "Trimestriel", "jour": 5,
+        "libelle_bancaire": "ABONNEMENT EXEMPLE"})
+    [m] = recurrences.plan(conn)["a_mettre_a_jour"]
+    assert m["charge_id"] == i and m["changements"] == {"periodicite": ["Trimestriel", "Mensuel"]}

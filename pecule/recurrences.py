@@ -16,7 +16,7 @@ from . import actions, recurrent
 from .argent import diviser
 from .db import transaction
 from .doublons import normaliser
-from .echeancier import plus_mois
+from .echeancier import periodicites, plus_mois, rythme
 
 # Écart médian entre deux lignes (en jours) → périodicité, et la périodicité standard à créer si elle manque.
 ECARTS = [(25, 35, "Mensuel"), (50, 70, "Bimestriel"), (80, 100, "Trimestriel"), (160, 200, "Semestriel"),
@@ -91,9 +91,21 @@ def _nouvelle_charge(g: Groupe) -> dict:
             else g.premier_mois, "commentaire": f"Créée depuis le journal le {date.today():%d/%m/%Y}"}
 
 
+def _ecart_en_mois(connues: dict[str, dict], nom: str) -> int | None:
+    """Le pas (en mois) d'une périodicité connue ou standard ; None si on ne le sait pas."""
+    p = connues.get(nom)
+    if p is None and nom in STANDARD:
+        p = {"occurrences": STANDARD[nom][0], "mois_consecutifs": STANDARD[nom][1]}
+    return (rythme(p).pas or None) if p else None
+
+
 def plan(conn: sqlite3.Connection) -> dict:
-    """Ce que l'assistant propose : à mettre à jour, déjà à jour, à créer, laissés de côté (et pourquoi)."""
+    """Ce que l'assistant propose : à mettre à jour, déjà à jour, à créer, laissés de côté (et pourquoi).
+
+    Le journal ne mesure que l'écart entre deux lignes : une charge dont la périodicité a déjà cet écart la garde
+    (« Mensuel (10 mois) » ne devient pas « Mensuel »)."""
     charges = [dict(r) for r in conn.execute("SELECT * FROM charges ORDER BY ordre, id")]
+    connues = periodicites(conn)
     marchands = [(normaliser(r["marchand"]), r["marchand"]) for r in conn.execute("SELECT marchand FROM echelonnes")]
     resultat = {"a_mettre_a_jour": [], "a_jour": [], "a_creer": [], "laisses": []}
     for g in detecter(conn):
@@ -118,6 +130,9 @@ def plan(conn: sqlite3.Connection) -> dict:
             continue
         changements = {champ: [charge[champ], getattr(g, champ)] for champ in ("montant", "periodicite", "jour")
                        if charge[champ] != getattr(g, champ)}
+        if "periodicite" in changements and _ecart_en_mois(connues, charge["periodicite"]) is not None \
+                and _ecart_en_mois(connues, charge["periodicite"]) == _ecart_en_mois(connues, g.periodicite):
+            del changements["periodicite"]
         cle = "a_mettre_a_jour" if changements else "a_jour"
         resultat[cle].append({"groupe": groupe, "charge_id": charge["id"], "charge_libelle": charge["libelle"],
                               "changements": changements})

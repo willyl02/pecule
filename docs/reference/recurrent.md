@@ -107,7 +107,8 @@ Sur accord, toutes les lignes des groupes retenus passent à `Récurrent = Oui`.
 mêmes calculs (périodicité `Mensuel` à défaut). La charge correspondante est celle dont le **libellé bancaire**
 (N) est contenu dans le libellé ; si **plusieurs** charges déclarent un libellé bancaire contenu, le libellé est
 laissé de côté (ne pas mêler deux contrats) ; à défaut, la charge dont le nom (A) égale le libellé ou dont le
-commentaire (J) le contient. Charge trouvée : montant, périodicité, jour mis à jour. Sinon, sur accord, une charge
+commentaire (J) le contient. Charge trouvée : montant, périodicité, jour mis à jour (Pécule garde la périodicité de
+la charge quand elle a déjà le même écart : « Mensuel (10 mois) » ne devient pas « Mensuel »). Sinon, sur accord, une charge
 créée : nom = libellé en casse de titre, catégorie, montant, périodicité, jour, Projection et Prévision `Oui`,
 libellé bancaire = le libellé, commentaire « Créée depuis le journal le … ».
 
