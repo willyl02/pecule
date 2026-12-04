@@ -1,0 +1,123 @@
+"""Projection du mois en cours (docs/reference/tableau-de-bord.md § 4)."""
+from datetime import date
+
+import pytest
+
+from pecule import personnes
+from pecule.projection import projeter
+
+COMPTE = "Compte courant"
+
+
+@pytest.fixture
+def qui(conn):
+    conn.execute("INSERT INTO comptes (nom, nature, decouvert) VALUES ('Compte courant', 'courant', 50000),"
+                 " ('Carte 1111', 'carte', 0)")
+    conn.execute("INSERT INTO periodicites (nom, occurrences, mois_consecutifs) VALUES ('Mensuel', 12, 1)")
+    return personnes.enregistrer(conn, id=None, nom="Personne A", logins=[], ce_pc=True)
+
+
+def _op(conn, jour, genre, montant, *, compte=COMPTE, reglement=None):
+    conn.execute("INSERT INTO operations (date, type, libelle, montant, compte, date_reglement)"
+                 " VALUES (?, ?, 'X', ?, ?, ?)", (jour, genre, montant, compte, reglement))
+
+
+def _charge(conn, libelle, montant, jour, *, projection=1):
+    conn.execute("INSERT INTO charges (libelle, montant, periodicite, jour, projection) VALUES (?, ?, 'Mensuel', ?, ?)",
+                 (libelle, montant, jour, projection))
+
+
+def _revenu(conn, libelle, montant, jour):
+    conn.execute("INSERT INTO revenus (libelle, montant, periodicite, jour) VALUES (?, ?, 'Mensuel', ?)",
+                 (libelle, montant, jour))
+
+
+def _jour(p, n):
+    return p["jours"][n - 1]
+
+
+def test_exemple_du_mois_de_30_jours(conn, qui):
+    conn.execute("INSERT INTO rapprochements (compte, solde_depart) VALUES (?, 80000)", (COMPTE,))
+    _op(conn, "2026-09-03", "Dépense", 40000)
+    _op(conn, "2026-09-10", "Revenu", 10000)
+    _revenu(conn, "Salaire Exemple", 245000, 28)
+    _charge(conn, "Loyer Exemple", 70000, 15)
+    p = projeter(conn, COMPTE, date(2026, 9, 12))
+    assert (p["debut"], p["solde_debut"], p["frontiere"], len(p["jours"])) == ("2026-09-01", 80000, "2026-09-10", 30)
+    assert (p["enregistre"], p["revenus_a_venir"], p["charges_a_venir"], p["debits_a_venir"]) == (
+        -30000, 245000, 70000, 0)
+    assert p["fin_de_mois"] == 225000 and _jour(p, 30)["solde"] == 225000
+    assert (p["point_bas"], p["point_bas_le"]) == (-20000, "2026-09-15")
+    assert _jour(p, 10)["solde"] == 50000 and _jour(p, 3)["enregistre"] == -40000
+    assert p["decouvert"] == 50000 and p["sans_jour"] == []
+    assert [(a["date"], a["libelle"], a["montant"], a["genre"]) for a in p["a_venir"]] == [
+        ("2026-09-15", "Loyer Exemple", 70000, "charge"), ("2026-09-28", "Salaire Exemple", 245000, "revenu")]
+
+
+def test_frontiere_est_la_derniere_date(conn, qui):
+    _charge(conn, "Prélèvement Exemple", 5000, 5)
+    _op(conn, "2026-09-08", "Dépense", 1000)
+    p = projeter(conn, COMPTE, date(2026, 9, 20))
+    assert p["frontiere"] == "2026-09-08" and p["charges_a_venir"] == 0 and _jour(p, 5)["charges_prevues"] == 0
+    assert _jour(p, 8)["enregistre"] == -1000 and _jour(p, 9)["enregistre"] == 0
+
+
+def test_jour_31_tombe_le_dernier_jour_de_fevrier(conn, qui):
+    _charge(conn, "Abonnement Exemple", 3000, 31)
+    _charge(conn, "Cotisation Exemple", 2000, 29)
+    _charge(conn, "Assurance Exemple", 1000, 28)
+    p = projeter(conn, COMPTE, date(2027, 2, 10))
+    assert len(p["jours"]) == 28 and p["frontiere"] is None
+    assert _jour(p, 28)["charges_prevues"] == 6000 and p["charges_a_venir"] == 6000
+    assert {a["date"] for a in p["a_venir"]} == {"2027-02-28"}
+
+
+def test_projection_journal_en_retard(conn, qui):
+    _op(conn, "2026-08-25", "Revenu", 100000)
+    _charge(conn, "Prélèvement Exemple", 5000, 5)
+    p = projeter(conn, COMPTE, date(2026, 9, 12))
+    assert p["frontiere"] == "2026-08-25" and p["solde_debut"] == 100000
+    assert all(j["enregistre"] == 0 for j in p["jours"]) and _jour(p, 5)["charges_prevues"] == 5000
+    assert p["fin_de_mois"] == 95000
+
+
+def test_debits_differes_des_autres_comptes(conn, qui):
+    _op(conn, "2026-09-03", "Dépense", 1000)                                       # frontière au 3
+    _op(conn, "2026-08-20", "Dépense", 12000, compte="Carte 1111", reglement="2026-09-06")
+    _op(conn, "2026-08-22", "Revenu", 2000, compte="Carte 1111", reglement="2026-09-06")   # remboursement carte
+    _op(conn, "2026-08-10", "Dépense", 7000, compte="Carte 1111", reglement="2026-09-02")  # déjà réglé (≤ frontière)
+    _op(conn, "2026-08-11", "Dépense", 9999, compte="Carte 1111", reglement="2026-10-06")  # mois suivant
+    _op(conn, "2026-09-02", "Dépense", 500, reglement="2026-09-06")                # compte suivi : pas différé
+    p = projeter(conn, COMPTE, date(2026, 9, 4))
+    assert _jour(p, 6)["debits_differes"] == 10000 and p["debits_a_venir"] == 10000
+    assert _jour(p, 2)["debits_differes"] == 0
+    assert [(a["date"], a["montant"], a["genre"]) for a in p["a_venir"]] == [("2026-09-06", 10000, "debit_differe")]
+    assert "Carte 1111" in p["a_venir"][0]["libelle"]
+
+
+def test_echelonne_dans_la_projection(conn, qui):
+    conn.execute("INSERT INTO echelonnes (marchand, montant_total, echeances, premiere_echeance, categorie)"
+                 " VALUES ('Magasin Exemple', 30000, 3, '2026-07-20', 'Équipement')")
+    p = projeter(conn, COMPTE, date(2026, 9, 1))
+    assert _jour(p, 20)["charges_prevues"] == 10000
+    assert [a["libelle"] for a in p["a_venir"]] == ["Échelonné : Magasin Exemple (3 fois)"]
+    assert projeter(conn, COMPTE, date(2026, 10, 1))["charges_a_venir"] == 0
+
+
+def test_charge_sans_jour_signalee(conn, qui):
+    conn.execute("INSERT INTO charges (libelle, montant, periodicite) VALUES ('Assurance Exemple', 4000, 'Mensuel')")
+    _revenu(conn, "Allocation Exemple", 9000, None)
+    p = projeter(conn, COMPTE, date(2026, 9, 1))
+    assert p["sans_jour"] == ["Assurance Exemple", "Allocation Exemple"]
+    assert p["charges_a_venir"] == 0 and p["revenus_a_venir"] == 0
+
+
+def test_projection_non_cochee_exclue(conn, qui):
+    _charge(conn, "Hors projection", 4000, 12, projection=0)
+    _charge(conn, "Dans la projection", 1000, 12)
+    p = projeter(conn, COMPTE, date(2026, 9, 1))
+    assert p["charges_a_venir"] == 1000
+
+
+def test_sans_compte_pas_de_projection(conn, qui):
+    assert projeter(conn, None, date(2026, 9, 1)) is None

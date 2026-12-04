@@ -1,0 +1,80 @@
+"""Projection du mois en cours (docs/reference/tableau-de-bord.md § 4) : jour par jour, le solde du compte suivi
+jusqu'à la fin du mois calendaire, réel jusqu'à la dernière date du journal (la frontière), projeté au-delà avec
+l'échéancier des charges et des revenus et les débits différés des cartes.
+"""
+from __future__ import annotations
+
+import calendar
+import sqlite3
+from datetime import date
+
+from .echeancier import du_au_mois
+from .journal import derniere_date
+from .tableau_de_bord import solde_au
+
+_ORDRE_GENRE = {"revenu": 0, "charge": 1, "debit_differe": 2}
+
+
+def projeter(conn: sqlite3.Connection, compte: str | None, aujourd_hui: date) -> dict | None:
+    if not compte:
+        return None
+    annee, mois = aujourd_hui.year, aujourd_hui.month
+    dernier = calendar.monthrange(annee, mois)[1]
+    debut, fin = date(annee, mois, 1), date(annee, mois, dernier)
+    frontiere = derniere_date(conn)
+    solde_debut = solde_au(conn, compte, debut)
+
+    def projete(jour: date) -> bool:
+        return frontiere is None or jour.isoformat() > frontiere
+
+    # Échéancier du mois : un jour absent du mois (29, 30, 31) tombe le dernier jour.
+    prevus: dict[int, dict[str, int]] = {n: {"revenu": 0, "charge": 0} for n in range(1, dernier + 1)}
+    a_venir, sans_jour = [], []
+    for quoi, genre in (("charges", "charge"), ("revenus", "revenu")):
+        for e in du_au_mois(conn, annee, mois, quoi=quoi, pour="projection"):
+            if not e.jour:
+                sans_jour.append(e.libelle)
+                continue
+            jour = date(annee, mois, min(e.jour, dernier))
+            if projete(jour):
+                prevus[jour.day][genre] += e.montant
+                a_venir.append({"date": jour.isoformat(), "libelle": e.libelle, "montant": e.montant, "genre": genre})
+
+    # Débits différés : achats des autres comptes réglés ce mois-ci, après la frontière.
+    differes: dict[int, int] = {}
+    for reglement, autre, montant in conn.execute(
+            "SELECT date_reglement, compte, sum(CASE type WHEN 'Dépense' THEN montant ELSE -montant END)"
+            " FROM operations WHERE compte <> ? AND date_reglement >= ? AND date_reglement <= ?"
+            " GROUP BY 1, 2 ORDER BY 1, 2", (compte, debut.isoformat(), fin.isoformat())):
+        jour = date.fromisoformat(reglement[:10])
+        if projete(jour) and montant:
+            differes[jour.day] = differes.get(jour.day, 0) + montant
+            a_venir.append({"date": jour.isoformat(), "libelle": f"Débit différé : {autre}", "montant": montant,
+                            "genre": "debit_differe"})
+
+    enregistres = dict(conn.execute(
+        "SELECT CAST(substr(date, 9, 2) AS INTEGER), sum(CASE type WHEN 'Revenu' THEN montant ELSE -montant END)"
+        " FROM operations WHERE compte = ? AND date >= ? AND date <= ? GROUP BY 1",
+        (compte, debut.isoformat(), fin.isoformat())).fetchall())
+
+    jours, solde = [], solde_debut
+    for n in range(1, dernier + 1):
+        jour = date(annee, mois, n)
+        reel = not projete(jour)
+        ligne = {"jour": n, "date": jour.isoformat(), "enregistre": enregistres.get(n, 0) if reel else 0,
+                 "revenus_prevus": prevus[n]["revenu"], "charges_prevues": prevus[n]["charge"],
+                 "debits_differes": differes.get(n, 0)}
+        solde += ligne["enregistre"] + ligne["revenus_prevus"] - ligne["charges_prevues"] - ligne["debits_differes"]
+        jours.append({**ligne, "solde": solde})
+
+    def somme(cle: str) -> int:
+        return sum(j[cle] for j in jours)
+
+    bas = min(jours, key=lambda j: j["solde"])    # min garde le premier jour atteint
+    decouvert = conn.execute("SELECT decouvert FROM comptes WHERE nom = ?", (compte,)).fetchone()
+    a_venir.sort(key=lambda a: (a["date"], _ORDRE_GENRE[a["genre"]], a["libelle"]))
+    return {"compte": compte, "debut": debut.isoformat(), "solde_debut": solde_debut, "frontiere": frontiere,
+            "jours": jours, "enregistre": somme("enregistre"), "revenus_a_venir": somme("revenus_prevus"),
+            "charges_a_venir": somme("charges_prevues"), "debits_a_venir": somme("debits_differes"),
+            "fin_de_mois": solde, "point_bas": bas["solde"], "point_bas_le": bas["date"],
+            "decouvert": decouvert[0] if decouvert else 0, "a_venir": a_venir, "sans_jour": sans_jour}

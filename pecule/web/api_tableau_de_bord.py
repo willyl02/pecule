@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from .. import tableau_de_bord as T
+from ..projection import projeter
 from ..personnes import Personne
 from .securite import conn, personne
 
@@ -19,17 +21,12 @@ class Rapprochement(BaseModel):
     solde_releve: int | None = None
 
 
-def projection_du_mois(c: sqlite3.Connection, compte: str | None) -> dict | None:
-    """Remplacée par la projection jour par jour (projection.py)."""
-    return None
-
-
 @routeur.get("/tableau-de-bord")
 def tableau_de_bord(annee: int, c: sqlite3.Connection = Depends(conn)) -> dict:
     compte = T.compte_suivi(c)
     return {"compte": compte, "comptes": [r[0] for r in c.execute("SELECT nom FROM comptes ORDER BY ordre, id")],
             "indicateurs": T.indicateurs(c, annee), "douze_mois": T.douze_mois(c, annee, compte),
-            "rapprochement": T.rapprochement(c, compte), "projection": projection_du_mois(c, compte)}
+            "rapprochement": T.rapprochement(c, compte), "projection": projeter(c, compte, date.today())}
 
 
 @routeur.put("/rapprochement")

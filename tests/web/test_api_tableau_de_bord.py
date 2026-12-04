@@ -14,6 +14,7 @@ def test_api_tableau_de_bord(client, deux_personnes, base):
                                                   "solde_releve": 1000}, headers=ECRIRE).status_code == 200
     r = client.get("/api/tableau-de-bord", params={"annee": 2026}).json()
     assert r["rapprochement"]["ecart"] == 0 and r["douze_mois"]["mois"][1]["solde_compte"] == 246000
+    assert r["projection"]["decouvert"] == 50000 and 28 <= len(r["projection"]["jours"]) <= 31
 
 
 def test_api_rapprochement_compte_inconnu_400(client, deux_personnes):
