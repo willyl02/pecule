@@ -8,7 +8,7 @@ from pecule import config, db
 TABLES = {"personnes", "identites", "preferences", "meta", "comptes", "categories", "sous_categories",
           "periodicites", "hypotheses", "regles", "correspondances", "imports", "operations", "paypal",
           "actions", "charges", "revenus", "echelonnes", "prevision_modes", "prevision_reglages",
-          "prevision_saisies", "rapprochements"}
+          "prevision_saisies", "rapprochements", "budget_blocs"}
 
 
 def _tables(conn):
@@ -23,7 +23,15 @@ def _operation(conn, montant):
 
 def test_migrer_cree_les_tables(conn):
     assert _tables(conn) == TABLES
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+
+
+def test_migration_0003_cree_les_blocs_du_budget(conn):
+    conn.execute("INSERT INTO budget_blocs (categorie, bloc) VALUES ('Courses', 'pilotable')")
+    for mauvais in ("INSERT INTO budget_blocs (categorie, bloc) VALUES ('Logement', 'variable')",
+                    "INSERT INTO budget_blocs (categorie, bloc) VALUES ('Courses', 'mixte')"):
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(mauvais)
 
 
 def test_migration_0002_cree_les_tables(conn):
@@ -41,7 +49,7 @@ def test_migration_0002_cree_les_tables(conn):
 
 def test_migrer_est_idempotent(conn):
     _operation(conn, 100)
-    assert db.migrer(conn) == 2
+    assert db.migrer(conn) == 3
     assert _tables(conn) == TABLES
     assert conn.execute("SELECT count(*) FROM operations").fetchone()[0] == 1
 
