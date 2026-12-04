@@ -77,7 +77,7 @@ def ouvrir(navigateur, demo, tmp_path):
     pages = []
 
     def _ouvrir(chemin, attendre):
-        page = navigateur.new_page(viewport=PC)
+        page = navigateur.new_page(viewport=PC, reduced_motion="reduce")   # graphiques sans animation : captures nettes
         page.set_default_timeout(20000)
         erreurs = []
         page.on("pageerror", lambda e: erreurs.append(str(e)))

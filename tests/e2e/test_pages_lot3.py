@@ -128,3 +128,38 @@ def test_explorateur_filtre(ouvrir):
     attendre(lambda: "categorie=" not in page.url)
     assert page.is_disabled(f"{filtres} [name=sous_categorie]")
     assert erreurs == []
+
+
+def test_budget_bloc_force(ouvrir):
+    page, erreurs, capturer = ouvrir("budget", "#bu-table tbody tr")
+    attendre(lambda: dessine(page, "#bu-sankey"))
+    assert [s["type"] for s in series(page, "#bu-sankey")] == ["sankey"]
+    # Selon le signe du solde : la trésorerie mobilisée ou le non affecté, jamais les deux
+    assert page.locator("#bu-tuiles [data-indicateur=tresorerie_mobilisee], "
+                        "#bu-tuiles [data-indicateur=non_affecte]").count() == 1
+    # Le bloc forcé repris du classeur de la démo
+    assert page.input_value("#bu-table select[data-categorie='Courses']") == "pilotable"
+
+    def socle():
+        return page.get_attribute("#bu-tuiles [data-indicateur=incompressible] .tb-valeur", "data-valeur")
+
+    choix = "#bu-table select[data-categorie='Sorties']"
+    avant = socle()
+    assert page.input_value(choix) == ""
+    assert page.locator(f"{choix} option").first.inner_text().startswith("Automatique")
+    # Forcer « Socle incompressible » change la tuile et reste après rechargement
+    page.select_option(choix, "incompressible")
+    attendre(lambda: socle() != avant)
+    assert int(socle()) > int(avant)
+    page.reload()
+    page.wait_for_selector(choix)
+    assert page.input_value(choix) == "incompressible" and socle() != avant
+    attendre(lambda: dessine(page, "#bu-sankey"))
+    capturer("budget")
+    # Revenir en automatique
+    page.select_option(choix, "")
+    attendre(lambda: socle() == avant)
+    page.reload()
+    page.wait_for_selector(choix)
+    assert page.input_value(choix) == ""
+    assert erreurs == []

@@ -851,3 +851,16 @@ body.installation .main { border-left: 0; }
   .ex-plus-grosses a { grid-template-columns: minmax(0, 1fr) auto; }
   .ex-date { grid-column: 1 / -1; }
 }
+
+/* ===================================================== Budget */
+.bu-sankey { min-width: 720px; height: 420px; }
+.bu-table { font-size: 13.5px; }
+.bu-table th, .bu-table td { padding: 5px 8px; }
+.bu-table tbody th, .bu-table tfoot th { text-align: left; font-weight: 500; color: var(--ink); }
+.bu-table th:first-child { position: sticky; left: 0; z-index: 2; background: var(--surface); }
+.bu-table thead th:first-child { z-index: 3; }
+.bu-table tfoot th, .bu-table tfoot td { font-weight: 600; border-top: 1px solid var(--base); border-bottom: 0; }
+.bu-table .bu-vide th { color: var(--muted); font-weight: 400; }
+.bu-choix select { max-width: 230px; font-size: 13.5px; padding-top: 3px; padding-bottom: 3px; }
+.bu-hors-liste th { color: var(--warn) !important; }
+.bu-note { color: var(--muted); font-size: 13px; }
