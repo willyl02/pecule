@@ -32,7 +32,9 @@ export async function afficherComparaison(boite) {
   boite.innerHTML = `<div class="card cp">
       <h3 class="${tout ? "cp-tout" : "cp-pas-tout"}">${icone(tout ? "check" : "warning")}${r.identiques.toLocaleString("fr-FR")}
         chiffre${r.identiques > 1 ? "s" : ""} identique${r.identiques > 1 ? "s" : ""} sur ${r.total.toLocaleString("fr-FR")}</h3>
-      <p class="st-intro">Écart = Pécule − classeur. Le classeur lu est la copie gardée par la dernière reprise.</p>
+      <p class="st-intro">Écart = Pécule − classeur. Le classeur lu est la copie gardée par la dernière reprise.
+        La projection du mois, la prévision et les échelonnés sont calculés au jour du dernier enregistrement du
+        classeur, comme ses formules.</p>
       ${blocs.map((b) => `<section class="cp-bloc"><h4>${echapper(b)}</h4><div class="cp-defile"><table class="table cp-table">
         <thead><tr><th>Chiffre</th><th class="num">Classeur</th><th class="num">Pécule</th><th class="num">Écart</th></tr></thead>
         <tbody>${r.lignes.filter((l) => l.bloc === b).map((l) => `<tr class="${l.egal ? "cp-egal" : "cp-different"}">

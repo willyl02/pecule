@@ -4,6 +4,8 @@ classeur.
 """
 from __future__ import annotations
 
+import sqlite3
+import tempfile
 from datetime import date, datetime, time
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -221,6 +223,54 @@ def valeurs_tableau_de_bord(foyer: FoyerFictif, annee: int) -> dict[str, object]
         valeurs[f"Tableau de bord!C{15 + mois}"] = somme("Revenu", mois) / 100
         valeurs[f"Tableau de bord!D{15 + mois}"] = somme("Dépense", mois) / 100
     return valeurs
+
+
+def _valeur_excel(v, unite: str):
+    if v is None:
+        return None
+    if unite == "date":
+        return datetime.fromisoformat(v)
+    return v if unite == "nombre" else v / 100
+
+
+def valeurs_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict[str, object]:
+    """Ce que Pécule calcule pour les cellules de résultat des blocs de la comparaison, en valeurs Excel (euros,
+    dates, nombres) : posées dans le classeur inventé, elles rendent sa comparaison toute verte. Les coûts par
+    catégorie des charges suivent la colonne P qu'écrit `fabriquer` (catégories de dépense, dans l'ordre)."""
+    from ..reprise import comparaison
+    valeurs: dict[str, object] = {}
+    for bloc in comparaison.BLOCS:
+        calcul = bloc.calculer(conn, annee, aujourd_hui)
+        if bloc.cellules is not None:
+            for libelle, adresse in bloc.cellules(annee).items():
+                valeurs[adresse] = _valeur_excel(calcul.get(libelle), bloc.unites.get(libelle, "euros"))
+        elif bloc.nom == "Charges":
+            valeurs["Charges récurrentes!G45"] = calcul["Coût annuel des charges"] / 100
+            valeurs["Charges récurrentes!H45"] = calcul["Coût mensualisé des charges"] / 100
+            depenses = [r[0] for r in conn.execute("SELECT nom FROM categories WHERE type <> 'Revenu' ORDER BY ordre, id")]
+            for r, nom in enumerate(depenses[:30], start=5):
+                valeurs[f"Charges récurrentes!Q{r}"] = calcul[f"Coût annuel — {nom}"] / 100
+    return valeurs
+
+
+def valeurs_de_la_demo(foyer: FoyerFictif, annee: int = 2026) -> dict[str, object]:
+    """Les cellules de résultat du classeur de la démo : celles du tableau de bord calculées à part sur le foyer,
+    les autres calculées par Pécule sur une reprise d'essai (base temporaire), à la date du classeur."""
+    from .. import db
+    from ..reprise.appliquer import _ecrire
+    from ..reprise.classeur import lire
+    with tempfile.TemporaryDirectory(prefix="pecule-classeur-") as dossier:
+        chemin = Path(dossier) / "classeur.xlsx"
+        fabriquer(chemin, foyer)
+        conn = db.connecter(Path(dossier) / "essai.db")
+        try:
+            db.migrer(conn)
+            with db.transaction(conn):
+                _ecrire(conn, lire(chemin), datetime.combine(DATE_DU_CLASSEUR, time(9, 0)).isoformat())
+            valeurs = valeurs_pecule(conn, annee, DATE_DU_CLASSEUR)
+        finally:
+            conn.close()
+    return {**valeurs, **valeurs_tableau_de_bord(foyer, annee)}
 
 
 def fabriquer(chemin: Path, foyer: FoyerFictif, *, valeurs_calculees: dict[str, object] | None = None,
