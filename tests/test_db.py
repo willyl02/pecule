@@ -122,3 +122,52 @@ def test_dossier_donnees_par_defaut(tmp_path, monkeypatch):
     attendu = (tmp_path / "local" / "Pecule" if sys.platform == "win32"
                else tmp_path / "maison" / ".local" / "share" / "pecule")
     assert config.dossier_donnees() == attendu and attendu.is_dir()
+
+
+# ------------------------------------------------------------------ connexion de lecture (serveur MCP)
+def _base_essai(chemin):
+    conn = db.connecter(chemin)
+    db.migrer(conn)
+    _operation(conn, 1234)
+    conn.close()
+
+
+def test_base_absente_jamais_creee(tmp_path):
+    chemin = tmp_path / "absente" / "pecule.db"
+    with pytest.raises(FileNotFoundError):
+        db.connecter_lecture(chemin)
+    assert not chemin.exists() and not chemin.parent.exists()
+
+
+def test_connexion_lecture_refuse_l_ecriture(tmp_path):
+    chemin = tmp_path / "pecule.db"
+    _base_essai(chemin)
+    lecture = db.connecter_lecture(chemin)
+    assert lecture.execute("SELECT montant FROM operations").fetchone()["montant"] == 1234
+    assert lecture.execute("SELECT sans_accents('Été')").fetchone()[0] == "ete"
+    with pytest.raises(sqlite3.OperationalError):
+        _operation(lecture, 1)
+    lecture.close()
+
+
+def test_lecture_pendant_une_ecriture(tmp_path):
+    chemin = tmp_path / "pecule.db"
+    _base_essai(chemin)
+    appli = db.connecter(chemin)
+    appli.execute("BEGIN IMMEDIATE")
+    _operation(appli, 99)
+    lecture = db.connecter_lecture(chemin)   # l'écriture en cours ne bloque pas la lecture
+    assert lecture.execute("SELECT count(*) FROM operations").fetchone()[0] == 1
+    appli.execute("COMMIT")
+    assert lecture.execute("SELECT count(*) FROM operations").fetchone()[0] == 2
+    lecture.close()
+    appli.close()
+
+
+def test_chemin_avec_espace_et_accent(tmp_path):
+    chemin = tmp_path / "Mes données" / "Pécule à jour" / "pecule.db"
+    chemin.parent.mkdir(parents=True)
+    _base_essai(chemin)
+    lecture = db.connecter_lecture(chemin)
+    assert lecture.execute("SELECT count(*) FROM operations").fetchone()[0] == 1
+    lecture.close()

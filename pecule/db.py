@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from itertools import count
 from pathlib import Path
+from urllib.request import pathname2url
 
 DOSSIER_MIGRATIONS = Path(__file__).parent / "migrations"
 _NUMERO = re.compile(r"^(\d+)_.+\.sql$")
@@ -28,6 +29,21 @@ def connecter(chemin: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode = WAL")
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 10000")
+    conn.create_function("sans_accents", 1, sans_accents, deterministic=True)
+    return conn
+
+
+def connecter_lecture(chemin: Path) -> sqlite3.Connection:
+    """Connexion en lecture seule, pour le connecteur Claude : la base doit exister (rien n'est créé), toute
+    écriture est refusée. Une écriture en cours dans l'application ne bloque pas la lecture (journal WAL)."""
+    chemin = Path(chemin)
+    if not chemin.is_file():
+        raise FileNotFoundError(chemin)
+    # URI : chemin encodé (espaces, accents, lettre de lecteur sous Windows)
+    conn = sqlite3.connect(f"file:{pathname2url(str(chemin.resolve()))}?mode=ro", uri=True, timeout=15,
+                           check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA query_only = ON")
     conn.create_function("sans_accents", 1, sans_accents, deterministic=True)
     return conn
 

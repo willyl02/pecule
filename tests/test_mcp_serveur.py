@@ -1,0 +1,125 @@
+"""Le connecteur Claude : un serveur MCP en lecture seule sur la base de Pécule. Données inventées."""
+import asyncio
+import importlib.util
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+from pecule import db, mcp_serveur, referentiels
+
+OUTILS = {"statut", "operations", "resume_periode", "tableau_de_bord", "prevision", "charges", "revenus", "echelonnes",
+          "analyse", "detail_categorie", "tendances", "explorer", "budget", "categories"}
+RACINE = Path(__file__).resolve().parents[1]
+
+
+def _appeler(serveur, nom, **arguments):
+    r = asyncio.run(serveur.call_tool(nom, arguments))
+    assert not r.is_error, r.content
+    return json.loads(r.content[0].text)
+
+
+def _op(conn, jour, genre, categorie, montant, *, budget=1, sous_categorie="À classer", libelle="X"):
+    conn.execute("INSERT INTO operations (date, type, categorie, sous_categorie, libelle, montant, compte, budget)"
+                 " VALUES (?, ?, ?, ?, ?, ?, 'Compte', ?)", (jour, genre, categorie, sous_categorie, libelle, montant,
+                                                            budget))
+
+
+@pytest.fixture
+def base(tmp_path):
+    """Une base d'essai fermée (comme quand l'application ne tourne pas) ; rend son chemin."""
+    chemin = tmp_path / "donnees" / "pecule.db"
+    chemin.parent.mkdir()
+    conn = db.connecter(chemin)
+    db.migrer(conn)
+    for nom, genre in (("Salaires", "Revenu"), ("Courses", "Dépense"), ("Sorties", "Dépense")):
+        referentiels.enregistrer_categorie(conn, None, id=None, nom=nom, type=genre, nature=None, budget_variable=True)
+    _op(conn, "2026-01-27", "Revenu", "Salaires", 200000)
+    _op(conn, "2026-01-05", "Dépense", "Courses", 30000, libelle="CB SUPERMARCHE EXEMPLE")
+    _op(conn, "2026-01-19", "Dépense", "Courses", 12000, libelle="CB MARCHE EXEMPLE")
+    _op(conn, "2026-02-05", "Dépense", "Sorties", 10000)
+    _op(conn, "2026-01-08", "Dépense", "Sorties", 5000, budget=0)   # hors budget
+    conn.close()
+    return chemin
+
+
+def test_outils_tous_en_lecture_seule(base):
+    outils = asyncio.run(mcp_serveur.creer(base).list_tools())
+    assert {o.name for o in outils} == OUTILS
+    for o in outils:
+        assert o.annotations.read_only_hint is True and o.annotations.open_world_hint is False, o.name
+        assert o.description, o.name
+
+
+def test_operations_filtrees(base):
+    serveur = mcp_serveur.creer(base)
+    r = _appeler(serveur, "operations", du="2026-01-01", au="2026-01-31", categorie="Courses", limite=1)
+    assert r["montants"] == "centimes" and r["total"] == 2 and r["tronque"] is True
+    assert [(l["date"], l["montant"]) for l in r["lignes"]] == [("2026-01-19", 12000)]
+    r = _appeler(serveur, "operations", texte="supermarche")
+    assert [l["libelle"] for l in r["lignes"]] == ["CB SUPERMARCHE EXEMPLE"] and r["tronque"] is False
+    # le journal montre aussi le hors budget
+    assert _appeler(serveur, "operations", type="Dépense", du="2026-01-01", au="2026-01-31")["total"] == 3
+
+
+def test_resume_periode_exemple(base):
+    r = _appeler(mcp_serveur.creer(base), "resume_periode", du="2026-01-01", au="2026-01-31")
+    assert (r["revenus"], r["depenses"], r["solde"]) == (200000, 42000, 158000)   # vision budget
+    assert r["par_categorie"] == [
+        {"categorie": "Salaires", "type": "Revenu", "montant": 200000, "nombre": 1},
+        {"categorie": "Courses", "type": "Dépense", "montant": 42000, "nombre": 2},
+    ]
+
+
+def test_statut_base_absente(tmp_path):
+    chemin = tmp_path / "rien" / "pecule.db"
+    serveur = mcp_serveur.creer(chemin)
+    for nom in ("statut", "categories"):
+        assert _appeler(serveur, nom) == {"erreur": "Pécule n'a pas encore de base : ouvre Pécule une première fois."}
+    assert not chemin.parent.exists()
+
+
+def test_statut(base):
+    r = _appeler(mcp_serveur.creer(base), "statut")
+    assert (r["operations"], r["premiere_date"], r["derniere_date"], r["annees"]) == (5, "2026-01-05", "2026-02-05",
+                                                                                     [2026])
+    assert r["montants"] == "centimes"
+
+
+def test_chaque_outil_repond_sur_la_demo(tmp_path, monkeypatch):
+    """Sur la base de démonstration complète : aucun outil n'écrit (la connexion le refuserait) ni n'échoue."""
+    from pecule import cli, config
+
+    monkeypatch.setenv("PECULE_DATA", "")
+    monkeypatch.setenv("PECULE_DEMO", "")
+    cli.preparer_demo(tmp_path / "demo")
+    serveur = mcp_serveur.creer(config.chemin_base())
+    appels = {
+        "statut": {}, "operations": {"du": "2026-03-01", "au": "2026-03-31"},
+        "resume_periode": {"du": "2026-01-01", "au": "2026-12-31"}, "tableau_de_bord": {"annee": 2026},
+        "prevision": {"annee": 2026}, "charges": {}, "revenus": {}, "echelonnes": {},
+        "analyse": {"annee": 2026, "type": "Dépense"},
+        "detail_categorie": {"annee": 2026, "type": "Dépense", "categorie": "Logement"},
+        "tendances": {"annee": 2026}, "explorer": {"annee": 2026, "periode": "1er trimestre", "categorie": "Courses"},
+        "budget": {"annee": 2026}, "categories": {},
+    }
+    assert set(appels) == OUTILS
+    for nom, arguments in appels.items():
+        r = _appeler(serveur, nom, **arguments)
+        assert r["montants"] == "centimes" and "erreur" not in r, nom
+
+
+def _mcp_check():
+    spec = importlib.util.spec_from_file_location("mcp_check", RACINE / "packaging" / "mcp_check.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_serveur_mcp_par_stdio(base):
+    env = {**os.environ, "PECULE_DATA": str(base.parent), "PECULE_DEMO": "", "PYTHONUTF8": "1"}
+    r = _mcp_check().verifier(sys.executable, env)
+    assert r["outils"] == len(OUTILS) and r["lecture_seule"] is True
+    assert r["statut"]["operations"] == 5

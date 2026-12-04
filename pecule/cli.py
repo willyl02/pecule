@@ -6,6 +6,7 @@
   --no-browser     ne pas ouvrir l'interface au démarrage
   --at-login       lancé à l'ouverture de session Windows (sans ouvrir l'interface)
   --after-update   relancé par l'installateur après une mise à jour
+  --mcp            le connecteur Claude, en lecture seule (lancé par Claude Desktop lui-même)
 """
 from __future__ import annotations
 
@@ -30,6 +31,7 @@ def _analyseur() -> argparse.ArgumentParser:
     a.add_argument("--at-login", action="store_true", help=argparse.SUPPRESS)
     a.add_argument("--after-update", action="store_true", help=argparse.SUPPRESS)
     a.add_argument("--quit", action="store_true", help="fermer la copie de Pécule en cours")
+    a.add_argument("--mcp", action="store_true", help="connecteur Claude (lancé par Claude Desktop lui-même)")
     return a
 
 
@@ -89,6 +91,11 @@ def main(argv: list[str] | None = None) -> int:
     args = _analyseur().parse_args(argv)
     if args.quit:
         desktop.quitter_copie_en_cours()
+        return 0
+    if args.mcp:   # la sortie standard appartient au protocole : rien d'autre n'y est écrit
+        from . import mcp_serveur
+
+        mcp_serveur.creer(config.chemin_base()).run()
         return 0
     if args.demo:
         preparer_demo()

@@ -41,6 +41,8 @@ class Filtre:
     pointee: bool | None = None
     budget: bool | None = None
     a_classer: bool | None = None
+    du: str | None = None   # AAAA-MM-JJ, inclus
+    au: str | None = None   # AAAA-MM-JJ, inclus
 
 
 def _conditions(f: Filtre) -> tuple[str, list]:
@@ -53,6 +55,10 @@ def _conditions(f: Filtre) -> tuple[str, list]:
             raise ValueError("Le mois va de 1 à 12.")
         conds.append("substr(o.date, 6, 2) = ?")
         args.append(f"{f.mois:02d}")
+    for borne, signe in ((f.du, ">="), (f.au, "<=")):
+        if borne:
+            conds.append(f"o.date {signe} ?")
+            args.append(_valider("date", borne))
     texte = " ".join((f.texte or "").split())
     if texte:
         plie = "instr(sans_accents({}), sans_accents(?)) > 0"
