@@ -1,0 +1,116 @@
+from fastapi.testclient import TestClient
+
+from pecule.web.app import create_app
+from pecule.web.navigation import MENU
+
+ECRIRE = {"X-Pecule": "1"}
+
+
+def test_menu_conforme_a_la_spec():
+    assert [(g["groupe"], [p["titre"] for p in g["pages"]]) for g in MENU] == [
+        ("Aujourd'hui", ["Tableau de bord", "Prévision"]),
+        ("Opérations", ["Journal", "Importer", "Cartes & PayPal"]),
+        ("Récurrent", ["Charges", "Revenus", "Échelonnés"]),
+        ("Comprendre", ["Analyse", "Tendances", "Explorateur", "Budget", "Graphiques"]),
+        ("Maison", ["Eau", "Électricité", "Fiscalité"]),
+        ("", ["Épargne", "Surveillance"]),
+        ("", ["Réglages", "Aide"])]
+
+
+def test_chaque_page_a_un_identifiant_unique_et_un_lot():
+    pages = [p for g in MENU for p in g["pages"]]
+    assert len({p["id"] for p in pages}) == len(pages)
+    assert {p["lot"] for p in pages} == {1, 2, 3, 4, 5}
+    assert {p["id"] for p in pages if p["lot"] == 1} == {"journal", "importer", "reglages", "aide"}
+
+
+def test_page_servie(client):
+    r = client.get("/")
+    assert r.status_code == 200 and "Pécule" in r.text
+    assert client.get("/static/css/app.css").status_code == 200
+
+
+def test_api_refuse_identite_inconnue(client, foyer):
+    entete = {"Tailscale-User-Login": "inconnu@x"}
+    r = client.get("/api/moi", headers=entete)
+    assert r.status_code == 403
+    page = client.get("/", headers=entete)
+    assert page.status_code == 403 and "inconnu@x" in page.text and "Tailscale" in page.text
+
+
+def test_explication_echappe_l_identite(client, foyer):
+    page = client.get("/", headers={"Tailscale-User-Login": "<b>x</b>@y"})
+    assert "<b>x</b>" not in page.text and "&lt;b&gt;" in page.text
+
+
+def test_api_moi(client, foyer):
+    moi = client.get("/api/moi").json()
+    assert moi["nom"] == "Personne A" and moi["id"] == foyer["a"] and moi["installation"] is False
+    autre = client.get("/api/moi", headers={"Tailscale-User-Login": "B@exemple.fr"}).json()
+    assert autre["nom"] == "Personne B"
+
+
+def test_api_moi_en_installation(client):
+    assert client.get("/api/moi").json()["installation"] is True
+
+
+def test_api_navigation(client, foyer):
+    attendu = [{"groupe": g["groupe"], "pages": [{**p, "pret": p["lot"] == 1} for p in g["pages"]]} for g in MENU]
+    assert client.get("/api/navigation").json() == attendu
+
+
+def test_installation_cree_les_personnes(chemin, client):
+    distant = TestClient(create_app(chemin), base_url="http://127.0.0.1:8771", client=("100.64.0.9", 4000))
+    r = distant.post("/api/personnes", json={"nom": "Personne A", "logins": [], "ce_pc": True}, headers=ECRIRE)
+    assert r.status_code == 403
+    r = client.post("/api/personnes", json={"nom": "Personne A", "logins": ["a@exemple.fr"], "ce_pc": True},
+                    headers=ECRIRE)
+    assert r.status_code == 200
+    assert client.get("/api/moi").json()["nom"] == "Personne A"
+
+
+def test_installation_ne_donne_pas_acces_au_reste(client):
+    assert client.get("/api/personnes").status_code == 403
+    assert client.get("/api/actions").status_code == 403
+
+
+def test_modification_sans_entete_x_pecule_refusee(client, foyer):
+    r = client.post("/api/personnes", json={"nom": "Personne C", "logins": [], "ce_pc": False})
+    assert r.status_code == 403
+
+
+def test_hote_refuse(client, foyer, base):
+    assert client.get("/api/moi", headers={"Host": "exemple.com:8771"}).status_code == 400
+    assert client.get("/api/moi", headers={"Host": "localhost:8771"}).status_code == 200
+    tailscale = {"Host": "pc.exemple.ts.net", "Tailscale-User-Login": "b@exemple.fr"}
+    assert client.get("/api/moi", headers=tailscale).status_code == 400
+    base.execute("INSERT INTO meta (cle, valeur) VALUES ('nom_tailscale', 'PC.exemple.ts.net')")
+    assert client.get("/api/moi", headers=tailscale).json()["nom"] == "Personne B"
+
+
+def test_par_le_relais_tailscale_sans_identite_refuse(client, foyer, base):
+    """Derrière « tailscale serve », la requête vient aussi de 127.0.0.1 : c'est le nom d'hôte qui la trahit."""
+    base.execute("INSERT INTO meta (cle, valeur) VALUES ('nom_tailscale', 'pc.exemple.ts.net')")
+    assert client.get("/api/moi", headers={"Host": "pc.exemple.ts.net"}).status_code == 403
+
+
+def test_personnes_et_actions(client, foyer):
+    r = client.post("/api/personnes", json={"id": foyer["b"], "nom": "Personne B", "logins": ["b@exemple.fr",
+                    "b2@exemple.fr"], "ce_pc": False}, headers=ECRIRE)
+    assert r.status_code == 200
+    assert [p["logins"] for p in client.get("/api/personnes").json()] == [["a@exemple.fr"],
+                                                                         ["b2@exemple.fr", "b@exemple.fr"]]
+    assert client.get("/api/actions").json()[0]["personne"] == "Personne A"
+    r = client.post("/api/personnes", json={"nom": "personne a", "logins": [], "ce_pc": False}, headers=ECRIRE)
+    assert r.status_code == 400 and "existe déjà" in r.json()["detail"]
+    assert client.delete(f"/api/personnes/{foyer['a']}", headers=ECRIRE).status_code == 400
+    assert client.delete(f"/api/personnes/{foyer['b']}", headers=ECRIRE).status_code == 200
+
+
+def test_preferences_par_personne(client, foyer):
+    assert client.post("/api/preferences", json={"cle": "theme", "valeur": "sombre"}, headers=ECRIRE).status_code == 200
+    assert client.get("/api/moi").json()["preferences"]["theme"] == "sombre"
+    b = {"Tailscale-User-Login": "b@exemple.fr"}
+    assert "theme" not in client.get("/api/moi", headers=b).json()["preferences"]
+    r = client.post("/api/preferences", json={"cle": "inconnue", "valeur": "x"}, headers=ECRIRE)
+    assert r.status_code == 400

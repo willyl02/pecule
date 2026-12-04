@@ -1,0 +1,41 @@
+"""L'application FastAPI de Pécule."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import Depends, FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from .. import config, db
+from . import api_personnes, securite
+from .navigation import menu_pour_api
+
+STATIC = Path(__file__).resolve().parent.parent / "static"
+SANS_CACHE = {"Cache-Control": "no-cache"}
+
+
+def create_app(chemin_base: Path | None = None) -> FastAPI:
+    chemin = Path(chemin_base) if chemin_base else config.chemin_base()
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    conn = db.connecter(chemin)
+    try:
+        db.migrer(conn)
+    finally:
+        conn.close()
+
+    app = FastAPI(title="Pécule", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.chemin_base = chemin
+    securite.installer(app)
+    app.include_router(api_personnes.routeur, prefix="/api")
+
+    @app.get("/api/navigation", dependencies=[Depends(securite.personne_ou_installation)])
+    def navigation() -> list[dict]:
+        return menu_pour_api()
+
+    @app.get("/", include_in_schema=False)
+    def accueil() -> FileResponse:
+        return FileResponse(STATIC / "index.html", headers=SANS_CACHE)
+
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    return app

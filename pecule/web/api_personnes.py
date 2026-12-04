@@ -1,0 +1,92 @@
+"""API : qui suis-je, personnes, préférences, journal des actions."""
+from __future__ import annotations
+
+import sqlite3
+from datetime import date
+
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel
+
+from .. import __version__, actions, personnes
+from ..personnes import Personne
+from .navigation import PAGES
+from .securite import conn, personne, personne_ou_installation
+
+routeur = APIRouter()
+
+PREFERENCES: dict[str, set[str]] = {
+    "theme": {"auto", "clair", "sombre"},
+    "densite": {"confortable", "compacte"},
+    "centimes": {"oui", "non"},
+    "page_ouverture": set(PAGES),
+}
+
+
+class PersonneEnvoyee(BaseModel):
+    id: int | None = None
+    nom: str
+    logins: list[str] = []
+    ce_pc: bool = False
+
+
+class PreferenceEnvoyee(BaseModel):
+    cle: str
+    valeur: str
+
+
+def _annees(c: sqlite3.Connection) -> list[int]:
+    cette_annee = date.today().year
+    premiere = c.execute("SELECT min(substr(date, 1, 4)) FROM operations").fetchone()[0]
+    debut = min(int(premiere), cette_annee) if premiere else cette_annee
+    return list(range(debut, cette_annee + 2))
+
+
+@routeur.get("/moi")
+def moi(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
+    qui = request.state.personne
+    commun = {"version": __version__, "annee": date.today().year, "annees": _annees(c),
+              "journal_a_jour": None, "local": request.state.local, "login": request.state.login}
+    if not isinstance(qui, Personne):
+        return {**commun, "installation": True, "id": None, "nom": None, "preferences": {}}
+    return {**commun, "installation": False, "id": qui.id, "nom": qui.nom,
+            "preferences": personnes.preferences(c, qui.id)}
+
+
+@routeur.get("/personnes")
+def lister_personnes(c: sqlite3.Connection = Depends(conn), _: Personne = Depends(personne)) -> list[dict]:
+    return personnes.lister(c)
+
+
+@routeur.post("/personnes")
+def enregistrer_personne(corps: PersonneEnvoyee, c: sqlite3.Connection = Depends(conn),
+                         qui: Personne | None = Depends(personne_ou_installation)) -> dict:
+    id = personnes.enregistrer(c, id=corps.id, nom=corps.nom, logins=corps.logins, ce_pc=corps.ce_pc)
+    actions.noter(c, qui.id if qui else None, "personne enregistrée", " ".join(corps.nom.split()))
+    return {"id": id}
+
+
+@routeur.delete("/personnes/{id}")
+def supprimer_personne(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    nom = next((p["nom"] for p in personnes.lister(c) if p["id"] == id), None)
+    personnes.supprimer(c, id)
+    if nom:
+        actions.noter(c, qui.id, "personne supprimée", nom)
+    return {"ok": True}
+
+
+@routeur.post("/preferences")
+def definir_preference(corps: PreferenceEnvoyee, c: sqlite3.Connection = Depends(conn),
+                       qui: Personne = Depends(personne)) -> dict:
+    permises = PREFERENCES.get(corps.cle)
+    if permises is None:
+        raise ValueError(f"Préférence inconnue : {corps.cle}.")
+    if corps.valeur not in permises:
+        raise ValueError(f"Valeur refusée pour {corps.cle} : {corps.valeur}.")
+    personnes.definir_preference(c, qui.id, corps.cle, corps.valeur)
+    return {"ok": True}
+
+
+@routeur.get("/actions")
+def lister_actions(limite: int = 200, c: sqlite3.Connection = Depends(conn),
+                   _: Personne = Depends(personne)) -> list[dict]:
+    return actions.lister(c, limite=max(1, min(limite, 1000)))

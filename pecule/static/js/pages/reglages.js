@@ -1,0 +1,113 @@
+// Réglages : rubriques à gauche, contenu à droite (sur téléphone : la liste, puis la rubrique).
+// Les lots suivants ajoutent leurs rubriques à SECTIONS.
+import * as api from "../api.js";
+import { echapper } from "../format.js";
+import { icone } from "../icones.js";
+
+export const SECTIONS = [
+  { id: "personnes", titre: "Personnes et accès", resume: "Qui est qui sur Tailscale, qui est « ce PC »", icone: "users", afficher: personnes },
+  { id: "affichage", titre: "Affichage", resume: "Thème, densité, centimes, page d'ouverture", icone: "palette", afficher: affichage },
+];
+
+export async function afficher(conteneur, parametres) {
+  const voulue = parametres.query.get("section");
+  const section = SECTIONS.find((s) => s.id === voulue) || SECTIONS[0];
+  conteneur.innerHTML = `<div class="head"><div><h1>Réglages</h1></div></div>
+    <div class="st-shell" data-mode="${voulue ? "detail" : "liste"}">
+      <nav class="st-side" aria-label="Rubriques des réglages">${SECTIONS.map((s) => `
+        <a class="st-theme${s.discret ? " st-discret" : ""}" href="#/reglages?section=${s.id}" ${s.id === section.id ? 'aria-current="page"' : ""}>
+          ${icone(s.icone)}<span><b>${echapper(s.titre)}</b><small>${echapper(s.resume)}</small></span></a>`).join("")}
+      </nav>
+      <div class="st-main">
+        <a class="btn btn-ghost st-back" href="#/reglages">${icone("left")}Réglages</a>
+        <h2 class="st-title">${icone(section.icone)}${echapper(section.titre)}</h2>
+        <div id="st-contenu"></div>
+      </div>
+    </div>`;
+  await section.afficher(conteneur.querySelector("#st-contenu"), parametres);
+}
+
+// ------------------------------------------------------------- personnes
+async function personnes(boite, parametres) {
+  const liste = await api.get("/api/personnes");
+  const moi = parametres.moi;
+  const ou = moi.login ? `par Tailscale, avec l'identité <code>${echapper(moi.login)}</code>` : "directement sur ce PC";
+  boite.innerHTML = `<p class="st-intro">Tu es connecté en tant que <b>${echapper(moi.nom)}</b>, ${ou}.
+      Depuis un téléphone, Pécule reconnaît chacun à son <b>identité Tailscale</b> (l'adresse du compte, visible
+      dans l'appli Tailscale). Sur le PC lui-même, c'est la personne « ce PC ».</p>
+    <div class="cards" id="personnes"></div>
+    <p class="inline-actions" style="margin-top:14px"><button class="btn" type="button" id="ajouter">${icone("plus")}Ajouter une personne</button></p>`;
+  const cartes = boite.querySelector("#personnes");
+  const carte = (p) => `<form class="card personne" data-id="${p.id ?? ""}">
+      <div class="personne-head"><b>${echapper(p.nom || "Nouvelle personne")}</b>
+        ${p.id && !p.ce_pc ? `<button class="btn btn-ghost btn-danger" type="button" data-supprimer>${icone("trash")}Retirer</button>` : ""}</div>
+      <div class="grille">
+        <label class="field"><span>Nom affiché</span><input type="text" name="nom" value="${echapper(p.nom)}" required></label>
+        <label class="field"><span>Identités Tailscale</span><input type="text" name="logins" value="${echapper(p.logins.join(", "))}"
+          placeholder="prenom@exemple.fr"><small>Plusieurs ? Sépare-les par des virgules.</small></label>
+      </div>
+      <label class="check"><input type="radio" name="ce_pc" ${p.ce_pc ? "checked" : ""}> C'est la personne de ce PC</label>
+      <div class="inline-actions"><button class="btn btn-primary" type="submit">Enregistrer</button></div>
+    </form>`;
+  const peindre = (personnesAffichees) => {
+    cartes.innerHTML = personnesAffichees.map(carte).join("");
+    cartes.querySelectorAll("form").forEach((f) => {
+      f.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const corps = {
+          id: f.dataset.id ? Number(f.dataset.id) : null,
+          nom: f.nom.value,
+          logins: f.logins.value.split(/[,;\s]+/).filter(Boolean),
+          ce_pc: f.ce_pc.checked,
+        };
+        try {
+          await api.post("/api/personnes", corps);
+          api.toast(`${corps.nom.trim()} : enregistré.`, "ok");
+          await parametres.app.rafraichirMoi();
+          await personnes(boite, { ...parametres, moi: await api.get("/api/moi") });
+        } catch (err) { api.toast(err.message, "erreur"); }
+      });
+      f.querySelector("[data-supprimer]")?.addEventListener("click", async () => {
+        if (!confirm(`Retirer ${f.nom.value} de Pécule ? Ses identités Tailscale ne donneront plus accès.`)) return;
+        try {
+          await api.del(`/api/personnes/${f.dataset.id}`);
+          await personnes(boite, parametres);
+        } catch (err) { api.toast(err.message, "erreur"); }
+      });
+    });
+  };
+  peindre(liste);
+  boite.querySelector("#ajouter").addEventListener("click", () => {
+    peindre([...liste, { id: null, nom: "", logins: [], ce_pc: false }]);
+    cartes.querySelector("form:last-child input[name=nom]").focus();
+  });
+}
+
+// ------------------------------------------------------------- affichage
+async function affichage(boite, parametres) {
+  const prefs = parametres.moi.preferences || {};
+  const pagesPretes = parametres.menu.flatMap((g) => g.pages).filter((p) => p.pret);
+  const choix = (cle, options, defaut) => `<div class="segmented" data-cle="${cle}">${options.map(([v, l]) =>
+    `<button type="button" data-valeur="${v}" aria-pressed="${(prefs[cle] || defaut) === v}">${l}</button>`).join("")}</div>`;
+  boite.innerHTML = `<p class="st-intro">Ces choix sont les tiens : chaque personne du foyer a les siens, sur tous ses appareils.</p>
+    <section><h3>Thème</h3>${choix("theme", [["auto", "Automatique"], ["clair", "Clair"], ["sombre", "Sombre"]], "auto")}</section>
+    <section><h3>Densité des tableaux</h3>${choix("densite", [["confortable", "Confortable"], ["compacte", "Compacte"]], "confortable")}</section>
+    <section><h3>Centimes</h3>${choix("centimes", [["oui", "Afficher"], ["non", "Arrondir à l'euro"]], "oui")}</section>
+    <section><h3>Page d'ouverture</h3>
+      <select id="page-ouverture">${pagesPretes.map((p) => `<option value="${p.id}" ${prefs.page_ouverture === p.id ? "selected" : ""}>${echapper(p.titre)}</option>`).join("")}</select>
+      <p class="st-intro" style="margin-top:8px">Les autres pages s'ajouteront à cette liste au fil des lots.</p></section>`;
+  boite.querySelectorAll(".segmented").forEach((groupe) => groupe.addEventListener("click", async (e) => {
+    const bouton = e.target.closest("[data-valeur]");
+    if (!bouton) return;
+    try {
+      await parametres.app.definirPreference(groupe.dataset.cle, bouton.dataset.valeur);
+      groupe.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === bouton)));
+    } catch (err) { api.toast(err.message, "erreur"); }
+  }));
+  boite.querySelector("#page-ouverture").addEventListener("change", async (e) => {
+    try {
+      await parametres.app.definirPreference("page_ouverture", e.target.value);
+      api.toast("Page d'ouverture enregistrée.", "ok");
+    } catch (err) { api.toast(err.message, "erreur"); }
+  });
+}

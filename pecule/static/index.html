@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pécule</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23b8860b'/%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%23f1d58a' stroke-width='1.2'/%3E%3Cpath d='M12.6 23.2V9.2h4.9a4.2 4.2 0 0 1 0 8.4h-4.9' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#1c1a14">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script>
+    try {
+      const t = localStorage.getItem("pecule-theme");
+      if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+      if (localStorage.getItem("pecule-densite") === "compacte") document.documentElement.dataset.densite = "compacte";
+    } catch (e) { /* stockage indisponible : thème du système */ }
+  </script>
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="rail" id="rail" aria-label="Navigation">
+      <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Pécule</span></a>
+      <button class="search-btn" id="search-btn" type="button"><span class="search-ico"></span><span>Rechercher</span><kbd>Ctrl K</kbd></button>
+      <nav class="nav" id="nav" aria-label="Pages"></nav>
+      <div class="rail-foot">
+        <div class="rail-who" id="rail-who"></div>
+        <div class="rail-actions">
+          <button class="btn btn-ghost icon-btn" id="theme-btn" type="button"></button>
+        </div>
+      </div>
+    </aside>
+    <div class="main" id="main">
+      <div class="topbar">
+        <button class="btn btn-ghost icon-btn" id="menu-btn" type="button" aria-label="Ouvrir le menu"></button>
+        <span class="brand-mark" data-size="24" aria-hidden="true"></span><span class="brand-name">Pécule</span>
+      </div>
+      <header class="bar" id="bar">
+        <span class="badge-journal" id="badge-journal" hidden></span>
+        <label class="annee"><span>Année</span><select id="annee" aria-label="Année affichée"></select></label>
+        <span class="who" id="who"></span>
+      </header>
+      <div id="page"><p class="msg">Chargement…</p></div>
+    </div>
+  </div>
+  <div class="palette" id="palette" hidden>
+    <div class="palette-box" role="dialog" aria-modal="true" aria-label="Rechercher une page">
+      <input id="palette-input" type="search" placeholder="Aller à…" autocomplete="off" aria-label="Rechercher">
+      <ul id="palette-list" role="listbox"></ul>
+    </div>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="/static/vendor/echarts.min.js"></script>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
