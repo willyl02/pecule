@@ -1,6 +1,6 @@
 """Le parcours complet, dans un vrai navigateur : premier lancement, les deux personnes, reprise d'un faux classeur et
 comparaison toute verte, import de relevés de décembre, pointage, reclassement d'un libellé avec aperçu, sauvegarde
-puis restauration, les cinq pages du lot 2, l'Aide. Chaque écran est capturé en largeur PC et téléphone (375 px), sans
+puis restauration, les cinq pages du lot 2 et les cinq du lot 3, l'Aide. Chaque écran est capturé en largeur PC et téléphone (375 px), sans
 débordement. Et la recherche Ctrl+K, qui trouve une charge."""
 import os
 import time
@@ -188,14 +188,27 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     assert "Projection du mois" in page.inner_text("#tb-projection")
     assert len(api("/api/charges")) == len(foyer.charges) and len(api("/api/revenus")) == len(foyer.revenus)
 
+    # 7 bis. Les pages du lot 3 (Comprendre) sur le classeur repris
+    for chemin, pret in (("analyse", "#an-table tbody tr"), ("tendances", "#td-pareto-table tbody tr"),
+                         ("explorateur", "#ex-total[data-valeur]"), ("budget", "#bu-table tbody tr"),
+                         ("graphiques", "#gr-cascade canvas")):
+        page.goto(f"{appli}/#/{chemin}")
+        page.wait_for_selector(pret)
+        capturer(chemin)
+
     # 8. L'Aide : les gestes des lots livrés, et ce qui arrive ensuite (lu dans le menu)
     page.goto(f"{appli}/#/aide")
     page.wait_for_selector(".aide-avenir")
-    assert page.locator(".aide-guide details").count() >= 15
-    for titre in ("Le tableau de bord", "La prévision", "Les charges", "Les revenus", "Les paiements échelonnés"):
+    assert "les pages pour comprendre" in page.inner_text(".head-sub")
+    assert page.locator(".aide-guide details").count() >= 21
+    for titre in ("Le tableau de bord", "La prévision", "Les charges", "Les revenus", "Les paiements échelonnés",
+                  "L'analyse", "Les tendances", "L'explorateur", "Le budget", "Les graphiques",
+                  "Poser tes questions à Claude"):
         assert titre in page.inner_text(".aide-guide")
+    claude = page.locator(".aide-guide details", has_text="Poser tes questions à Claude")
+    assert "part dans la conversation" in claude.evaluate("(d) => d.textContent")
     avenir = page.inner_text(".aide-avenir")
-    assert "Lot 2" not in avenir and "Tableau de bord" not in avenir and "Lot 3" in avenir
+    assert "Lot 3" not in avenir and "Analyse" not in avenir and "Claude" not in avenir and "Lot 4" in avenir
     page.locator(".aide-guide details").nth(3).locator("summary").click()   # Importer les relevés
     capturer("aide")
 

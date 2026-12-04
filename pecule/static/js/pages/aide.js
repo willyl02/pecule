@@ -79,6 +79,41 @@ const GUIDE = [
     contrôle échoue.</p>
     <p>Chaque paiement compte dans l'échéancier et dans les charges jusqu'à sa dernière échéance, puis passe dans
     « Terminés » tout seul.</p>`],
+  ["chart", "L'analyse",
+   `<p><a href="#/analyse">Analyse</a> : chaque catégorie mois par mois, avec son total, sa moyenne, sa part de l'année et
+    sa petite courbe ; Dépenses, Revenus ou Tous en haut. La carte de chaleur montre d'un coup d'œil les mois lourds.</p>
+    <p>Clique une catégorie pour son détail : ses sous-catégories mois par mois, les cinq plus lourdes empilées et les
+    autres en gris. Le classement des sous-catégories ouvre l'explorateur sur la ligne choisie.</p>`],
+  ["wave", "Les tendances",
+   `<p><b>Pareto</b> : les quelques sous-catégories qui font l'essentiel des dépenses (zone A jusqu'à 80 % du total, B
+    jusqu'à 95 %, C le reste). <b>Moyenne mobile</b> sur trois mois : un ▲ marque les mois à plus de 15 % au-dessus de
+    la moyenne de l'année, listés sous le graphique. <b>50/30/20</b> : la part des besoins, des envies et de l'épargne
+    face à la cible ; la nature de chaque catégorie se règle dans ${reglage("categories", "Catégories")}.</p>`],
+  ["search", "L'explorateur",
+   `<p>Choisis une période (année, trimestre, semestre ou mois), un type, une catégorie, une sous-catégorie, un compte,
+    avec ou sans le hors budget : <a href="#/explorateur">Explorateur</a> donne le total, le nombre d'opérations, les
+    moyennes, la part de l'année et l'écart avec l'année précédente, puis le détail par mois et les 15 plus grosses
+    opérations (un clic les retrouve dans le journal). L'adresse garde les filtres : mets-la en favori.</p>`],
+  ["pie", "Le budget",
+   `<p>D'où vient l'argent de l'année et où il va, en un schéma : les revenus se répartissent entre le socle
+    incompressible, les dépenses pilotables et l'épargne ; un excédent reste « non affecté », un déficit est comblé par
+    la trésorerie.</p>
+    <p>Par défaut, une catégorie de nature Épargne va en épargne ; pour les autres, la part couverte par les charges
+    récurrentes est incompressible et le reste pilotable. Le tableau sous le schéma permet de ranger une catégorie dans
+    un autre bloc.</p>`],
+  ["bars", "Les graphiques",
+   `<p><a href="#/graphiques">Graphiques</a> : l'année en sept graphiques. Le rythme des revenus et des dépenses et le
+    solde du compte en fin de mois, la cascade des revenus au solde, les 12 postes les plus lourds, le socle par
+    catégorie, la part fixe et variable des dépenses, et la part des dépenses identifiées (classées dans une catégorie
+    qui a une nature).</p>`],
+  ["chat", "Poser tes questions à Claude",
+   `<p>Relié à <b>Claude Desktop</b>, installé sur ce PC, Pécule répond aux questions que tu poses à Claude : « combien
+    avons-nous dépensé en courses ce trimestre ? », « quels postes ont le plus augmenté ? ». Pour le relier :
+    ${reglage("claude", "Claude")} → « Relier à Claude Desktop » (Claude Desktop doit être fermé pendant l'opération :
+    Pécule propose de le fermer), puis rouvre Claude Desktop.</p>
+    <p>Claude ne peut <b>rien modifier</b> dans Pécule. Mais <b>ce qu'il lit pour répondre part dans la conversation</b>
+    avec Claude : il ne lit que ce que la question demande. Pour arrêter, « Retirer » dans la même rubrique ; désinstaller
+    Pécule le retire aussi.</p>`],
   ["archive", "Sauvegarder et restaurer",
    `<p>Pécule copie sa base une fois par jour d'utilisation, et avant chaque import, reprise, restauration et mise à jour.
     Dans ${reglage("sauvegardes", "Sauvegardes")}, choisis un dossier lui-même à l'abri (OneDrive, disque externe…) et combien
@@ -96,7 +131,7 @@ const GUIDE = [
 
 const QUESTIONS = [
   ["Où sont mes données ?",
-   "Sur ce PC seulement, dans le dossier de Pécule de ta session Windows (%LOCALAPPDATA%\\Pecule), et dans tes sauvegardes. Rien ne part sur internet : les téléphones passent par Tailscale, le réseau privé du foyer. Seule la recherche de mise à jour interroge GitHub, avec le numéro de version."],
+   "Sur ce PC seulement, dans le dossier de Pécule de ta session Windows (%LOCALAPPDATA%\\Pecule), et dans tes sauvegardes. Rien ne part sur internet : les téléphones passent par Tailscale, le réseau privé du foyer. Seule la recherche de mise à jour interroge GitHub, avec le numéro de version. Si tu as relié Claude Desktop, ce que Claude lit pour te répondre part dans votre conversation."],
   ["Je cherche une page, une charge ou une opération",
    "Appuie sur Ctrl + K (ou ⌘ + K sur un Mac), tape quelques lettres, puis Entrée. La recherche trouve les pages, les charges et les revenus par leur libellé, et les opérations du journal."],
   ["Pécule ne répond plus sur mon téléphone",
@@ -113,7 +148,7 @@ function aVenir(menu) {
   return `<section class="card aide-avenir"><h2>Ce que Pécule ne fait pas encore</h2>
     <p>Pécule reprend le classeur en cinq lots ; chacun arrive par une mise à jour. En attendant, ces pages disent
     « arrive avec le lot … ».</p>
-    <ul>${lots.map(([lot, pages]) => `<li><b>Lot ${lot}</b> : ${pages.map(echapper).join(", ")}${lot === 3 ? " ; et Claude, en lecture seule" : ""}.</li>`).join("")}</ul></section>`;
+    <ul>${lots.map(([lot, pages]) => `<li><b>Lot ${lot}</b> : ${pages.map(echapper).join(", ")}.</li>`).join("")}</ul></section>`;
 }
 
 export async function afficher(conteneur) {
@@ -121,8 +156,9 @@ export async function afficher(conteneur) {
   try { menu = await api.get("/api/navigation"); } catch { /* la liste des lots est un plus */ }
   conteneur.innerHTML = `<div class="head"><div><h1>Aide</h1>
       <div class="head-sub">Pécule tient les finances du foyer, sur ce PC : le journal des opérations, l'import des relevés,
-      la reprise du classeur, les sauvegardes, le tableau de bord, la prévision, les charges, les revenus et les paiements
-      échelonnés. Voici les gestes, pas à pas.</div></div></div>
+      la reprise du classeur, les sauvegardes, le tableau de bord, la prévision, les charges, les revenus, les paiements
+      échelonnés et les pages pour comprendre (analyse, tendances, explorateur, budget, graphiques), avec Claude en lecture
+      seule. Voici les gestes, pas à pas.</div></div></div>
     <div class="aide">
       <div class="cards aide-guide">${GUIDE.map(([ic, titre, texte], i) => `<details class="card"${i === 0 ? " open" : ""}>
         <summary>${icone(ic)}<b>${titre}</b></summary><div class="aide-texte">${texte}</div></details>`).join("")}</div>

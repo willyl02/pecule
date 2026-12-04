@@ -1,6 +1,7 @@
 """Le connecteur Claude : un serveur MCP en lecture seule sur la base de Pécule. Données inventées."""
 import asyncio
 import importlib.util
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import sys
@@ -15,8 +16,18 @@ OUTILS = {"statut", "operations", "resume_periode", "tableau_de_bord", "previsio
 RACINE = Path(__file__).resolve().parents[1]
 
 
+def _executer(fonction, *arguments):
+    """Dans un fil à part : les tests du navigateur (Playwright) gardent une boucle asyncio ouverte dans celui-ci."""
+    with ThreadPoolExecutor(1) as fil:
+        return fil.submit(fonction, *arguments).result()
+
+
+def _async(coroutine):
+    return _executer(asyncio.run, coroutine)
+
+
 def _appeler(serveur, nom, **arguments):
-    r = asyncio.run(serveur.call_tool(nom, arguments))
+    r = _async(serveur.call_tool(nom, arguments))
     assert not r.is_error, r.content
     return json.loads(r.content[0].text)
 
@@ -46,7 +57,7 @@ def base(tmp_path):
 
 
 def test_outils_tous_en_lecture_seule(base):
-    outils = asyncio.run(mcp_serveur.creer(base).list_tools())
+    outils = _async(mcp_serveur.creer(base).list_tools())
     assert {o.name for o in outils} == OUTILS
     for o in outils:
         assert o.annotations.read_only_hint is True and o.annotations.open_world_hint is False, o.name
@@ -120,6 +131,6 @@ def _mcp_check():
 
 def test_serveur_mcp_par_stdio(base):
     env = {**os.environ, "PECULE_DATA": str(base.parent), "PECULE_DEMO": "", "PYTHONUTF8": "1"}
-    r = _mcp_check().verifier(sys.executable, env)
+    r = _executer(_mcp_check().verifier, sys.executable, env)
     assert r["outils"] == len(OUTILS) and r["lecture_seule"] is True
     assert r["statut"]["operations"] == 5

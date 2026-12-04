@@ -5,9 +5,17 @@ les charges, les analyses, l'eau, l'électricité et les impôts. Pécule tourne
 dans sa propre fenêtre et sur ton téléphone par Tailscale. **Tes données restent chez toi** : ce dépôt ne
 contient que le programme.
 
-Livré : le socle (journal, import, reprise du classeur, sauvegardes) et le tableau de bord, la prévision, les
-charges, les revenus et les paiements échelonnés. La suite arrive par lots : voir `docs/superpowers/specs/` (la
-conception) et `CHANGELOG.md`.
+Livré : le socle (journal, import, reprise du classeur, sauvegardes), le tableau de bord, la prévision, les
+charges, les revenus et les paiements échelonnés, et les pages pour comprendre (analyse, tendances, explorateur,
+budget, graphiques). La suite arrive par lots : voir `docs/superpowers/specs/` (la conception) et `CHANGELOG.md`.
+
+## Poser tes questions à Claude
+
+Pécule peut se relier à **Claude Desktop**, installé sur le même PC : **Réglages → Claude → Relier à Claude
+Desktop**. Claude lit alors le journal, la prévision et les analyses pour répondre (« combien en courses ce
+trimestre ? »), sans rien pouvoir modifier : le connecteur (`python -m pecule --mcp`) ouvre la base en lecture
+seule. Ce que Claude lit pour répondre part dans la conversation avec Claude. « Retirer », ou la désinstallation de
+Pécule, enlève Pécule de la configuration de Claude Desktop.
 
 ## Installer
 
