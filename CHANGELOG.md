@@ -1,5 +1,11 @@
 # Historique des versions
 
+## 0.3.1 — 2026-12-04
+
+- La page Analyse s'affiche même quand un bloqueur de publicité est installé dans le navigateur (il bloquait son
+  script, dont le nom ressemble à celui d'un traceur).
+- Une page qui ne se charge pas le dit, avec la raison, au lieu de se dire « en cours de construction ».
+
 ## 0.3.0 — 2026-12-04
 
 - L'analyse : chaque catégorie mois par mois avec sa courbe, la carte de chaleur et le détail d'une catégorie
