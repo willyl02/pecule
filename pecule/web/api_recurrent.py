@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Depends
 
-from .. import recurrent
+from .. import doublons, recurrent
 from ..personnes import Personne
 from .securite import conn, personne
 
@@ -16,6 +16,17 @@ routeur = APIRouter(dependencies=[Depends(personne)])
 @routeur.get("/charges/synthese")
 def synthese(annee: int, c: sqlite3.Connection = Depends(conn)) -> dict:
     return recurrent.synthese(c, annee)
+
+
+@routeur.post("/charges/doublons/reafficher")
+def reafficher(c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    return {"charges": doublons.reafficher(c, qui.id)}
+
+
+@routeur.post("/charges/{id}/voulu")
+def c_est_voulu(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    doublons.ecarter(c, qui.id, id)
+    return {"ok": True}
 
 
 def _routes(quoi: str) -> None:

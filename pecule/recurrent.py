@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import actions
+from . import actions, doublons
 from .argent import diviser
 from .db import transaction
 from .echeancier import echeances_echelonne, libelle_echelonne, periodicites
@@ -40,6 +40,7 @@ def cout_annuel(montant: int | None, occurrences: int | None) -> int | None:
 
 def lister(conn: sqlite3.Connection, quoi: str) -> list[dict]:
     connues = periodicites(conn)
+    alertes = doublons.alertes(conn) if quoi == "charges" else {}
     lignes = []
     for r in conn.execute(f"SELECT t.*, pc.nom AS cree_par_nom, pm.nom AS modifie_par_nom FROM {_quoi(quoi)} t"
                           " LEFT JOIN personnes pc ON pc.id = t.cree_par LEFT JOIN personnes pm ON pm.id = t.modifie_par"
@@ -49,6 +50,8 @@ def lister(conn: sqlite3.Connection, quoi: str) -> list[dict]:
         ligne["occurrences"] = periodicite["occurrences"] if periodicite else None
         ligne["cout_annuel"] = cout_annuel(ligne["montant"], ligne["occurrences"])
         ligne["cout_mensuel"] = None if ligne["cout_annuel"] is None else diviser(ligne["cout_annuel"], 12)
+        if quoi == "charges":
+            ligne["alertes"] = alertes.get(ligne["id"], [])
         for case in ("projection", "prevision", "doublon_verifie"):
             if case in ligne:
                 ligne[case] = bool(ligne[case])

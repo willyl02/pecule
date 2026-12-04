@@ -30,3 +30,13 @@ def test_api_synthese_des_charges(client, deux_personnes, periodicites):
                                       "periodicite": "Mensuel", "jour": 15}, headers=ECRIRE)
     s = client.get("/api/charges/synthese", params={"annee": 2026}).json()
     assert s["total_annuel"] == 840000 and s["par_categorie"] == [{"categorie": "Logement", "annuel": 840000}]
+
+
+def test_api_c_est_voulu_et_reafficher(client, deux_personnes, periodicites):
+    ids = [client.post("/api/charges", json={"libelle": "Box internet", "montant": 2999, "periodicite": "Mensuel"},
+                       headers=ECRIRE).json()["id"] for _ in range(2)]
+    assert client.get("/api/charges").json()[0]["alertes"][0]["verdict"] == "Doublon"
+    assert client.post(f"/api/charges/{ids[0]}/voulu", headers=ECRIRE).status_code == 200
+    assert all(l["alertes"] == [] for l in client.get("/api/charges").json())
+    assert client.post("/api/charges/doublons/reafficher", headers=ECRIRE).json() == {"charges": 1}
+    assert client.get("/api/charges").json()[1]["alertes"][0]["autre_id"] == ids[0]
