@@ -1,0 +1,98 @@
+"""API du classement : règles, correspondances bancaires, essai d'un libellé, reclassement, règles rejouées."""
+from __future__ import annotations
+
+import sqlite3
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+
+from .. import classement as K
+from ..personnes import Personne
+from .securite import conn, personne
+
+routeur = APIRouter(dependencies=[Depends(personne)])
+
+
+class Regle(BaseModel):
+    id: int | None = None
+    mot_cle: str
+    categorie: str
+    sous_categorie: str = ""
+
+
+class Correspondance(BaseModel):
+    id: int | None = None
+    cat_banque: str
+    sc_banque: str = ""
+    categorie: str
+    sous_categorie: str = ""
+
+
+class Apercu(BaseModel):
+    mode: K.Mode
+    texte: str
+    categorie: str | None = None
+
+
+class Reclassement(Apercu):
+    nouvelle_categorie: str | None = None
+    nouvelle_sous_categorie: str | None = None
+    nouveau_nom: str | None = None
+    creer_regle: bool = False
+
+
+class Rejouer(BaseModel):
+    portee: K.Portee
+
+
+@routeur.get("/regles")
+def regles(c: sqlite3.Connection = Depends(conn)) -> list[dict]:
+    return K.lister_regles(c)
+
+
+@routeur.post("/regles")
+def enregistrer_regle(corps: Regle, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)):
+    return {"id": K.enregistrer_regle(c, qui.id, **corps.model_dump())}
+
+
+@routeur.delete("/regles/{id}")
+def supprimer_regle(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)):
+    K.supprimer_regle(c, qui.id, id)
+    return {"ok": True}
+
+
+@routeur.get("/correspondances")
+def correspondances(c: sqlite3.Connection = Depends(conn)) -> list[dict]:
+    return K.lister_correspondances(c)
+
+
+@routeur.post("/correspondances")
+def enregistrer_correspondance(corps: Correspondance, c: sqlite3.Connection = Depends(conn),
+                               qui: Personne = Depends(personne)):
+    return {"id": K.enregistrer_correspondance(c, qui.id, **corps.model_dump())}
+
+
+@routeur.delete("/correspondances/{id}")
+def supprimer_correspondance(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)):
+    K.supprimer_correspondance(c, qui.id, id)
+    return {"ok": True}
+
+
+@routeur.get("/classer")
+def classer(libelle: str = "", cat_banque: str = "", sc_banque: str = "", c: sqlite3.Connection = Depends(conn)):
+    return K.charger_classeur(c).expliquer(libelle, cat_banque, sc_banque)
+
+
+@routeur.post("/reclasser/apercu")
+def apercu(corps: Apercu, c: sqlite3.Connection = Depends(conn)):
+    return K.apercu_reclassement(c, **corps.model_dump())
+
+
+@routeur.post("/reclasser")
+def reclasser(corps: Reclassement, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)):
+    return K.reclasser(c, qui.id, **corps.model_dump())
+
+
+@routeur.post("/rejouer")
+def rejouer(corps: Rejouer, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)):
+    return {"lignes": K.rejouer_regles(c, qui.id, portee=corps.portee)}

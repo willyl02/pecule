@@ -10,12 +10,12 @@ import re
 import sqlite3
 
 from . import actions
+from .classement import TABLES_NOMMEES
 from .db import transaction
 
 TYPES = ("Revenu", "Dépense")
 NATURES = ("Besoin", "Envie", "Épargne")
 NATURES_COMPTE = ("courant", "carte", "epargne", "autre")
-_TABLES_CLASSEES = ("operations", "regles", "correspondances", "paypal")
 _CLE_HYPOTHESE = re.compile(r"^[a-z0-9_]+$")
 
 
@@ -78,8 +78,8 @@ def enregistrer_categorie(conn: sqlite3.Connection, personne_id: int | None, *, 
         conn.execute("UPDATE categories SET nom = ?, type = ?, nature = ?, budget_variable = ? WHERE id = ?",
                      (nom, type, nature, int(budget_variable), id))
         if ancien["nom"] != nom:
-            for table in _TABLES_CLASSEES:
-                conn.execute(f"UPDATE {table} SET categorie = ? WHERE categorie = ?", (nom, ancien["nom"]))
+            for table, col_cat, _ in TABLES_NOMMEES:
+                conn.execute(f"UPDATE {table} SET {col_cat} = ? WHERE {col_cat} = ?", (nom, ancien["nom"]))
             actions.noter(conn, personne_id, "catégorie renommée", f"{ancien['nom']} → {nom}")
         else:
             actions.noter(conn, personne_id, "catégorie modifiée", nom)
@@ -109,8 +109,8 @@ def enregistrer_sous_categorie(conn: sqlite3.Connection, personne_id: int | None
             raise ValueError("Une sous-catégorie ne change pas de catégorie : utilise le reclassement en masse.")
         if ancien["nom"] != nom:
             conn.execute("UPDATE sous_categories SET nom = ? WHERE id = ?", (nom, id))
-            for table in _TABLES_CLASSEES:
-                conn.execute(f"UPDATE {table} SET sous_categorie = ? WHERE categorie = ? AND sous_categorie = ?",
+            for table, col_cat, col_sc in TABLES_NOMMEES:
+                conn.execute(f"UPDATE {table} SET {col_sc} = ? WHERE {col_cat} = ? AND {col_sc} = ?",
                              (nom, cat["nom"], ancien["nom"]))
             actions.noter(conn, personne_id, "sous-catégorie renommée", f"{cat['nom']} / {ancien['nom']} → {nom}")
     return id

@@ -3,10 +3,12 @@
 import * as api from "../api.js";
 import { echapper } from "../format.js";
 import { icone } from "../icones.js";
+import { SECTION_CLASSEMENT } from "./reglages-classement.js";
 import { SECTIONS_REFERENTIELS } from "./reglages-referentiels.js";
 
 export const SECTIONS = [
   ...SECTIONS_REFERENTIELS,
+  SECTION_CLASSEMENT,
   { id: "personnes", titre: "Personnes et accès", resume: "Qui est qui sur Tailscale, qui est « ce PC »", icone: "users", afficher: personnes },
   { id: "affichage", titre: "Affichage", resume: "Thème, densité, centimes, page d'ouverture", icone: "palette", afficher: affichage },
 ];
