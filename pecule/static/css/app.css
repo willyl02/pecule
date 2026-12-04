@@ -864,3 +864,12 @@ body.installation .main { border-left: 0; }
 .bu-choix select { max-width: 230px; font-size: 13.5px; padding-top: 3px; padding-bottom: 3px; }
 .bu-hors-liste th { color: var(--warn) !important; }
 .bu-note { color: var(--muted); font-size: 13px; }
+
+/* ===================================================== Graphiques */
+.gr-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+.gr-large { grid-column: 1 / -1; }
+.gr-panneau { height: 170px; }
+.gr-cascade { height: 340px; }
+@media (max-width: 900px) {
+  .gr-grille { grid-template-columns: minmax(0, 1fr); }
+}

@@ -163,3 +163,27 @@ def test_budget_bloc_force(ouvrir):
     page.wait_for_selector(choix)
     assert page.input_value(choix) == ""
     assert erreurs == []
+
+
+GRAPHIQUES = ("#gr-rythme", "#gr-solde", "#gr-cascade", "#gr-postes", "#gr-socle", "#gr-fixe", "#gr-identifiees")
+
+
+def test_graphiques_s_affichent(ouvrir):
+    page, erreurs, capturer = ouvrir("graphiques", "#gr-cascade")
+    for graphique in GRAPHIQUES:
+        attendre(lambda: dessine(page, graphique))
+        # un seul axe des valeurs par graphique : le solde du compte a son propre panneau
+        valeurs = page.evaluate("""(s) => { const o = echarts.getInstanceByDom(document.querySelector(s)).getOption();
+            return [...[].concat(o.xAxis || []), ...[].concat(o.yAxis || [])].filter((a) => a.type === 'value').length; }""",
+                                graphique)
+        assert valeurs == 1, graphique
+    assert [s["type"] for s in series(page, "#gr-rythme")] == ["bar", "bar"]
+    assert [s["type"] for s in series(page, "#gr-solde")] == ["line"]
+    cascade = series(page, "#gr-cascade")
+    assert [s["type"] for s in cascade] == ["custom"] and cascade[0]["valeurs"] >= 2
+    assert 1 <= series(page, "#gr-postes")[0]["valeurs"] <= 12
+    assert 1 <= series(page, "#gr-socle")[0]["valeurs"] <= 8
+    assert sorted(s["type"] for s in series(page, "#gr-fixe")) == ["bar", "line"]
+    assert [s["type"] for s in series(page, "#gr-identifiees")] == ["bar", "bar"]
+    capturer("graphiques")
+    assert erreurs == []
