@@ -26,3 +26,15 @@ def test_api_rapprochement_compte_inconnu_400(client, deux_personnes):
 def test_api_tableau_de_bord_base_vide(client, deux_personnes):
     r = client.get("/api/tableau-de-bord", params={"annee": 2026})
     assert r.status_code == 200 and r.json()["compte"] is None and r.json()["projection"] is None
+
+
+def test_api_rapprochement_d_un_autre_compte(client, deux_personnes, base):
+    """Changer de compte dans la carte relit ses soldes enregistrés, sans rien changer au compte suivi."""
+    base.execute("INSERT INTO comptes (nom, nature) VALUES ('Compte courant', 'courant'), ('Livret', 'epargne')")
+    client.put("/api/rapprochement", json={"compte": "Livret", "solde_depart": 700, "solde_releve": 650}, headers=ECRIRE)
+    client.put("/api/rapprochement", json={"compte": "Compte courant", "solde_depart": 0}, headers=ECRIRE)
+    r = client.get("/api/rapprochement", params={"compte": "Livret"})
+    assert r.status_code == 200 and r.json()["solde_depart"] == 700 and r.json()["ecart"] == 50
+    assert client.get("/api/tableau-de-bord", params={"annee": 2026}).json()["compte"] == "Compte courant"
+    r = client.get("/api/rapprochement", params={"compte": "Nulle part"})
+    assert r.status_code == 400 and "Compte inconnu" in r.json()["detail"]

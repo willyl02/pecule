@@ -45,3 +45,23 @@ def appli(tmp_path, monkeypatch):
     serveur.demarrer()
     yield f"http://127.0.0.1:{sock.getsockname()[1]}"
     serveur.arreter()
+
+
+@pytest.fixture
+def demo(tmp_path, monkeypatch):
+    """L'adresse de Pécule sur la base de démonstration (le foyer fictif repris, deux personnes), lancée comme
+    « pecule --demo » mais dans tmp_path. Les pages du lot 2 sont montrées même avant que le lot soit publié."""
+    from pecule.cli import preparer_demo
+    from pecule.web import navigation
+
+    for variable in ("PECULE_DATA", "PECULE_DEMO"):   # preparer_demo les pose : monkeypatch les rendra à la fin
+        monkeypatch.setenv(variable, "")
+    for variable in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(variable, str(tmp_path / "maison"))
+    monkeypatch.setattr(navigation, "LOT_LIVRE", max(navigation.LOT_LIVRE, 2))
+    preparer_demo(tmp_path / "donnees")
+    sock = desktop.reserver_port(0)
+    serveur = desktop.ServeurWeb(create_app(), sock)
+    serveur.demarrer()
+    yield f"http://127.0.0.1:{sock.getsockname()[1]}"
+    serveur.arreter()

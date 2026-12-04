@@ -1,0 +1,111 @@
+// Habillage commun des graphiques ECharts (adapté de Foulée, sans le zoom) : couleurs lues dans le CSS, clair ou
+// sombre ; traits fins, grille discrète, montants en euros dans les axes et les bulles.
+import { echapper, euros } from "./format.js";
+
+const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const montes = new Set();
+
+function css(nom) {
+  return getComputedStyle(document.documentElement).getPropertyValue(nom).trim();
+}
+
+/** Les couleurs du thème en cours (relues à chaque montage : clair, sombre ou celui du système). */
+export function palette() {
+  return {
+    ink: css("--ink"), ink2: css("--ink-2"), muted: css("--muted"), hair: css("--hair"), base: css("--base"),
+    surface: css("--surface"), accent: css("--accent"), good: css("--good"), bad: css("--bad"), warn: css("--warn"),
+    revenu: css("--revenu"), depense: css("--depense"), police: css("--font") || "Barlow, system-ui, sans-serif",
+  };
+}
+
+/** Option de départ : police, info-bulle, grille. */
+export function base(p = palette()) {
+  return {
+    animation: !reduit,
+    animationDuration: 300,
+    textStyle: { fontFamily: p.police, color: p.ink2, fontSize: 12 },
+    tooltip: bulleEuros(p),
+    grid: { left: 6, right: 14, top: 30, bottom: 4, containLabel: true },
+    legend: { top: 0, left: 0, icon: "roundRect", itemWidth: 12, itemHeight: 8, textStyle: { color: p.ink2, fontSize: 12.5 } },
+  };
+}
+
+/** Axe des montants : centimes en entrée, « 1 200 € » en graduation. */
+export function axeEuros(p = palette(), { min, max } = {}) {
+  return {
+    type: "value", scale: false, min, max, splitNumber: 4,
+    axisLine: { show: false }, axisTick: { show: false },
+    splitLine: { lineStyle: { color: p.hair, width: 1 } },
+    axisLabel: { color: p.muted, fontSize: 12, formatter: (v) => euros(v, { centimes: false }) },
+  };
+}
+
+/** Axe des catégories (mois, jours). */
+export function axeCategories(p, donnees, { libelles = (v) => v } = {}) {
+  return {
+    type: "category", data: donnees, boundaryGap: true,
+    axisLine: { lineStyle: { color: p.base } }, axisTick: { show: false },
+    axisLabel: { color: p.muted, fontSize: 12, hideOverlap: true, formatter: libelles },
+  };
+}
+
+/** Info-bulle au survol : le titre (mois, jour) puis une ligne par série, en euros. */
+export function bulleEuros(p = palette(), { titre = (t) => t } = {}) {
+  return {
+    trigger: "axis", confine: true,
+    backgroundColor: p.surface, borderColor: p.hair, borderWidth: 1, padding: [8, 10],
+    textStyle: { color: p.ink, fontFamily: p.police, fontSize: 13 },
+    extraCssText: "border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);",
+    axisPointer: { type: "line", lineStyle: { color: p.base, width: 1 }, label: { show: false } },
+    formatter: (points) => {
+      const liste = [].concat(points).filter((x) => x && x.value !== null && x.value !== undefined && x.value !== "-");
+      if (!liste.length) return "";
+      const lignes = liste.map((x) => {
+        const valeur = Array.isArray(x.value) ? x.value[1] : x.value;
+        return `<div style="display:flex;align-items:center;gap:10px;justify-content:space-between;min-width:180px">
+          <span style="display:inline-flex;align-items:center;gap:7px"><span style="width:10px;height:10px;border-radius:3px;background:${
+  x.color};display:inline-block"></span>${echapper(x.seriesName)}</span><b style="font-weight:600">${echapper(euros(valeur))}</b></div>`;
+      }).join("");
+      return `<div style="font-size:12.5px;opacity:.75;margin-bottom:4px">${echapper(titre(liste[0].axisValue))}</div>${lignes}`;
+    },
+  };
+}
+
+/** Barres arrondies en haut. */
+export function barres(couleur, donnees, { nom, pile } = {}) {
+  return { type: "bar", name: nom, data: donnees, stack: pile, barMaxWidth: 22, itemStyle: { color: couleur, borderRadius: [4, 4, 0, 0] },
+    emphasis: { disabled: true } };
+}
+
+/** Courbe de 2 px, sans repères. */
+export function courbe(couleur, donnees, { nom, pointille = false, aire = false, marches = false } = {}) {
+  return {
+    type: "line", name: nom, data: donnees, symbol: "none", step: marches ? "end" : false, connectNulls: false,
+    lineStyle: { width: 2, color: couleur, type: pointille ? [5, 4] : "solid", cap: "round", join: "round" },
+    itemStyle: { color: couleur }, areaStyle: aire ? { color: couleur, opacity: 0.08 } : undefined, emphasis: { disabled: true },
+  };
+}
+
+/** Monte un graphique : suit la taille de son élément, et disparaît quand on change de page (ou quand la page est
+ * redessinée : année, thème). */
+export function monter(el, option) {
+  demonter((x) => !x.el.isConnected);
+  const graphique = echarts.init(el, null, { renderer: "canvas" });
+  graphique.setOption(option);
+  const observateur = new ResizeObserver(() => graphique.resize());
+  observateur.observe(el);
+  const entree = { el, graphique, observateur };
+  montes.add(entree);
+  return graphique;
+}
+
+function demonter(lesquels = () => true) {
+  for (const x of [...montes]) {
+    if (!lesquels(x)) continue;
+    x.observateur.disconnect();
+    x.graphique.dispose();
+    montes.delete(x);
+  }
+}
+
+addEventListener("hashchange", () => demonter());

@@ -29,6 +29,14 @@ def tableau_de_bord(annee: int, c: sqlite3.Connection = Depends(conn)) -> dict:
             "rapprochement": T.rapprochement(c, compte), "projection": projeter(c, compte, date.today())}
 
 
+@routeur.get("/rapprochement")
+def lire_rapprochement(compte: str, c: sqlite3.Connection = Depends(conn)) -> dict:
+    """Les soldes enregistrés d'un compte (la carte change de compte sans rien enregistrer)."""
+    if not c.execute("SELECT 1 FROM comptes WHERE nom = ?", (compte,)).fetchone():
+        raise ValueError(f"Compte inconnu : « {compte} ».")
+    return T.rapprochement(c, compte)
+
+
 @routeur.put("/rapprochement")
 def rapprochement(corps: Rapprochement, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)):
     T.enregistrer_rapprochement(c, qui.id, corps.compte, corps.solde_depart, corps.solde_releve)
