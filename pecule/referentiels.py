@@ -20,7 +20,7 @@ _CLE_HYPOTHESE = re.compile(r"^[a-z0-9_]+$")
 # Tables dont les lignes empêchent de supprimer une catégorie (ou une périodicité : charges et revenus), avec le nom
 # d'une ligne au singulier.
 _NOMMANTS = [("operations", "opération"), ("charges", "charge"), ("revenus", "revenu"),
-             ("echelonnes", "paiement échelonné")]
+             ("echelonnes", "paiement échelonné"), ("livrets", "livret")]
 
 
 class EnUsage(Exception):

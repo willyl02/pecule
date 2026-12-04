@@ -1,0 +1,181 @@
+"""L'épargne : livrets, soldes par année, intérêts projetés, contrôle d'attribution (docs/reference/epargne.md).
+Données inventées."""
+import pytest
+
+from pecule import classement, epargne, referentiels, tableau_de_bord
+from pecule.referentiels import EnUsage
+
+CAT = "Épargne & placements"
+
+
+@pytest.fixture
+def base(conn):
+    cat = referentiels.enregistrer_categorie(conn, None, id=None, nom=CAT, type="Revenu / Dépense", nature="Épargne",
+                                             budget_variable=False)
+    for nom in ("Livret A", "Livret B", "Assurance vie"):
+        referentiels.enregistrer_sous_categorie(conn, None, id=None, categorie_id=cat, nom=nom)
+    referentiels.enregistrer_hypothese(conn, None, cle="taux_livret_a", libelle="Taux du livret", valeur=0.03,
+                                       commentaire="")
+    return conn
+
+
+def _livret(conn, titulaire="Personne A", sous_categorie="Livret A"):
+    return epargne.enregistrer_livret(conn, None, id=None, titulaire=titulaire, categorie=CAT,
+                                      sous_categorie=sous_categorie)
+
+
+def _mouvement(conn, jour, type_, montant, sous_categorie="Livret A", budget=1):
+    conn.execute("INSERT INTO operations (date, type, montant, categorie, sous_categorie, libelle, budget)"
+                 " VALUES (?, ?, ?, ?, ?, 'VIR LIVRET EXEMPLE', ?)", (jour, type_, montant, CAT, sous_categorie, budget))
+
+
+def test_calcul_exemple(base):
+    l = _livret(base)
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=100000, solde_releve=None)
+    _mouvement(base, "2026-02-01", "Dépense", 40000)
+    _mouvement(base, "2026-06-01", "Dépense", 20000, budget=0)   # hors budget : compte quand même
+    _mouvement(base, "2026-09-01", "Revenu", 10000)
+    _mouvement(base, "2025-12-31", "Dépense", 99900)              # une autre année
+    r = epargne.calculer(base, 2026)
+    assert r["taux"] == 0.03
+    [x] = r["livrets"]
+    assert x == {"id": l, "titulaire": "Personne A", "categorie": CAT, "sous_categorie": "Livret A",
+                 "solde_debut": 100000, "origine_debut": "saisi", "versements": 60000, "retraits": 10000,
+                 "solde_estime": 150000, "interets": 3750, "solde_fin": 153750, "solde_releve": None, "ecart": None}
+    assert r["totaux"] == {"solde_debut": 100000, "versements": 60000, "retraits": 10000, "solde_estime": 150000,
+                           "interets": 3750, "solde_fin": 153750, "solde_releve": 0}
+    assert (r["mouvements"], r["attribue"], r["a_reclasser"]) == (50000, 50000, 0)
+    assert (r["estime_aujourd_hui"], r["projete_fin"]) == (150000, 153750)
+
+
+def test_interets_retraits_superieurs_arrondis(base):
+    base.execute("UPDATE hypotheses SET valeur = 0.025 WHERE cle = 'taux_livret_a'")
+    _livret(base)
+    _mouvement(base, "2026-03-01", "Dépense", 10010)
+    _mouvement(base, "2026-04-01", "Revenu", 19970)
+    [x] = epargne.calculer(base, 2026)["livrets"]
+    # 0,025 × (−99,60 €) / 2 = −1,245 € : la moitié s'éloigne de zéro, comme ARRONDI d'Excel
+    assert (x["solde_estime"], x["interets"], x["solde_fin"]) == (-9960, -125, -10085)
+
+
+def test_solde_reporte_de_l_annee_precedente(base):
+    l = _livret(base)
+    epargne.regler_soldes(base, None, l, 2025, solde_debut=100000, solde_releve=None)
+    _mouvement(base, "2025-05-01", "Dépense", 20000)
+    [x] = epargne.calculer(base, 2026)["livrets"]
+    # 2025 : 1 000 + 200 + intérêts (30 + 3) = 1 233 € ; reporté au 1er janvier 2026
+    assert (x["solde_debut"], x["origine_debut"]) == (123300, "reporté")
+    [x] = epargne.calculer(base, 2027)["livrets"]
+    assert (x["solde_debut"], x["origine_debut"]) == (126999, "reporté")   # 1 233 × 1,03 = 1 269,99
+
+
+def test_sans_solde_saisi(base):
+    l = _livret(base)
+    epargne.regler_soldes(base, None, l, 2027, solde_debut=50000, solde_releve=None)   # une année plus tard
+    [x] = epargne.calculer(base, 2026)["livrets"]
+    assert (x["solde_debut"], x["origine_debut"]) == (0, "aucun")
+
+
+def test_ecart_avec_le_releve(base):
+    l = _livret(base)
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=100000, solde_releve=103500)
+    r = epargne.calculer(base, 2026)
+    [x] = r["livrets"]
+    assert (x["solde_fin"], x["solde_releve"], x["ecart"]) == (103000, 103500, 500)
+    assert r["totaux"]["solde_releve"] == 103500
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=100000, solde_releve=None)
+    assert epargne.calculer(base, 2026)["livrets"][0]["ecart"] is None
+
+
+def test_regler_soldes_vides_efface_la_ligne(base):
+    l = _livret(base)
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=100000, solde_releve=None)
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=None, solde_releve=None)
+    assert base.execute("SELECT count(*) FROM livrets_soldes").fetchone()[0] == 0
+
+
+def test_soldes_negatifs_refuses(base):
+    l = _livret(base)
+    with pytest.raises(ValueError, match="négatif"):
+        epargne.regler_soldes(base, None, l, 2026, solde_debut=-1, solde_releve=None)
+
+
+def test_controle_d_attribution(base):
+    _livret(base)
+    _mouvement(base, "2026-02-01", "Dépense", 30000)
+    _mouvement(base, "2026-02-02", "Dépense", 5000, sous_categorie="Assurance vie")   # pas de livret
+    r = epargne.calculer(base, 2026)
+    assert (r["mouvements"], r["attribue"], r["a_reclasser"]) == (35000, 30000, 5000)
+    assert r["estime_aujourd_hui"] == 30000 + 5000
+    assert r["projete_fin"] == 30000 + 450 + 5000   # le reste à reclasser, sans intérêts
+
+
+def test_taux_absent(base):
+    base.execute("DELETE FROM hypotheses WHERE cle = 'taux_livret_a'")
+    l = _livret(base)
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=100000, solde_releve=None)
+    r = epargne.calculer(base, 2026)
+    assert r["taux"] is None and r["livrets"][0]["interets"] == 0
+
+
+def test_livret_couple_unique(base):
+    _livret(base)
+    with pytest.raises(ValueError, match="déjà"):
+        _livret(base, titulaire="Personne B")
+
+
+def test_livret_couple_inconnu_refuse(base):
+    with pytest.raises(ValueError, match="n'existe pas"):
+        _livret(base, sous_categorie="Plan inconnu")
+
+
+def test_livret_titulaire_obligatoire(base):
+    with pytest.raises(ValueError, match="titulaire"):
+        _livret(base, titulaire="  ")
+
+
+def test_modifier_livret(base):
+    l = _livret(base)
+    assert epargne.enregistrer_livret(base, None, id=l, titulaire="Personne B", categorie=CAT,
+                                      sous_categorie="Livret B") == l
+    assert [(x["titulaire"], x["sous_categorie"]) for x in epargne.lister_livrets(base)] == [("Personne B", "Livret B")]
+
+
+def test_renommer_suit_le_livret(base):
+    _livret(base)
+    sc = base.execute("SELECT id FROM sous_categories WHERE nom = 'Livret A'").fetchone()[0]
+    cat = base.execute("SELECT id FROM categories WHERE nom = ?", (CAT,)).fetchone()[0]
+    referentiels.enregistrer_sous_categorie(base, None, id=sc, categorie_id=cat, nom="Livret jeune")
+    classement.renommer_categorie_partout(base, CAT, "Placements")
+    [x] = epargne.lister_livrets(base)
+    assert (x["categorie"], x["sous_categorie"]) == ("Placements", "Livret jeune")
+
+
+def test_supprimer_sous_categorie_d_un_livret_refusee(base):
+    _livret(base)
+    sc = base.execute("SELECT id FROM sous_categories WHERE nom = 'Livret A'").fetchone()[0]
+    with pytest.raises(EnUsage, match="livret"):
+        referentiels.supprimer_sous_categorie(base, None, sc)
+
+
+def test_supprimer_livret_efface_ses_soldes(base):
+    l = _livret(base)
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=100000, solde_releve=None)
+    epargne.supprimer_livret(base, None, l)
+    assert epargne.lister_livrets(base) == []
+    assert base.execute("SELECT count(*) FROM livrets_soldes").fetchone()[0] == 0
+
+
+def test_epargne_estimee_au_tableau_de_bord(base):
+    _mouvement(base, "2026-02-01", "Dépense", 30000)
+    i = tableau_de_bord.indicateurs(base, 2026)
+    assert (i["verse_epargne"], i["epargne_estimee"]) == (30000, None)   # pas de livret déclaré
+    l = _livret(base)
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=100000, solde_releve=None)
+    assert tableau_de_bord.indicateurs(base, 2026)["epargne_estimee"] == 130000
+
+
+def test_migration_4(conn):
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+    colonnes = {r[1] for r in conn.execute("PRAGMA table_info(livrets_soldes)")}
+    assert colonnes >= {"livret_id", "annee", "solde_debut", "solde_releve"}

@@ -9,7 +9,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from . import actions, recurrent
+from . import actions, epargne, recurrent
 from .argent import diviser
 from .db import transaction
 from .referentiels import compte_courant
@@ -56,15 +56,12 @@ def indicateurs(conn: sqlite3.Connection, annee: int) -> dict:
     revenus = sum(m["Revenu"] for m in par_mois.values())
     depenses = sum(m["Dépense"] for m in par_mois.values())
     fixes = recurrent.charges_fixes_annuelles(conn, annee)
-    epargne = conn.execute(
-        "SELECT coalesce(sum(CASE o.type WHEN 'Dépense' THEN o.montant ELSE -o.montant END), 0) FROM operations o"
-        " JOIN categories c ON c.nom = o.categorie WHERE c.nature = 'Épargne' AND o.date >= ? AND o.date < ?",
-        (f"{annee}-01-01", f"{annee + 1}-01-01")).fetchone()[0]
+    estimee = epargne.calculer(conn, annee)["estime_aujourd_hui"] if epargne.lister_livrets(conn) else None
     return {"revenus": revenus, "depenses": depenses, "solde": revenus - depenses,
             "taux_epargne": _taux(revenus - depenses, revenus), "charges_fixes": fixes,
             "part_charges_fixes": fixes / depenses if depenses else None,
-            "reste_a_vivre": diviser(revenus - fixes, 12), "verse_epargne": epargne,
-            "epargne_estimee": None}   # arrive avec la page Épargne (lot 4)
+            "reste_a_vivre": diviser(revenus - fixes, 12),
+            "verse_epargne": epargne.mouvements_epargne(conn, annee), "epargne_estimee": estimee}
 
 
 def douze_mois(conn: sqlite3.Connection, annee: int, compte: str | None) -> dict:
