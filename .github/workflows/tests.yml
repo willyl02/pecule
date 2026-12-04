@@ -28,6 +28,9 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Bibliothèques
         run: uv sync --frozen --python 3.12
+      - name: Navigateur du parcours complet
+        if: runner.os == 'Linux'
+        run: uv run --frozen playwright install --with-deps chromium
       - name: Aucune donnée dans le dépôt
         run: uv run --frozen python scripts/verifier_donnees.py
       - name: Tests

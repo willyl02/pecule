@@ -26,5 +26,8 @@ uv run python -m pecule --demo            # un foyer inventé, dans une base tem
 uv run python -m pecule --serve           # le serveur seul, sur http://127.0.0.1:8771
 ```
 
+Le parcours complet (`tests/e2e`) pilote un vrai Chromium : `uv run playwright install chromium` l'installe ; sans lui,
+ces tests sont sautés. `PECULE_CAPTURES=<dossier>` y garde les captures d'écran (PC et téléphone).
+
 L'installateur se construit sous Windows (`packaging\build.ps1`, uv et Inno Setup 6) ; le workflow *Windows* de
 GitHub Actions le construit, l'essaie (installation, relance, mise à jour, désinstallation) et publie la version.

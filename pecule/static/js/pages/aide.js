@@ -1,25 +1,104 @@
-// Aide de Pécule : un guide court et une FAQ (complétée au fil des lots).
+// Aide de Pécule : les gestes du lot 1, pas à pas, puis ce qui arrive avec les lots suivants (lu dans le menu).
+import * as api from "../api.js";
+import { echapper } from "../format.js";
 import { icone } from "../icones.js";
+
+const reglage = (section, texte) => `<a href="#/reglages?section=${section}">Réglages → ${texte}</a>`;
+
+const GUIDE = [
+  ["download", "Installer Pécule",
+   `<p>Télécharge <code>Pecule-Setup-&lt;version&gt;.exe</code> sur la page <i>Releases</i> du dépôt GitHub de Pécule et
+    double-clique dessus : pas besoin d'être administrateur. L'installateur n'est pas signé : si Windows affiche « Windows a
+    protégé votre ordinateur », clique sur « Informations complémentaires », puis « Exécuter quand même ».</p>
+    <p>Pécule s'ouvre dans sa propre fenêtre et garde une icône près de l'horloge (Ouvrir, Sauvegarder maintenant, Lancer au
+    démarrage de Windows, Quitter). Laisse « Lancer à l'ouverture de session » coché : c'est ce qui le rend joignable depuis
+    vos téléphones.</p>`],
+  ["phone", "Ouvrir Pécule sur ton téléphone",
+   `<p>Pécule passe par <b>Tailscale</b>, un réseau privé et chiffré entre vos appareils. ${reglage("telephone", "Sur ton téléphone")}
+    coche les étapes une à une : Tailscale installé et connecté sur le PC, certificats HTTPS activés une fois pour toutes,
+    puis « Ouvrir l'accès ». Scanne ensuite le QR code avec le téléphone (où Tailscale est installé lui aussi).</p>
+    <p>Pour l'avoir comme une appli : sur iPhone, Safari → Partager → « Sur l'écran d'accueil » ; sur Android, Chrome → ⋮ →
+    « Installer l'application ». Le PC doit rester allumé, avec Pécule lancé.</p>`],
+  ["users", "La seconde personne du foyer",
+   `<ol><li>Elle installe Tailscale sur son téléphone et se connecte avec <b>son propre</b> compte.</li>
+    <li>Depuis la console Tailscale (page Machines), partage le PC avec elle : menu ⋯ → « Share… » → son adresse.</li>
+    <li>Dans ${reglage("personnes", "Personnes et accès")}, ajoute son identité Tailscale (l'adresse de son compte) à sa fiche.</li>
+    <li>Elle ouvre l'adresse de Pécule : il la reconnaît. Vous avez les mêmes droits ; le journal dit qui a fait quoi.</li></ol>`],
+  ["upload", "Importer les relevés",
+   `<p>Dans <a href="#/importer">Importer</a>, dépose les fichiers tels que la banque et PayPal les donnent, plusieurs à la
+    fois si tu veux. Pécule les reconnaît à leur nom :</p>
+    <ul><li>compte courant : <code>&lt;numéro de compte&gt;_&lt;JJMMAAAA&gt;_&lt;JJMMAAAA&gt;.csv</code> (du premier au dernier jour) ;</li>
+    <li>carte à débit différé : <code>carte_&lt;4 derniers chiffres&gt;_&lt;JJMMAAAA&gt;_&lt;JJMMAAAA&gt;.csv</code> ;</li>
+    <li>PayPal : <code>Download.csv</code>.</li></ul>
+    <p>Un aperçu montre d'abord, fichier par fichier, les lignes nouvelles et celles déjà présentes (ignorées) ; rien n'est
+    écrit avant « Importer ». Une sauvegarde est faite juste avant. Le badge « Journal à jour au » dit jusqu'où vont les
+    relevés chargés.</p>`],
+  ["warning", "Un trou entre deux relevés",
+   `<p>Si le nouveau relevé commence plus d'un jour après la fin du précédent, l'aperçu l'annonce : « N jours manquants :
+    retélécharge à partir du … ». Le mieux : retélécharge le relevé depuis cette date (un relevé qui recouvre des jours déjà
+    chargés ne crée pas de doublons), puis dépose-le à la place. Si tu continues quand même, ces jours ne seront jamais
+    importés : il faudra saisir leurs opérations à la main dans le <a href="#/journal">Journal</a>.</p>`],
+  ["upload", "Reprendre le classeur, puis comparer",
+   `<p>Une seule fois, pour quitter Excel : ${reglage("reprise", "Reprise du classeur")}. Choisis le classeur : Pécule en lit
+    une copie (le classeur n'est jamais modifié), montre ce qu'il va reprendre et les lignes qu'il n'a pas pu lire. « Reprendre
+    le classeur » remplace alors le journal, les imports, PayPal et les référentiels ; les personnes et leurs préférences
+    restent. Tu peux recommencer tant que tu travailles encore dans Excel.</p>
+    <p>Ensuite, « Comparer avec le classeur » met côte à côte les chiffres du classeur et ceux de Pécule : nombre d'opérations,
+    totaux, revenus et dépenses de l'année, mois par mois. Tout doit être identique.</p>`],
+  ["check", "Pointer, corriger, reclasser",
+   `<p>Dans le <a href="#/journal">Journal</a>, coche des lignes puis « Pointer » ; un clic sur une ligne la modifie (catégorie,
+    commentaire, budget). Pour corriger beaucoup de lignes d'un coup : ${reglage("classement", "Classement")} → « Reclasser en
+    masse » : saisis une partie du libellé, l'aperçu dit combien de lignes seront touchées, et la règle est enregistrée pour
+    les prochains imports.</p>`],
+  ["archive", "Sauvegarder et restaurer",
+   `<p>Pécule copie sa base une fois par jour d'utilisation, et avant chaque import, reprise, restauration et mise à jour.
+    Dans ${reglage("sauvegardes", "Sauvegardes")}, choisis un dossier lui-même à l'abri (OneDrive, disque externe…) et combien
+    de copies garder. « Restaurer… » sur une ligne remet Pécule dans l'état de cette copie (une sauvegarde de l'état actuel est
+    faite juste avant : on peut revenir en arrière).</p>`],
+  ["repeat", "Réinstaller ou changer de PC",
+   `<p>Installe Pécule, crée ta personne, puis ${reglage("sauvegardes", "Sauvegardes")} → « Restaurer depuis un fichier… » et
+    choisis la dernière sauvegarde (un fichier <code>.db</code> de ton dossier de sauvegardes). Tout revient : journal,
+    réglages, personnes. Désinstaller Pécule ne supprime jamais tes données.</p>`],
+  ["download", "Mettre à jour Pécule",
+   `<p>${reglage("mises-a-jour", "Mises à jour")} : « Vérifier maintenant », puis « Installer » sur le PC. Pécule vérifie
+    l'empreinte du fichier téléchargé, fait une sauvegarde, s'installe et se relance tout seul. Le canal bêta donne les
+    nouveautés plus tôt.</p>`],
+];
 
 const QUESTIONS = [
   ["Où sont mes données ?",
-   "Sur ce PC seulement, dans le dossier de Pécule de ta session Windows. Rien ne part sur internet : le téléphone passe par Tailscale, le réseau privé du foyer."],
-  ["Pourquoi certaines pages disent « arrive avec le lot … » ?",
-   "Pécule reprend le classeur page par page, en cinq lots. Chaque lot arrive par une mise à jour ; les pages déjà livrées restent telles quelles."],
-  ["Comment ouvrir Pécule sur mon téléphone ?",
-   "Avec Tailscale, installé sur le PC et sur le téléphone. La marche à suivre complète arrive avec Réglages → Sur ton téléphone."],
-  ["Nous sommes deux : comment Pécule sait qui fait quoi ?",
-   "Chacun se connecte à Tailscale avec son propre compte ; Réglages → Personnes associe chaque compte à une personne. Sur le PC lui-même, c'est la personne « ce PC »."],
+   "Sur ce PC seulement, dans le dossier de Pécule de ta session Windows (%LOCALAPPDATA%\\Pecule), et dans tes sauvegardes. Rien ne part sur internet : les téléphones passent par Tailscale, le réseau privé du foyer. Seule la recherche de mise à jour interroge GitHub, avec le numéro de version."],
   ["Je cherche une page",
    "Appuie sur Ctrl + K (ou ⌘ + K sur un Mac), tape quelques lettres, puis Entrée."],
+  ["Pécule ne répond plus sur mon téléphone",
+   "Vérifie que le PC est allumé (pas en veille), que Pécule est lancé (son icône près de l'horloge) et que Tailscale est connecté sur les deux appareils. Réglages → Sur ton téléphone dit ce qui manque."],
 ];
 
-export function afficher(conteneur) {
+function aVenir(menu) {
+  const parLot = new Map();
+  for (const groupe of menu) for (const p of groupe.pages) {
+    if (!p.pret) parLot.set(p.lot, [...(parLot.get(p.lot) || []), p.titre]);
+  }
+  if (!parLot.size) return "";
+  const lots = [...parLot.entries()].sort((a, b) => a[0] - b[0]);
+  return `<section class="card aide-avenir"><h2>Ce que Pécule ne fait pas encore</h2>
+    <p>Pécule reprend le classeur en cinq lots ; chacun arrive par une mise à jour. En attendant, ces pages disent
+    « arrive avec le lot … ».</p>
+    <ul>${lots.map(([lot, pages]) => `<li><b>Lot ${lot}</b> : ${pages.map(echapper).join(", ")}${lot === 3 ? " ; et Claude, en lecture seule" : ""}.</li>`).join("")}</ul></section>`;
+}
+
+export async function afficher(conteneur) {
+  let menu = [];
+  try { menu = await api.get("/api/navigation"); } catch { /* la liste des lots est un plus */ }
   conteneur.innerHTML = `<div class="head"><div><h1>Aide</h1>
-      <div class="head-sub">Pécule tient les finances du foyer : le journal des opérations, l'import des relevés, et bientôt
-      le tableau de bord, la prévision et le reste du classeur.</div></div></div>
-    <div class="cards" style="max-width:820px">${QUESTIONS.map(([q, r]) => `<details class="card"><summary><b>${q}</b></summary>
-      <p>${r}</p></details>`).join("")}</div>
-    <p class="callout" style="max-width:820px;margin-top:18px">${icone("info")} Une question sans réponse ici ? Note-la : la FAQ
-      s'enrichit à chaque lot.</p>`;
+      <div class="head-sub">Pécule tient les finances du foyer, sur ce PC : le journal des opérations, l'import des relevés,
+      la reprise du classeur, les sauvegardes. Voici les gestes, pas à pas.</div></div></div>
+    <div class="aide">
+      <div class="cards aide-guide">${GUIDE.map(([ic, titre, texte], i) => `<details class="card"${i === 0 ? " open" : ""}>
+        <summary>${icone(ic)}<b>${titre}</b></summary><div class="aide-texte">${texte}</div></details>`).join("")}</div>
+      ${aVenir(menu)}
+      <h2 class="aide-titre">Questions</h2>
+      <div class="cards">${QUESTIONS.map(([q, r]) => `<details class="card"><summary>${icone("help")}<b>${q}</b></summary>
+        <div class="aide-texte"><p>${echapper(r)}</p></div></details>`).join("")}</div>
+    </div>`;
 }

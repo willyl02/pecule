@@ -37,7 +37,7 @@ def preparer_demo(dossier: Path | None = None) -> Path:
     """Une base de démonstration : le foyer fictif repris comme un classeur, deux personnes. Rien n'est écrit
     ailleurs que dans ce dossier (effacé en quittant s'il est temporaire)."""
     from . import db, personnes
-    from .demo.classeur import fabriquer
+    from .demo.classeur import fabriquer, valeurs_tableau_de_bord
     from .demo.foyer import FoyerFictif
     from .reprise import appliquer
     from .reprise.classeur import lire
@@ -57,7 +57,8 @@ def preparer_demo(dossier: Path | None = None) -> Path:
         a = personnes.enregistrer(conn, id=None, nom="Personne A", logins=["a@exemple.fr"], ce_pc=True)
         personnes.enregistrer(conn, id=None, nom="Personne B", logins=["b@exemple.fr"], ce_pc=False)
         classeur = dossier / "classeur-demo.xlsx"
-        fabriquer(classeur, FoyerFictif())
+        foyer = FoyerFictif()
+        fabriquer(classeur, foyer, valeurs_calculees=valeurs_tableau_de_bord(foyer, 2026))
         appliquer.remplacer_tout(conn, a, lire(classeur))
     finally:
         conn.close()

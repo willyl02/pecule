@@ -491,7 +491,7 @@ body.installation .main { border-left: 0; }
 .cp-pas-tout svg { color: var(--bad); }
 .cp-bloc { margin-top: 16px; }
 .cp-bloc h4 { margin: 0 0 6px; font-size: 14.5px; }
-.cp-defile { overflow-x: auto; }
+.cp-defile { overflow-x: auto; position: relative; }   /* relative : les textes .sr-only restent dans le cadre */
 .cp-table td:first-child { white-space: normal; }
 .cp-ok { display: inline-flex; color: var(--good); }
 .cp-ok svg { width: 16px; height: 16px; }
@@ -542,3 +542,18 @@ body.installation .main { border-left: 0; }
   animation: mj-tourne 0.9s linear infinite; }
 @keyframes mj-tourne { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .mj-roue { animation: none; } }
+
+/* Aide */
+.aide { max-width: 820px; }
+.aide details.card > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.aide details.card > summary::-webkit-details-marker { display: none; }
+.aide details.card > summary svg { width: 19px; height: 19px; flex: none; color: var(--accent); }
+.aide details[open] > summary { margin-bottom: 8px; }
+.aide-texte { color: var(--ink-2); line-height: 1.55; }
+.aide-texte p { margin: 0 0 10px; }
+.aide-texte ol, .aide-texte ul { margin: 0 0 10px; padding-left: 22px; display: grid; gap: 4px; }
+.aide-texte code { overflow-wrap: anywhere; font-size: 13px; }
+.aide-avenir { margin-top: 18px; }
+.aide-avenir h2, .aide-titre { font-size: 17px; margin: 0 0 8px; }
+.aide-titre { margin-top: 24px; }
+.aide-avenir ul { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 4px; }

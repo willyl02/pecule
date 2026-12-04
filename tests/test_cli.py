@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from pecule import cli, config, db, desktop
 from pecule.demo.foyer import FoyerFictif
+from pecule.reprise import comparaison
 
 
 @pytest.fixture
@@ -38,6 +39,8 @@ def test_demo_remplit_une_base_temporaire(tmp_path, monkeypatch, appels):
     assert conn.execute("SELECT count(*) FROM operations").fetchone()[0] == len(foyer.operations)
     assert [r[0] for r in conn.execute("SELECT nom FROM personnes ORDER BY id")] == ["Personne A", "Personne B"]
     assert conn.execute("SELECT count(*) FROM categories").fetchone()[0] == len(foyer.categories)
+    lignes = comparaison.comparer(conn)   # la démo montre aussi un contrôle des chiffres tout vert
+    assert lignes and all(l.egal for l in lignes), [l.libelle for l in lignes if not l.egal]
     conn.close()
     assert not (tmp_path / "maison" / "Documents").exists()   # aucune sauvegarde hors du dossier de démo
     assert not (tmp_path / "vraies-donnees" / "pecule.db").exists()

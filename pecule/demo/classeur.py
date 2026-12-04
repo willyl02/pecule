@@ -104,6 +104,21 @@ def _parametres(ws, foyer: FoyerFictif) -> None:
         ws[f"U{r}"], ws[f"V{r}"], ws[f"W{r}"], ws[f"X{r}"] = cb, sb or None, cat, sc or None
 
 
+def valeurs_tableau_de_bord(foyer: FoyerFictif, annee: int) -> dict[str, object]:
+    """Ce que le tableau de bord du classeur afficherait (docs/reference/tableau-de-bord.md), calculé à part sur le
+    foyer : à passer en `valeurs_calculees` pour que le contrôle des chiffres soit tout vert."""
+    def somme(genre: str, mois: int | None = None) -> int:
+        return sum(o["montant"] for o in foyer.operations if o["type"] == genre and o["budget"]
+                   and o["date"].startswith(str(annee)) and (mois is None or int(o["date"][5:7]) == mois))
+    revenus, depenses = somme("Revenu"), somme("Dépense")
+    valeurs: dict[str, object] = {"Tableau de bord!C3": annee, "Tableau de bord!C6": revenus / 100,
+                                  "Tableau de bord!C7": depenses / 100, "Tableau de bord!C8": (revenus - depenses) / 100}
+    for mois in range(1, 13):
+        valeurs[f"Tableau de bord!C{15 + mois}"] = somme("Revenu", mois) / 100
+        valeurs[f"Tableau de bord!D{15 + mois}"] = somme("Dépense", mois) / 100
+    return valeurs
+
+
 def fabriquer(chemin: Path, foyer: FoyerFictif, *, valeurs_calculees: dict[str, object] | None = None,
               abimer: dict | None = None) -> None:
     """Écrit le classeur. `valeurs_calculees` : « Feuille!A1 » → valeur, pour les cellules de résultat.
