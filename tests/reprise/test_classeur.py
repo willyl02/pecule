@@ -98,3 +98,60 @@ def test_valeurs_calculees(tmp_path):
     wb = openpyxl.load_workbook(chemin)
     assert wb["Tableau de bord"]["C8"].value == 1234.56 and wb["Analyse"]["B5"].value == "x"
     assert isinstance(wb["Transactions"]["A5"].value, datetime)   # des dates Excel, comme le vrai
+
+
+# ================================================================== lot 2
+def _faux(tmp_path, foyer=None):
+    chemin = tmp_path / "classeur.xlsx"
+    fabriquer(chemin, foyer or FoyerFictif())
+    return chemin
+
+
+def test_lit_le_recurrent_du_faux_classeur(tmp_path):
+    foyer = FoyerFictif()
+    d = lire(_faux(tmp_path, foyer))
+    assert d.anomalies == []
+    assert d.charges == foyer.charges and d.revenus == foyer.revenus and d.echelonnes == foyer.echelonnes
+    assert not any(c["libelle"].startswith("Échelonné") for c in d.charges)
+
+
+def test_echelonne_sans_ligne_de_charge_signale(tmp_path):
+    chemin = _faux(tmp_path)
+    wb = openpyxl.load_workbook(chemin)
+    wb["Échelonnés"]["M16"] = 5   # la ligne 5 des charges n'est pas une ligne « Échelonné : »
+    wb.save(chemin)
+    d = lire(chemin)
+    assert (d.echelonnes[0]["categorie"], d.echelonnes[0]["sous_categorie"]) == ("", "")
+    assert any(a.startswith("Échelonnés, ligne 16 : ") and "sans catégorie" in a for a in d.anomalies)
+
+
+def test_saisies_par_dessus_seulement_les_constantes(tmp_path):
+    foyer = FoyerFictif()
+    d = lire(_faux(tmp_path, foyer))
+    assert d.prevision["saisies"] == foyer.prevision["saisies"]
+
+
+def test_modes_et_reglages(tmp_path):
+    foyer = FoyerFictif()
+    d = lire(_faux(tmp_path, foyer))
+    assert d.prevision["annee"] == 2026
+    assert d.prevision["modes"] == foyer.prevision["modes"] and d.prevision["reglages"] == foyer.prevision["reglages"]
+    assert next(c for c in d.categories if c["nom"] == "Salaires")["budget_variable"] is True
+
+
+def test_rapprochement_repris(tmp_path):
+    foyer = FoyerFictif()
+    assert lire(_faux(tmp_path, foyer)).rapprochement == foyer.rapprochement
+
+
+def test_periodicite_hors_liste_gardee_et_signalee(tmp_path):
+    chemin = _faux(tmp_path)
+    wb = openpyxl.load_workbook(chemin)
+    ws = wb["Charges récurrentes"]
+    ws["E5"], ws["I6"], ws["O7"], ws["K8"] = "Tous les 45 jours", 40, "Brumaire", "vérifié"
+    wb.save(chemin)
+    d = lire(chemin)
+    assert d.charges[0]["periodicite"] == "Tous les 45 jours" and d.charges[1]["jour"] is None
+    assert d.charges[2]["premier_mois"] is None and d.charges[3]["doublon_verifie"] == 1
+    assert [a.split(" : ", 1)[0] for a in d.anomalies] == [f"Charges récurrentes, ligne {n}" for n in (5, 6, 7)]
+    assert "Tous les 45 jours" in d.anomalies[0]

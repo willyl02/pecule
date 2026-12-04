@@ -49,6 +49,11 @@ class DonneesClasseur:
     operations: list[dict] = field(default_factory=list)
     imports: list[dict] = field(default_factory=list)
     paypal: list[dict] = field(default_factory=list)
+    charges: list[dict] = field(default_factory=list)
+    revenus: list[dict] = field(default_factory=list)
+    echelonnes: list[dict] = field(default_factory=list)
+    prevision: dict | None = None
+    rapprochement: dict | None = None
     anomalies: list[str] = field(default_factory=list)
     chemin: Path | None = None
 
@@ -418,9 +423,161 @@ def _referentiels(wb, d: DonneesClasseur, lecteur: _Lecteur) -> None:
         hypothese(cle, coord, t(f"Q{n}", n, "libellé") or cle, t(f"S{n}", n, "commentaire"))
 
 
+# ================================================================ récurrent
+CHARGES = ["Libellé", "Catégorie", "Sous-catégorie", "Montant par échéance", "Périodicité", "Jour de prélèvement",
+           "Commentaire", "Contrôle doublon", "Projection", "Prévision", "Libellé bancaire", "1er mois"]
+REVENUS = ["Libellé", "Catégorie", "Sous-catégorie", "Montant par échéance", "Périodicité", "Jour d'encaissement",
+           "Commentaire", "Projection"]
+ECHELONNE = "Échelonné :"
+POSTES_PREVISION = {16: "revenu", 17: "revenu", 18: "autres_revenus", 22: "charges",
+                    **{n: "budget" for n in range(25, 34)}, 40: "debits_differes"}
+MODES_PREVISION = {"auto": "Auto", "reel": "Réel", "simulation": "Simulation"}
+
+
+def _commun(ws, lecteur: _Lecteur, n: int, c, d: DonneesClasseur, quoi: str) -> dict:
+    """Les colonnes communes aux charges et aux revenus ; la périodicité hors liste est gardée et signalée."""
+    f = ws.title
+    connues = {p["nom"].lower(): p["nom"] for p in d.periodicites}
+    periodicite = lecteur.texte(c(n, "Périodicité"), f, n, "périodicité")
+    if periodicite and periodicite.lower() not in connues:
+        lecteur.signaler(f, n, f"périodicité « {periodicite} » absente de Paramètres (gardée telle quelle).")
+    montant = lecteur.montant(c(n, "Montant par échéance"), f, n, "montant")
+    if montant is not None and montant < 0:
+        lecteur.signaler(f, n, "montant négatif rendu positif.")
+        montant = -montant
+    jour = lecteur.entier(c(n, quoi), f, n, "jour")
+    if jour is not None and not 1 <= jour <= 31:
+        lecteur.signaler(f, n, f"jour « {jour} » hors de 1 à 31 (ignoré).")
+        jour = None
+    return {"libelle": lecteur.texte(c(n, "Libellé"), f, n, "libellé"),
+            "categorie": lecteur.texte(c(n, "Catégorie"), f, n, "catégorie"),
+            "sous_categorie": lecteur.texte(c(n, "Sous-catégorie"), f, n, "sous-catégorie"), "montant": montant,
+            "periodicite": connues.get(periodicite.lower(), periodicite), "jour": jour,
+            "commentaire": lecteur.texte(c(n, "Commentaire"), f, n, "commentaire")}
+
+
+def _non(lecteur: _Lecteur, cellule, f: str, n: int, champ: str) -> int:
+    return int(lecteur.texte(cellule, f, n, champ).lower() != "non")
+
+
+def _recurrent(wb, d: DonneesClasseur, lecteur: _Lecteur) -> None:
+    ws, ref = _table(wb, "tblCharges")
+    col, l0, l1 = _colonnes(ws, ref, "tblCharges", CHARGES)
+    f = ws.title
+    c = lambda n, champ: ws.cell(n, col[champ])  # noqa: E731
+    lignes_echelonnes: dict[int, tuple[str, str]] = {}
+    for n in _lignes(f, [(n, ws.cell(n, col["Libellé"]).value) for n in range(l0, l1 + 1)], lecteur):
+        if lecteur.texte(c(n, "Libellé"), f, n, "libellé").startswith(ECHELONNE):
+            lignes_echelonnes[n] = (lecteur.texte(c(n, "Catégorie"), f, n, "catégorie"),
+                                    lecteur.texte(c(n, "Sous-catégorie"), f, n, "sous-catégorie"))
+            continue
+        charge = _commun(ws, lecteur, n, c, d, "Jour de prélèvement")
+        premier = lecteur.brute(c(n, "1er mois"), f, n, "1er mois")
+        mois = None
+        if isinstance(premier, (int, float)) and not isinstance(premier, bool) and 1 <= premier <= 12:
+            mois = int(premier)
+        elif premier not in (None, ""):
+            mois = _mois(str(premier).strip())
+            if mois is None:
+                lecteur.signaler(f, n, f"1er mois illisible « {premier} » (ignoré).")
+        controle = sans_accents(lecteur.texte(c(n, "Contrôle doublon"), f, n, "contrôle doublon")).upper()
+        d.charges.append({**charge, "projection": _non(lecteur, c(n, "Projection"), f, n, "projection"),
+                          "prevision": _non(lecteur, c(n, "Prévision"), f, n, "prévision"),
+                          "libelle_bancaire": lecteur.texte(c(n, "Libellé bancaire"), f, n, "libellé bancaire"),
+                          "premier_mois": mois, "doublon_verifie": int(controle == "VERIFIE")})
+
+    ws, ref = _table(wb, "tblRevenus")
+    col, l0, l1 = _colonnes(ws, ref, "tblRevenus", REVENUS)
+    f = ws.title
+    c = lambda n, champ: ws.cell(n, col[champ])  # noqa: E731
+    for n in _lignes(f, [(n, ws.cell(n, col["Libellé"]).value) for n in range(l0, l1 + 1)], lecteur):
+        d.revenus.append({**_commun(ws, lecteur, n, c, d, "Jour d'encaissement"),
+                          "projection": _non(lecteur, c(n, "Projection"), f, n, "projection")})
+
+    if "Échelonnés" not in wb.sheetnames:
+        return
+    ws = wb["Échelonnés"]
+    f = ws.title
+    for n in _plage(ws, lecteur, "A", 16, 35):
+        marchand = lecteur.texte(ws[f"A{n}"], f, n, "marchand")
+        total = lecteur.montant(ws[f"C{n}"], f, n, "montant total")
+        echeances = lecteur.entier(ws[f"D{n}"], f, n, "nombre d'échéances")
+        premiere = lecteur.date(ws[f"F{n}"], f, n, "1re échéance")
+        if not total or total <= 0 or echeances is None or not 2 <= echeances <= 24 or premiere is None:
+            lecteur.signaler(f, n, f"plan « {marchand} » incomplet (montant, échéances ou 1re échéance) : non repris.")
+            continue
+        ligne = lecteur.entier(ws[f"M{n}"], f, n, "ligne de charge")
+        if ligne not in lignes_echelonnes:
+            lecteur.signaler(f, n, f"plan « {marchand} » sans ligne « {ECHELONNE} » dans les charges :"
+                                   " repris sans catégorie.")
+        categorie, sous_categorie = lignes_echelonnes.get(ligne, ("", ""))
+        d.echelonnes.append({"marchand": marchand, "montant_total": total, "echeances": echeances,
+                             "premiere_echeance": premiere.isoformat(), "categorie": categorie,
+                             "sous_categorie": sous_categorie,
+                             "paye_via": lecteur.texte(ws[f"B{n}"], f, n, "payé via")})
+
+
+def _prevision(wb, wf, lecteur: _Lecteur) -> dict | None:
+    """Année analysée, modes, réglages et saisies par-dessus (une constante là où le classeur pose une formule)."""
+    if "Prévision annuelle" not in wb.sheetnames:
+        return None
+    annee = lecteur.entier(wb["Paramètres"]["R9"], "Paramètres", 9, "année analysée") if "Paramètres" in wb.sheetnames else None
+    if annee is None:
+        lecteur.signaler("Prévision annuelle", 1, "année analysée (Paramètres R9) illisible : prévision non reprise.")
+        return None
+    ws = wb["Prévision annuelle"]
+    f = ws.title
+    modes = {}
+    for m in range(1, 13):
+        texte = lecteur.texte(ws.cell(12, m + 1), f, 12, "mode")
+        mode = MODES_PREVISION.get(sans_accents(texte))
+        if mode is None:
+            lecteur.signaler(f, 12, f"mode « {texte} » de {MOIS[m - 1]} inconnu : Auto.")
+        modes[m] = mode or "Auto"
+    postes = {}
+    for n, poste in POSTES_PREVISION.items():
+        categorie = lecteur.texte(ws[f"A{n}"], f, n, "poste") if poste in ("revenu", "budget") else ""
+        if poste in ("revenu", "budget") and not categorie:
+            continue
+        postes[n] = (poste, categorie)
+    reglages = {}
+    for n, cle in postes.items():
+        if cle[0] != "charges":
+            valeur = lecteur.montant(ws[f"O{n}"], f, n, "réglage")
+            if valeur is not None:
+                reglages[cle] = valeur
+    saisies = {}
+    formules = wf[f]
+    for n, ligne in enumerate(formules.iter_rows(min_row=16, max_row=40, min_col=2, max_col=13, values_only=True),
+                              start=16):
+        if n not in postes:
+            continue
+        for m, v in enumerate(ligne, start=1):
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                saisies[(*postes[n], m)] = en_centimes(v)
+            elif isinstance(v, str) and v.strip() and not v.startswith("="):
+                lecteur.signaler(f, n, f"saisie texte « {v.strip()} » en {MOIS[m - 1]} (ignorée).")
+    return {"annee": annee, "modes": modes, "reglages": reglages, "saisies": saisies}
+
+
+def _rapprochement(wb, d: DonneesClasseur, lecteur: _Lecteur) -> dict | None:
+    if "Tableau de bord" not in wb.sheetnames:
+        return None
+    ws = wb["Tableau de bord"]
+    f = ws.title
+    compte = lecteur.texte(ws["C32"], f, 32, "compte à rapprocher")
+    if not compte:
+        return None
+    if compte not in {c["nom"] for c in d.comptes}:
+        lecteur.signaler(f, 32, f"compte à rapprocher « {compte} » absent de Paramètres (gardé tel quel).")
+    return {"compte": compte, "solde_depart": lecteur.montant(ws["C33"], f, 33, "solde de départ") or 0,
+            "solde_releve": lecteur.montant(ws["C37"], f, 37, "solde du relevé")}
+
+
 @contextmanager
-def ouvrir(chemin: Path) -> Iterator[openpyxl.Workbook]:
-    """Le classeur ouvert sur une copie (il peut rester ouvert dans Excel), avec les valeurs enregistrées."""
+def ouvrir(chemin: Path, *, formules: bool = False) -> Iterator:
+    """Le classeur ouvert sur une copie (il peut rester ouvert dans Excel), avec les valeurs enregistrées.
+    `formules` : rend en plus (couple) une lecture des formules, pour reconnaître les saisies par-dessus."""
     chemin = Path(chemin)
     with tempfile.TemporaryDirectory(prefix="pecule-reprise-") as temp:
         copie = Path(temp) / ("classeur" + (".xlsm" if chemin.suffix.lower() == ".xlsm" else ".xlsx"))
@@ -432,12 +589,15 @@ def ouvrir(chemin: Path) -> Iterator[openpyxl.Workbook]:
             with warnings.catch_warnings():  # extensions d'Excel que openpyxl ne connaît pas (mises en forme…)
                 warnings.simplefilter("ignore")
                 wb = openpyxl.load_workbook(copie, data_only=True, read_only=False, keep_vba=False)
+                wf = openpyxl.load_workbook(copie, data_only=False, read_only=True, keep_vba=False) if formules else None
         except (InvalidFileException, zipfile.BadZipFile, KeyError, OSError):
             raise ValueError(f"« {chemin.name} » n'est pas un classeur Excel lisible.") from None
         try:
-            yield wb
+            yield (wb, wf) if formules else wb
         finally:
             wb.close()
+            if wf is not None:
+                wf.close()
 
 
 def lire(chemin: Path) -> DonneesClasseur:
@@ -445,11 +605,14 @@ def lire(chemin: Path) -> DonneesClasseur:
     chemin = Path(chemin)
     d = DonneesClasseur(chemin=chemin)
     lecteur = _Lecteur(d.anomalies)
-    with ouvrir(chemin) as wb:
+    with ouvrir(chemin, formules=True) as (wb, wf):
         d.imports = _imports(wb, lecteur)
         _referentiels(wb, d, lecteur)
         d.operations = _operations(wb, lecteur)
         d.paypal = _paypal(wb, lecteur)
+        _recurrent(wb, d, lecteur)
+        d.prevision = _prevision(wb, wf, lecteur)
+        d.rapprochement = _rapprochement(wb, d, lecteur)
     d.anomalies[:] = _dans_l_ordre(d.anomalies)
     return d
 

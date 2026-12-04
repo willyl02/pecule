@@ -17,6 +17,9 @@ const ENTITES = [
   ["periodicites", "périodicité", "périodicités"], ["regles", "règle de classement", "règles de classement"],
   ["correspondances", "correspondance bancaire", "correspondances bancaires"],
   ["hypotheses", "hypothèse de calcul", "hypothèses de calcul"],
+  ["charges", "charge récurrente", "charges récurrentes"], ["revenus", "revenu récurrent", "revenus récurrents"],
+  ["echelonnes", "paiement en plusieurs fois", "paiements en plusieurs fois"],
+  ["saisies_prevision", "saisie de prévision", "saisies de prévision"],
 ];
 const MONTRES = 40;
 const nombre = (n) => n.toLocaleString("fr-FR");

@@ -123,3 +123,26 @@ def test_hors_liste_sous_categorie(conn, classeur, qui):
     conn.execute("UPDATE operations SET sous_categorie = 'Inexistante' WHERE id = (SELECT min(id) FROM operations"
                  " WHERE categorie = 'Courses')")
     assert hors_liste(conn) == ["Courses / Inexistante"]
+
+
+def test_reprise_lot2_relancable(conn, classeur, qui):
+    foyer = FoyerFictif()
+    for _ in range(2):
+        r = remplacer_tout(conn, qui, lire(classeur))
+    assert {t: compter(conn, t) for t in ("charges", "revenus", "echelonnes", "prevision_modes", "prevision_reglages",
+                                          "prevision_saisies", "rapprochements")} == {
+        "charges": len(foyer.charges), "revenus": len(foyer.revenus), "echelonnes": len(foyer.echelonnes),
+        "prevision_modes": 12, "prevision_reglages": len(foyer.prevision["reglages"]),
+        "prevision_saisies": len(foyer.prevision["saisies"]), "rapprochements": 1}
+    assert r["comptes"]["charges"] == len(foyer.charges) and r["comptes"]["saisies_prevision"] == 3
+    assert conn.execute("SELECT valeur FROM meta WHERE cle = 'compte_rapproche'").fetchone()[0] == "Compte courant"
+    assert [r["libelle"] for r in conn.execute("SELECT libelle FROM charges ORDER BY ordre")] == [
+        c["libelle"] for c in foyer.charges]
+    assert conn.execute("SELECT mode FROM prevision_modes WHERE annee = 2026 AND mois = 11").fetchone()[0] == "Simulation"
+
+
+def test_apercu_compte_le_lot2(conn, classeur):
+    apercu = preparer(conn, classeur)
+    foyer = FoyerFictif()
+    assert (apercu.comptes["charges"], apercu.comptes["revenus"], apercu.comptes["echelonnes"],
+            apercu.comptes["saisies_prevision"]) == (len(foyer.charges), 2, 2, 3)

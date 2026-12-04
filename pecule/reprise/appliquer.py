@@ -1,5 +1,5 @@
 """Appliquer la reprise du classeur : aperçu (ce que contient le classeur, ses anomalies, ce qui a changé dans
-Pécule depuis la dernière reprise), puis remplacement de toutes les données du lot 1 (après une sauvegarde).
+Pécule depuis la dernière reprise), puis remplacement de toutes les données reprises (après une sauvegarde).
 
 Tant que la bascule n'est pas faite, le classeur fait foi : la reprise se relance autant de fois que nécessaire.
 Les personnes, leurs identités, leurs préférences et le journal des actions sont gardés.
@@ -23,9 +23,10 @@ DUREE_APERCU = 30 * 60
 _horloge = time.monotonic
 _APERCUS: dict[str, tuple[float, DonneesClasseur, bytes]] = {}  # id → (expire, données, classeur)
 ENTITES = ("categories", "sous_categories", "comptes", "periodicites", "regles", "correspondances", "hypotheses",
-           "operations", "imports", "paypal")
+           "operations", "imports", "paypal", "charges", "revenus", "echelonnes", "saisies_prevision")
 TABLES_REMPLACEES = ("operations", "paypal", "imports", "regles", "correspondances", "sous_categories", "categories",
-                     "comptes", "periodicites", "hypotheses")
+                     "comptes", "periodicites", "hypotheses", "charges", "revenus", "echelonnes", "prevision_modes",
+                     "prevision_reglages", "prevision_saisies", "rapprochements")
 SANS_EFFET = {"reprise du classeur", "réglage des sauvegardes", "accès téléphone"}
 
 
@@ -40,7 +41,8 @@ class ApercuReprise:
 
 
 def _comptes(d: DonneesClasseur) -> dict[str, int]:
-    return {e: len(getattr(d, e)) for e in ENTITES}
+    saisies = len(d.prevision["saisies"]) if d.prevision else 0
+    return {e: saisies if e == "saisies_prevision" else len(getattr(d, e)) for e in ENTITES}
 
 
 def _meta(conn: sqlite3.Connection, cle: str) -> str | None:
@@ -141,6 +143,38 @@ def _ecrire(conn: sqlite3.Connection, d: DonneesClasseur, quand: str) -> None:
         "INSERT INTO paypal (date, heure, marchand, nature, type_paypal, etat, montant, numero, categorie,"
         " sous_categorie, correspondance_date, ecart_jours) VALUES (:date, :heure, :marchand, :nature, :type_paypal,"
         " :etat, :montant, :numero, :categorie, :sous_categorie, :correspondance_date, :ecart_jours)", d.paypal)
+    _ecrire_lot2(conn, d, quand)
+
+
+def _ecrire_lot2(conn: sqlite3.Connection, d: DonneesClasseur, quand: str) -> None:
+    """Le récurrent, la prévision et le rapprochement ; le compte rapproché devient le compte suivi."""
+    champs = ("libelle", "categorie", "sous_categorie", "montant", "periodicite", "jour", "commentaire", "projection",
+              "prevision", "libelle_bancaire", "premier_mois", "doublon_verifie")
+    conn.executemany(f"INSERT INTO charges ({', '.join(champs)}, ordre, cree_le) VALUES"
+                     f" ({', '.join(':' + c for c in champs)}, :ordre, :cree_le)",
+                     [{**c, "ordre": i, "cree_le": quand} for i, c in enumerate(d.charges, start=1)])
+    champs = ("libelle", "categorie", "sous_categorie", "montant", "periodicite", "jour", "commentaire", "projection")
+    conn.executemany(f"INSERT INTO revenus ({', '.join(champs)}, ordre, cree_le) VALUES"
+                     f" ({', '.join(':' + c for c in champs)}, :ordre, :cree_le)",
+                     [{**r, "ordre": i, "cree_le": quand} for i, r in enumerate(d.revenus, start=1)])
+    conn.executemany("INSERT INTO echelonnes (marchand, montant_total, echeances, premiere_echeance, categorie,"
+                     " sous_categorie, paye_via, cree_le) VALUES (:marchand, :montant_total, :echeances,"
+                     " :premiere_echeance, :categorie, :sous_categorie, :paye_via, :cree_le)",
+                     [{**e, "cree_le": quand} for e in d.echelonnes])
+    if d.prevision:
+        annee = d.prevision["annee"]
+        conn.executemany("INSERT INTO prevision_modes (annee, mois, mode) VALUES (?, ?, ?)",
+                         [(annee, m, mode) for m, mode in d.prevision["modes"].items()])
+        conn.executemany("INSERT INTO prevision_reglages (annee, poste, categorie, valeur) VALUES (?, ?, ?, ?)",
+                         [(annee, poste, cat, v) for (poste, cat), v in d.prevision["reglages"].items()])
+        conn.executemany("INSERT INTO prevision_saisies (annee, poste, categorie, mois, valeur) VALUES (?, ?, ?, ?, ?)",
+                         [(annee, poste, cat, m, v) for (poste, cat, m), v in d.prevision["saisies"].items()])
+    conn.execute("DELETE FROM meta WHERE cle = 'compte_rapproche'")
+    if d.rapprochement:
+        r = d.rapprochement
+        conn.execute("INSERT INTO rapprochements (compte, solde_depart, solde_releve, modifie_le) VALUES (?, ?, ?, ?)",
+                     (r["compte"], r["solde_depart"], r["solde_releve"], quand))
+        conn.execute("INSERT INTO meta (cle, valeur) VALUES ('compte_rapproche', ?)", (r["compte"],))
 
 
 def remplacer_tout(conn: sqlite3.Connection, personne_id: int | None, donnees: DonneesClasseur,
