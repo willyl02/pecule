@@ -10,6 +10,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date as Date
 
+from ..cartes import est_reglement
 from ..referentiels import compte_pour_carte
 
 TOLERANCE = 2          # centimes
@@ -35,7 +36,7 @@ def neutraliser(conn: sqlite3.Connection) -> tuple[int, list[EcartReglement]]:
                  " AND (date_reglement IS NULL OR date_reglement = '')")
     ecarts = []
     for r in reglements:
-        carte = r["libelle"].strip()[-4:]
+        carte = est_reglement(r["libelle"])
         compte = compte_pour_carte(conn, carte)
         achats = 0
         if compte:
