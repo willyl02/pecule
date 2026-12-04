@@ -4,13 +4,17 @@ classeur.
 """
 from __future__ import annotations
 
-from datetime import datetime, time
+from datetime import date, datetime, time
 from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import openpyxl
 from openpyxl.workbook.defined_name import DefinedName
 from openpyxl.worksheet.table import Table, TableStyleInfo
+from openpyxl.writer.excel import ExcelWriter
 
+from ..argent import diviser
+from ..echeancier import libelle_echelonne
 from ..reprise.classeur import HYPOTHESES_PARAMETRES, MOIS, TAUX_LIVRET
 from .foyer import FoyerFictif
 
@@ -32,6 +36,11 @@ EN_TETES = {
                    "Remarque"],
 }
 LIGNES_VIDES_EN_FIN = 5   # comme le vrai, dont les tableaux vont plus loin que les données
+FIN_CHARGES, FIN_REVENUS = 43, 24   # tblCharges A4:O43, tblRevenus A4:K24 : des tableaux de taille fixe
+DATE_DU_CLASSEUR = date(2026, 12, 2)   # dernier enregistrement du classeur inventé (« aujourd'hui » de ses formules)
+EN_TETES_ECHELONNES = ["Marchand", "Payé via", "Montant total", "Échéances", "Montant par\néchéance", "1re échéance",
+                       "Dernière\néchéance", "Déjà\npayées", "Reste à payer", "Avancement", "Statut",
+                       "Prochaine\néchéance", "Ligne de\ncharge"]
 NATURES_HORS = {"Revenu": "Revenu", "Paiements non ventilés": "Non classé", "Banque": "Hors budget"}
 
 
@@ -47,14 +56,14 @@ def _oui(v) -> str:
     return "Oui" if v else "Non"
 
 
-def _tableau(ws, nom: str, lignes: list[list], colonne: str = "A", ligne_entete: int = 4) -> None:
+def _tableau(ws, nom: str, lignes: list[list], colonne: str = "A", ligne_entete: int = 4, fin: int | None = None) -> None:
     en_tetes = EN_TETES[nom]
     for i, titre in enumerate(en_tetes, start=1):
         ws.cell(ligne_entete, i, titre)
     for r, valeurs in enumerate(lignes, start=ligne_entete + 1):
         for i, v in enumerate(valeurs, start=1):
             ws.cell(r, i, v)
-    fin = ligne_entete + max(1, len(lignes) + LIGNES_VIDES_EN_FIN)
+    fin = fin or ligne_entete + max(1, len(lignes) + LIGNES_VIDES_EN_FIN)
     derniere = openpyxl.utils.get_column_letter(len(en_tetes))
     table = Table(displayName=nom, ref=f"{colonne}{ligne_entete}:{derniere}{fin}")
     table.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True)
@@ -104,6 +113,101 @@ def _parametres(ws, foyer: FoyerFictif) -> None:
         ws[f"U{r}"], ws[f"V{r}"], ws[f"W{r}"], ws[f"X{r}"] = cb, sb or None, cat, sc or None
 
 
+def _mois(n: int | None) -> str | None:
+    return MOIS[n - 1].capitalize() if n else None
+
+
+def _recurrent(feuilles: dict, foyer: FoyerFictif) -> None:
+    """tblCharges (dont une ligne « Échelonné : » par plan, comme l'ajout du classeur), tblRevenus, Échelonnés."""
+    def calculs(r: int) -> list[str]:
+        return [f"=IFERROR(VLOOKUP(E{r},Paramètres!$J$5:$K$60,2,FALSE),0)", f"=D{r}*F{r}", f"=G{r}/12"]
+    charges = []
+    for i, c in enumerate(foyer.charges):
+        r = 5 + i
+        charges.append([c["libelle"], c["categorie"], c["sous_categorie"] or None, _euros(c["montant"]), c["periodicite"],
+                        *calculs(r), c["jour"], c["commentaire"] or None, "VÉRIFIÉ" if c["doublon_verifie"] else None,
+                        _oui(c["projection"]), _oui(c["prevision"]), c["libelle_bancaire"] or None,
+                        _mois(c["premier_mois"])])
+    lignes_plans = []
+    for e in foyer.echelonnes:
+        r = 5 + len(charges)
+        premiere = _jour(e["premiere_echeance"])
+        montant = diviser(e["montant_total"], e["echeances"])
+        charges.append([libelle_echelonne(e), e["categorie"], e["sous_categorie"] or None, _euros(montant),
+                        f"Mensuel ({e['echeances']} mois)", *calculs(r), premiere.day,
+                        f"Paiement en {e['echeances']} fois de {e['montant_total'] / 100:.2f} € dès le {premiere:%d/%m/%Y}",
+                        "VÉRIFIÉ", "Oui", "Oui", None, _mois(premiere.month)])
+        lignes_plans.append(r)
+    ch = feuilles["Charges récurrentes"]
+    ch["A1"] = "Charges récurrentes"
+    _tableau(ch, "tblCharges", charges, fin=FIN_CHARGES)
+    ch["A45"], ch["G45"], ch["H45"] = "TOTAL CHARGES FIXES", f"=SUM(G5:G{FIN_CHARGES})", f"=SUM(H5:H{FIN_CHARGES})"
+    ch["P4"], ch["Q4"] = "Catégorie", "Coût annuel"
+    depenses = [c["nom"] for c in foyer.categories if c["type"] != "Revenu"]
+    for r, nom in enumerate(depenses[:30], start=5):
+        ch[f"P{r}"], ch[f"Q{r}"] = nom, f"=SUMIFS($G$5:$G${FIN_CHARGES},$B$5:$B${FIN_CHARGES},P{r})"
+    ch["P35"], ch["Q35"] = "TOTAL", "=SUM(Q5:Q34)"
+
+    rv = feuilles["Revenus récurrents"]
+    rv["A1"] = "Revenus récurrents"
+    _tableau(rv, "tblRevenus", [[x["libelle"], x["categorie"], x["sous_categorie"] or None, _euros(x["montant"]),
+                                 x["periodicite"], *calculs(5 + i), x["jour"], x["commentaire"] or None,
+                                 _oui(x["projection"])] for i, x in enumerate(foyer.revenus)], fin=FIN_REVENUS)
+    rv["A26"], rv["G26"] = "TOTAL", f"=SUM(G5:G{FIN_REVENUS})"
+
+    ec = feuilles["Échelonnés"]
+    for r, libelle in enumerate(["AJOUTER UN PAIEMENT", "Marchand", "Montant total", "Nombre d'échéances",
+                                 "Date de la 1re échéance", "Catégorie", "Sous-catégorie", "Payé via"], start=4):
+        ec[f"A{r}"] = libelle
+    for c, titre in enumerate(EN_TETES_ECHELONNES, start=1):
+        ec.cell(15, c, titre)
+    for r, (e, ligne) in enumerate(zip(foyer.echelonnes, lignes_plans), start=16):
+        ec[f"A{r}"], ec[f"B{r}"], ec[f"C{r}"], ec[f"D{r}"] = (e["marchand"], e["paye_via"], _euros(e["montant_total"]),
+                                                              e["echeances"])
+        ec[f"E{r}"], ec[f"F{r}"] = f'=IF(N(C{r})=0,"",ROUND(C{r}/D{r},2))', _jour(e["premiere_echeance"])
+        for col in "GHIJKL":
+            ec[f"{col}{r}"] = f'=IF(N(C{r})=0,"",0)'
+        ec[f"M{r}"] = ligne
+    ec["A37"], ec["C37"], ec["E37"] = "TOTAL", "=SUM(C16:C35)", '=SUMIFS(E16:E35,K16:K35,"En cours")'
+    for col in "IJKL":
+        ec[f"{col}37"] = "=0"
+
+
+def _prevision(ws, foyer: FoyerFictif) -> None:
+    """Les postes en A, les modes en ligne 12, les réglages en O, et dans B:M des formules (ici `=0`) sauf là où une
+    valeur a été saisie par-dessus."""
+    p = foyer.prevision
+    ws["A1"], ws["A10"], ws["N10"], ws["O10"], ws["P10"] = ("PRÉVISION ANNUELLE", "Poste", "Total", "Réglage",
+                                                            "Moyenne des mois réels")
+    for r, libelle in {4: "Solde de départ (1er du mois en cours)", 5: "Solde projeté au 31 décembre",
+                       6: "Marge la plus faible", 7: "Découvert autorisé", 8: "Reste avant le découvert", 11: "Statut",
+                       12: "Mode", 13: "Mode appliqué", 14: "Contrôle", 15: "REVENUS", 18: "Autres revenus",
+                       19: "Total des revenus", 21: "CHARGES RÉCURRENTES ET AUTRES POSTES",
+                       22: "Charges cochées Prévision", 24: "BUDGETS VARIABLES", 34: "Total des budgets",
+                       36: "RÉSULTAT", 37: "Total des sorties", 38: "Solde du mois", 39: "Solde cumulé",
+                       40: "Débits différés en attente", 41: "Marge de manœuvre", 42: "Découvert autorisé"}.items():
+        ws[f"A{r}"] = libelle
+    for c in range(2, 14):
+        ws.cell(10, c, MOIS[c - 2].capitalize())
+        ws.cell(12, c, p["modes"].get(c - 1, "Auto"))
+    revenus = [c["nom"] for c in foyer.categories if c["budget_variable"] and c["type"] == "Revenu"][:2]
+    budgets = [c["nom"] for c in foyer.categories if c["budget_variable"] and c["type"] != "Revenu"][:9]
+    postes = {**{16 + i: ("revenu", nom) for i, nom in enumerate(revenus)}, 18: ("autres_revenus", ""),
+              22: ("charges", ""), **{25 + i: ("budget", nom) for i, nom in enumerate(budgets)},
+              40: ("debits_differes", "")}
+    for r, (poste, categorie) in postes.items():
+        if categorie:
+            ws[f"A{r}"] = categorie
+        ws[f"O{r}"] = ("Suit l'échéancier des charges" if poste == "charges"
+                       else _euros(p["reglages"].get((poste, categorie), 0)))
+        for c in range(2, 14):
+            saisie = p["saisies"].get((poste, categorie, c - 1))
+            ws.cell(r, c, "=0" if saisie is None else _euros(saisie))
+    for r in (19, 34, 37, 38, 39, 41, 42):
+        for c in range(2, 14):
+            ws.cell(r, c, "=0")
+
+
 def valeurs_tableau_de_bord(foyer: FoyerFictif, annee: int) -> dict[str, object]:
     """Ce que le tableau de bord du classeur afficherait (docs/reference/tableau-de-bord.md), calculé à part sur le
     foyer : à passer en `valeurs_calculees` pour que le contrôle des chiffres soit tout vert."""
@@ -148,15 +252,16 @@ def fabriquer(chemin: Path, foyer: FoyerFictif, *, valeurs_calculees: dict[str, 
     _tableau(feuilles["Journal imports"], "tblImports",
              [[datetime.fromisoformat(i["date_import"]), i["source"], _jour(i["debut"]), _jour(i["fin"]), i["lignes"],
                _euros(i["montant"]), i["fichier"], i["remarque"] or None] for i in foyer.imports])
-    _tableau(feuilles["Charges récurrentes"], "tblCharges", [])
-    _tableau(feuilles["Revenus récurrents"], "tblRevenus", [])
+    _recurrent(feuilles, foyer)
 
     _parametres(feuilles["Paramètres"], foyer)
     wb.defined_names["Decouvert_Autorise"] = DefinedName("Decouvert_Autorise", attr_text="'Paramètres'!$I$5")
-    prevision = feuilles["Prévision annuelle"]
-    prevision["A24"] = "BUDGETS VARIABLES"
-    for r, c in enumerate([c for c in foyer.categories if c["budget_variable"]][:9], start=25):
-        prevision[f"A{r}"] = c["nom"]
+    _prevision(feuilles["Prévision annuelle"], foyer)
+    tdb = feuilles["Tableau de bord"]
+    tdb["A31"] = "RAPPROCHEMENT BANCAIRE"
+    tdb["A32"], tdb["C32"] = "Compte à rapprocher", foyer.rapprochement["compte"]
+    tdb["A33"], tdb["C33"] = "Solde de départ du compte", _euros(foyer.rapprochement["solde_depart"])
+    tdb["A37"], tdb["C37"] = "Solde réel du relevé", _euros(foyer.rapprochement["solde_releve"])
 
     if "montant_ligne_3" in abimer:
         cellule = tx["F7"]
@@ -171,4 +276,7 @@ def fabriquer(chemin: Path, foyer: FoyerFictif, *, valeurs_calculees: dict[str, 
     for adresse, valeur in (valeurs_calculees or {}).items():
         feuille, cellule = adresse.rsplit("!", 1)
         feuilles[feuille][cellule] = valeur
-    wb.save(chemin)
+    # Comme le vrai, la date du dernier enregistrement : wb.save() la remplacerait par l'heure présente.
+    wb.properties.modified = datetime.combine(DATE_DU_CLASSEUR, time(9, 0))
+    with ZipFile(chemin, "w", ZIP_DEFLATED, allowZip64=True) as archive:
+        ExcelWriter(wb, archive).save()

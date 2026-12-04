@@ -21,15 +21,17 @@ COMPTE_COURANT, NUMERO_COMPTE = "Compte courant", "00000000001"
 CARTES = {"1111": "Carte 1111 (Personne A)", "2222": "Carte 2222 (Personne B)"}
 
 CATEGORIES = [
-    {"nom": "Salaires", "type": "Revenu", "nature": None, "budget_variable": False,
+    {"nom": "Salaires", "type": "Revenu", "nature": None, "budget_variable": True,
      "sous_categories": ["Personne A", "Personne B"]},
-    {"nom": "Remboursements", "type": "Revenu", "nature": None, "budget_variable": False,
+    {"nom": "Remboursements", "type": "Revenu", "nature": None, "budget_variable": True,
      "sous_categories": ["Santé", "Divers"]},
     {"nom": "Logement", "type": "Dépense", "nature": "Besoin", "budget_variable": False,
-     "sous_categories": ["Crédit immobilier", "Électricité", "Eau", "Assurance habitation", "Taxe foncière"]},
+     "sous_categories": ["Crédit immobilier", "Électricité", "Eau", "Assurance habitation", "Taxe foncière",
+                         "Électroménager"]},
     {"nom": "Courses", "type": "Dépense", "nature": "Besoin", "budget_variable": True,
      "sous_categories": ["Supermarché", "Boulangerie", "Marché"]},
-    {"nom": "Transport", "type": "Dépense", "nature": "Besoin", "budget_variable": True, "sous_categories": ["Carburant"]},
+    {"nom": "Transport", "type": "Dépense", "nature": "Besoin", "budget_variable": True,
+     "sous_categories": ["Carburant", "Vélo"]},
     {"nom": "Télécom", "type": "Dépense", "nature": "Besoin", "budget_variable": False,
      "sous_categories": ["Internet", "Mobile"]},
     {"nom": "Santé", "type": "Dépense", "nature": "Besoin", "budget_variable": True,
@@ -59,6 +61,9 @@ PERIODICITES = [
     {"nom": "Semestriel", "occurrences": 2, "premier_mois": 1, "mois_consecutifs": False},
     {"nom": "Annuel", "occurrences": 1, "premier_mois": None, "mois_consecutifs": False},
     {"nom": "Mensuel (10 mois)", "occurrences": 10, "premier_mois": 1, "mois_consecutifs": True},
+    # créées par l'ajout d'un paiement en plusieurs fois, comme dans le classeur (recurrent.md § 3)
+    {"nom": "Mensuel (3 mois)", "occurrences": 3, "premier_mois": None, "mois_consecutifs": True},
+    {"nom": "Mensuel (4 mois)", "occurrences": 4, "premier_mois": None, "mois_consecutifs": True},
 ]
 
 HYPOTHESES = [  # les clés que donne la reprise du classeur (docs/reference/reprise.md, Paramètres F5 et R5:R8)
@@ -83,7 +88,8 @@ REGLES = [
     ("RESTAURANT", "Sorties", "Restaurant"), ("CINEMA", "Sorties", "Cinéma"), ("LIBRAIRIE", "Shopping", "Livres"),
     ("BOUTIQUE EXEMPLE", "Shopping", "En ligne"), ("LIVRET EXEMPLE", "Épargne", "Livret"),
     ("DEBIT DIFFERE", "Banque", "Règlement carte"), ("PAYPAL", "Paiements non ventilés", "PayPal"),
-    ("RETRAIT DAB", "Paiements non ventilés", "Espèces"),
+    ("RETRAIT DAB", "Paiements non ventilés", "Espèces"), ("ELECTROMENAGER EXEMPLE", "Logement", "Électroménager"),
+    ("VELO EXEMPLE", "Transport", "Vélo"),
 ]
 
 CORRESPONDANCES = [
@@ -91,6 +97,61 @@ CORRESPONDANCES = [
     ("Shopping", "Habillement", "Shopping", "Vêtements"),
     ("Alimentation", "", "Courses", "Supermarché"),
 ]
+
+
+def _charge(libelle, categorie, sous_categorie, montant, periodicite, jour, libelle_bancaire, *, commentaire="",
+            projection=True, prevision=True, premier_mois=None, doublon_verifie=False) -> dict:
+    return {"libelle": libelle, "categorie": categorie, "sous_categorie": sous_categorie, "montant": montant,
+            "periodicite": periodicite, "jour": jour, "commentaire": commentaire, "projection": int(projection),
+            "prevision": int(prevision), "libelle_bancaire": libelle_bancaire, "premier_mois": premier_mois,
+            "doublon_verifie": int(doublon_verifie)}
+
+
+# Les prélèvements du journal, plus une vieille ligne qui ressemble à une autre (contrôle doublon), deux forfaits
+# mobiles voulus (l'un marqué VÉRIFIÉ) et un entretien annuel sans jour ni libellé bancaire.
+CHARGES = [
+    _charge("Versement livret", "Épargne", "Livret", 15000, "Mensuel", 2, "LIVRET EXEMPLE"),
+    _charge("Crédit immobilier", "Logement", "Crédit immobilier", 84512, "Mensuel", 5, "CREDIT IMMO EXEMPLE"),
+    _charge("Assurance habitation", "Logement", "Assurance habitation", 3845, "Mensuel", 6, "ASSURANCE EXEMPLE"),
+    _charge("Box internet", "Télécom", "Internet", 2999, "Mensuel", 8, "ABONNEMENT BOX EXEMPLE"),
+    _charge("Box internet (ancien contrat)", "Télécom", "Internet", 2499, "Mensuel", 8, "", commentaire="À résilier",
+            projection=False, prevision=False),
+    _charge("Électricité", "Logement", "Électricité", 9600, "Mensuel", 10, "ENERGIE EXEMPLE"),
+    _charge("Mobile Personne A", "Télécom", "Mobile", 1299, "Mensuel", 12, "ABONNEMENT MOBILE EXEMPLE"),
+    _charge("Mobile Personne B", "Télécom", "Mobile", 1299, "Mensuel", 12, "ABONNEMENT MOBILE EXEMPLE",
+            doublon_verifie=True),
+    _charge("Impôt sur le revenu", "Impôts", "Impôt sur le revenu", 12300, "Mensuel", 15, "IMPOT EXEMPLE"),
+    _charge("Taxe foncière", "Logement", "Taxe foncière", 8150, "Mensuel (10 mois)", 15, "TAXE FONCIERE EXEMPLE"),
+    _charge("Eau", "Logement", "Eau", 10500, "Trimestriel", 16, "EAU EXEMPLE", premier_mois=1),
+    _charge("Entretien chaudière", "Logement", "", 12000, "Annuel", None, "", premier_mois=12,
+            commentaire="Date selon le passage du technicien"),
+]
+
+REVENUS = [
+    {"libelle": "Salaire Personne A", "categorie": "Salaires", "sous_categorie": "Personne A", "montant": 241837,
+     "periodicite": "Mensuel", "jour": 27, "commentaire": "", "projection": 1},
+    {"libelle": "Salaire Personne B", "categorie": "Salaires", "sous_categorie": "Personne B", "montant": 189214,
+     "periodicite": "Mensuel", "jour": 28, "commentaire": "", "projection": 1},
+]
+
+# Un plan soldé (payé par le compte) et un plan en cours au 30/11/2026 (payé par la carte 1111).
+ECHELONNES = [
+    {"marchand": "Magasin Électroménager Exemple", "montant_total": 59997, "echeances": 3,
+     "premiere_echeance": "2026-03-14", "categorie": "Logement", "sous_categorie": "Électroménager",
+     "paye_via": COMPTE_COURANT},
+    {"marchand": "Boutique Vélo Exemple", "montant_total": 120000, "echeances": 4, "premiere_echeance": "2026-10-20",
+     "categorie": "Transport", "sous_categorie": "Vélo", "paye_via": CARTES["1111"]},
+]
+
+PREVISION = {
+    "annee": 2026,
+    "modes": {**{m: "Réel" for m in range(1, 10)}, 10: "Auto", 11: "Simulation", 12: "Auto"},
+    "reglages": {("revenu", "Salaires"): 431000, ("revenu", "Remboursements"): 2000, ("autres_revenus", ""): 0,
+                 ("budget", "Courses"): 52000, ("budget", "Transport"): 14000, ("budget", "Santé"): 4000,
+                 ("budget", "Sorties"): 16000, ("budget", "Shopping"): 9000, ("debits_differes", ""): 30000},
+    "saisies": {("budget", "Sorties", 11): 22000, ("budget", "Courses", 12): 68000, ("budget", "Shopping", 12): 25000},
+}
+SOLDE_DE_DEPART = 245000
 
 MARCHANDS_PAYPAL = ["Boutique Exemple", "Librairie en ligne Exemple", "Jeux Exemple"]
 
@@ -117,6 +178,11 @@ class FoyerFictif:
     operations: list[dict] = field(init=False)
     imports: list[dict] = field(init=False)
     paypal: list[dict] = field(init=False)
+    charges: list[dict] = field(init=False)
+    revenus: list[dict] = field(init=False)
+    echelonnes: list[dict] = field(init=False)
+    prevision: dict = field(init=False)
+    rapprochement: dict = field(init=False)
 
     def __post_init__(self) -> None:
         self.categories = [dict(c, sous_categories=list(c["sous_categories"])) for c in CATEGORIES]
@@ -132,6 +198,16 @@ class FoyerFictif:
         self.paypal_brut.sort(key=lambda p: (p["date"], p["heure"], p["montant"]))
         self._journal()
         self._imports()
+        self.charges = [dict(c) for c in CHARGES]
+        self.revenus = [dict(r) for r in REVENUS]
+        self.echelonnes = [dict(e) for e in ECHELONNES]
+        self.prevision = {"annee": PREVISION["annee"], "modes": dict(PREVISION["modes"]),
+                          "reglages": dict(PREVISION["reglages"]), "saisies": dict(PREVISION["saisies"])}
+        # Le relevé d'octobre : départ + lignes pointées (avant novembre), au centime près.
+        pointe = sum(o["montant"] if o["type"] == "Revenu" else -o["montant"] for o in self.operations
+                     if o["compte"] == COMPTE_COURANT and o["pointee"])
+        self.rapprochement = {"compte": COMPTE_COURANT, "solde_depart": SOLDE_DE_DEPART,
+                              "solde_releve": SOLDE_DE_DEPART + pointe}
 
     # ------------------------------------------------------------ génération
     def _mouvement(self, ou: str, jour: date, libelle: str, montant: int, banque: tuple[str, str], *,
@@ -210,6 +286,15 @@ class FoyerFictif:
                                          "numero": f"{h.getrandbits(64):016X}"})
             compte(jour + timedelta(days=h.randint(1, 3)), "PAYPAL EUROPE EXEMPLE", -montant, ("Achats", "Paiement en ligne"),
                    reference=ref())
+        # les échéances des deux paiements en plusieurs fois (références fixes : le hasard reste le même)
+        for mois in (3, 4, 5):
+            compte(_jour(mois, 14), "PRLV MAGASIN ELECTROMENAGER EXEMPLE", -19999, ("Achats", "Electromenager"),
+                   reference=f"EXECHEANCE{mois:02d}")
+        for mois in (10, 11):
+            reglement = date(2026, 12, 3) if mois == 11 else _jour(mois + 1, 3)
+            self._mouvement("1111", _jour(mois, 20), "BOUTIQUE VELO EXEMPLE", -30000, ("Sport", "Velo"),
+                            date_valeur=reglement)
+            achats_cartes[("1111", reglement)] = achats_cartes.get(("1111", reglement), 0) - 30000
         # règlements groupés des cartes : la somme des achats prélevés ce jour-là
         for (carte, jour), total in sorted(achats_cartes.items()):
             if jour <= FIN:

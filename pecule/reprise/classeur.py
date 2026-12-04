@@ -311,7 +311,8 @@ def _referentiels(wb, d: DonneesClasseur, lecteur: _Lecteur) -> None:
     variables = set()
     if "Prévision annuelle" in wb.sheetnames:
         prev = wb["Prévision annuelle"]
-        variables = {lecteur.texte(prev[f"A{n}"], prev.title, n, "catégorie") for n in range(25, 34)} - {""}
+        # A16, A17 : les catégories de revenu à part ; A25:A33 : les budgets variables (prevision.md § 2)
+        variables = {lecteur.texte(prev[f"A{n}"], prev.title, n, "catégorie") for n in (16, 17, *range(25, 34))} - {""}
     noms = set()
     for n in _plage(ws, lecteur, "A", 5, 200):
         nom, genre = t(f"A{n}", n, "catégorie"), _type(t(f"B{n}", n, "type"))
