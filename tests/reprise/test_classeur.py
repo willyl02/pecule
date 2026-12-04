@@ -155,3 +155,19 @@ def test_periodicite_hors_liste_gardee_et_signalee(tmp_path):
     assert d.charges[2]["premier_mois"] is None and d.charges[3]["doublon_verifie"] == 1
     assert [a.split(" : ", 1)[0] for a in d.anomalies] == [f"Charges récurrentes, ligne {n}" for n in (5, 6, 7)]
     assert "Tous les 45 jours" in d.anomalies[0]
+
+
+# ================================================================== lot 3
+def test_blocs_forces_lus(tmp_path):
+    chemin = tmp_path / "classeur.xlsx"
+    foyer = FoyerFictif()
+    assert foyer.blocs_budget == {"Courses": "pilotable"}
+    noms = [c["nom"] for c in foyer.categories]
+    # une deuxième saisie à la main, accents et casse comme on les tape ; une troisième illisible
+    autre, illisible = noms.index("Logement"), noms.index("Santé")
+    fabriquer(chemin, foyer, valeurs_calculees={f"Flux budget!F{18 + autre}": "dépenses INCOMPRESSIBLES",
+                                                f"Flux budget!F{18 + illisible}": "Bloc Exemple"})
+    d = lire(chemin)
+    assert sorted((b["categorie"], b["bloc"]) for b in d.blocs_budget) == [
+        ("Courses", "pilotable"), ("Logement", "incompressible")]
+    assert any("Flux budget" in a and "Bloc Exemple" in a for a in d.anomalies)

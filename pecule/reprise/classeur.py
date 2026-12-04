@@ -54,6 +54,7 @@ class DonneesClasseur:
     echelonnes: list[dict] = field(default_factory=list)
     prevision: dict | None = None
     rapprochement: dict | None = None
+    blocs_budget: list[dict] = field(default_factory=list)
     anomalies: list[str] = field(default_factory=list)
     chemin: Path | None = None
 
@@ -574,6 +575,33 @@ def _rapprochement(wb, d: DonneesClasseur, lecteur: _Lecteur) -> dict | None:
             "solde_releve": lecteur.montant(ws["C37"], f, 37, "solde du relevé")}
 
 
+# Flux budget, colonne F : le bloc forcé, écrit sans accents dans le classeur.
+BLOCS_DU_CLASSEUR = {"depenses incompressibles": "incompressible", "depenses compressibles": "pilotable",
+                     "epargne": "epargne", "mixte": "mixte"}
+FLUX_BUDGET = "Flux budget"
+
+
+def _blocs_budget(wb, d: DonneesClasseur, lecteur: _Lecteur) -> list[dict]:
+    """Les blocs forcés (A18:A42 catégorie, F18:F42 bloc) ; une ligne sans bloc reste en automatique."""
+    if FLUX_BUDGET not in wb.sheetnames:
+        return []
+    ws, connues, blocs = wb[FLUX_BUDGET], {c["nom"] for c in d.categories}, []
+    for n in range(18, 43):
+        categorie = lecteur.texte(ws[f"A{n}"], FLUX_BUDGET, n, "catégorie")
+        saisi = lecteur.texte(ws[f"F{n}"], FLUX_BUDGET, n, "bloc forcé")
+        if not categorie or not saisi:
+            continue
+        bloc = BLOCS_DU_CLASSEUR.get(sans_accents(saisi))
+        if bloc is None:
+            lecteur.signaler(FLUX_BUDGET, n, f"bloc forcé « {saisi} » inconnu (catégorie laissée en automatique).")
+        elif categorie not in connues:
+            lecteur.signaler(FLUX_BUDGET, n, f"bloc forcé d'une catégorie absente de Paramètres « {categorie} »"
+                                             " (ignoré).")
+        else:
+            blocs.append({"categorie": categorie, "bloc": bloc})
+    return blocs
+
+
 @contextmanager
 def ouvrir(chemin: Path, *, formules: bool = False) -> Iterator:
     """Le classeur ouvert sur une copie (il peut rester ouvert dans Excel), avec les valeurs enregistrées.
@@ -613,6 +641,7 @@ def lire(chemin: Path) -> DonneesClasseur:
         _recurrent(wb, d, lecteur)
         d.prevision = _prevision(wb, wf, lecteur)
         d.rapprochement = _rapprochement(wb, d, lecteur)
+        d.blocs_budget = _blocs_budget(wb, d, lecteur)
     d.anomalies[:] = _dans_l_ordre(d.anomalies)
     return d
 

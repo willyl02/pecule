@@ -20,6 +20,7 @@ const ENTITES = [
   ["charges", "charge récurrente", "charges récurrentes"], ["revenus", "revenu récurrent", "revenus récurrents"],
   ["echelonnes", "paiement en plusieurs fois", "paiements en plusieurs fois"],
   ["saisies_prevision", "saisie de prévision", "saisies de prévision"],
+  ["blocs_budget", "bloc forcé du budget", "blocs forcés du budget"],
 ];
 const MONTRES = 40;
 const nombre = (n) => n.toLocaleString("fr-FR");

@@ -210,6 +210,28 @@ def _prevision(ws, foyer: FoyerFictif) -> None:
             ws.cell(r, c, "=0")
 
 
+# Comme le vrai : les blocs forcés de Flux budget écrits sans accents.
+LIBELLES_BLOCS = {"incompressible": "Depenses incompressibles", "pilotable": "Depenses compressibles",
+                  "epargne": "Epargne", "mixte": "Mixte"}
+
+
+def _comprendre(feuilles: dict, foyer: FoyerFictif) -> None:
+    """Les zones de saisie des pages Comprendre : le type d'analyse et les catégories (Analyse E3, A6:A35), les
+    catégories et les blocs forcés (Flux budget A18:A42, F18:F42). Les résultats viennent de `valeurs_calculees`."""
+    noms = [c["nom"] for c in foyer.categories]
+    analyse = feuilles["Analyse"]
+    analyse["A1"], analyse["D3"], analyse["E3"] = "Analyse croisée", "Type :", "Dépense"
+    for r, nom in enumerate(noms[:30], start=6):
+        analyse[f"A{r}"] = nom
+    analyse["A36"] = "TOTAL"
+    flux = feuilles["Flux budget"]
+    flux["A1"], flux["A17"], flux["F17"] = "Flux budget", "Catégorie", "Bloc forcé"
+    for r, nom in enumerate(noms[:25], start=18):
+        flux[f"A{r}"] = nom
+        if nom in foyer.blocs_budget:
+            flux[f"F{r}"] = LIBELLES_BLOCS[foyer.blocs_budget[nom]]
+
+
 def valeurs_tableau_de_bord(foyer: FoyerFictif, annee: int) -> dict[str, object]:
     """Ce que le tableau de bord du classeur afficherait (docs/reference/tableau-de-bord.md), calculé à part sur le
     foyer : à passer en `valeurs_calculees` pour que le contrôle des chiffres soit tout vert."""
@@ -235,21 +257,18 @@ def _valeur_excel(v, unite: str):
 
 def valeurs_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict[str, object]:
     """Ce que Pécule calcule pour les cellules de résultat des blocs de la comparaison, en valeurs Excel (euros,
-    dates, nombres) : posées dans le classeur inventé, elles rendent sa comparaison toute verte. Les coûts par
-    catégorie des charges suivent la colonne P qu'écrit `fabriquer` (catégories de dépense, dans l'ordre)."""
+    dates, nombres) : posées dans le classeur inventé, elles rendent sa comparaison toute verte. Les blocs lus par
+    cellules sont calculés avec les réglages par défaut, ceux qu'écrit `fabriquer` (type Dépense, catégories du
+    référentiel) ; les autres posent leurs cellules eux-mêmes (`vers_excel`)."""
     from ..reprise import comparaison
     valeurs: dict[str, object] = {}
     for bloc in comparaison.BLOCS:
-        calcul = bloc.calculer(conn, annee, aujourd_hui)
         if bloc.cellules is not None:
+            calcul = bloc.calculer(conn, annee, aujourd_hui)
             for libelle, adresse in bloc.cellules(annee).items():
                 valeurs[adresse] = _valeur_excel(calcul.get(libelle), bloc.unites.get(libelle, "euros"))
-        elif bloc.nom == "Charges":
-            valeurs["Charges récurrentes!G45"] = calcul["Coût annuel des charges"] / 100
-            valeurs["Charges récurrentes!H45"] = calcul["Coût mensualisé des charges"] / 100
-            depenses = [r[0] for r in conn.execute("SELECT nom FROM categories WHERE type <> 'Revenu' ORDER BY ordre, id")]
-            for r, nom in enumerate(depenses[:30], start=5):
-                valeurs[f"Charges récurrentes!Q{r}"] = calcul[f"Coût annuel — {nom}"] / 100
+        elif bloc.vers_excel is not None:
+            valeurs.update(bloc.vers_excel(conn, annee, aujourd_hui))
     return valeurs
 
 
@@ -307,6 +326,7 @@ def fabriquer(chemin: Path, foyer: FoyerFictif, *, valeurs_calculees: dict[str, 
     _parametres(feuilles["Paramètres"], foyer)
     wb.defined_names["Decouvert_Autorise"] = DefinedName("Decouvert_Autorise", attr_text="'Paramètres'!$I$5")
     _prevision(feuilles["Prévision annuelle"], foyer)
+    _comprendre(feuilles, foyer)
     tdb = feuilles["Tableau de bord"]
     tdb["A31"] = "RAPPROCHEMENT BANCAIRE"
     tdb["A32"], tdb["C32"] = "Compte à rapprocher", foyer.rapprochement["compte"]

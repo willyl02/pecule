@@ -15,8 +15,8 @@ from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from .. import echelonnes, journal, prevision, recurrent, tableau_de_bord
-from ..argent import en_centimes
+from .. import analyse, budget, echelonnes, journal, prevision, recurrent, tableau_de_bord, tendances
+from ..argent import diviser, en_centimes
 from ..db import sans_accents
 from . import appliquer
 from ..projection import projeter
@@ -34,6 +34,11 @@ class Bloc:
     unites: dict[str, str] = field(default_factory=dict)   # libellé → "nombre" ou "date" ; sinon "euros" (centimes)
     cellules: Callable[[int], dict[str, str]] | None = None   # année → {libellé: "Feuille!A1"}
     libelles_du_classeur: bool = False   # ne comparer que les libellés que le classeur affiche
+    # classeur → réglages lus dans le classeur (type d'analyse, liste des catégories), passés à `calculer` en mots-clés
+    parametres: Callable[[object], dict] | None = None
+    # (base, année, aujourd'hui) → {"Feuille!A1": valeur Excel} : pour poser dans le classeur inventé les résultats
+    # d'un bloc lu par `lire_excel` (les blocs à `cellules` n'en ont pas besoin)
+    vers_excel: Callable[[sqlite3.Connection, int, date], dict[str, object]] | None = None
 
 
 @dataclass
@@ -248,6 +253,18 @@ def _charges_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> 
             **{f"Coût annuel — {c}": par.get(c, 0) for c in dict.fromkeys([*noms, *par])}}
 
 
+def _charges_vers_excel(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict[str, object]:
+    """Les coûts par catégorie suivent la colonne P qu'écrit le classeur inventé (catégories de dépense, dans
+    l'ordre)."""
+    calcul = _charges_pecule(conn, annee, aujourd_hui)
+    valeurs: dict[str, object] = {f"{CHARGES}!G45": calcul["Coût annuel des charges"] / 100,
+                                  f"{CHARGES}!H45": calcul["Coût mensualisé des charges"] / 100}
+    depenses = [r[0] for r in conn.execute("SELECT nom FROM categories WHERE type <> 'Revenu' ORDER BY ordre, id")]
+    for r, nom in enumerate(depenses[:30], start=5):
+        valeurs[f"{CHARGES}!Q{r}"] = calcul[f"Coût annuel — {nom}"] / 100
+    return valeurs
+
+
 def _revenus_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict[str, Valeur]:
     return {"Total annuel des revenus": recurrent.total_revenus_annuel(conn)}
 
@@ -262,6 +279,147 @@ def _echelonnes_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date) 
     return {libelle: t[cle] for libelle, (_, cle) in ECHELONNES_CELLULES.items()}
 
 
+# ------------------------------------------------------------- analyse, tendances, budget (lot 3)
+ANALYSE, TENDANCES, FLUX = "Analyse", "Tendances", "Flux budget"
+TYPES_ANALYSE = {"depense": "Dépense", "revenu": "Revenu", "(tous)": "Tous", "tous": "Tous"}
+NOMS_DES_MOIS = [m.capitalize() for m in MOIS]
+COLONNES_DES_MOIS = "BCDEFGHIJKLM"
+
+
+def _texte(v) -> str:
+    return " ".join(str(v if v is not None else "").split())
+
+
+def _noms(wb, feuille: str, premiere: int, derniere: int) -> list[str]:
+    ws = wb[feuille]
+    return [n for n in (_texte(ws[f"A{r}"].value) for r in range(premiere, derniere + 1)) if n]
+
+
+def _nombre(v) -> bool:
+    return isinstance(v, int | float) and not isinstance(v, bool)
+
+
+def parametres_analyse(wb) -> dict:
+    """Le type choisi en E3 et les catégories des lignes A6:A35 d'Analyse (Tendances suit le même type)."""
+    if ANALYSE not in wb.sheetnames:
+        return {}
+    saisi = sans_accents(_texte(wb[ANALYSE]["E3"].value))
+    return {"type": TYPES_ANALYSE.get(saisi, "Dépense"), "categories": _noms(wb, ANALYSE, 6, 35)}
+
+
+def _parametres_budget(wb) -> dict:
+    return {"categories": _noms(wb, FLUX, 18, 42)} if FLUX in wb.sheetnames else {}
+
+
+def _analyse_excel(wb) -> dict[str, Valeur]:
+    if ANALYSE not in wb.sheetnames:
+        return {}
+    ws, valeurs = wb[ANALYSE], {}
+    for r in range(6, 36):
+        if _texte(ws[f"A{r}"].value):
+            valeurs[f"Total — {_texte(ws[f'A{r}'].value)}"] = centimes(ws[f"N{r}"].value)
+    for i, col in enumerate(COLONNES_DES_MOIS):
+        valeurs[f"Total {MOIS[i]}"] = centimes(ws[f"{col}36"].value)
+    valeurs["Total de l'année"] = centimes(ws["N36"].value)
+    return valeurs
+
+
+def analyse_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date, *, type: str = "Dépense",
+                   categories: list[str] | None = None) -> dict[str, Valeur]:
+    c = analyse.croise(conn, annee, type, categories=categories)
+    valeurs: dict[str, Valeur] = {f"Total — {l['categorie']}": l["total"] for l in c["lignes"][:30]}
+    valeurs |= {f"Total {MOIS[i]}": t for i, t in enumerate(c["mois_totaux"])}
+    valeurs["Total de l'année"] = c["total"]
+    return valeurs
+
+
+def _analyse_vers_excel(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict[str, object]:
+    calcul = analyse_pecule(conn, annee, aujourd_hui)
+    valeurs: dict[str, object] = {f"{ANALYSE}!N{r}": calcul[f"Total — {nom}"] / 100
+                                  for r, nom in enumerate(analyse.referentiel(conn)[:30], start=6)}
+    valeurs |= {f"{ANALYSE}!{col}36": calcul[f"Total {MOIS[i]}"] / 100 for i, col in enumerate(COLONNES_DES_MOIS)}
+    valeurs[f"{ANALYSE}!N36"] = calcul["Total de l'année"] / 100
+    return valeurs
+
+
+LIGNES_5030 = {65: "Besoin", 66: "Envie", 67: "Épargne", 68: "Non classé", 69: "Total"}
+UNITES_TENDANCES = {"Postes en zone A": "nombre", "Postes de montant positif": "nombre"}
+
+
+def _tendances_excel(wb) -> dict[str, Valeur]:
+    """Pareto (rangs dont le montant est un nombre non nul), moyenne mobile de mars à décembre, moyennes des mois
+    actifs, 50/30/20."""
+    if TENDANCES not in wb.sheetnames:
+        return {}
+    ws, valeurs = wb[TENDANCES], {}
+    for r in range(7, 37):
+        if _nombre(ws[f"C{r}"].value) and ws[f"C{r}"].value:
+            valeurs[f"Rang {r - 6} : {_texte(ws[f'B{r}'].value)}"] = centimes(ws[f"C{r}"].value)
+    valeurs["Somme des 30"] = centimes(ws["C37"].value)
+    valeurs["Postes en zone A"] = lire_cellule(wb, f"{TENDANCES}!C39", "nombre")
+    valeurs["Postes de montant positif"] = lire_cellule(wb, f"{TENDANCES}!C40", "nombre")
+    for m in range(3, 13):
+        valeurs[f"Moyenne mobile — {NOMS_DES_MOIS[m - 1]}"] = centimes(ws[f"C{46 + m}"].value)
+    valeurs["Dépenses moyennes des mois actifs"] = centimes(ws["B59"].value)
+    valeurs["Revenus moyens des mois actifs"] = centimes(ws["E59"].value)
+    for r, nom in LIGNES_5030.items():
+        valeurs[f"50/30/20 — {nom}"] = centimes(ws[f"B{r}"].value)
+    return valeurs
+
+
+def tendances_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date, *, type: str = "Dépense",
+                     categories: list[str] | None = None) -> dict[str, Valeur]:
+    """Le Pareto additionne les sous-catégories par nom, comme le classeur."""
+    p = tendances.pareto(conn, annee, type=type, par_nom=True, categories=categories)
+    valeurs: dict[str, Valeur] = {f"Rang {x['rang']} : {x['sous_categorie']}": x["montant"] for x in p["postes"]}
+    valeurs |= {"Somme des 30": p["total_30"], "Postes en zone A": p["zone_a"],
+                "Postes de montant positif": p["postes_positifs"]}
+    mm = tendances.moyenne_mobile(conn, annee, aujourd_hui)
+    depenses = [x["depenses"] for x in mm["mois"]]
+    for x in mm["mois"][2:]:
+        m = x["mois"]
+        # un mois futur : Pécule ne l'affiche pas, le classeur y compte des zéros ; on le recalcule comme lui
+        valeurs[f"Moyenne mobile — {NOMS_DES_MOIS[m - 1]}"] = (
+            x["moyenne_mobile"] if x["moyenne_mobile"] is not None else diviser(sum(depenses[m - 3:m]), 3))
+    valeurs["Dépenses moyennes des mois actifs"] = mm["moyenne_depenses"]
+    valeurs["Revenus moyens des mois actifs"] = mm["moyenne_revenus"]
+    r = tendances.cinquante_trente_vingt(conn, annee, categories=categories)
+    valeurs |= {f"50/30/20 — {x['nature']}": x["montant"] for x in r["parts"]}
+    valeurs["50/30/20 — Total"] = r["total"]
+    return valeurs
+
+
+def _tendances_vers_excel(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict[str, object]:
+    calcul = tendances_pecule(conn, annee, aujourd_hui)
+    valeurs: dict[str, object] = {}
+    for x in tendances.pareto(conn, annee, par_nom=True)["postes"]:
+        valeurs[f"{TENDANCES}!B{6 + x['rang']}"] = x["sous_categorie"]
+        valeurs[f"{TENDANCES}!C{6 + x['rang']}"] = x["montant"] / 100
+    valeurs |= {f"{TENDANCES}!C37": calcul["Somme des 30"] / 100, f"{TENDANCES}!C39": calcul["Postes en zone A"],
+                f"{TENDANCES}!C40": calcul["Postes de montant positif"],
+                f"{TENDANCES}!B59": calcul["Dépenses moyennes des mois actifs"] / 100,
+                f"{TENDANCES}!E59": calcul["Revenus moyens des mois actifs"] / 100}
+    for m in range(3, 13):
+        valeurs[f"{TENDANCES}!C{46 + m}"] = calcul[f"Moyenne mobile — {NOMS_DES_MOIS[m - 1]}"] / 100
+    for r, nom in LIGNES_5030.items():
+        valeurs[f"{TENDANCES}!B{r}"] = calcul[f"50/30/20 — {nom}"] / 100
+    return valeurs
+
+
+BUDGET_CELLULES = {"Revenus": ("D5", "revenus"), "Dépenses": ("D6", "depenses"), "Solde": ("D7", "solde"),
+                   "Trésorerie mobilisée": ("D8", "tresorerie_mobilisee"), "Non affecté": ("D9", "non_affecte"),
+                   "Total des entrées": ("D10", "entrees"), "Dépenses incompressibles": ("D11", "incompressible"),
+                   "Dépenses pilotables (compressibles)": ("D12", "pilotable"), "Épargne": ("D13", "epargne"),
+                   "Dépense hors liste": ("D14", "hors_liste_depense"),
+                   "Revenu hors liste": ("D15", "hors_liste_revenu")}
+
+
+def _budget_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date, *,
+                   categories: list[str] | None = None) -> dict[str, Valeur]:
+    s = budget.flux(conn, annee, categories=categories)["synthese"]
+    return {libelle: s[cle] for libelle, (_, cle) in BUDGET_CELLULES.items()}
+
+
 BLOCS: list[Bloc] = [
     Bloc("Journal", _journal_excel, _journal_pecule, {"Nombre d'opérations": "nombre", "Dernière date": "date"}),
     Bloc("Indicateurs de l'année", None, _indicateurs_pecule, cellules=_indicateurs_cellules),
@@ -271,10 +429,15 @@ BLOCS: list[Bloc] = [
     Bloc("Projection du mois", None, _projection_pecule, {"Jour du point bas": "date", "Journal à jour au": "date"},
          cellules=lambda a: {libelle: _t(c) for libelle, (c, _) in PROJECTION.items()}),
     Bloc("Prévision", None, _prevision_pecule, cellules=_prevision_cellules),
-    Bloc("Charges", _charges_excel, _charges_pecule, libelles_du_classeur=True),
+    Bloc("Charges", _charges_excel, _charges_pecule, libelles_du_classeur=True, vers_excel=_charges_vers_excel),
     Bloc("Revenus", None, _revenus_pecule, cellules=lambda a: {"Total annuel des revenus": f"{REVENUS}!G26"}),
     Bloc("Échelonnés", None, _echelonnes_pecule, {"Plans en cours": "nombre", "Prochaine échéance": "date"},
          cellules=lambda a: {libelle: f"{ECHELONNES}!{c}" for libelle, (c, _) in ECHELONNES_CELLULES.items()}),
+    Bloc("Analyse", _analyse_excel, analyse_pecule, parametres=parametres_analyse, vers_excel=_analyse_vers_excel),
+    Bloc("Tendances", _tendances_excel, tendances_pecule, UNITES_TENDANCES, parametres=parametres_analyse,
+         vers_excel=_tendances_vers_excel),
+    Bloc("Budget", None, _budget_pecule, parametres=_parametres_budget,
+         cellules=lambda a: {libelle: f"{FLUX}!{c}" for libelle, (c, _) in BUDGET_CELLULES.items()}),
 ]
 
 
@@ -293,7 +456,8 @@ def comparer(conn: sqlite3.Connection, chemin_classeur: Path | None = None) -> l
     with ouvrir(chemin) as wb:
         annee, aujourd_hui = annee_analysee(wb), date_du_classeur(wb)
         for bloc in BLOCS:
-            excel, pecule = lire_bloc(wb, bloc, annee), bloc.calculer(conn, annee, aujourd_hui)
+            parametres = bloc.parametres(wb) if bloc.parametres else {}
+            excel, pecule = lire_bloc(wb, bloc, annee), bloc.calculer(conn, annee, aujourd_hui, **parametres)
             for libelle in (excel if bloc.libelles_du_classeur else dict.fromkeys([*excel, *pecule])):
                 e, p = excel.get(libelle), pecule.get(libelle)
                 unite = bloc.unites.get(libelle, "euros")
