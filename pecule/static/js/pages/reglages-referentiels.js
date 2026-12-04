@@ -23,7 +23,7 @@ async function categories(boite) {
     const visibles = liste.filter((c) => filtre === "toutes" || c.type === filtre || c.type === MIXTE);
     boite.innerHTML = `<p class="st-intro">Le classement des opérations. Le <b>type</b> dit si la catégorie reçoit des
         revenus ou des dépenses ; la <b>nature 50/30/20</b> sert aux Tendances ; <b>budget variable</b> en fait un poste
-        de la Prévision. Renommer met à jour tout le journal.</p>
+        de la Prévision (une catégorie de revenu cochée y a sa ligne à part). Renommer met à jour tout le journal.</p>
       <div class="inline-actions" style="margin-bottom:12px">
         <div class="segmented" id="filtre">${[["toutes", "Toutes"], ["Dépense", "Dépenses"], ["Revenu", "Revenus"]].map(([v, l]) =>
           `<button type="button" data-v="${v}" aria-pressed="${filtre === v}">${l}</button>`).join("")}</div>
@@ -40,16 +40,18 @@ async function categories(boite) {
     });
     boite.querySelectorAll("#liste > details").forEach(brancher);
   };
+  // Pour une catégorie de revenu, la case donne une ligne à part dans la Prévision (prevision.md, lignes 16 et 17).
+  const libelleCase = (type) => (type === "Revenu" ? "Ligne à part dans la prévision" : "Budget variable");
   const carteCategorie = (c, ouverte = false) => `<details class="card ref" data-id="${c.id ?? ""}" ${ouverte || ouvertes.has(c.id) ? "open" : ""}>
     <summary><b>${echapper(c.nom || "Nouvelle catégorie")}</b>
-      <span class="tag">${c.type}</span>${c.nature ? `<span class="tag">${c.nature}</span>` : ""}${c.budget_variable ? '<span class="tag">budget variable</span>' : ""}
+      <span class="tag">${c.type}</span>${c.nature ? `<span class="tag">${c.nature}</span>` : ""}${c.budget_variable ? `<span class="tag">${c.type === "Revenu" ? "ligne de prévision" : "budget variable"}</span>` : ""}
       <small>${operations(c.operations)} · ${c.sous_categories.length} sous-catégorie${c.sous_categories.length > 1 ? "s" : ""}</small></summary>
     <form class="ref-form" data-cat>
       <label class="field"><span>Nom</span><input type="text" name="nom" value="${echapper(c.nom)}" required></label>
       <label class="field"><span>Type</span><select name="type">${["Dépense", "Revenu", MIXTE].map((t) => `<option ${c.type === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label class="field"><span>Nature 50/30/20</span><select name="nature"><option value="">—</option>${["Besoin", "Envie", "Épargne"].map((n) =>
         `<option ${c.nature === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-      <label class="check ref-check"><input type="checkbox" name="budget_variable" ${c.budget_variable ? "checked" : ""}> Budget variable</label>
+      <label class="check ref-check"><input type="checkbox" name="budget_variable" ${c.budget_variable ? "checked" : ""}> <span data-libelle-bv>${libelleCase(c.type)}</span></label>
       <div class="inline-actions ref-actions"><button class="btn btn-primary" type="submit">Enregistrer</button>
         ${c.id ? `<button class="btn btn-ghost btn-danger" type="button" data-supprimer>${icone("trash")}Supprimer</button>` : ""}</div>
     </form>
@@ -66,6 +68,7 @@ async function categories(boite) {
     const id = carte.dataset.id ? Number(carte.dataset.id) : null;
     carte.addEventListener("toggle", () => { if (carte.open) ouvertes.add(id); else ouvertes.delete(id); });
     const f = carte.querySelector("[data-cat]");
+    f.type.addEventListener("change", () => { f.querySelector("[data-libelle-bv]").textContent = libelleCase(f.type.value); });
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       try {
