@@ -41,7 +41,7 @@ CATEGORIES = [
     {"nom": "Shopping", "type": "Dépense", "nature": "Envie", "budget_variable": True,
      "sous_categories": ["Vêtements", "Livres", "En ligne"]},
     {"nom": "Épargne", "type": "Dépense", "nature": "Épargne", "budget_variable": False, "sous_categories": ["Livret"]},
-    {"nom": "Paiements non ventilés", "type": "Dépense", "nature": None, "budget_variable": False,
+    {"nom": "Paiements non ventilés", "type": "Revenu / Dépense", "nature": None, "budget_variable": False,
      "sous_categories": ["PayPal", "Espèces"]},
     {"nom": "Banque", "type": "Dépense", "nature": None, "budget_variable": False, "sous_categories": ["Règlement carte"]},
 ]
@@ -53,19 +53,22 @@ COMPTES = [
 ]
 
 PERIODICITES = [
-    {"nom": "Mensuel", "occurrences": 12, "premier_mois": None, "mois_consecutifs": False},
+    {"nom": "Mensuel", "occurrences": 12, "premier_mois": None, "mois_consecutifs": True},
     {"nom": "Bimestriel", "occurrences": 6, "premier_mois": 2, "mois_consecutifs": False},
     {"nom": "Trimestriel", "occurrences": 4, "premier_mois": 1, "mois_consecutifs": False},
     {"nom": "Semestriel", "occurrences": 2, "premier_mois": 1, "mois_consecutifs": False},
     {"nom": "Annuel", "occurrences": 1, "premier_mois": None, "mois_consecutifs": False},
-    {"nom": "Dix mois", "occurrences": 10, "premier_mois": 1, "mois_consecutifs": True},
+    {"nom": "Mensuel (10 mois)", "occurrences": 10, "premier_mois": 1, "mois_consecutifs": True},
 ]
 
-HYPOTHESES = [
-    {"cle": "taux_livret", "libelle": "Taux du livret", "valeur": 0.02, "commentaire": "Valeur d'exemple"},
-    {"cle": "frais_gestion_taxes", "libelle": "Frais de gestion des taxes locales", "valeur": 0.03,
+HYPOTHESES = [  # les clés que donne la reprise du classeur (docs/reference/reprise.md, Paramètres F5 et R5:R8)
+    {"cle": "taux_livret_a", "libelle": "Taux du Livret A", "valeur": 0.02, "commentaire": ""},
+    {"cle": "frais_gestion_tf_gemapi", "libelle": "Frais de gestion — taxes foncières & GEMAPI", "valeur": 0.03,
      "commentaire": "Valeur d'exemple"},
-    {"cle": "revalorisation_bases", "libelle": "Revalorisation des bases", "valeur": 0.02,
+    {"cle": "frais_gestion_teom", "libelle": "Frais de gestion — TEOM", "valeur": 0.08, "commentaire": "Valeur d'exemple"},
+    {"cle": "frais_gestion_tse", "libelle": "Frais de gestion — taxe spéciale d'équipement", "valeur": 0.09,
+     "commentaire": "Valeur d'exemple"},
+    {"cle": "revalorisation_bases", "libelle": "Revalorisation prévisionnelle des bases", "valeur": 0.02,
      "commentaire": "Valeur d'exemple"},
 ]
 

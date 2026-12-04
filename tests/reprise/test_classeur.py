@@ -1,0 +1,100 @@
+import hashlib
+from datetime import datetime
+
+import openpyxl
+
+from pecule.demo.classeur import fabriquer
+from pecule.demo.foyer import FoyerFictif
+from pecule.reprise.classeur import lire
+
+CHAMPS_OP = ("date", "type", "categorie", "sous_categorie", "libelle", "montant", "compte", "pointee", "recurrente",
+             "commentaire", "budget", "date_reglement", "reference")
+
+
+def _tri(lignes, champs):
+    return sorted(tuple(l[c] for c in champs) for l in lignes)
+
+
+def test_lit_le_journal_et_les_referentiels_du_faux_classeur(tmp_path):
+    foyer = FoyerFictif()
+    chemin = tmp_path / "classeur.xlsx"
+    fabriquer(chemin, foyer)
+    d = lire(chemin)
+    assert d.anomalies == []
+    assert _tri(d.operations, CHAMPS_OP) == _tri(foyer.operations, CHAMPS_OP)
+    assert [(c["nom"], c["type"], c["nature"], c["budget_variable"]) for c in d.categories] == [
+        (c["nom"], c["type"], c["nature"], c["budget_variable"]) for c in foyer.categories]
+    assert [(s["categorie"], s["nom"]) for s in d.sous_categories] == [
+        (c["nom"], s) for c in foyer.categories for s in c["sous_categories"]]
+    assert d.comptes == [{k: c[k] for k in ("nom", "nature", "numero_compte", "numero_carte", "decouvert")}
+                         for c in foyer.comptes]
+    assert d.periodicites == foyer.periodicites
+    assert sorted(d.regles) == sorted(foyer.regles)
+    assert sorted(d.correspondances) == sorted(foyer.correspondances)
+    assert d.hypotheses == foyer.hypotheses
+    champs = ("date_import", "source", "debut", "fin", "lignes", "montant", "fichier", "remarque")
+    assert _tri(d.imports, champs) == _tri(foyer.imports, champs)
+    champs = ("date", "heure", "marchand", "nature", "type_paypal", "etat", "montant", "numero", "categorie",
+              "sous_categorie", "correspondance_date", "ecart_jours")
+    assert _tri(d.paypal, champs) == _tri(foyer.paypal, champs)
+
+
+def test_classeur_lu_sur_une_copie(tmp_path):
+    chemin = tmp_path / "classeur.xlsx"
+    fabriquer(chemin, FoyerFictif())
+    avant = hashlib.sha256(chemin.read_bytes()).hexdigest(), chemin.stat().st_mtime_ns
+    lire(chemin)
+    assert (hashlib.sha256(chemin.read_bytes()).hexdigest(), chemin.stat().st_mtime_ns) == avant
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["classeur.xlsx"]
+
+
+def test_montants_sans_erreur_d_arrondi(tmp_path):
+    foyer = FoyerFictif()
+    chemin = tmp_path / "classeur.xlsx"
+    fabriquer(chemin, foyer)
+    wb = openpyxl.load_workbook(chemin)
+    ws = wb["Transactions"]
+    for ligne, valeur in zip(range(5, 9), (0.1 + 0.2, 1.15, 2418.37, 19.99)):
+        ws[f"F{ligne}"] = valeur
+    ws["F9"] = "12,50"           # un montant écrit en texte
+    wb.save(chemin)
+    montants = [o["montant"] for o in lire(chemin).operations[:5]]
+    assert montants == [30, 115, 241837, 1999, 1250]
+
+
+def test_valeurs_en_erreur_et_ligne_vide_signalees(tmp_path):
+    foyer = FoyerFictif()
+    chemin = tmp_path / "classeur.xlsx"
+    fabriquer(chemin, foyer, abimer={"montant_ligne_3": "#VALEUR!", "ligne_vide": 5})
+    d = lire(chemin)
+    assert len(d.operations) == len(foyer.operations) - 1
+    assert d.operations[2]["montant"] == 0 and d.operations[2]["libelle"] == foyer.operations[2]["libelle"]
+    assert any("#VALEUR!" in a and "ligne 7" in a for a in d.anomalies)
+    assert any("ligne 9" in a and "vide" in a for a in d.anomalies)
+    assert len(d.anomalies) == 2   # les lignes vides en fin de tableau ne sont pas signalées
+    assert "ligne 7" in d.anomalies[0]   # dans l'ordre des lignes de chaque feuille
+
+
+def test_montant_negatif_rendu_positif_et_date_illisible(tmp_path):
+    chemin = tmp_path / "classeur.xlsx"
+    foyer = FoyerFictif()
+    fabriquer(chemin, foyer)
+    wb = openpyxl.load_workbook(chemin)
+    ws = wb["Transactions"]
+    ws["F5"] = -12.5
+    ws["A6"] = "31/02/2026"
+    ws["A7"] = "05/03/2026"
+    wb.save(chemin)
+    d = lire(chemin)
+    assert d.operations[0]["montant"] == 1250
+    assert d.operations[1]["date"] == "2026-03-05"     # la ligne 6, illisible, n'est pas reprise
+    assert len(d.operations) == len(foyer.operations) - 1
+    assert sum("négatif" in a for a in d.anomalies) == 1 and sum("31/02/2026" in a for a in d.anomalies) == 1
+
+
+def test_valeurs_calculees(tmp_path):
+    chemin = tmp_path / "classeur.xlsx"
+    fabriquer(chemin, FoyerFictif(), valeurs_calculees={"Tableau de bord!C8": 1234.56, "Analyse!B5": "x"})
+    wb = openpyxl.load_workbook(chemin)
+    assert wb["Tableau de bord"]["C8"].value == 1234.56 and wb["Analyse"]["B5"].value == "x"
+    assert isinstance(wb["Transactions"]["A5"].value, datetime)   # des dates Excel, comme le vrai

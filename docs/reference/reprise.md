@@ -25,7 +25,7 @@ comparaison avec le classeur.
 
 | Entité | Plage | Champs |
 |---|---|---|
-| **Catégories** | A5:B200 (clé A) | A nom, B type (`Revenu` / `Dépense`) ; ordre d'affichage = ordre des lignes. C (nombre de sous-catégories) est calculé : ignoré. |
+| **Catégories** | A5:B200 (clé A) | A nom, B type : `Revenu`, `Dépense`, ou `Revenu / Dépense` pour une catégorie mixte (virements internes, à classer…) ; ordre d'affichage = ordre des lignes. C (nombre de sous-catégories) est calculé : ignoré. |
 | **Sous-catégories** | D5:E400 (clé E) | D catégorie parente, E nom ; ordre = ordre des lignes. |
 | **Nature 50/30/20** | AH5:AI29 (clé AH) | AH catégorie, AI nature (`Besoin` / `Envie` / `Épargne`). Une catégorie absente n'a pas de nature. |
 | **Budget variable** | *Prévision annuelle* A25:A33 | les catégories de ces neuf lignes reçoivent le drapeau « budget variable ». |

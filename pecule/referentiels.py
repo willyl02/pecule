@@ -13,7 +13,7 @@ from . import actions
 from .classement import TABLES_NOMMEES
 from .db import transaction
 
-TYPES = ("Revenu", "Dépense")
+TYPES = ("Revenu", "Dépense", "Revenu / Dépense")  # mixte : virements internes, à classer…
 NATURES = ("Besoin", "Envie", "Épargne")
 NATURES_COMPTE = ("courant", "carte", "epargne", "autre")
 _CLE_HYPOTHESE = re.compile(r"^[a-z0-9_]+$")
@@ -60,7 +60,7 @@ def enregistrer_categorie(conn: sqlite3.Connection, personne_id: int | None, *, 
                           nature: str | None, budget_variable: bool) -> int:
     nom = _nom(nom, "à la catégorie")
     if type not in TYPES:
-        raise ValueError(f"Le type d'une catégorie est « Revenu » ou « Dépense », pas « {type} ».")
+        raise ValueError(f"Le type d'une catégorie est « Revenu », « Dépense » ou « Revenu / Dépense », pas « {type} ».")
     nature = nature or None
     if nature is not None and nature not in NATURES:
         raise ValueError(f"La nature 50/30/20 est Besoin, Envie ou Épargne, pas « {nature} ».")

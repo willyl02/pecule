@@ -1,0 +1,125 @@
+import sqlite3
+
+import pytest
+
+from pecule import actions, journal, personnes, sauvegardes
+from pecule.demo.classeur import fabriquer
+from pecule.demo.foyer import FoyerFictif
+from pecule.reprise.appliquer import hors_liste, preparer, remplacer_tout
+from pecule.reprise.classeur import lire
+from pecule.sauvegardes import SauvegardeImpossible
+
+
+@pytest.fixture
+def qui(conn):
+    return personnes.enregistrer(conn, id=None, nom="Personne A", logins=["a@exemple.fr"], ce_pc=True)
+
+
+@pytest.fixture
+def classeur(tmp_path):
+    chemin = tmp_path / "classeur.xlsx"
+    fabriquer(chemin, FoyerFictif())
+    return chemin
+
+
+def compter(conn, table):
+    return conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+
+
+def test_apercu_compte_et_n_ecrit_rien(conn, classeur):
+    foyer = FoyerFictif()
+    apercu = preparer(conn, classeur)
+    assert apercu.comptes["operations"] == len(foyer.operations)
+    assert apercu.comptes["comptes"] == len(foyer.comptes) and apercu.comptes["paypal"] == len(foyer.paypal)
+    assert apercu.anomalies == [] and apercu.modifie_depuis == [] and apercu.id
+    assert compter(conn, "operations") == 0 and compter(conn, "categories") == 0
+
+
+def test_remplacer_tout_est_relancable(conn, classeur, qui):
+    foyer = FoyerFictif()
+    for _ in range(2):
+        r = remplacer_tout(conn, qui, lire(classeur))
+    tables = ("operations", "categories", "sous_categories", "comptes", "periodicites", "regles", "correspondances",
+              "hypotheses", "imports", "paypal")
+    assert {t: compter(conn, t) for t in tables} == {
+        "operations": len(foyer.operations), "categories": len(foyer.categories),
+        "sous_categories": sum(len(c["sous_categories"]) for c in foyer.categories), "comptes": len(foyer.comptes),
+        "periodicites": len(foyer.periodicites), "regles": len(foyer.regles),
+        "correspondances": len(foyer.correspondances), "hypotheses": len(foyer.hypotheses),
+        "imports": len(foyer.imports), "paypal": len(foyer.paypal)}
+    assert r["comptes"]["operations"] == len(foyer.operations)
+    assert conn.execute("SELECT valeur FROM meta WHERE cle = 'reprise_le'").fetchone()[0]
+
+
+def test_classee_main_si_differe_des_regles(conn, classeur, qui):
+    remplacer_tout(conn, qui, lire(classeur))
+    lignes = {}
+    for r in conn.execute("SELECT libelle, categorie, classee_main FROM operations"):
+        lignes.setdefault(r["libelle"], set()).add((r["categorie"], r["classee_main"]))
+    assert lignes["VIR SALAIRE EXEMPLE SA"] == {("Salaires", 0)}               # ce que donne la règle
+    assert lignes["PHARMACIE EXEMPLE"] == {("Santé", 1)}                        # par correspondance : aucune règle
+    paypal = lignes["PAYPAL EUROPE EXEMPLE"]                                    # catégorie venue de PayPal
+    assert any(c != "Paiements non ventilés" for c, _ in paypal)
+    assert all(m == (c != "Paiements non ventilés") for c, m in paypal)
+    assert lignes["VIR REMBOURSEMENT SANTE EXEMPLE"] == {("À classer", 0)}     # à classer : rejouer pourra la classer
+
+
+def test_avertit_si_modifie_depuis_la_derniere_reprise(conn, classeur, qui):
+    remplacer_tout(conn, qui, lire(classeur))
+    assert preparer(conn, classeur).modifie_depuis == []
+    sauvegardes.sauvegarder(conn, "manuelle")
+    op = conn.execute("SELECT id FROM operations LIMIT 1").fetchone()[0]
+    journal.modifier(conn, qui, op, {"commentaire": "vu"})
+    depuis = preparer(conn, classeur).modifie_depuis
+    assert [(a["quoi"], a["personne"]) for a in depuis] == [("opération modifiée", "Personne A")]
+
+
+def test_sauvegarde_avant_reprise(conn, classeur, qui, monkeypatch):
+    journal.ajouter(conn, qui, {"date": "2026-01-02", "type": "Dépense", "libelle": "AVANT", "montant": 100})
+    r = remplacer_tout(conn, qui, lire(classeur))
+    assert "avant-reprise" in r["sauvegarde"]
+    assert sqlite3.connect(r["sauvegarde"]).execute("SELECT libelle FROM operations").fetchall() == [("AVANT",)]
+
+    def refus(*a, **k):
+        raise SauvegardeImpossible("dossier introuvable")
+    monkeypatch.setattr(sauvegardes, "sauvegarder", refus)
+    journal.ajouter(conn, qui, {"date": "2026-01-02", "type": "Dépense", "libelle": "GARDEE", "montant": 100})
+    with pytest.raises(SauvegardeImpossible):
+        remplacer_tout(conn, qui, lire(classeur))
+    assert conn.execute("SELECT count(*) FROM operations WHERE libelle = 'GARDEE'").fetchone()[0] == 1
+
+
+def test_personnes_conservees(conn, classeur, qui):
+    conn.execute("INSERT INTO preferences (personne_id, cle, valeur) VALUES (?, 'theme', 'sombre')", (qui,))
+    avant = len(actions.lister(conn))
+    remplacer_tout(conn, qui, lire(classeur))
+    assert [(p["nom"], p["logins"]) for p in personnes.lister(conn)] == [("Personne A", ["a@exemple.fr"])]
+    assert conn.execute("SELECT valeur FROM preferences").fetchone()[0] == "sombre"
+    faites = actions.lister(conn)
+    assert len(faites) == avant + 1 and faites[0]["quoi"] == "reprise du classeur"
+
+
+def test_garde_une_copie_du_classeur(conn, classeur, qui, tmp_path):
+    remplacer_tout(conn, qui, lire(classeur))
+    copie = tmp_path / "donnees" / "reprise" / "derniere-copie.xlsm"
+    assert copie.read_bytes() == classeur.read_bytes()
+
+
+def test_reprise_valeurs_en_erreur_et_hors_liste(tmp_path, conn, qui):
+    foyer = FoyerFictif()
+    chemin = tmp_path / "c.xlsx"
+    fabriquer(chemin, foyer, abimer={"montant_ligne_3": "#VALEUR!", "ligne_vide": 5,
+                                     "categorie_inconnue": "Ancienne catégorie"})
+    apercu = preparer(conn, chemin)
+    assert any("#VALEUR!" in a for a in apercu.anomalies)
+    remplacer_tout(conn, qui, lire(chemin))
+    assert "Ancienne catégorie" in hors_liste(conn)
+    assert compter(conn, "operations") == len(foyer.operations) - 1
+
+
+def test_hors_liste_sous_categorie(conn, classeur, qui):
+    remplacer_tout(conn, qui, lire(classeur))
+    assert hors_liste(conn) == []
+    conn.execute("UPDATE operations SET sous_categorie = 'Inexistante' WHERE id = (SELECT min(id) FROM operations"
+                 " WHERE categorie = 'Courses')")
+    assert hors_liste(conn) == ["Courses / Inexistante"]

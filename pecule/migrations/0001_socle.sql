@@ -40,7 +40,7 @@ CREATE TABLE comptes (
 CREATE TABLE categories (
     id               INTEGER PRIMARY KEY,
     nom              TEXT NOT NULL UNIQUE,
-    type             TEXT NOT NULL CHECK (type IN ('Revenu', 'Dépense')),
+    type             TEXT NOT NULL CHECK (type IN ('Revenu', 'Dépense', 'Revenu / Dépense')),
     nature           TEXT CHECK (nature IS NULL OR nature IN ('Besoin', 'Envie', 'Épargne')),
     budget_variable  INTEGER NOT NULL DEFAULT 0 CHECK (budget_variable IN (0, 1)),
     ordre            INTEGER NOT NULL DEFAULT 0

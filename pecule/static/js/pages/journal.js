@@ -182,11 +182,12 @@ export async function afficher(conteneur, parametres) {
     </form>`;
 
   const selectCategorie = (valeur, type) => {
-    const groupes = ["Dépense", "Revenu"].sort((a, b) => (a === type ? -1 : b === type ? 1 : 0));
+    const groupes = ["Dépense", "Revenu"].sort((a, b) => (a === type ? -1 : b === type ? 1 : 0)).concat("Revenu / Dépense");
+    const titres = { Dépense: "Dépenses", Revenu: "Revenus", "Revenu / Dépense": "Revenus et dépenses" };
     const connue = categories.some((c) => c.nom === valeur) || valeur === "À classer";
     return `<select name="categorie" required><option ${valeur === "À classer" ? "selected" : ""}>À classer</option>
       ${connue ? "" : `<option selected>${echapper(valeur)}</option>`}
-      ${groupes.map((g) => `<optgroup label="${g === "Dépense" ? "Dépenses" : "Revenus"}">${categories.filter((c) => c.type === g).map((c) =>
+      ${groupes.map((g) => `<optgroup label="${titres[g]}">${categories.filter((c) => c.type === g).map((c) =>
         `<option ${c.nom === valeur ? "selected" : ""}>${echapper(c.nom)}</option>`).join("")}</optgroup>`).join("")}</select>`;
   };
   const selectCompte = (valeur) => {

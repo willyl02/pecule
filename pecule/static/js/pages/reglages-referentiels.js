@@ -10,6 +10,7 @@ export const SECTIONS_REFERENTIELS = [
   { id: "hypotheses", titre: "Hypothèses", resume: "Taux et frais utilisés dans les calculs", icone: "trend", afficher: hypotheses },
 ];
 
+const MIXTE = "Revenu / Dépense";   // catégorie qui reçoit les deux (virements internes, à classer…)
 const operations = (n) => (n ? `${n} opération${n > 1 ? "s" : ""}` : "aucune opération");
 const echec = (err) => api.toast(err.message, "erreur");
 
@@ -19,7 +20,7 @@ async function categories(boite) {
   let filtre = "toutes";
   const peindre = async () => {
     const liste = await api.get("/api/categories");
-    const visibles = liste.filter((c) => filtre === "toutes" || c.type === filtre);
+    const visibles = liste.filter((c) => filtre === "toutes" || c.type === filtre || c.type === MIXTE);
     boite.innerHTML = `<p class="st-intro">Le classement des opérations. Le <b>type</b> dit si la catégorie reçoit des
         revenus ou des dépenses ; la <b>nature 50/30/20</b> sert aux Tendances ; <b>budget variable</b> en fait un poste
         de la Prévision. Renommer met à jour tout le journal.</p>
@@ -45,7 +46,7 @@ async function categories(boite) {
       <small>${operations(c.operations)} · ${c.sous_categories.length} sous-catégorie${c.sous_categories.length > 1 ? "s" : ""}</small></summary>
     <form class="ref-form" data-cat>
       <label class="field"><span>Nom</span><input type="text" name="nom" value="${echapper(c.nom)}" required></label>
-      <label class="field"><span>Type</span><select name="type">${["Dépense", "Revenu"].map((t) => `<option ${c.type === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="field"><span>Type</span><select name="type">${["Dépense", "Revenu", MIXTE].map((t) => `<option ${c.type === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label class="field"><span>Nature 50/30/20</span><select name="nature"><option value="">—</option>${["Besoin", "Envie", "Épargne"].map((n) =>
         `<option ${c.nature === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <label class="check ref-check"><input type="checkbox" name="budget_variable" ${c.budget_variable ? "checked" : ""}> Budget variable</label>

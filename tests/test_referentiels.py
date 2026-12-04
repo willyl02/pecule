@@ -25,6 +25,13 @@ def test_categorie_creee_et_listee_avec_ses_sous_categories(conn, qui):
     assert cats[1]["id"] == s and cats[1]["sous_categories"] == []
 
 
+def test_categorie_mixte_revenu_et_depense(conn, qui):
+    """Comme dans le classeur : virements internes, à classer… reçoivent des revenus et des dépenses."""
+    R.enregistrer_categorie(conn, qui, id=None, nom="Virements internes", type="Revenu / Dépense", nature=None,
+                            budget_variable=False)
+    assert R.lister_categories(conn)[0]["type"] == "Revenu / Dépense"
+
+
 def test_nom_de_categorie_unique(conn, qui):
     R.enregistrer_categorie(conn, qui, id=None, nom="Courses", type="Dépense", nature=None, budget_variable=False)
     with pytest.raises(ValueError, match="existe déjà"):
