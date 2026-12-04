@@ -1,0 +1,121 @@
+# Les formats lus
+
+Trois exports alimentent le journal : le relevé du **compte courant**, le relevé détaillé de chaque **carte à
+débit différé**, et le relevé **PayPal**. Toutes les lignes d'exemple ci-dessous sont inventées.
+
+## 1. Nom des fichiers bancaires
+
+Le classeur refuse tout le lot si un seul nom n'est pas reconnu. Le nom, **sans son extension**, est découpé sur
+le caractère `_` :
+
+| Morceaux | Forme | Source | Exemple inventé |
+|---|---|---|---|
+| 3 | `<numéro de compte>_<JJMMAAAA>_<JJMMAAAA>` | `Compte <numéro>` | `00000000001_01032026_31032026.csv` |
+| 4 | `carte_<NNNN>_<JJMMAAAA>_<JJMMAAAA>` (« carte » sans casse) | `Carte <NNNN>` | `carte_1111_01032026_31032026.csv` |
+
+- Les deux dates (8 chiffres chacune) sont le **début** et la **fin de la période** couverte par le fichier. Elles
+  servent au contrôle de couverture (voir [import.md](import.md)), pas à filtrer les lignes.
+- `NNNN` : les quatre derniers chiffres de la carte.
+- Le compte de destination d'un relevé de compte est **toujours** le compte nommé `Compte courant`, quel que soit
+  le numéro du fichier. Pour une carte, c'est le premier compte de *Paramètres* H dont le nom contient les quatre
+  chiffres, sinon `Carte NNNN`.
+
+**Cas limites**
+- Un fichier téléchargé deux fois s'appelle souvent `…_31032026 (1).csv` : le dernier morceau ne fait plus 8
+  caractères, le classeur refuse le lot. Pécule retire ce suffixe de téléchargement avant d'analyser le nom.
+- Une date impossible (`32132026`) n'est pas rejetée par le classeur : Excel la fait déborder sur le mois suivant.
+  Pécule la refuse.
+
+## 2. Relevé de compte et relevé de carte (même structure)
+
+- **Séparateur** : deviné sur la première ligne, hors guillemets — `;` s'il est au moins aussi fréquent que `,` et
+  la tabulation, puis tabulation, puis `,`, et `;` par défaut. En pratique : `;`.
+- **Guillemets** : un `"` ouvre ou ferme une zone où le séparateur ne coupe pas ; les guillemets eux-mêmes sont
+  retirés.
+- **Encodage** : le classeur lit le fichier en ANSI (Windows-1252). Un fichier réenregistré par Excel reste en
+  Windows-1252 ; un export récent peut être en UTF-8 avec BOM. Pécule accepte les trois (UTF-8 avec ou sans BOM,
+  Windows-1252).
+- **Première ligne** : toujours un en-tête, toujours ignorée. Les lignes vides sont ignorées.
+- Une ligne de données doit avoir **au moins 12 champs** ; sinon elle est ignorée.
+
+| N° | Champ | Utilisation |
+|---|---|---|
+| 1 | Date de comptabilisation | **date de l'opération** au journal ; ligne ignorée si ce n'est pas une date |
+| 2 | Libellé simplifié | **libellé** au journal ; base du classement et de la clé de doublon |
+| 3 | Libellé de l'opération | non lu |
+| 4 | Référence | **référence bancaire** (colonne O) ; tranche les doublons quand elle existe |
+| 5 | Informations complémentaires | non lu |
+| 6 | Type d'opération | non lu |
+| 7 | Catégorie (de la banque) | correspondance bancaire ; commentaire des achats carte |
+| 8 | Sous-catégorie (de la banque) | idem |
+| 9 | Débit | montant **négatif** (`-12,50`) |
+| 10 | Crédit | montant positif |
+| 11 | Date d'opération | non lu |
+| 12 | Date de valeur | carte : **date de règlement** (colonne N) |
+| 13 | Pointage | non lu |
+
+**Montant net** : le champ 9 s'il est renseigné et non nul, sinon le champ 10. Une ligne dont le net vaut 0 est
+ignorée. Type : `Dépense` si le net est négatif, `Revenu` sinon ; le journal garde la valeur absolue.
+
+**Lecture d'un nombre** (`ToNombre`) : retirer espaces, espaces insécables, `€` et guillemets ; si la chaîne
+contient à la fois `,` et `.`, le **dernier** des deux est la virgule décimale et l'autre est retiré ; sinon `,`
+devient `.`. `9 876,54` → 9876.54 ; `9,876.54` → 9876.54 ; `-7,5` → -7.5.
+
+**Lecture d'une date** (`EstDate`) : 6 à 10 caractères, séparateur `/`, `-` ou `.`, trois morceaux numériques.
+Premier morceau de 4 chiffres : `AAAA-MM-JJ` ; sinon `JJ/MM/AAAA`, et une année sur deux chiffres devient
+`20AA`.
+
+Exemple inventé (relevé de compte) :
+
+```
+Date de comptabilisation;Libelle simplifie;Libelle operation;Reference;Informations complementaires;Type operation;Categorie;Sous categorie;Debit;Credit;Date operation;Date de valeur;Pointage operation
+03/03/2026;BOULANGERIE DU COIN;CB BOULANGERIE DU COIN 02/03;ABC123456;;Carte;Alimentation;Boulangerie;-4,20;;02/03/2026;03/03/2026;0
+05/03/2026;SALAIRE EXEMPLE SA;VIR SALAIRE EXEMPLE SA;DEF654321;;Virement recu;Revenus;Salaires;;2450,00;05/03/2026;05/03/2026;0
+06/03/2026;DEBIT DIFFERE CARTE 1111;DEBIT DIFFERE CARTE 1111;;;Prelevement;Banque;Carte;-312,40;;06/03/2026;06/03/2026;0
+```
+
+Exemple inventé (relevé de la carte 1111) — la date de valeur est le jour où l'achat sera prélevé :
+
+```
+Date de comptabilisation;Libelle simplifie;Libelle operation;Reference;Informations complementaires;Type operation;Categorie;Sous categorie;Debit;Credit;Date operation;Date de valeur;Pointage operation
+12/02/2026;LIBRAIRIE EXEMPLE;LIBRAIRIE EXEMPLE;;;Carte;Loisirs;Livres;-18,90;;11/02/2026;06/03/2026;0
+14/02/2026;STATION SERVICE;STATION SERVICE;;;Carte;Transport;Carburant;-60,00;;13/02/2026;06/03/2026;0
+```
+
+**Cas limites**
+- Les libellés d'en-tête ne sont jamais lus : seules les **positions** comptent.
+- Un CSV ouvert puis réenregistré par Excel peut perdre les zéros de tête d'une référence purement numérique, et
+  écrire les dates `3/3/2026`. Les deux restent lisibles ; la référence altérée ne correspond plus à celle déjà
+  au journal, et c'est alors la clé de décompte qui évite le doublon (voir [import.md](import.md)).
+- Une ligne de carte sans date de valeur lisible n'a pas de date de règlement.
+
+## 3. Relevé PayPal
+
+- **Encodage** : UTF-8 (avec BOM). **Séparateur** : `,`. Champs entre guillemets.
+- Première ligne : en-tête, ignorée. Une ligne doit avoir **au moins 14 champs** et une date lisible en champ 1.
+
+| N° | Champ (en-tête PayPal) | Utilisation |
+|---|---|---|
+| 1 | Date | date |
+| 2 | Heure | heure (texte `HH:MM:SS`), sert à la clé et à retrouver le marchand |
+| 3 | Fuseau horaire | non lu |
+| 4 | Nom | marchand (souvent vide sur les lignes techniques) |
+| 5 | Type | type PayPal brut (« Paiement express », « Virement bancaire sur le compte PayPal »…) |
+| 6 | État | « Terminé », « En attente »… |
+| 7 | Devise | non lu |
+| 8 | Montant | signé : négatif pour un achat, positif pour l'alimentation depuis la banque |
+| 14 | Numéro de transaction | identifiant PayPal |
+
+Exemple inventé :
+
+```
+"Date","Heure","Fuseau horaire","Nom","Type","État","Devise","Montant","Frais","Net","De l'adresse email","À l'adresse email","Expédition","Numéro de transaction"
+"10/03/2026","14:02:11","Europe/Paris","Boutique Exemple","Paiement express","Terminé","EUR","-25,00","0,00","-25,00","","","","1AB23456CD789012E"
+"10/03/2026","14:02:11","Europe/Paris","","Virement bancaire sur le compte PayPal","Terminé","EUR","25,00","0,00","25,00","","","","9ZY87654XW321098V"
+```
+
+## 4. Collage manuel (feuille *Import CSV*, ancienne méthode)
+
+La feuille *Import CSV* acceptait un relevé collé en colonnes A:E (date, libellé, débit, crédit, montant signé)
+puis `TransfererVersJournal`. Net = montant signé s'il existe, sinon `+|crédit|`, sinon `−|débit|`. Cette voie est
+remplacée par l'import de fichiers ; Pécule ne la reprend pas.
