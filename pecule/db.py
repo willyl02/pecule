@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+import unicodedata
 from collections.abc import Iterator
 from contextlib import contextmanager
 from itertools import count
@@ -13,14 +14,21 @@ _NUMERO = re.compile(r"^(\d+)_.+\.sql$")
 _points = count(1)
 
 
+def sans_accents(texte: str | None) -> str:
+    """Minuscules, sans accents : pour chercher sans tenir compte ni de la casse ni des accents."""
+    decompose = unicodedata.normalize("NFD", texte or "")
+    return "".join(c for c in decompose if not unicodedata.combining(c)).casefold()
+
+
 def connecter(chemin: Path) -> sqlite3.Connection:
     """Connexion en mode autocommit (les transactions sont explicites, voir transaction()),
-    journal WAL, clés étrangères actives, lignes accessibles par nom de colonne."""
+    journal WAL, clés étrangères actives, lignes accessibles par nom de colonne, fonction SQL sans_accents()."""
     conn = sqlite3.connect(chemin, isolation_level=None, check_same_thread=False, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = WAL")
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 10000")
+    conn.create_function("sans_accents", 1, sans_accents, deterministic=True)
     return conn
 
 

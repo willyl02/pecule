@@ -19,7 +19,10 @@ function patient(fn, ms = 250) {
 }
 
 async function classement(boite, parametres) {
-  let vue = VUES.some(([v]) => v === parametres.query.get("vue")) ? parametres.query.get("vue") : "regles";
+  const q = parametres.query;
+  let vue = VUES.some(([v]) => v === q.get("vue")) ? q.get("vue") : "regles";
+  // « Créer une règle » depuis le Journal : le formulaire de nouvelle règle arrive prérempli (une fois)
+  let prerempli = q.get("mot_cle") ? { mot_cle: q.get("mot_cle"), categorie: q.get("categorie") || "", sous_categorie: q.get("sous_categorie") || "" } : null;
   boite.innerHTML = `<div class="segmented cl-vues" role="tablist">${VUES.map(([v, l]) =>
       `<button type="button" role="tab" data-vue="${v}" aria-pressed="${v === vue}">${l}</button>`).join("")}</div>
     <div id="cl-vue"></div>`;
@@ -28,7 +31,9 @@ async function classement(boite, parametres) {
     boite.querySelectorAll("[data-vue]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.vue === vue)));
     history.replaceState(null, "", `#/reglages?section=classement&vue=${vue}`);
     const categories = await api.get("/api/categories");
-    await ({ regles, correspondances, reclasser, rejouer })[vue](zone, categories);
+    const donnee = prerempli;
+    prerempli = null;
+    await ({ regles, correspondances, reclasser, rejouer })[vue](zone, categories, donnee);
   };
   boite.querySelectorAll("[data-vue]").forEach((b) => b.addEventListener("click", () => { vue = b.dataset.vue; montrer().catch(echec); }));
   await montrer();
@@ -130,7 +135,7 @@ async function listeEnLignes(zone, categories, { url, intro, avant = "", apres =
 
 const texte = (valeur, classe = "") => `<span class="${classe}">${valeur ? echapper(valeur) : '<span class="cl-vide">—</span>'}</span>`;
 
-function regles(zone, categories) {
+function regles(zone, categories, prerempli) {
   return listeEnLignes(zone, categories, {
     url: "/api/regles",
     intro: `Une règle classe toute ligne dont le libellé <b>contient</b> son mot-clé, majuscules ou non. Si plusieurs règles
@@ -151,7 +156,18 @@ function regles(zone, categories) {
     ],
     versCorps: (f) => ({ mot_cle: f.mot_cle.value, categorie: f.categorie.value, sous_categorie: f.sous_categorie.value }),
     cherche: (x) => `${x.mot_cle} ${x.categorie} ${x.sous_categorie}`,
-    apres: brancherEssai,
+    apres: (z) => {
+      brancherEssai(z);
+      if (!prerempli) return;
+      const f = z.querySelector(".cl-nouvelle");
+      for (const [nom, valeur] of Object.entries(prerempli)) f.elements[nom].value = valeur;
+      const essai = z.querySelector("#essai");
+      essai.libelle.value = prerempli.mot_cle;
+      essai.dispatchEvent(new Event("input"));
+      api.toast("Raccourcis le mot-clé à ce qui ne change pas d'une opération à l'autre (sans la date ni le numéro).");
+      f.mot_cle.focus();
+      prerempli = null;
+    },
   });
 }
 

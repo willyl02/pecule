@@ -25,6 +25,7 @@ async function requete(methode, url, corps) {
 export const get = (url) => requete("GET", url);
 export const post = (url, corps) => requete("POST", url, corps ?? {});
 export const put = (url, corps) => requete("PUT", url, corps ?? {});
+export const patch = (url, corps) => requete("PATCH", url, corps ?? {});
 export const del = (url) => requete("DELETE", url);
 
 /** Envoi de fichiers (formulaire multipart). */

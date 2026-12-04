@@ -1,7 +1,7 @@
 // Pécule : chef d'orchestre de l'interface (bandeau, routeur, thème, année, recherche, premier lancement).
 // Chaque page est un module pages/<id>.js qui exporte afficher(conteneur, parametres).
 import * as api from "./api.js";
-import { echapper, dateCourte, plier, reglerCentimes } from "./format.js";
+import { echapper, dateCourte, euros, plier, reglerCentimes } from "./format.js";
 import { icone, logo } from "./icones.js";
 
 const etat = { moi: null, menu: [], pages: {}, passage: 0 };
@@ -165,36 +165,66 @@ async function router() {
 }
 
 // ======================================================= recherche (Ctrl + K)
+// Les pages d'abord, puis les opérations du journal dont le libellé, le commentaire ou le montant correspond.
 function ouvrirRecherche() {
   const fond = $("#palette");
   const champ = $("#palette-input");
   const liste = $("#palette-list");
   const toutes = Object.values(etat.pages);
   let choix = 0;
-  let trouvees = toutes;
+  let elements = [];
+  let operations = [];
+  let demande = 0;
+  let minuteur;
   const peindre = () => {
     const q = plier(champ.value.trim());
-    trouvees = toutes.filter((p) => !q || plier(p.titre).includes(q));
-    choix = Math.min(choix, Math.max(trouvees.length - 1, 0));
-    liste.innerHTML = trouvees.length
-      ? trouvees.map((p, i) => `<li role="option" data-id="${p.id}" aria-selected="${i === choix}">${icone(p.icone)}<span>${echapper(p.titre)}</span>
-          ${p.pret ? "" : `<small>lot ${p.lot}</small>`}</li>`).join("")
-      : '<li class="palette-vide">Aucune page ne correspond.</li>';
+    const pages = toutes.filter((p) => !q || plier(p.titre).includes(q)).map((p) => ({ genre: "page", p }));
+    elements = [...pages, ...operations.map((o) => ({ genre: "op", o }))];
+    choix = Math.min(choix, Math.max(elements.length - 1, 0));
+    const li = (x, i) => (x.genre === "page"
+      ? `<li role="option" data-i="${i}" aria-selected="${i === choix}">${icone(x.p.icone)}<span>${echapper(x.p.titre)}</span>
+          ${x.p.pret ? "" : `<small>lot ${x.p.lot}</small>`}</li>`
+      : `<li role="option" data-i="${i}" aria-selected="${i === choix}">${icone("list")}<span>${echapper(x.o.libelle)}</span>
+          <small>${dateCourte(x.o.date)} · ${euros(x.o.type === "Dépense" ? -x.o.montant : x.o.montant, { signe: true })}</small></li>`);
+    const html = elements.map((x, i) => (x.genre === "op" && (i === 0 || elements[i - 1].genre === "page")
+      ? '<li class="palette-titre" role="presentation">Opérations</li>' : "") + li(x, i)).join("");
+    liste.innerHTML = html || '<li class="palette-vide">Ni page ni opération ne correspond.</li>';
+    liste.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   };
-  const fermer = () => { fond.hidden = true; champ.onkeydown = null; champ.oninput = null; };
-  const aller = (id) => { fermer(); $("#rail").classList.remove("open"); location.hash = `#/${id}`; };
+  const chercherOperations = () => {
+    clearTimeout(minuteur);
+    const texte = champ.value.trim();
+    const numero = ++demande;
+    if (texte.length < 2) { operations = []; peindre(); return; }
+    minuteur = setTimeout(async () => {
+      try {
+        const r = await api.get(`/api/operations?${new URLSearchParams({ texte, par_page: 8 })}`);
+        if (numero !== demande) return;
+        operations = r.lignes;
+        peindre();
+      } catch (e) { /* la recherche de pages suffit */ }
+    }, 200);
+  };
+  const fermer = () => { fond.hidden = true; champ.onkeydown = null; champ.oninput = null; clearTimeout(minuteur); demande += 1; };
+  const aller = (x) => {
+    const texte = champ.value.trim();
+    fermer();
+    $("#rail").classList.remove("open");
+    location.hash = x.genre === "page" ? `#/${x.p.id}` : `#/journal?${new URLSearchParams({ texte, annee: "toutes" })}`;
+  };
   champ.value = "";
+  operations = [];
   peindre();
   fond.hidden = false;
   champ.focus();
-  champ.oninput = () => { choix = 0; peindre(); };
+  champ.oninput = () => { choix = 0; peindre(); chercherOperations(); };
   champ.onkeydown = (e) => {
     if (e.key === "Escape") fermer();
-    else if (e.key === "ArrowDown") { e.preventDefault(); choix = Math.min(choix + 1, trouvees.length - 1); peindre(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); choix = Math.min(choix + 1, elements.length - 1); peindre(); }
     else if (e.key === "ArrowUp") { e.preventDefault(); choix = Math.max(choix - 1, 0); peindre(); }
-    else if (e.key === "Enter" && trouvees[choix]) aller(trouvees[choix].id);
+    else if (e.key === "Enter" && elements[choix]) aller(elements[choix]);
   };
-  liste.onclick = (e) => { const li = e.target.closest("[data-id]"); if (li) aller(li.dataset.id); };
+  liste.onclick = (e) => { const li = e.target.closest("[data-i]"); if (li) aller(elements[Number(li.dataset.i)]); };
   fond.onclick = (e) => { if (e.target === fond) fermer(); };
 }
 

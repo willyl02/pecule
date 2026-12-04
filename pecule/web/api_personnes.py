@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from .. import __version__, actions, personnes
+from .. import __version__, actions, journal, personnes
 from ..personnes import Personne
 from .navigation import PAGES
 from .securite import conn, personne, personne_ou_installation
@@ -34,18 +34,11 @@ class PreferenceEnvoyee(BaseModel):
     valeur: str
 
 
-def _annees(c: sqlite3.Connection) -> list[int]:
-    cette_annee = date.today().year
-    premiere = c.execute("SELECT min(substr(date, 1, 4)) FROM operations").fetchone()[0]
-    debut = min(int(premiere), cette_annee) if premiere else cette_annee
-    return list(range(debut, cette_annee + 2))
-
-
 @routeur.get("/moi")
 def moi(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
     qui = request.state.personne
-    commun = {"version": __version__, "annee": date.today().year, "annees": _annees(c),
-              "journal_a_jour": None, "local": request.state.local, "login": request.state.login}
+    commun = {"version": __version__, "annee": date.today().year, "annees": journal.annees(c),
+              "journal_a_jour": journal.derniere_date(c), "local": request.state.local, "login": request.state.login}
     if not isinstance(qui, Personne):
         return {**commun, "installation": True, "id": None, "nom": None, "preferences": {}}
     return {**commun, "installation": False, "id": qui.id, "nom": qui.nom,
