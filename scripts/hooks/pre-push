@@ -1,0 +1,11 @@
+#!/bin/sh
+# Bloque tout envoi qui contiendrait une donnée personnelle (voir scripts/verifier_donnees.py).
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if command -v uv >/dev/null 2>&1; then
+    uv run --quiet python scripts/verifier_donnees.py || {
+        echo "Envoi bloqué : retire d'abord ces données du dépôt." >&2
+        exit 1
+    }
+else
+    python3 scripts/verifier_donnees.py || exit 1
+fi

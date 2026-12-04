@@ -1,0 +1,34 @@
+# Tests à chaque envoi sur main et à chaque demande de fusion, sous Linux et sous Windows.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - name: Bibliothèques
+        run: uv sync --frozen --python 3.12
+      - name: Aucune donnée dans le dépôt
+        run: uv run --frozen python scripts/verifier_donnees.py
+      - name: Tests
+        run: uv run --frozen pytest -q -p no:cacheprovider

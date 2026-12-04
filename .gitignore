@@ -1,1 +1,20 @@
+# Données : jamais dans le dépôt (voir scripts/verifier_donnees.py)
+*.xlsm
+*.xlsx
+*.xls
+*.csv
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+.pecule-interdits.txt
+
+# Outils
+.venv/
+build/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
 .superpowers/
