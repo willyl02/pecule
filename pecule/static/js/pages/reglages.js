@@ -4,6 +4,7 @@ import * as api from "../api.js";
 import { echapper } from "../format.js";
 import { icone } from "../icones.js";
 import { SECTION_CLASSEMENT } from "./reglages-classement.js";
+import { SECTION_CLAUDE } from "./reglages-claude.js";
 import { SECTION_MISES_A_JOUR } from "./reglages-mises-a-jour.js";
 import { SECTIONS_REFERENTIELS } from "./reglages-referentiels.js";
 import { SECTION_REPRISE } from "./reglages-reprise.js";
@@ -17,6 +18,7 @@ export const SECTIONS = [
   SECTION_TELEPHONE,
   SECTION_SAUVEGARDES,
   { id: "affichage", titre: "Affichage", resume: "Thème, densité, centimes, page d'ouverture", icone: "palette", afficher: affichage },
+  SECTION_CLAUDE,
   SECTION_MISES_A_JOUR,
   SECTION_REPRISE,
 ];

@@ -187,3 +187,15 @@ def test_graphiques_s_affichent(ouvrir):
     assert [s["type"] for s in series(page, "#gr-identifiees")] == ["bar", "bar"]
     capturer("graphiques")
     assert erreurs == []
+
+
+def test_reglages_claude(ouvrir):
+    """Réglages → Claude : l'état, le bouton pour relier (désactivé en démonstration) et le rappel sur les données."""
+    page, erreurs, capturer = ouvrir("reglages?section=claude", "#cl-etat")
+    assert page.locator(".st-theme[aria-current='page']").inner_text().startswith("Claude")
+    bouton = page.locator("#cl-actions button[data-action='relier']")
+    assert bouton.count() == 1 and bouton.is_disabled()   # la démonstration ne touche pas à Claude Desktop
+    assert "démonstration" in page.inner_text("#cl-actions")
+    assert "ce qu'il lit part dans la conversation" in page.inner_text("#st-contenu")
+    capturer("reglages-claude")
+    assert erreurs == []

@@ -873,3 +873,7 @@ body.installation .main { border-left: 0; }
 @media (max-width: 900px) {
   .gr-grille { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Réglages → Claude */
+.cl-exemples { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--ink-2); font-size: 14px; }
+#cl-actions .tel-note { margin: 0; }

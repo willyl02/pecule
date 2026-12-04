@@ -79,7 +79,8 @@ def creer(chemin: Path) -> MCPServer:
 
     @outil
     def statut() -> dict[str, Any]:
-        """État de la base : nombre d'opérations, première et dernière date, années présentes, version de Pécule."""
+        """État de la base : nombre d'opérations, première et dernière date, années présentes, version de
+        Pécule."""
         def calcul(c):
             nombre, premiere, derniere = c.execute("SELECT count(*), min(date), max(date) FROM operations").fetchone()
             annees = [r[0] for r in c.execute(
@@ -131,7 +132,8 @@ def creer(chemin: Path) -> MCPServer:
 
     @outil
     def charges() -> dict[str, Any]:
-        """Les charges récurrentes (montant, périodicité, mois, catégorie) et leur synthèse de l'année en cours."""
+        """Les charges récurrentes (montant, périodicité, mois, catégorie) et leur synthèse de l'année en
+        cours."""
         return lire(lambda c: {"charges": recurrent.lister(c, "charges"),
                                "synthese": recurrent.synthese(c, date.today().year)})
 
@@ -170,9 +172,9 @@ def creer(chemin: Path) -> MCPServer:
                  sous_categorie: str | None = None, compte: str | None = None,
                  hors_budget: bool = False) -> dict[str, Any]:
         """Une sélection d'opérations et ce qu'elle pèse : total, nombre, moyennes, part de l'année, comparaison
-        avec l'année précédente, mois par mois et les 15 plus grosses. periode : « Année entière », « 1er
-        trimestre » à « 4e trimestre », « 1er semestre », « 2e semestre » ou un mois (« Janvier »…). Un filtre
-        absent veut dire « tous »."""
+        avec l'année précédente, mois par mois et les 15 plus grosses. periode : « Année entière »,
+        « 1er trimestre » à « 4e trimestre », « 1er semestre », « 2e semestre » ou un mois (« Janvier »…).
+        Un filtre absent veut dire « tous »."""
         selection = explorateur.Selection(annee, periode, type, categorie, sous_categorie, compte, hors_budget)
         return lire(lambda c: explorateur.explorer(c, selection))
 

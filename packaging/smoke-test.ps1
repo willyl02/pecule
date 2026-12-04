@@ -105,6 +105,12 @@ $maj = Invoke-RestMethod "$url/api/mises-a-jour"
 if ($maj.mode -ne "exe" -or $maj.installee -ne $Expected) { Fail "mises à jour : mode=$($maj.mode) installée=$($maj.installee)" }
 Ok "première personne créée ; mises à jour par GitHub (canal $($maj.canal))"
 
+Step "Claude Desktop : le connecteur répond"
+# lancé comme Claude Desktop le ferait : le python.exe installé, « -m pecule --mcp », sur la vraie base
+$mcp = & $Python (Join-Path $PSScriptRoot "mcp_check.py") $Python 2>&1
+if ($LASTEXITCODE -ne 0) { Write-Host ($mcp | Out-String); Fail "connecteur Claude" }
+Ok ($mcp | Select-Object -Last 1)
+
 Step "Mise à jour par-dessus l'application ouverte"
 Install "installation-2"
 $second = Wait-App $first.pid
