@@ -6,3 +6,25 @@ dans sa propre fenêtre et sur ton téléphone par Tailscale. **Tes données res
 contient que le programme.
 
 En construction : voir `docs/superpowers/specs/` (la conception) et `CHANGELOG.md`.
+
+## Installer
+
+Télécharge `Pecule-Setup-<version>.exe` depuis la page *Releases* du dépôt et double-clique dessus (pas besoin
+d'être administrateur ; l'installateur n'est pas signé : « Informations complémentaires » → « Exécuter quand même »).
+Le programme va dans `%LOCALAPPDATA%\Programs\Pecule`, tes données dans `%LOCALAPPDATA%\Pecule` ; une mise à jour
+ou une désinstallation ne touche jamais aux données.
+
+Ensuite, Pécule se met à jour depuis **Réglages → Mises à jour** (canal stable ou bêta) : il vérifie l'empreinte
+SHA-256 de l'installateur, fait une sauvegarde, s'installe et se relance tout seul.
+
+## Développer
+
+```
+uv sync
+uv run pytest -q
+uv run python -m pecule --demo            # un foyer inventé, dans une base temporaire
+uv run python -m pecule --serve           # le serveur seul, sur http://127.0.0.1:8771
+```
+
+L'installateur se construit sous Windows (`packaging\build.ps1`, uv et Inno Setup 6) ; le workflow *Windows* de
+GitHub Actions le construit, l'essaie (installation, relance, mise à jour, désinstallation) et publie la version.

@@ -39,3 +39,11 @@ def port() -> int:
         return int(os.environ.get("PECULE_PORT") or PORT)
     except ValueError:
         return PORT
+
+
+RACINE_PROJET = Path(__file__).resolve().parent.parent
+
+
+def est_installe() -> bool:
+    """Installé comme une application (Pecule-Setup.exe) plutôt que lancé depuis le dossier du projet."""
+    return not (RACINE_PROJET / "pyproject.toml").exists()

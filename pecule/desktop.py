@@ -23,7 +23,7 @@ from collections.abc import Callable
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from . import __version__, config, db, sauvegardes
+from . import __version__, config, db, sauvegardes, updates
 
 LOG = logging.getLogger("pecule.bureau")
 
@@ -118,6 +118,30 @@ def effacer_instance() -> None:
     info = lire_instance()
     if info and info.get("pid") == os.getpid():
         fichier_instance().unlink(missing_ok=True)
+
+
+def quitter_copie_en_cours(attente: float = 20) -> bool:
+    """Demande à la copie lancée de se fermer et attend qu'elle l'ait fait (l'installateur, avant de remplacer le
+    programme). Rend False si rien ne tournait ou si elle ne s'est pas fermée à temps."""
+    import urllib.error
+    import urllib.request
+
+    info = lire_instance()
+    if info is None:
+        return False
+    demande = urllib.request.Request(f"http://127.0.0.1:{info['port']}/api/app/quitter", data=b"", method="POST",
+                                     headers={"X-Pecule": "1"})
+    try:
+        urllib.request.build_opener(urllib.request.ProxyHandler({})).open(demande, timeout=5).close()
+    except (urllib.error.URLError, OSError):
+        LOG.info("Aucune copie de Pécule ne répond sur le port %s", info["port"])
+        return False
+    limite = time.monotonic() + attente
+    while time.monotonic() < limite:
+        if lire_instance() is None:
+            return True
+        time.sleep(0.2)
+    return False
 
 
 # ------------------------------------------------- ouvrir l'interface
@@ -416,6 +440,7 @@ class Bureau:
         os.environ["PECULE_PORT"] = str(self.port)   # telephone.py relaie ce port-là
         app = create_app()
         app.state.quitter = self.arreter
+        updates.regler_sortie(self.arreter)   # une mise à jour ferme Pécule proprement
         self.web = ServeurWeb(app, sock)
         self.web.demarrer()
         ecrire_instance(self.port)

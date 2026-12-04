@@ -52,3 +52,9 @@ def test_demo_puis_bureau(tmp_path, monkeypatch, appels):
     monkeypatch.setattr(cli, "preparer_demo", lambda dossier=None: tmp_path)
     cli.main(["--demo", "--serve"])
     assert appels.pop()[0] == "serveur"
+
+
+def test_quit_ferme_la_copie_en_cours(monkeypatch):
+    appels = []
+    monkeypatch.setattr(cli.desktop, "quitter_copie_en_cours", lambda: appels.append(True) or True)
+    assert cli.main(["--quit"]) == 0 and appels == [True]

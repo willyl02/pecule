@@ -525,3 +525,20 @@ body.installation .main { border-left: 0; }
 .demo-bandeau { display: flex; gap: 8px; align-items: flex-start; padding: 9px 16px; background: var(--accent); color: var(--accent-ink);
   font-size: 14px; line-height: 1.45; }
 .demo-bandeau svg { width: 17px; height: 17px; flex: none; margin-top: 1px; }
+
+/* Réglages → Mises à jour */
+.mj-canaux { border: 0; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
+.mj-canaux legend { font-weight: 600; margin-bottom: 6px; }
+.mj-canaux label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.mj-canaux label input { margin-top: 3px; accent-color: var(--accent); }
+.mj-canaux small { display: block; color: var(--muted); }
+.mj-resultat { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.mj-resultat > p { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 8px; }
+.mj-resultat > p svg { width: 18px; height: 18px; flex: none; color: var(--good); }
+.mj-dispo > p svg { color: var(--accent); }
+.mj-nouveautes { margin: 0 0 12px; padding-left: 22px; color: var(--muted); }
+.mj-etat { display: flex; gap: 10px; align-items: center; margin: 14px 0 0; }
+.mj-roue { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--hair); border-top-color: var(--accent);
+  animation: mj-tourne 0.9s linear infinite; }
+@keyframes mj-tourne { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mj-roue { animation: none; } }

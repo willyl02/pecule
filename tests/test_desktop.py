@@ -82,3 +82,20 @@ def test_icone_dessinee():
     from pecule.icone import dessiner
     image = dessiner(64)
     assert image.size == (64, 64) and image.getpixel((32, 4))[3] > 200 and image.getpixel((0, 0))[3] == 0
+
+
+def test_fermer_la_copie_en_cours(tmp_path, monkeypatch):
+    """Ce que fait l'installateur avant de remplacer le programme : python -m pecule --quit."""
+    monkeypatch.setenv("PECULE_DATA", str(tmp_path / "donnees"))
+    assert desktop.quitter_copie_en_cours(attente=1) is False   # rien ne tourne
+    appli = desktop.Bureau(port=0, ouvrir=False, icone=False)
+    fil = threading.Thread(target=appli.lancer, daemon=True)
+    fil.start()
+    limite = time.monotonic() + 20
+    while not appli.pret.is_set():
+        assert time.monotonic() < limite and fil.is_alive()
+        time.sleep(0.05)
+    assert desktop.lire_instance()["port"] == appli.port
+    assert desktop.quitter_copie_en_cours(attente=15) is True
+    fil.join(10)
+    assert not fil.is_alive() and desktop.lire_instance() is None

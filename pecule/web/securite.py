@@ -23,8 +23,10 @@ from ..personnes import HOTES_LOCAUX, Personne, identifier
 
 NOMS_LOCAUX = frozenset({"127.0.0.1", "localhost", "::1"})
 METHODES_SURES = frozenset({"GET", "HEAD", "OPTIONS"})
-# Ce qu'on peut faire en mode installation (aucune personne encore) : se présenter, créer la première personne
-OUVERT_EN_INSTALLATION = frozenset({("GET", "/api/moi"), ("GET", "/api/navigation"), ("POST", "/api/personnes")})
+# Ce qu'on peut faire en mode installation (aucune personne encore) : se présenter, créer la première personne,
+# et laisser l'installateur fermer Pécule avant de le remplacer.
+OUVERT_EN_INSTALLATION = frozenset({("GET", "/api/moi"), ("GET", "/api/navigation"), ("POST", "/api/personnes"),
+                                    ("POST", "/api/app/quitter")})
 ATTENTE_RESTAURATION = 60  # secondes
 
 

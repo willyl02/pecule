@@ -29,6 +29,7 @@ def _analyseur() -> argparse.ArgumentParser:
     a.add_argument("--no-browser", action="store_true", help="ne pas ouvrir l'interface")
     a.add_argument("--at-login", action="store_true", help=argparse.SUPPRESS)
     a.add_argument("--after-update", action="store_true", help=argparse.SUPPRESS)
+    a.add_argument("--quit", action="store_true", help="fermer la copie de Pécule en cours")
     return a
 
 
@@ -84,6 +85,9 @@ def serveur(*, port: int) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = _analyseur().parse_args(argv)
+    if args.quit:
+        desktop.quitter_copie_en_cours()
+        return 0
     if args.demo:
         preparer_demo()
     if args.serve:
