@@ -760,3 +760,47 @@ body.installation .main { border-left: 0; }
 @media (max-width: 720px) {
   .ec-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ===================================================== Comprendre (lot 3) : éléments communs */
+.lg-legende { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--ink-2); }
+.lg-legende li { display: inline-flex; align-items: center; gap: 7px; }
+.lg-legende .montant { color: var(--muted); }
+.lg-pastille { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+
+/* ===================================================== Analyse */
+.an-pile { display: grid; gap: var(--gap); }
+.an-table { font-size: 13.5px; }
+.an-table th, .an-table td { padding: 4px 7px; }
+.an-table tbody th, .an-table tfoot th { text-align: left; font-weight: 500; white-space: nowrap; color: var(--ink); }
+.an-table th:first-child { position: sticky; left: 0; z-index: 2; background: var(--surface); min-width: 150px; }
+.an-table thead th:first-child { z-index: 3; }
+.an-table tfoot th, .an-table tfoot td { font-weight: 600; border-top: 1px solid var(--base); border-bottom: 0; }
+.an-table tbody a { color: var(--ink); text-decoration: none; border-bottom: 1px dotted var(--base); }
+.an-table tbody a:hover { border-bottom-style: solid; }
+.an-zero { color: var(--muted); }
+.an-allure { color: var(--ink-2); padding-top: 2px; padding-bottom: 2px; }
+.an-allure svg { display: block; width: 84px; height: 22px; }
+.an-note { display: flex; gap: 6px; align-items: flex-start; margin: 10px 0 0; color: var(--muted); font-size: 13.5px; }
+.an-note svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.an-hors-liste { color: var(--warn); }
+.an-chaleur { min-width: 640px; height: 300px; }
+.an-sous { list-style: none; margin: 0; padding: 0; display: grid; }
+.an-sous li { display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(60px, 180px) 112px 54px; gap: 12px; align-items: center;
+  padding: 6px 0; border-bottom: 1px solid var(--hair); font-size: 14px; }
+.an-sous li > .montant { text-align: right; }
+.an-rang { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; font-size: 13px; }
+.an-nom { min-width: 0; overflow-wrap: anywhere; }
+.an-nom a { color: var(--ink); text-decoration: none; }
+.an-nom a:hover { text-decoration: underline; }
+.an-nom small { display: block; color: var(--muted); font-size: 12.5px; }
+.an-barre { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.an-barre span { display: block; height: 100%; border-radius: 3px; background: var(--serie-1); }
+.an-part { color: var(--muted); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.an-suite { margin-top: 8px; }
+.an-suite > summary { cursor: pointer; color: var(--muted); font-size: 13.5px; }
+.an-g-detail { height: 300px; }
+@media (max-width: 560px) {
+  .an-sous li { grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; }
+  .an-sous .an-barre, .an-sous .an-part { display: none; }
+  .an-table th:first-child { min-width: 118px; max-width: 118px; white-space: normal; }
+}
