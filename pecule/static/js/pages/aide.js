@@ -1,4 +1,4 @@
-// Aide de Pécule : les gestes du lot 1, pas à pas, puis ce qui arrive avec les lots suivants (lu dans le menu).
+// Aide de Pécule : les gestes des lots livrés, pas à pas, puis ce qui arrive avec les lots suivants (lu dans le menu).
 import * as api from "../api.js";
 import { echapper } from "../format.js";
 import { icone } from "../icones.js";
@@ -50,6 +50,35 @@ const GUIDE = [
     commentaire, budget). Pour corriger beaucoup de lignes d'un coup : ${reglage("classement", "Classement")} → « Reclasser en
     masse » : saisis une partie du libellé, l'aperçu dit combien de lignes seront touchées, et la règle est enregistrée pour
     les prochains imports.</p>`],
+  ["gauge", "Le tableau de bord",
+   `<p>L'année en un coup d'œil, en vision budget : revenus, dépenses, solde et taux d'épargne, puis le tableau mois par
+    mois et ses graphiques. L'année se choisit en haut de l'écran.</p>
+    <p><b>Rapprocher un compte</b> : choisis le compte, saisis le solde de départ et le solde de ton dernier relevé.
+    L'écart doit tomber à zéro ; sinon, « Voir les opérations non pointées » ouvre le journal sur ce qu'il reste à pointer.</p>
+    <p><b>Projection du mois</b> : le solde du compte suivi jusqu'à la fin du mois, avec les charges et les revenus encore à
+    venir. Pécule signale le point bas et un éventuel découvert ; une charge sans jour n'y figure pas.</p>`],
+  ["chart", "La prévision",
+   `<p>Les douze mois de l'année, poste par poste. Chaque mois a un mode : <b>Auto</b> (le réel pour les mois terminés,
+    la simulation ensuite), <b>Réel</b> ou <b>Simulation</b>. En simulation, clique une case pour saisir un montant
+    par-dessus le réglage du poste (Entrée pour garder, Échap pour annuler) ; la petite croix efface la saisie.</p>
+    <p>Le réglage d'un poste vaut pour tous ses mois simulés ; les charges, elles, suivent leur échéancier. Changer le mode
+    d'un mois efface ses saisies : Pécule le demande avant.</p>`],
+  ["repeat", "Les charges",
+   `<p>Les dépenses qui reviennent, avec leur coût sur l'année. Trie en cliquant un titre de colonne, filtre par texte ou par
+    catégorie, clique une ligne pour la modifier ; « Ajouter » en crée une. Le jour de prélèvement place la charge dans la
+    projection du mois.</p>
+    <p>Une alerte <b>doublon</b> signale deux charges qui se ressemblent : « C'est voulu » l'écarte. <b>Récurrences
+    détectées</b> cherche dans le journal les dépenses revenues au moins trois fois ; coche ce que tu veux reprendre, puis
+    « Appliquer ». Les règlements de carte, hors budget, ne sont pas cochés : leurs achats sont déjà comptés un par un.</p>`],
+  ["income", "Les revenus",
+   `<p>Les rentrées qui reviennent (salaires, allocations…), dans le même tableau que les charges. Elles alimentent la
+    projection du mois et la prévision ; leur jour d'encaissement les place dans le mois.</p>`],
+  ["card", "Les paiements échelonnés",
+   `<p>Un achat payé en plusieurs fois : indique le marchand, le montant total, le nombre d'échéances (2 à 24) et la date de
+    la première. L'aperçu donne le montant par échéance et la date de la dernière ; « Ajouter » reste grisé tant qu'un
+    contrôle échoue.</p>
+    <p>Chaque paiement compte dans l'échéancier et dans les charges jusqu'à sa dernière échéance, puis passe dans
+    « Terminés » tout seul.</p>`],
   ["archive", "Sauvegarder et restaurer",
    `<p>Pécule copie sa base une fois par jour d'utilisation, et avant chaque import, reprise, restauration et mise à jour.
     Dans ${reglage("sauvegardes", "Sauvegardes")}, choisis un dossier lui-même à l'abri (OneDrive, disque externe…) et combien
@@ -68,8 +97,8 @@ const GUIDE = [
 const QUESTIONS = [
   ["Où sont mes données ?",
    "Sur ce PC seulement, dans le dossier de Pécule de ta session Windows (%LOCALAPPDATA%\\Pecule), et dans tes sauvegardes. Rien ne part sur internet : les téléphones passent par Tailscale, le réseau privé du foyer. Seule la recherche de mise à jour interroge GitHub, avec le numéro de version."],
-  ["Je cherche une page",
-   "Appuie sur Ctrl + K (ou ⌘ + K sur un Mac), tape quelques lettres, puis Entrée."],
+  ["Je cherche une page, une charge ou une opération",
+   "Appuie sur Ctrl + K (ou ⌘ + K sur un Mac), tape quelques lettres, puis Entrée. La recherche trouve les pages, les charges et les revenus par leur libellé, et les opérations du journal."],
   ["Pécule ne répond plus sur mon téléphone",
    "Vérifie que le PC est allumé (pas en veille), que Pécule est lancé (son icône près de l'horloge) et que Tailscale est connecté sur les deux appareils. Réglages → Sur ton téléphone dit ce qui manque."],
 ];
@@ -92,7 +121,8 @@ export async function afficher(conteneur) {
   try { menu = await api.get("/api/navigation"); } catch { /* la liste des lots est un plus */ }
   conteneur.innerHTML = `<div class="head"><div><h1>Aide</h1>
       <div class="head-sub">Pécule tient les finances du foyer, sur ce PC : le journal des opérations, l'import des relevés,
-      la reprise du classeur, les sauvegardes. Voici les gestes, pas à pas.</div></div></div>
+      la reprise du classeur, les sauvegardes, le tableau de bord, la prévision, les charges, les revenus et les paiements
+      échelonnés. Voici les gestes, pas à pas.</div></div></div>
     <div class="aide">
       <div class="cards aide-guide">${GUIDE.map(([ic, titre, texte], i) => `<details class="card"${i === 0 ? " open" : ""}>
         <summary>${icone(ic)}<b>${titre}</b></summary><div class="aide-texte">${texte}</div></details>`).join("")}</div>

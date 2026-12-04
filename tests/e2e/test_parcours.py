@@ -1,12 +1,13 @@
-"""Le parcours complet du lot 1, dans un vrai navigateur : premier lancement, les deux personnes, reprise d'un faux
-classeur et comparaison toute verte, import de relevés de décembre, pointage, reclassement d'un libellé avec aperçu,
-sauvegarde puis restauration. Chaque écran est capturé en largeur PC et téléphone (375 px), sans débordement."""
+"""Le parcours complet, dans un vrai navigateur : premier lancement, les deux personnes, reprise d'un faux classeur et
+comparaison toute verte, import de relevés de décembre, pointage, reclassement d'un libellé avec aperçu, sauvegarde
+puis restauration, les cinq pages du lot 2, l'Aide. Chaque écran est capturé en largeur PC et téléphone (375 px), sans
+débordement. Et la recherche Ctrl+K, qui trouve une charge."""
 import os
 import time
 from datetime import date
 from pathlib import Path
 
-from pecule.demo.classeur import fabriquer, valeurs_tableau_de_bord
+from pecule.demo.classeur import fabriquer, valeurs_de_la_demo
 from pecule.demo.foyer import NUMERO_COMPTE, FoyerFictif
 from pecule.demo.releves import csv_carte, csv_compte
 from pecule.imports.releves import LigneBanque
@@ -52,7 +53,7 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     captures.mkdir(parents=True, exist_ok=True)
     foyer = FoyerFictif()
     classeur = tmp_path / "faux-classeur.xlsm"
-    fabriquer(classeur, foyer, valeurs_calculees=valeurs_tableau_de_bord(foyer, 2026))
+    fabriquer(classeur, foyer, valeurs_calculees=valeurs_de_la_demo(foyer, 2026))
     releves = _releves(tmp_path)
 
     page = navigateur.new_page(viewport=PC)
@@ -175,12 +176,48 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     assert len(api("/api/personnes")) == 2
     capturer("apres-restauration")
 
-    # 7. L'Aide : les gestes du lot 1, et ce qui arrive ensuite (lu dans le menu)
+    # 7. Les pages du lot 2 sur le classeur repris : chacune s'affiche, sans erreur ni débordement
+    for chemin, pret in (("tableau-de-bord", ".tb-tuiles .tb-tuile"), ("prevision", "#pv-table"),
+                         ("charges", "#rc-table tbody tr[data-id]"), ("revenus", "#rc-table tbody tr[data-id]"),
+                         ("echelonnes", ".ec-plan")):
+        page.goto(f"{appli}/#/{chemin}")
+        page.wait_for_selector(pret)
+        capturer(chemin)
+    page.goto(f"{appli}/#/tableau-de-bord")
+    page.wait_for_selector("#tb-projection")
+    assert "Projection du mois" in page.inner_text("#tb-projection")
+    assert len(api("/api/charges")) == len(foyer.charges) and len(api("/api/revenus")) == len(foyer.revenus)
+
+    # 8. L'Aide : les gestes des lots livrés, et ce qui arrive ensuite (lu dans le menu)
     page.goto(f"{appli}/#/aide")
     page.wait_for_selector(".aide-avenir")
-    assert page.locator(".aide-guide details").count() >= 10
-    assert "Lot 2" in page.inner_text(".aide-avenir") and "Tableau de bord" in page.inner_text(".aide-avenir")
+    assert page.locator(".aide-guide details").count() >= 15
+    for titre in ("Le tableau de bord", "La prévision", "Les charges", "Les revenus", "Les paiements échelonnés"):
+        assert titre in page.inner_text(".aide-guide")
+    avenir = page.inner_text(".aide-avenir")
+    assert "Lot 2" not in avenir and "Tableau de bord" not in avenir and "Lot 3" in avenir
     page.locator(".aide-guide details").nth(3).locator("summary").click()   # Importer les relevés
     capturer("aide")
 
     assert erreurs == []
+
+
+def test_recherche_trouve_une_charge(navigateur, demo):
+    page = navigateur.new_page(viewport=PC)
+    page.set_default_timeout(20000)
+    erreurs = []
+    page.on("pageerror", lambda e: erreurs.append(str(e)))
+    page.goto(f"{demo}/#/journal")
+    page.wait_for_selector("#j-table")
+    page.keyboard.press("Control+k")
+    page.fill("#palette-input", "chaudi")
+    choix = page.locator("#palette-list li[data-i]", has_text="Entretien chaudière")
+    _attendre(lambda: choix.count() == 1)
+    assert "Charges" in page.locator("#palette-list .palette-titre").all_text_contents()
+    choix.click()
+    page.wait_for_selector("#rc-table tbody tr[data-id]")
+    assert page.evaluate("location.hash").startswith("#/charges?texte=")
+    assert page.input_value("#rc-filtres [name=texte]") == "Entretien chaudière"
+    _attendre(lambda: page.locator("#rc-table tbody tr[data-id]").count() == 1)
+    assert erreurs == []
+    page.close()

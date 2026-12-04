@@ -113,7 +113,7 @@ export async function afficher(conteneur, parametres) {
     s.dessiner();
   }
 
-  const table = await afficherTable(conteneur.querySelector("#rc-tableau"), { quoi: "charges", apresChangement: majSynthese });
+  const table = await afficherTable(conteneur.querySelector("#rc-tableau"), { quoi: "charges", texte: parametres.query.get("texte") || "", apresChangement: majSynthese });
   await majSynthese();
 
   conteneur.querySelector("#rc-reafficher").addEventListener("click", async () => {

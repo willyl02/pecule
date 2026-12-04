@@ -1,7 +1,7 @@
 """Le bandeau latéral : groupes et pages, avec le lot qui livre chaque page (spec § 8 et § 15)."""
 from __future__ import annotations
 
-LOT_LIVRE = 1
+LOT_LIVRE = 2
 
 
 def _p(id: str, titre: str, lot: int, icone: str) -> dict:

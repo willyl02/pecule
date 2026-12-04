@@ -55,8 +55,14 @@ def test_api_moi_en_installation(client):
 
 
 def test_api_navigation(client, deux_personnes):
-    attendu = [{"groupe": g["groupe"], "pages": [{**p, "pret": p["lot"] == 1} for p in g["pages"]]} for g in MENU]
+    attendu = [{"groupe": g["groupe"], "pages": [{**p, "pret": p["lot"] <= 2} for p in g["pages"]]} for g in MENU]
     assert client.get("/api/navigation").json() == attendu
+
+
+def test_menu_lot2_pret(client, deux_personnes):
+    pages = {p["id"]: p for g in client.get("/api/navigation").json() for p in g["pages"]}
+    assert all(pages[i]["pret"] for i in ("tableau-de-bord", "prevision", "charges", "revenus", "echelonnes"))
+    assert not any(p["pret"] for p in pages.values() if p["lot"] >= 3)
 
 
 def test_installation_cree_les_personnes(chemin, client):

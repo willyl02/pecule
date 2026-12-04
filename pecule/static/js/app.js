@@ -179,21 +179,32 @@ function ouvrirRecherche() {
   let choix = 0;
   let elements = [];
   let operations = [];
+  let recurrents = [];   // charges et revenus, lus à l'ouverture (quelques dizaines de lignes)
   let demande = 0;
   let minuteur;
+  const TITRES = { charges: "Charges", revenus: "Revenus", op: "Opérations" };
   const peindre = () => {
     const q = plier(champ.value.trim());
     const pages = toutes.filter((p) => !q || plier(p.titre).includes(q)).map((p) => ({ genre: "page", p }));
-    elements = [...pages, ...operations.map((o) => ({ genre: "op", o }))];
+    const trouves = q.length < 2 ? [] : recurrents.filter((r) => plier(r.libelle).includes(q));
+    const de = (quoi) => trouves.filter((r) => r.quoi === quoi).slice(0, 5).map((r) => ({ genre: quoi, r }));
+    elements = [...pages, ...de("charges"), ...de("revenus"), ...operations.map((o) => ({ genre: "op", o }))];
     choix = Math.min(choix, Math.max(elements.length - 1, 0));
-    const li = (x, i) => (x.genre === "page"
-      ? `<li role="option" data-i="${i}" aria-selected="${i === choix}">${icone(x.p.icone)}<span>${echapper(x.p.titre)}</span>
-          ${x.p.pret ? "" : `<small>lot ${x.p.lot}</small>`}</li>`
-      : `<li role="option" data-i="${i}" aria-selected="${i === choix}">${icone("list")}<span>${echapper(x.o.libelle)}</span>
-          <small>${dateCourte(x.o.date)} · ${euros(x.o.type === "Dépense" ? -x.o.montant : x.o.montant, { signe: true })}</small></li>`);
-    const html = elements.map((x, i) => (x.genre === "op" && (i === 0 || elements[i - 1].genre === "page")
-      ? '<li class="palette-titre" role="presentation">Opérations</li>' : "") + li(x, i)).join("");
-    liste.innerHTML = html || '<li class="palette-vide">Ni page ni opération ne correspond.</li>';
+    const li = (x, i) => {
+      const debut = `<li role="option" data-i="${i}" aria-selected="${i === choix}">`;
+      if (x.genre === "page") {
+        return `${debut}${icone(x.p.icone)}<span>${echapper(x.p.titre)}</span>${x.p.pret ? "" : `<small>lot ${x.p.lot}</small>`}</li>`;
+      }
+      if (x.genre === "op") {
+        return `${debut}${icone("list")}<span>${echapper(x.o.libelle)}</span>
+          <small>${dateCourte(x.o.date)} · ${euros(x.o.type === "Dépense" ? -x.o.montant : x.o.montant, { signe: true })}</small></li>`;
+      }
+      return `${debut}${icone(x.genre === "charges" ? "repeat" : "income")}<span>${echapper(x.r.libelle)}</span>
+          <small>${euros(x.r.montant)}${x.r.periodicite ? ` · ${echapper(x.r.periodicite)}` : ""}</small></li>`;
+    };
+    const html = elements.map((x, i) => (x.genre !== "page" && (i === 0 || elements[i - 1].genre !== x.genre)
+      ? `<li class="palette-titre" role="presentation">${TITRES[x.genre]}</li>` : "") + li(x, i)).join("");
+    liste.innerHTML = html || '<li class="palette-vide">Rien ne correspond.</li>';
     liste.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   };
   const chercherOperations = () => {
@@ -215,10 +226,17 @@ function ouvrirRecherche() {
     const texte = champ.value.trim();
     fermer();
     $("#rail").classList.remove("open");
-    location.hash = x.genre === "page" ? `#/${x.p.id}` : `#/journal?${new URLSearchParams({ texte, annee: "toutes" })}`;
+    if (x.genre === "page") location.hash = `#/${x.p.id}`;
+    else if (x.genre === "op") location.hash = `#/journal?${new URLSearchParams({ texte, annee: "toutes" })}`;
+    else location.hash = `#/${x.genre}?${new URLSearchParams({ texte: x.r.libelle })}`;
   };
   champ.value = "";
   operations = [];
+  recurrents = [];
+  Promise.all(["charges", "revenus"].map((quoi) => api.get(`/api/${quoi}`)
+    .then((lignes) => lignes.map((r) => ({ quoi, libelle: r.libelle, montant: r.montant, periodicite: r.periodicite })))
+    .catch(() => [])))
+    .then((listes) => { recurrents = listes.flat(); if (!fond.hidden && champ.value.trim().length >= 2) peindre(); });
   peindre();
   fond.hidden = false;
   champ.focus();

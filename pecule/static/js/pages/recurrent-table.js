@@ -30,18 +30,19 @@ function historique(l) {
 }
 
 /**
- * Monte le tableau dans `boite`. Options : quoi (« charges » ou « revenus »), apresChangement() appelé après chaque
- * écriture (la page met sa synthèse à jour). Rend { recharger }.
+ * Monte le tableau dans `boite`. Options : quoi (« charges » ou « revenus »), texte (filtre de départ, venu de la
+ * recherche Ctrl+K), apresChangement() appelé après chaque écriture (la page met sa synthèse à jour). Rend { recharger }.
  */
-export async function afficherTable(boite, { quoi, apresChangement = () => {} }) {
+export async function afficherTable(boite, { quoi, texte = "", apresChangement = () => {} }) {
   const noms = NOMS[quoi];
   const cols = colonnes(quoi);
-  const etat = { lignes: [], categories: [], periodicites: [], texte: "", categorie: "", tri: null, sens: 1, ouverte: null };
+  const etat = { lignes: [], categories: [], periodicites: [], texte, categorie: "", tri: null, sens: 1, ouverte: null };
 
   boite.innerHTML = `<div class="rc-boite">
     <div class="card rc-nouveau" id="rc-nouveau" hidden></div>
     <form class="j-filtres rc-filtres" id="rc-filtres" role="search">
-      <input type="search" name="texte" placeholder="Libellé, commentaire…" aria-label="Chercher un libellé ou un commentaire">
+      <input type="search" name="texte" placeholder="Libellé, commentaire…" aria-label="Chercher un libellé ou un commentaire"
+        value="${echapper(texte)}">
       <select name="categorie" aria-label="Catégorie"></select>
       <button class="btn btn-accent" type="button" id="rc-ajouter">${icone("plus")}Ajouter ${noms.une}</button>
     </form>

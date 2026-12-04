@@ -5,7 +5,7 @@ import { euros } from "../format.js";
 import { icone } from "../icones.js";
 import { afficherTable } from "./recurrent-table.js";
 
-export async function afficher(conteneur) {
+export async function afficher(conteneur, parametres) {
   conteneur.innerHTML = `<div class="head"><div><h1>Revenus</h1>
       <div class="head-sub">Les rentrées qui reviennent : elles alimentent la projection du mois et la prévision.</div></div></div>
     <section class="tb-tuiles rc-tuiles" id="rv-tuiles" aria-label="Total"></section>
@@ -24,6 +24,6 @@ export async function afficher(conteneur) {
         <b class="tb-valeur montant revenu">${euros(Math.round(annuel / 12))}</b><small>en moyenne</small></div>`;
   }
 
-  await afficherTable(conteneur.querySelector("#rc-tableau"), { quoi: "revenus", apresChangement: majTotal });
+  await afficherTable(conteneur.querySelector("#rc-tableau"), { quoi: "revenus", texte: parametres.query.get("texte") || "", apresChangement: majTotal });
   await majTotal();
 }

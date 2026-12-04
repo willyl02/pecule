@@ -5,7 +5,9 @@ les charges, les analyses, l'eau, l'électricité et les impôts. Pécule tourne
 dans sa propre fenêtre et sur ton téléphone par Tailscale. **Tes données restent chez toi** : ce dépôt ne
 contient que le programme.
 
-En construction : voir `docs/superpowers/specs/` (la conception) et `CHANGELOG.md`.
+Livré : le socle (journal, import, reprise du classeur, sauvegardes) et le tableau de bord, la prévision, les
+charges, les revenus et les paiements échelonnés. La suite arrive par lots : voir `docs/superpowers/specs/` (la
+conception) et `CHANGELOG.md`.
 
 ## Installer
 
