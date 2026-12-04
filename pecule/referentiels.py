@@ -10,23 +10,51 @@ import re
 import sqlite3
 
 from . import actions
-from .classement import TABLES_NOMMEES
+from .classement import TABLES_NOMMEES, renommer_categorie_partout
 from .db import transaction
 
 TYPES = ("Revenu", "Dépense", "Revenu / Dépense")  # mixte : virements internes, à classer…
 NATURES = ("Besoin", "Envie", "Épargne")
 NATURES_COMPTE = ("courant", "carte", "epargne", "autre")
 _CLE_HYPOTHESE = re.compile(r"^[a-z0-9_]+$")
+# Tables dont les lignes empêchent de supprimer une catégorie (ou une périodicité : charges et revenus), avec le nom
+# d'une ligne au singulier.
+_NOMMANTS = [("operations", "opération"), ("charges", "charge"), ("revenus", "revenu"),
+             ("echelonnes", "paiement échelonné")]
 
 
 class EnUsage(Exception):
-    """Suppression refusée : `n` opérations utilisent encore l'élément."""
+    """Suppression refusée : `n` lignes (opérations, charges…) utilisent encore l'élément ; `detail` les décrit."""
 
-    def __init__(self, n: int, quoi: str, *, feminin: bool = True):
+    def __init__(self, n: int, quoi: str, *, feminin: bool = True, detail: str | None = None):
         self.n = n
         accord, pronom = ("utilisée", "la") if feminin else ("utilisé", "le")
-        pluriel = "s" if n > 1 else ""
-        super().__init__(f"{quoi} est {accord} par {n} opération{pluriel} : impossible de {pronom} supprimer.")
+        detail = detail or f"{n} opération{'s' if n > 1 else ''}"
+        super().__init__(f"{quoi} est {accord} par {detail} : impossible de {pronom} supprimer.")
+
+
+def _usages(conn: sqlite3.Connection, requetes: list[tuple[str, str, str, tuple]], *,
+            rapprochement: bool = False) -> tuple[int, str]:
+    """Compte les lignes qui utilisent un élément : [(table, condition, nom au singulier, arguments)] → (total,
+    « 2 opérations, 1 charge et le rapprochement »)."""
+    total, morceaux = 0, []
+    for table, condition, nom, args in requetes:
+        n = conn.execute(f"SELECT count(*) FROM {table} WHERE {condition}", args).fetchone()[0]
+        if n:
+            total += n
+            pluriel = " ".join(m + "s" for m in nom.split(" ")) if n > 1 else nom
+            morceaux.append(f"{n} {pluriel}")
+    if rapprochement:
+        morceaux.append("le rapprochement")
+    texte = ", ".join(morceaux[:-1]) + " et " + morceaux[-1] if len(morceaux) > 1 else "".join(morceaux)
+    return total, texte
+
+
+def _refuser_si_utilise(conn: sqlite3.Connection, quoi: str, requetes: list[tuple[str, str, str, tuple]], *,
+                        feminin: bool = True, rapprochement: bool = False) -> None:
+    n, detail = _usages(conn, requetes, rapprochement=rapprochement)
+    if n or rapprochement:
+        raise EnUsage(n, quoi, feminin=feminin, detail=detail)
 
 
 def _nom(nom: str, quoi: str) -> str:
@@ -78,8 +106,7 @@ def enregistrer_categorie(conn: sqlite3.Connection, personne_id: int | None, *, 
         conn.execute("UPDATE categories SET nom = ?, type = ?, nature = ?, budget_variable = ? WHERE id = ?",
                      (nom, type, nature, int(budget_variable), id))
         if ancien["nom"] != nom:
-            for table, col_cat, _ in TABLES_NOMMEES:
-                conn.execute(f"UPDATE {table} SET {col_cat} = ? WHERE {col_cat} = ?", (nom, ancien["nom"]))
+            renommer_categorie_partout(conn, ancien["nom"], nom)
             actions.noter(conn, personne_id, "catégorie renommée", f"{ancien['nom']} → {nom}")
         else:
             actions.noter(conn, personne_id, "catégorie modifiée", nom)
@@ -121,9 +148,8 @@ def supprimer_categorie(conn: sqlite3.Connection, personne_id: int | None, id: i
         cat = conn.execute("SELECT nom FROM categories WHERE id = ?", (id,)).fetchone()
         if cat is None:
             return
-        n = conn.execute("SELECT count(*) FROM operations WHERE categorie = ?", (cat["nom"],)).fetchone()[0]
-        if n:
-            raise EnUsage(n, f"La catégorie « {cat['nom']} »")
+        _refuser_si_utilise(conn, f"La catégorie « {cat['nom']} »",
+                            [(t, "categorie = ?", nom, (cat["nom"],)) for t, nom in _NOMMANTS])
         conn.execute("DELETE FROM categories WHERE id = ?", (id,))
         actions.noter(conn, personne_id, "catégorie supprimée", cat["nom"])
 
@@ -134,10 +160,9 @@ def supprimer_sous_categorie(conn: sqlite3.Connection, personne_id: int | None, 
                           " WHERE s.id = ?", (id,)).fetchone()
         if sc is None:
             return
-        n = conn.execute("SELECT count(*) FROM operations WHERE categorie = ? AND sous_categorie = ?",
-                         (sc["cat"], sc["nom"])).fetchone()[0]
-        if n:
-            raise EnUsage(n, f"La sous-catégorie « {sc['nom']} »")
+        _refuser_si_utilise(conn, f"La sous-catégorie « {sc['nom']} »",
+                            [(t, "categorie = ? AND sous_categorie = ?", nom, (sc["cat"], sc["nom"]))
+                             for t, nom in _NOMMANTS])
         conn.execute("DELETE FROM sous_categories WHERE id = ?", (id,))
         actions.noter(conn, personne_id, "sous-catégorie supprimée", f"{sc['cat']} / {sc['nom']}")
 
@@ -185,6 +210,9 @@ def enregistrer_compte(conn: sqlite3.Connection, personne_id: int | None, *, id:
                      " WHERE id = ?", (*valeurs, id))
         if ancien["nom"] != nom:
             conn.execute("UPDATE operations SET compte = ? WHERE compte = ?", (nom, ancien["nom"]))
+            conn.execute("UPDATE echelonnes SET paye_via = ? WHERE paye_via = ?", (nom, ancien["nom"]))
+            conn.execute("UPDATE OR REPLACE rapprochements SET compte = ? WHERE compte = ?", (nom, ancien["nom"]))
+            conn.execute("UPDATE meta SET valeur = ? WHERE cle = 'compte_rapproche' AND valeur = ?", (nom, ancien["nom"]))
             actions.noter(conn, personne_id, "compte renommé", f"{ancien['nom']} → {nom}")
         else:
             actions.noter(conn, personne_id, "compte modifié", nom)
@@ -196,9 +224,11 @@ def supprimer_compte(conn: sqlite3.Connection, personne_id: int | None, id: int)
         compte = conn.execute("SELECT nom FROM comptes WHERE id = ?", (id,)).fetchone()
         if compte is None:
             return
-        n = conn.execute("SELECT count(*) FROM operations WHERE compte = ?", (compte["nom"],)).fetchone()[0]
-        if n:
-            raise EnUsage(n, f"Le compte « {compte['nom']} »", feminin=False)
+        rapproche = conn.execute("SELECT 1 FROM rapprochements WHERE compte = ?", (compte["nom"],)).fetchone()
+        _refuser_si_utilise(conn, f"Le compte « {compte['nom']} »",
+                            [("operations", "compte = ?", "opération", (compte["nom"],)),
+                             ("echelonnes", "paye_via = ?", "paiement échelonné", (compte["nom"],))],
+                            feminin=False, rapprochement=rapproche is not None)
         conn.execute("DELETE FROM comptes WHERE id = ?", (id,))
         actions.noter(conn, personne_id, "compte supprimé", compte["nom"])
 
@@ -238,6 +268,10 @@ def enregistrer_periodicite(conn: sqlite3.Connection, personne_id: int | None, *
         if conn.execute("SELECT 1 FROM periodicites WHERE lower(nom) = lower(?) AND id IS NOT ?", (nom, id)).fetchone():
             raise ValueError(f"La périodicité « {nom} » existe déjà.")
         valeurs = (nom, occurrences, premier_mois, int(mois_consecutifs))
+        ancien = conn.execute("SELECT nom FROM periodicites WHERE id = ?", (id,)).fetchone() if id else None
+        if ancien and ancien["nom"] != nom:
+            for table in ("charges", "revenus"):
+                conn.execute(f"UPDATE {table} SET periodicite = ? WHERE periodicite = ?", (nom, ancien["nom"]))
         if id is None:
             id = conn.execute("INSERT INTO periodicites (nom, occurrences, premier_mois, mois_consecutifs, ordre)"
                               " VALUES (?, ?, ?, ?, ?)", (*valeurs, _ordre_suivant(conn, "periodicites"))).lastrowid
@@ -252,6 +286,8 @@ def supprimer_periodicite(conn: sqlite3.Connection, personne_id: int | None, id:
     with transaction(conn):
         ligne = conn.execute("SELECT nom FROM periodicites WHERE id = ?", (id,)).fetchone()
         if ligne:
+            _refuser_si_utilise(conn, f"La périodicité « {ligne['nom']} »",
+                                [(t, "periodicite = ?", nom, (ligne["nom"],)) for t, nom in _NOMMANTS[1:3]])
             conn.execute("DELETE FROM periodicites WHERE id = ?", (id,))
             actions.noter(conn, personne_id, "périodicité supprimée", ligne["nom"])
 

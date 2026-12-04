@@ -24,7 +24,20 @@ TABLES_NOMMEES: list[tuple[str, str, str]] = [
     ("regles", "categorie", "sous_categorie"),
     ("correspondances", "categorie", "sous_categorie"),
     ("paypal", "categorie", "sous_categorie"),
+    ("charges", "categorie", "sous_categorie"),
+    ("revenus", "categorie", "sous_categorie"),
+    ("echelonnes", "categorie", "sous_categorie"),
 ]
+# Tables qui nomment une catégorie sans sous-catégorie (les postes de la prévision).
+TABLES_CATEGORIE: list[tuple[str, str]] = [("prevision_reglages", "categorie"), ("prevision_saisies", "categorie")]
+
+
+def renommer_categorie_partout(conn: sqlite3.Connection, ancien: str, nouveau: str) -> None:
+    """Le nom d'une catégorie change dans toutes les tables qui la nomment (une fusion garde le réglage renommé)."""
+    for table, col_cat, _ in TABLES_NOMMEES:
+        conn.execute(f"UPDATE {table} SET {col_cat} = ? WHERE {col_cat} = ?", (nouveau, ancien))
+    for table, col_cat in TABLES_CATEGORIE:
+        conn.execute(f"UPDATE OR REPLACE {table} SET {col_cat} = ? WHERE {col_cat} = ?", (nouveau, ancien))
 
 Mode = Literal["libelle", "categorie", "sous_categorie"]
 Portee = Literal["a_classer", "toutes_sauf_main"]
@@ -233,8 +246,7 @@ def _renommer_categorie(conn: sqlite3.Connection, ancien: str, nouveau: str) -> 
             conn.execute("DELETE FROM categories WHERE id = ?", (source["id"],))
     elif source is not None:
         conn.execute("UPDATE categories SET nom = ? WHERE id = ?", (nouveau, source["id"]))
-    for table, col_cat, _ in TABLES_NOMMEES:
-        conn.execute(f"UPDATE {table} SET {col_cat} = ? WHERE {col_cat} = ?", (nouveau, ancien))
+    renommer_categorie_partout(conn, ancien, nouveau)
     return nouveau
 
 

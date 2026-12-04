@@ -156,3 +156,72 @@ def test_auteur_note_dans_les_actions(conn, qui):
     derniere = actions.lister(conn, limite=1)[0]
     assert derniere["personne"] == "Personne A" and "Courses" in derniere["detail"]
     assert "catégorie" in derniere["quoi"]
+
+
+def _recurrent(conn, *, categorie="Courses", sous_categorie="Épicerie", periodicite="Mensuel",
+               compte="Compte courant"):
+    conn.execute("INSERT INTO charges (libelle, categorie, sous_categorie, montant, periodicite) VALUES"
+                 " ('Panier', ?, ?, 1000, ?)", (categorie, sous_categorie, periodicite))
+    conn.execute("INSERT INTO revenus (libelle, categorie, sous_categorie, montant, periodicite) VALUES"
+                 " ('Remboursement', ?, ?, 500, ?)", (categorie, sous_categorie, periodicite))
+    conn.execute("INSERT INTO echelonnes (marchand, montant_total, echeances, premiere_echeance, categorie,"
+                 " sous_categorie, paye_via) VALUES ('Magasin', 30000, 3, '2026-01-10', ?, ?, ?)",
+                 (categorie, sous_categorie, compte))
+    conn.execute("INSERT INTO prevision_reglages (annee, poste, categorie, valeur) VALUES (2026, 'budget', ?, 40000)",
+                 (categorie,))
+    conn.execute("INSERT INTO prevision_saisies (annee, poste, categorie, mois, valeur) VALUES"
+                 " (2026, 'budget', ?, 12, 50000)", (categorie,))
+    conn.execute("INSERT INTO rapprochements (compte, solde_depart) VALUES (?, 1000)", (compte,))
+    conn.execute("INSERT INTO meta (cle, valeur) VALUES ('compte_rapproche', ?)", (compte,))
+
+
+def test_renommages_suivis_par_le_recurrent(conn, qui):
+    c = R.enregistrer_categorie(conn, qui, id=None, nom="Courses", type="Dépense", nature=None, budget_variable=True)
+    sc = R.enregistrer_sous_categorie(conn, qui, id=None, categorie_id=c, nom="Épicerie")
+    compte = R.enregistrer_compte(conn, qui, id=None, nom="Compte courant", nature="courant", numero_compte=None,
+                                  numero_carte=None, decouvert=0)
+    p = R.enregistrer_periodicite(conn, qui, id=None, nom="Mensuel", occurrences=12, premier_mois=None,
+                                  mois_consecutifs=True)
+    _recurrent(conn)
+    R.enregistrer_categorie(conn, qui, id=c, nom="Alimentation", type="Dépense", nature=None, budget_variable=True)
+    R.enregistrer_sous_categorie(conn, qui, id=sc, categorie_id=c, nom="Primeur")
+    R.enregistrer_compte(conn, qui, id=compte, nom="Compte principal", nature="courant", numero_compte=None,
+                         numero_carte=None, decouvert=0)
+    R.enregistrer_periodicite(conn, qui, id=p, nom="Tous les mois", occurrences=12, premier_mois=None,
+                              mois_consecutifs=True)
+    for table in ("charges", "revenus"):
+        assert tuple(conn.execute(f"SELECT categorie, sous_categorie, periodicite FROM {table}").fetchone()) == (
+            "Alimentation", "Primeur", "Tous les mois")
+    assert tuple(conn.execute("SELECT categorie, sous_categorie, paye_via FROM echelonnes").fetchone()) == (
+        "Alimentation", "Primeur", "Compte principal")
+    assert conn.execute("SELECT categorie FROM prevision_reglages").fetchone()[0] == "Alimentation"
+    assert conn.execute("SELECT categorie FROM prevision_saisies").fetchone()[0] == "Alimentation"
+    assert conn.execute("SELECT compte FROM rapprochements").fetchone()[0] == "Compte principal"
+    assert conn.execute("SELECT valeur FROM meta WHERE cle = 'compte_rapproche'").fetchone()[0] == "Compte principal"
+
+
+def test_reclassement_en_masse_suit_dans_le_recurrent(conn, qui):
+    from pecule import classement
+    R.enregistrer_categorie(conn, qui, id=None, nom="Courses", type="Dépense", nature=None, budget_variable=True)
+    _recurrent(conn)
+    classement.reclasser(conn, qui, mode="categorie", texte="Courses", nouveau_nom="Alimentation")
+    for table in ("charges", "revenus", "echelonnes", "prevision_reglages", "prevision_saisies"):
+        assert conn.execute(f"SELECT categorie FROM {table}").fetchone()[0] == "Alimentation", table
+
+
+def test_suppressions_refusees_si_utilise(conn, qui):
+    c = R.enregistrer_categorie(conn, qui, id=None, nom="Courses", type="Dépense", nature=None, budget_variable=False)
+    sc = R.enregistrer_sous_categorie(conn, qui, id=None, categorie_id=c, nom="Épicerie")
+    compte = R.enregistrer_compte(conn, qui, id=None, nom="Compte courant", nature="courant", numero_compte=None,
+                                  numero_carte=None, decouvert=0)
+    p = R.enregistrer_periodicite(conn, qui, id=None, nom="Mensuel", occurrences=12, premier_mois=None,
+                                  mois_consecutifs=True)
+    _recurrent(conn)
+    with pytest.raises(R.EnUsage, match="1 charge, 1 revenu et 1 paiement échelonné"):
+        R.supprimer_categorie(conn, qui, c)
+    with pytest.raises(R.EnUsage, match="1 charge"):
+        R.supprimer_sous_categorie(conn, qui, sc)
+    with pytest.raises(R.EnUsage, match="1 paiement échelonné et le rapprochement"):
+        R.supprimer_compte(conn, qui, compte)
+    with pytest.raises(R.EnUsage, match="1 charge et 1 revenu"):
+        R.supprimer_periodicite(conn, qui, p)

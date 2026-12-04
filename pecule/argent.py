@@ -49,3 +49,13 @@ def en_euros(centimes: int, *, signe: bool = False) -> str:
     groupes = f"{entiers:,}".replace(",", _INSECABLE)
     prefixe = "-" if centimes < 0 else ("+" if signe and centimes > 0 else "")
     return f"{prefixe}{groupes},{cents:02d}{_INSECABLE}€"
+
+
+def diviser(total: int, n: int) -> int:
+    """`total / n` en centimes, arrondi comme ARRONDI(… ; 2) d'Excel : la moitié s'éloigne de zéro."""
+    if n <= 0:
+        raise ValueError("Division par un nombre d'échéances nul ou négatif.")
+    quotient, reste = divmod(abs(total), n)
+    if 2 * reste >= n:
+        quotient += 1
+    return -quotient if total < 0 else quotient

@@ -7,7 +7,8 @@ from pecule import config, db
 
 TABLES = {"personnes", "identites", "preferences", "meta", "comptes", "categories", "sous_categories",
           "periodicites", "hypotheses", "regles", "correspondances", "imports", "operations", "paypal",
-          "actions"}
+          "actions", "charges", "revenus", "echelonnes", "prevision_modes", "prevision_reglages",
+          "prevision_saisies", "rapprochements"}
 
 
 def _tables(conn):
@@ -22,12 +23,25 @@ def _operation(conn, montant):
 
 def test_migrer_cree_les_tables(conn):
     assert _tables(conn) == TABLES
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+
+
+def test_migration_0002_cree_les_tables(conn):
+    conn.execute("INSERT INTO charges (libelle, montant, periodicite, jour) VALUES ('Loyer', 70000, 'Mensuel', 15)")
+    ligne = conn.execute("SELECT projection, prevision, doublon_verifie, cree_le FROM charges").fetchone()
+    assert (ligne["projection"], ligne["prevision"], ligne["doublon_verifie"]) == (1, 1, 0) and ligne["cree_le"]
+    for mauvais in ("INSERT INTO charges (libelle, jour) VALUES ('X', 32)",
+                    "INSERT INTO charges (libelle) VALUES ('')",
+                    "INSERT INTO echelonnes (marchand, montant_total, echeances, premiere_echeance) VALUES ('M', 100, 25, '2026-01-01')",
+                    "INSERT INTO prevision_modes (annee, mois, mode) VALUES (2026, 1, 'Peut-être')"):
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(mauvais)
+    conn.execute("INSERT INTO rapprochements (compte, solde_depart) VALUES ('Compte courant', -1500)")
 
 
 def test_migrer_est_idempotent(conn):
     _operation(conn, 100)
-    assert db.migrer(conn) == 1
+    assert db.migrer(conn) == 2
     assert _tables(conn) == TABLES
     assert conn.execute("SELECT count(*) FROM operations").fetchone()[0] == 1
 

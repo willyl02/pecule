@@ -1,0 +1,103 @@
+"""L'échéancier : quand tombe une charge ou un revenu récurrent, et les échéances des paiements échelonnés
+(docs/reference/echeancier.md). Il alimente la projection du mois et la prévision annuelle.
+
+Une charge ou un revenu raisonne en mois de l'année (modulo 12) ; un échelonné a ses vraies dates et s'arrête à sa
+dernière échéance.
+"""
+from __future__ import annotations
+
+import calendar
+import sqlite3
+from dataclasses import dataclass
+from datetime import date
+
+from .argent import diviser
+
+
+@dataclass(frozen=True)
+class Rythme:
+    occurrences: int
+    premier_mois: int
+    pas: int
+
+
+@dataclass(frozen=True)
+class Echeance:
+    origine: str          # charge, revenu, echelonne
+    id: int
+    libelle: str
+    categorie: str
+    sous_categorie: str
+    montant: int
+    jour: int | None
+
+
+def rythme(periodicite: dict | None, premier_mois: int | None = None) -> Rythme:
+    """Occurrences par an, premier mois et pas d'une périodicité (None = inconnue : ne tombe jamais). Le premier
+    mois donné (celui de la charge) l'emporte sur celui de la périodicité ; à défaut, janvier."""
+    occ = int(periodicite["occurrences"]) if periodicite and periodicite.get("occurrences") else 0
+    premier = premier_mois or (periodicite or {}).get("premier_mois") or 1
+    if occ <= 0:
+        pas = 0
+    elif periodicite.get("mois_consecutifs"):
+        pas = 1
+    elif 12 % occ == 0:
+        pas = 12 // occ
+    else:
+        pas = 1
+    return Rythme(occurrences=max(occ, 0), premier_mois=int(premier), pas=pas)
+
+
+def du(r: Rythme, mois: int) -> bool:
+    """Vrai si l'échéance tombe au mois `mois` (1 à 12)."""
+    k = (mois - r.premier_mois) % 12
+    return r.pas > 0 and k % r.pas == 0 and k // r.pas < r.occurrences
+
+
+def plus_mois(d: date, n: int) -> date:
+    """Le même jour `n` mois plus tard ; ramené au dernier jour d'un mois plus court."""
+    total = d.year * 12 + d.month - 1 + n
+    annee, mois = divmod(total, 12)
+    mois += 1
+    return date(annee, mois, min(d.day, calendar.monthrange(annee, mois)[1]))
+
+
+def libelle_echelonne(e: dict) -> str:
+    return f"Échelonné : {e['marchand']} ({e['echeances']} fois)"
+
+
+def echeances_echelonne(e: dict) -> list[tuple[date, int]]:
+    """Les échéances d'un paiement échelonné : (date, montant), anniversaires mensuels de la 1re."""
+    premiere = date.fromisoformat(str(e["premiere_echeance"])[:10])
+    montant = diviser(int(e["montant_total"]), int(e["echeances"]))
+    return [(plus_mois(premiere, k), montant) for k in range(int(e["echeances"]))]
+
+
+def periodicites(conn: sqlite3.Connection) -> dict[str, dict]:
+    return {r["nom"]: dict(r) for r in conn.execute("SELECT nom, occurrences, premier_mois, mois_consecutifs"
+                                                     " FROM periodicites")}
+
+
+def du_au_mois(conn: sqlite3.Connection, annee: int, mois: int, *, quoi: str, pour: str) -> list[Echeance]:
+    """Ce qui tombe au mois (`annee`, `mois`) : charges ou revenus dont la case `pour` (projection, prevision)
+    n'est pas décochée et dont le montant n'est pas nul ; pour les charges, aussi les échéances d'échelonnés."""
+    if quoi not in ("charges", "revenus") or pour not in ("projection", "prevision"):
+        raise ValueError("Échéancier : quoi = charges ou revenus, pour = projection ou prevision.")
+    if quoi == "revenus" and pour == "prevision":
+        raise ValueError("Les revenus n'entrent pas dans la prévision par l'échéancier.")
+    connues = periodicites(conn)
+    premier = "premier_mois" if quoi == "charges" else "NULL AS premier_mois"
+    origine = "charge" if quoi == "charges" else "revenu"
+    resultat = []
+    for r in conn.execute(f"SELECT id, libelle, categorie, sous_categorie, montant, periodicite, jour, {premier}"
+                          f" FROM {quoi} WHERE {pour} <> 0 AND coalesce(montant, 0) > 0 ORDER BY ordre, id"):
+        if du(rythme(connues.get(r["periodicite"]), r["premier_mois"]), mois):
+            resultat.append(Echeance(origine, r["id"], r["libelle"], r["categorie"], r["sous_categorie"],
+                                     r["montant"], r["jour"]))
+    if quoi == "charges":
+        for e in conn.execute("SELECT * FROM echelonnes ORDER BY premiere_echeance, id"):
+            for jour, montant in echeances_echelonne(dict(e)):
+                if (jour.year, jour.month) == (annee, mois):
+                    resultat.append(Echeance("echelonne", e["id"], libelle_echelonne(dict(e)), e["categorie"],
+                                             e["sous_categorie"], montant, jour.day))
+    return resultat

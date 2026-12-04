@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from pecule.argent import en_centimes, en_euros
+from pecule.argent import diviser, en_centimes, en_euros
 
 
 @pytest.mark.parametrize("texte, attendu", [
@@ -38,3 +38,13 @@ def test_en_euros_avec_signe():
 def test_pas_de_montant_infini_ni_nan(texte):
     with pytest.raises(ValueError):
         en_centimes(texte)
+
+
+def test_diviser_arrondit_comme_excel():
+    """ARRONDI(total / n ; 2) : au centime, la moitié s'éloigne de zéro."""
+    assert diviser(10000, 3) == 3333
+    assert diviser(1000, 8) == 125
+    assert diviser(5, 2) == 3
+    assert diviser(-5, 2) == -3
+    assert diviser(-10000, 3) == -3333
+    assert diviser(0, 12) == 0
