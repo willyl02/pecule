@@ -8,6 +8,9 @@ const etat = { moi: null, menu: [], pages: {}, passage: 0 };
 const THEMES = ["auto", "clair", "sombre"];
 const LIBELLE_THEME = { auto: "Thème : automatique", clair: "Thème : clair", sombre: "Thème : sombre" };
 const $ = (sel, racine = document) => racine.querySelector(sel);
+// Le fichier d'une page porte son nom, sauf quand les bloqueurs de publicité visent ce nom de script sur tous les
+// sites (la liste EasyPrivacy bloque « /analyse.js ») : tests/e2e/test_bloqueurs.py le vérifie.
+const FICHIERS = { analyse: "analyse-croisee" };
 
 function stocker(cle, valeur) {
   try {
@@ -153,10 +156,12 @@ async function router() {
   };
   let module;
   try {
-    module = await import(page.pret ? `./pages/${page.id}.js` : "./pages/a-venir.js");
+    module = await import(page.pret ? `./pages/${FICHIERS[page.id] || page.id}.js` : "./pages/a-venir.js");
   } catch (err) {
     if (passage !== etat.passage) return;
-    conteneur.innerHTML = `<div class="head"><h1>${echapper(page.titre)}</h1></div><p class="msg">Cette page est en cours de construction.</p>`;
+    conteneur.innerHTML = `<div class="head"><h1>${echapper(page.titre)}</h1></div><p class="msg">Cette page n'a pas pu
+      se charger. Si un bloqueur de publicité est installé dans ce navigateur, autorise l'adresse de Pécule dans ses
+      réglages, puis recharge la page.<br><small>${echapper(err.message)}</small></p>`;
     return;
   }
   if (passage !== etat.passage) return;  // l'utilisateur est déjà ailleurs

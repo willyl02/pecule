@@ -30,6 +30,9 @@ pytest, Playwright, `mcp>=2.3`). Aucune dépendance nouvelle.
 - Interface **en français**, tutoiement ; aucune ressource chargée depuis internet ; page lisible à **375 px** sans
   débordement horizontal (grands tableaux dans `.cp-defile`) ; sélecteur d'année global (`parametres.annee`) pour
   Cartes, PayPal et Épargne (la Surveillance ne dépend pas de l'année).
+- **Aucun nom de script ou d'adresse visé par les bloqueurs de publicité** (la liste EasyPrivacy bloque
+  « /analyse.js » sur tous les sites : 0.3.1) ; `tests/e2e/test_bloqueurs.py` charge toutes les pages prêtes, celles
+  du lot 4 comprises dès que le conftest les montre.
 - **Graphiques** (règles dataviz) : un seul axe des valeurs par graphique ; teintes `--serie-1` à `--serie-5` dans
   l'ordre fixe, **attachées à la carte** (ordre des comptes) et non au rang ; cinq séries au plus, le reste en
   « Autres » (gris) ; légende HTML dès deux séries ; info-bulle ; clair et sombre. Un écart non nul se signale par

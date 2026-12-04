@@ -1,5 +1,6 @@
 // Analyse : catégories × mois et leur carte de chaleur, classement des sous-catégories, détail d'une catégorie
 // (docs/reference/analyse.md § 1). Vision budget, année choisie ; le type et la catégorie sont dans l'adresse.
+// Le fichier ne s'appelle pas analyse.js : les bloqueurs de publicité bloquent ce nom de script (voir app.js).
 import * as api from "../api.js";
 import { MOIS, echapper, euros } from "../format.js";
 import * as G from "../graphiques.js";
