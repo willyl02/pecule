@@ -1,5 +1,18 @@
 # Historique des versions
 
+## 0.3.0 — 2026-12-04
+
+- L'analyse : chaque catégorie mois par mois avec sa courbe, la carte de chaleur et le détail d'une catégorie
+  par sous-catégorie.
+- Les tendances : le Pareto des postes de dépense, la moyenne mobile sur trois mois avec les mois en alerte,
+  et la règle 50/30/20.
+- L'explorateur : une sélection d'opérations (période, catégorie, compte…) et ce qu'elle pèse, face à l'année
+  précédente.
+- Le budget : d'où vient l'argent et où il va, en un schéma de flux, chaque catégorie rangée dans son bloc.
+- Les graphiques : l'année en sept graphiques, des revenus au solde.
+- Claude Desktop peut lire Pécule pour répondre à tes questions, en lecture seule : Réglages → Claude.
+- L'Aide décrit les cinq nouvelles pages et le lien avec Claude.
+
 ## 0.2.0 — 2026-12-04
 
 - Le tableau de bord : l'année en vision budget, mois par mois, le rapprochement d'un compte avec son relevé

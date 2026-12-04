@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from outils import PC, TELEPHONE
+
 from pecule import desktop
 from pecule.web.app import create_app
 
@@ -50,7 +52,7 @@ def appli(tmp_path, monkeypatch):
 @pytest.fixture
 def demo(tmp_path, monkeypatch):
     """L'adresse de Pécule sur la base de démonstration (le foyer fictif repris, deux personnes), lancée comme
-    « pecule --demo » mais dans tmp_path. Les pages du lot 2 sont montrées même avant que le lot soit publié."""
+    « pecule --demo » mais dans tmp_path. Les pages du lot 3 sont montrées même avant que le lot soit publié."""
     from pecule.cli import preparer_demo
     from pecule.web import navigation
 
@@ -58,10 +60,51 @@ def demo(tmp_path, monkeypatch):
         monkeypatch.setenv(variable, "")
     for variable in ("HOME", "USERPROFILE"):
         monkeypatch.setenv(variable, str(tmp_path / "maison"))
-    monkeypatch.setattr(navigation, "LOT_LIVRE", max(navigation.LOT_LIVRE, 2))
+    monkeypatch.setattr(navigation, "LOT_LIVRE", max(navigation.LOT_LIVRE, 3))
     preparer_demo(tmp_path / "donnees")
     sock = desktop.reserver_port(0)
     serveur = desktop.ServeurWeb(create_app(), sock)
     serveur.demarrer()
     yield f"http://127.0.0.1:{sock.getsockname()[1]}"
     serveur.arreter()
+
+
+@pytest.fixture
+def ouvrir(navigateur, demo, tmp_path):
+    """Ouvre une page de la démo sur l'année 2026 ; rend (page, erreurs JS, capturer)."""
+    captures = Path(os.environ.get("PECULE_CAPTURES") or tmp_path / "captures")
+    captures.mkdir(parents=True, exist_ok=True)
+    pages = []
+
+    def _ouvrir(chemin, attendre):
+        page = navigateur.new_page(viewport=PC, reduced_motion="reduce")   # graphiques sans animation : captures nettes
+        page.set_default_timeout(20000)
+        erreurs = []
+        page.on("pageerror", lambda e: erreurs.append(str(e)))
+        page.on("console", lambda m: erreurs.append(m.text) if m.type == "error" else None)
+        page.on("dialog", lambda d: d.accept())
+        page.goto(f"{demo}/#/reglages")
+        page.wait_for_selector("#annee option", state="attached")
+        page.select_option("#annee", "2026")
+        page.goto(f"{demo}/#/{chemin}")
+        page.wait_for_selector(attendre)
+        pages.append(page)
+
+        def capturer(nom):
+            for theme in ("light", "dark"):
+                page.emulate_media(color_scheme=theme)
+                page.wait_for_timeout(200)
+                page.screenshot(path=captures / f"{nom}-{theme}-pc.png", full_page=True)
+                page.set_viewport_size(TELEPHONE)
+                page.wait_for_timeout(250)
+                page.screenshot(path=captures / f"{nom}-{theme}-telephone.png", full_page=True)
+                largeur = page.evaluate("document.documentElement.scrollWidth")
+                assert largeur <= TELEPHONE["width"], f"{nom} : la page déborde sur téléphone ({largeur} px)"
+                page.set_viewport_size(PC)
+            page.emulate_media(color_scheme="light")
+
+        return page, erreurs, capturer
+
+    yield _ouvrir
+    for page in pages:
+        page.close()

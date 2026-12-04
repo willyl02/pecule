@@ -146,3 +146,10 @@ def test_apercu_compte_le_lot2(conn, classeur):
     foyer = FoyerFictif()
     assert (apercu.comptes["charges"], apercu.comptes["revenus"], apercu.comptes["echelonnes"],
             apercu.comptes["saisies_prevision"]) == (len(foyer.charges), 2, 2, 3)
+
+
+def test_reprise_remplace_les_blocs(conn, classeur, qui):
+    conn.execute("INSERT INTO budget_blocs (categorie, bloc) VALUES ('Santé', 'incompressible')")
+    r = remplacer_tout(conn, qui, lire(classeur))
+    assert [tuple(x) for x in conn.execute("SELECT categorie, bloc FROM budget_blocs")] == [("Courses", "pilotable")]
+    assert r["comptes"]["blocs_budget"] == 1

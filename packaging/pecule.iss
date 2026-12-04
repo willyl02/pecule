@@ -146,9 +146,17 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  ResultCode: Integer;
 begin
   if CurUninstallStep = usUninstall then
+  begin
     CloseApp;
+    { Retire Pécule de Claude Desktop (seulement l'entrée de cette installation), avant que Python soit effacé }
+    if FileExists(ExpandConstant('{app}\python\python.exe')) then
+      Exec(ExpandConstant('{app}\python\python.exe'), '-m pecule --retirer-claude', '', SW_HIDE,
+        ewWaitUntilTerminated, ResultCode);
+  end;
   if CurUninstallStep = usPostUninstall then
   begin
     RegDeleteValue(HKCU, '{#RunKey}', 'Pecule');

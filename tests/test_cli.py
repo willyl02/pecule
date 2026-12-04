@@ -61,3 +61,18 @@ def test_quit_ferme_la_copie_en_cours(monkeypatch):
     appels = []
     monkeypatch.setattr(cli.desktop, "quitter_copie_en_cours", lambda: appels.append(True) or True)
     assert cli.main(["--quit"]) == 0 and appels == [True]
+
+
+def test_cli_mcp(monkeypatch, tmp_path, appels):
+    from pecule import mcp_serveur
+
+    monkeypatch.setenv("PECULE_DATA", str(tmp_path))
+    vus = []
+
+    class Serveur:
+        def run(self):
+            vus.append("run")
+
+    monkeypatch.setattr(mcp_serveur, "creer", lambda chemin: vus.append(chemin) or Serveur())
+    assert cli.main(["--mcp"]) == 0
+    assert vus == [config.chemin_base(), "run"] and appels == []

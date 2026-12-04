@@ -6,6 +6,8 @@
   --no-browser     ne pas ouvrir l'interface au démarrage
   --at-login       lancé à l'ouverture de session Windows (sans ouvrir l'interface)
   --after-update   relancé par l'installateur après une mise à jour
+  --mcp            le connecteur Claude, en lecture seule (lancé par Claude Desktop lui-même)
+  --retirer-claude retire Pécule de Claude Desktop (lancé par la désinstallation)
 """
 from __future__ import annotations
 
@@ -30,6 +32,8 @@ def _analyseur() -> argparse.ArgumentParser:
     a.add_argument("--at-login", action="store_true", help=argparse.SUPPRESS)
     a.add_argument("--after-update", action="store_true", help=argparse.SUPPRESS)
     a.add_argument("--quit", action="store_true", help="fermer la copie de Pécule en cours")
+    a.add_argument("--mcp", action="store_true", help="connecteur Claude (lancé par Claude Desktop lui-même)")
+    a.add_argument("--retirer-claude", action="store_true", help=argparse.SUPPRESS)
     return a
 
 
@@ -85,10 +89,27 @@ def serveur(*, port: int) -> int:
     return 0
 
 
+def retirer_de_claude() -> None:
+    """Retire de Claude Desktop l'entrée de cette installation-ci (désinstallation), sans jamais échouer."""
+    from . import claude_desktop
+
+    try:
+        claude_desktop.ecrire(retirer=True, seulement_le_mien=True)
+    except Exception:   # JSON abîmé, fichier verrouillé… : la désinstallation continue
+        logging.getLogger(__name__).debug("Claude Desktop non modifié", exc_info=True)
+
 def main(argv: list[str] | None = None) -> int:
     args = _analyseur().parse_args(argv)
     if args.quit:
         desktop.quitter_copie_en_cours()
+        return 0
+    if args.retirer_claude:   # la désinstallation : jamais d'erreur, rien d'affiché
+        retirer_de_claude()
+        return 0
+    if args.mcp:   # la sortie standard appartient au protocole : rien d'autre n'y est écrit
+        from . import mcp_serveur
+
+        mcp_serveur.creer(config.chemin_base()).run()
         return 0
     if args.demo:
         preparer_demo()

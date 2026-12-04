@@ -183,6 +183,7 @@ class FoyerFictif:
     echelonnes: list[dict] = field(init=False)
     prevision: dict = field(init=False)
     rapprochement: dict = field(init=False)
+    blocs_budget: dict[str, str] = field(init=False)   # catégorie → bloc forcé (page Budget)
 
     def __post_init__(self) -> None:
         self.categories = [dict(c, sous_categories=list(c["sous_categories"])) for c in CATEGORIES]
@@ -191,6 +192,7 @@ class FoyerFictif:
         self.regles = list(REGLES)
         self.correspondances = list(CORRESPONDANCES)
         self.hypotheses = [dict(h) for h in HYPOTHESES]
+        self.blocs_budget = {"Courses": "pilotable"}
         hasard = random.Random(self.graine)
         self.mouvements, self.paypal_brut = [], []
         self._generer(hasard)

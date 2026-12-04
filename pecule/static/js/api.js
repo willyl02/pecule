@@ -5,7 +5,9 @@ async function lireErreur(reponse) {
   let donnees = null;
   try { donnees = await reponse.json(); } catch (e) { /* réponse non JSON */ }
   const detail = donnees?.detail ?? `${reponse.status}`;
-  return new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+  const erreur = new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+  erreur.statut = reponse.status;   // pour distinguer un conflit (409) d'une autre erreur
+  return erreur;
 }
 
 async function requete(methode, url, corps) {

@@ -1,6 +1,6 @@
 import pytest
 
-from pecule import personnes
+from pecule import personnes, referentiels
 from datetime import datetime
 
 from pecule.demo.classeur import DATE_DU_CLASSEUR, fabriquer, valeurs_de_la_demo
@@ -32,7 +32,8 @@ def test_comparaison_verte_apres_reprise_du_faux_classeur(conn, repris):
     lignes = comparaison.comparer(conn)   # par défaut : la copie gardée par la reprise
     assert lignes and all(l.egal for l in lignes), [l for l in lignes if not l.egal]
     assert [b for b in dict.fromkeys(l.bloc for l in lignes)] == [
-        *LOT1, "Rapprochement", "Projection du mois", "Prévision", "Charges", "Revenus", "Échelonnés"]
+        *LOT1, "Rapprochement", "Projection du mois", "Prévision", "Charges", "Revenus", "Échelonnés", "Analyse",
+        "Tendances", "Budget"]
     assert sum(l.bloc == "Douze mois" for l in lignes) == 36 and sum(l.bloc == "Prévision" for l in lignes) == 52
     journal = {l.libelle: l.pecule for l in lignes if l.bloc == "Journal"}
     assert journal["Nombre d'opérations"] == len(foyer.operations)
@@ -129,3 +130,67 @@ def test_deux_dates_vides_sont_egales(conn, repris, monkeypatch):
                             lambda c, annee, aujourd_hui: {"Date": None, "Montant": None}, {"Date": "date"})
     monkeypatch.setattr(comparaison, "BLOCS", [bloc])
     assert [(l.libelle, l.egal) for l in comparaison.comparer(conn)] == [("Date", True), ("Montant", False)]
+
+
+# ================================================================== lot 3
+def test_blocs_du_lot3(conn, repris):
+    lignes = comparaison.comparer(conn)
+    blocs = list(dict.fromkeys(l.bloc for l in lignes))
+    assert blocs[-3:] == ["Analyse", "Tendances", "Budget"]
+    libelles = {(l.bloc, l.libelle) for l in lignes}
+    assert {("Analyse", "Total de l'année"), ("Analyse", "Total — Courses"), ("Tendances", "Somme des 30"),
+            ("Tendances", "50/30/20 — Total"), ("Tendances", "Moyenne mobile — Décembre"),
+            ("Budget", "Dépenses incompressibles"), ("Budget", "Dépense hors liste")} <= libelles
+    assert any(b == "Tendances" and l.startswith("Rang 1 : ") for b, l in libelles)
+    assert all(l.egal for l in lignes if l.bloc in ("Analyse", "Tendances", "Budget"))
+
+
+def test_parametres_lus_dans_le_classeur(tmp_path):
+    import openpyxl
+    foyer = FoyerFictif()
+    chemin = tmp_path / "classeur.xlsx"
+    fabriquer(chemin, foyer)
+    wb = openpyxl.load_workbook(chemin, data_only=True)
+    noms = [c["nom"] for c in foyer.categories]
+    assert comparaison.parametres_analyse(wb) == {"type": "Dépense", "categories": noms}
+    blocs = {b.nom: b for b in comparaison.BLOCS}
+    assert blocs["Budget"].parametres(wb) == {"categories": noms}
+    for saisi, type in (("Revenu", "Revenu"), ("(Tous)", "Tous")):
+        fabriquer(chemin, foyer, valeurs_calculees={"Analyse!E3": saisi})
+        assert comparaison.parametres_analyse(openpyxl.load_workbook(chemin, data_only=True))["type"] == type
+
+
+def test_comparaison_sur_les_categories_du_classeur(conn, qui, tmp_path):
+    from pecule import analyse
+    foyer = FoyerFictif()
+    op = foyer.operations[0]
+    assert op["type"] == "Dépense" and op["budget"] and op["date"].startswith(str(ANNEE))
+    chemin = tmp_path / "classeur.xlsm"
+    fabriquer(chemin, foyer, abimer={"categorie_inconnue": "Catégorie Exemple"})
+    appliquer.remplacer_tout(conn, qui, lire(chemin))
+    assert "Catégorie Exemple" in appliquer.hors_liste(conn)   # la reprise la signale sans l'ajouter
+    # puis on l'ajoute dans Pécule : le référentiel de Pécule n'est plus celui du classeur
+    referentiels.enregistrer_categorie(conn, qui, id=None, nom="Catégorie Exemple", type="Dépense", nature=None,
+                                       budget_variable=True)
+    pecule = {(l.bloc, l.libelle): l.pecule for l in comparaison.comparer(conn)}
+    assert pecule[("Budget", "Dépense hors liste")] == op["montant"]
+    assert pecule[("Analyse", "Total de l'année")] == analyse.croise(conn, ANNEE, "Dépense")["total"] - op["montant"]
+    assert ("Analyse", "Total — Catégorie Exemple") not in pecule
+
+
+def test_moyenne_mobile_mois_futur_comparee_comme_le_classeur(conn):
+    from datetime import date
+    for jour, montant in (("2026-04-10", 30000), ("2026-05-10", 60000)):
+        conn.execute("INSERT INTO operations (date, type, categorie, libelle, montant, compte, budget)"
+                     " VALUES (?, 'Dépense', 'Divers', 'X', ?, 'Compte', 1)", (jour, montant))
+    t = comparaison.tendances_pecule(conn, ANNEE, date(2026, 5, 10))
+    assert t["Moyenne mobile — Mai"] == 30000
+    assert t["Moyenne mobile — Juin"] == 30000 and t["Moyenne mobile — Août"] == 0   # le classeur y compte des zéros
+
+
+def test_un_centime_d_ecart_en_rouge(conn, repris):
+    conn.execute("UPDATE operations SET montant = montant + 1 WHERE id = (SELECT id FROM operations WHERE budget = 1"
+                 " AND type = 'Dépense' AND date LIKE '2026-03-%' AND categorie = 'Courses' LIMIT 1)")
+    rouges = {(l.bloc, l.libelle): l.ecart for l in comparaison.comparer(conn) if not l.egal}
+    assert rouges[("Tendances", "50/30/20 — Total")] == 1 and rouges[("Analyse", "Total — Courses")] == 1
+    assert rouges[("Budget", "Dépenses")] == 1

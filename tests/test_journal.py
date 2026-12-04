@@ -185,3 +185,13 @@ def test_annees_de_la_premiere_a_l_an_prochain(conn):
 def test_recherche_d_un_mot_qui_ressemble_a_un_nombre(conn, texte):
     _op(conn, "2026-01-03", "VIR INFO NANTES", 100)
     assert J.lister(conn, Filtre(texte=texte))["total"] == 1
+
+
+def test_filtre_du_au(conn):
+    for jour in ("2026-01-31", "2026-02-01", "2026-02-28", "2026-03-01"):
+        _op(conn, jour, f"OP {jour}", 100)
+    assert _libelles(J.lister(conn, Filtre(du="2026-02-01", au="2026-02-28"))) == ["OP 2026-02-28", "OP 2026-02-01"]
+    assert _libelles(J.lister(conn, Filtre(du="2026-02-28"))) == ["OP 2026-03-01", "OP 2026-02-28"]
+    assert _libelles(J.lister(conn, Filtre(au="2026-01-31"))) == ["OP 2026-01-31"]
+    with pytest.raises(ValueError, match="AAAA-MM-JJ"):
+        J.lister(conn, Filtre(du="01/02/2026"))

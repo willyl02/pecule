@@ -28,8 +28,9 @@ TABLES_NOMMEES: list[tuple[str, str, str]] = [
     ("revenus", "categorie", "sous_categorie"),
     ("echelonnes", "categorie", "sous_categorie"),
 ]
-# Tables qui nomment une catégorie sans sous-catégorie (les postes de la prévision).
-TABLES_CATEGORIE: list[tuple[str, str]] = [("prevision_reglages", "categorie"), ("prevision_saisies", "categorie")]
+# Tables qui nomment une catégorie sans sous-catégorie (les postes de la prévision, les blocs du budget).
+TABLES_CATEGORIE: list[tuple[str, str]] = [("prevision_reglages", "categorie"), ("prevision_saisies", "categorie"),
+                                           ("budget_blocs", "categorie")]
 
 
 def renommer_categorie_partout(conn: sqlite3.Connection, ancien: str, nouveau: str) -> None:

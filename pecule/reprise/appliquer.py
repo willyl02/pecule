@@ -23,10 +23,11 @@ DUREE_APERCU = 30 * 60
 _horloge = time.monotonic
 _APERCUS: dict[str, tuple[float, DonneesClasseur, bytes]] = {}  # id → (expire, données, classeur)
 ENTITES = ("categories", "sous_categories", "comptes", "periodicites", "regles", "correspondances", "hypotheses",
-           "operations", "imports", "paypal", "charges", "revenus", "echelonnes", "saisies_prevision")
+           "operations", "imports", "paypal", "charges", "revenus", "echelonnes", "saisies_prevision",
+           "blocs_budget")
 TABLES_REMPLACEES = ("operations", "paypal", "imports", "regles", "correspondances", "sous_categories", "categories",
                      "comptes", "periodicites", "hypotheses", "charges", "revenus", "echelonnes", "prevision_modes",
-                     "prevision_reglages", "prevision_saisies", "rapprochements")
+                     "prevision_reglages", "prevision_saisies", "rapprochements", "budget_blocs")
 SANS_EFFET = {"reprise du classeur", "réglage des sauvegardes", "accès téléphone"}
 
 
@@ -144,6 +145,8 @@ def _ecrire(conn: sqlite3.Connection, d: DonneesClasseur, quand: str) -> None:
         " sous_categorie, correspondance_date, ecart_jours) VALUES (:date, :heure, :marchand, :nature, :type_paypal,"
         " :etat, :montant, :numero, :categorie, :sous_categorie, :correspondance_date, :ecart_jours)", d.paypal)
     _ecrire_lot2(conn, d, quand)
+    conn.executemany("INSERT INTO budget_blocs (categorie, bloc, modifie_le) VALUES (?, ?, ?)",
+                     [(b["categorie"], b["bloc"], quand) for b in d.blocs_budget])
 
 
 def _ecrire_lot2(conn: sqlite3.Connection, d: DonneesClasseur, quand: str) -> None:

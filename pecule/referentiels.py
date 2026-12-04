@@ -151,6 +151,7 @@ def supprimer_categorie(conn: sqlite3.Connection, personne_id: int | None, id: i
         _refuser_si_utilise(conn, f"La catégorie « {cat['nom']} »",
                             [(t, "categorie = ?", nom, (cat["nom"],)) for t, nom in _NOMMANTS])
         conn.execute("DELETE FROM categories WHERE id = ?", (id,))
+        conn.execute("DELETE FROM budget_blocs WHERE categorie = ?", (cat["nom"],))   # son bloc forcé part avec elle
         actions.noter(conn, personne_id, "catégorie supprimée", cat["nom"])
 
 
