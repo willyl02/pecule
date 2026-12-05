@@ -13,7 +13,7 @@ from pecule import db, mcp_serveur, referentiels
 
 OUTILS = {"statut", "operations", "resume_periode", "tableau_de_bord", "prevision", "charges", "revenus", "echelonnes",
           "analyse", "detail_categorie", "tendances", "explorer", "budget", "categories", "cartes", "paypal",
-          "surveillance", "epargne"}
+          "surveillance", "epargne", "eau", "electricite", "fiscalite"}
 RACINE = Path(__file__).resolve().parents[1]
 
 
@@ -117,6 +117,7 @@ def test_chaque_outil_repond_sur_la_demo(tmp_path, monkeypatch):
         "tendances": {"annee": 2026}, "explorer": {"annee": 2026, "periode": "1er trimestre", "categorie": "Courses"},
         "budget": {"annee": 2026}, "categories": {}, "cartes": {"annee": 2026},
         "paypal": {"annee": 2026, "nature": "Achat"}, "surveillance": {}, "epargne": {"annee": 2026},
+        "eau": {}, "electricite": {}, "fiscalite": {"onglet": "impot"},
     }
     assert set(appels) == OUTILS
     for nom, arguments in appels.items():
@@ -136,6 +137,45 @@ def test_epargne_par_claude(base):
     """Sans livret : une liste vide, et les mouvements d'épargne du journal (aucun ici)."""
     r = _appeler(mcp_serveur.creer(base), "epargne", annee=2026)
     assert r["montants"] == "centimes" and r["livrets"] == [] and r["mouvements"] == 0
+
+
+def test_compteurs_par_claude(base):
+    """Les factures reçues, puis celles que Pécule projette ; l'électricité sans facture répond aussi."""
+    from pecule import compteurs
+
+    conn = db.connecter(base)
+    for date_facture, fin, index_fin, eau in (("2025-06-05", "2025-05-31", 1040, 15000), ("2025-12-05", "2025-11-30", 1085, 16000)):
+        compteurs.enregistrer_facture(conn, None, "eau", id=None, date_facture=date_facture, fin=fin, index_fin=index_fin,
+                                      debut="2024-11-30" if index_fin == 1040 else None,
+                                      index_depart=1000 if index_fin == 1040 else None, montants={"eau": eau})
+    conn.close()
+    serveur = mcp_serveur.creer(base)
+    r = _appeler(serveur, "eau")
+    statuts = [f["statut"] for f in r["factures"]]
+    assert r["montants"] == "centimes" and statuts[:2] == ["réel", "réel"] and set(statuts[2:]) == {"projection"}
+    assert r["factures"][1]["volume"] == 45 and r["compteur"]["unite"] == "m³"
+    e = _appeler(serveur, "electricite")
+    assert e["factures"] == [] and e["compteur"]["unite"] == "kWh"
+
+
+def test_fiscalite_par_claude(base):
+    """Les trois onglets de la page Fiscalité ; un onglet inconnu est refusé."""
+    from pecule import fiscalite, impot
+
+    conn = db.connecter(base)
+    fiscalite.enregistrer_taxe_fonciere(conn, None, annee=2025, base=200000, taux={"commune": 0.2, "interco": 0.05},
+                                        avis=51500)
+    impot.enregistrer_avis(conn, None, annee=2025, revenu_imposable=4000000, impot_net=240000, retenue_source=270000,
+                           solde=-30000, bareme=240000)
+    conn.close()
+    serveur = mcp_serveur.creer(base)
+    tf = _appeler(serveur, "fiscalite")
+    assert tf["montants"] == "centimes" and tf["annees"][0]["annee"] == 2025 and tf["annees"][0]["avis"] == 51500
+    locale = _appeler(serveur, "fiscalite", onglet="locale")
+    assert {"annees", "factures", "levees", "simulation", "teom"} <= set(locale)
+    ir = _appeler(serveur, "fiscalite", onglet="impot")
+    assert ir["annees"][0]["statut"] == "remboursé" and ir["annees"][0]["source"]["controle"]["ok"] is True
+    assert _appeler(serveur, "fiscalite", onglet="cadastre") == {"erreur": "onglet : taxe_fonciere, locale ou impot"}
 
 
 def _mcp_check():
