@@ -967,3 +967,43 @@ body.installation .main { border-left: 0; }
 @media (max-width: 560px) {
   .ep-form, .ep-controle { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Eau et Électricité (lot 5) */
+.ma-ecart { display: inline-flex; align-items: center; gap: 5px; color: var(--bad); font-weight: 500; white-space: nowrap; }
+.ma-ecart svg { width: 15px; height: 15px; flex: none; }
+.ma-table th[scope="row"] small, .ma-table td small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.ma-table .ma-periode { white-space: nowrap; }
+.ma-table td.num, .ma-table th.num { white-space: nowrap; }
+.ma-table tr.ma-projetee > * { color: var(--muted); font-style: italic; }
+.ma-table tr.ma-projetee > th[scope="row"] { padding-left: 22px; }
+.ma-table tr.ma-projetee b { font-weight: 500; }
+.ma-table tfoot th, .ma-table tfoot td { border-top: 1px solid var(--base); font-weight: 600; }
+.ma-statut { white-space: nowrap; }
+.ma-marque { display: inline-flex !important; align-items: center; gap: 4px; margin-top: 2px; color: var(--ink-2) !important; }
+.ma-a-completer { color: var(--warn) !important; }
+.ma-marque svg { width: 13px; height: 13px; }
+.ma-sens { color: var(--muted); font-size: 12px; }
+.ma-petit { padding: 3px 8px; min-height: 0; font-size: 13px; }
+.ma-petit svg { width: 14px; height: 14px; }
+.ma-premiere { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.ma-hypotheses { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 12px; align-items: end; }
+.ma-hypotheses .ma-large { grid-column: span 2; }
+.ma-hypotheses .inline-actions { margin: 0 0 14px; }
+.ma-suffixe { display: flex; align-items: center; gap: 6px; }
+.ma-suffixe input { flex: 1 1 auto; min-width: 0; width: 100%; }
+.ma-references { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 4px; }
+.ma-dialogue { width: min(680px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 22px; border: 1px solid var(--hair);
+  border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28); }
+.ma-dialogue::backdrop { background: rgba(0, 0, 0, 0.45); }
+.ma-form h2 { margin: 0 0 16px; font: 600 22px/1.2 var(--font-figures); }
+.ma-champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 12px; }
+.ma-champs input { width: 100%; min-width: 0; }
+.ma-form > .check { margin: 0 0 14px; }
+.ma-form > .field input { width: 100%; }
+.ma-erreur { min-height: 1.3em; margin: 4px 0 10px; color: var(--bad); font-weight: 500; }
+.ma-erreur:empty { min-height: 0; margin: 0; }
+@media (max-width: 560px) {
+  .ma-hypotheses .ma-large { grid-column: auto; }
+  .ma-references { grid-template-columns: minmax(0, 1fr); }
+  .ma-dialogue { padding: 16px; }
+}
