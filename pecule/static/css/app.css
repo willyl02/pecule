@@ -1027,3 +1027,17 @@ body.installation .main { border-left: 0; }
   border-radius: 10px; color: var(--ink); }
 .fi-manque svg { width: 17px; height: 17px; flex: none; color: var(--warn); margin-top: 2px; }
 .fi-resultats { margin-top: 4px; }
+.ir-controle { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ir-controle svg { width: 15px; height: 15px; flex: none; }
+.ir-ok { color: var(--good); font-weight: 500; }
+.fi-table tr.ir-ecart > * { background: color-mix(in srgb, var(--bad) 7%, transparent); }
+.fi-table tr.ir-vu > * { box-shadow: inset 0 2px 0 var(--bad), inset 0 -2px 0 var(--bad); }
+.ir-tout-ok { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--good);
+  border-radius: 10px; }
+.ir-tout-ok svg { width: 17px; height: 17px; flex: none; color: var(--good); margin-top: 2px; }
+.btn-lien { border: 0; padding: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.fi-manque .btn-lien { color: var(--ink); font-weight: 600; }
+.ir-groupe { border: 1px solid var(--hair); border-radius: 10px; margin: 0 0 14px; padding: 8px 12px 0; }
+.ir-groupe legend { padding: 0 6px; font-weight: 600; font-size: 14px; color: var(--ink-2); }
+.ir-phrases p { margin: 6px 0; color: var(--ink-2); max-width: 75ch; }
+#ir-historique thead th { white-space: normal; max-width: 108px; line-height: 1.25; vertical-align: bottom; }

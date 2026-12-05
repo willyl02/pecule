@@ -195,8 +195,8 @@ def test_taxe_fonciere_s_affiche(ouvrir):
     page.wait_for_selector("#tf-annees tbody tr")
     assert "Ordures ménagères" not in page.inner_text("#tf-annees thead")
     assert "Commune" in page.inner_text("#tf-annees thead")
-    # L'onglet « impot » n'existe pas encore : il montre la taxe foncière
-    page.goto(page.url.split("#")[0] + "#/fiscalite?onglet=impot")
+    # Un onglet inconnu montre la taxe foncière
+    page.goto(page.url.split("#")[0] + "#/fiscalite?onglet=inconnu")
     page.wait_for_selector("#tf-annees tbody tr")
     assert erreurs == []
 
@@ -261,4 +261,55 @@ def test_saisir_une_annee_de_dechets(ouvrir):
     attendre(lambda: page.locator("#fl-factures tr[data-annee='2027']").count() == 1)
     assert page.locator("#fl-levees tr[data-annee='2027']").count() == 1
     assert not page.locator("#fi-dialogue[open]").count()
+    assert erreurs == []
+
+
+# ================================================================== Fiscalité : impôt sur le revenu
+def test_impot_s_affiche(ouvrir):
+    page, erreurs, capturer = ouvrir("fiscalite?onglet=impot", "#ir-historique tbody tr")
+    vue = _api(page, "/api/fiscalite/impot")
+    assert page.inner_text(".fi-onglets [aria-current='page']").strip() == "Impôt sur le revenu"
+    assert page.locator("#ir-historique tbody tr").count() == len(vue["annees"])
+    assert "Évolution" in page.inner_text("#ir-historique tfoot")
+    for tableau in ("#ir-rfr", "#ir-bareme", "#ir-source"):
+        controles = page.locator(f"{tableau} tbody .ir-controle")
+        assert controles.count() == len(vue["annees"])
+        assert all(t.strip() == "OK" for t in controles.all_inner_texts())
+    assert "Tous les contrôles sont OK" in page.inner_text("#ir-bandeau")
+    assert page.locator("#ir-bareme tfoot, #ir-garde tfoot, #ir-heures tfoot").count() == 3
+    synthese = page.inner_text("#ir-synthese")
+    assert "Impôt net cumulé" in synthese and "Solde moyen" in synthese
+    capturer("fiscalite-impot")
+    assert erreurs == []
+
+
+def test_saisir_un_avis_d_impot(ouvrir):
+    page, erreurs, _ = ouvrir("fiscalite?onglet=impot", "#ir-historique tbody tr")
+    page.click("#ir-saisir")
+    page.wait_for_selector("#fi-dialogue[open]")
+    assert page.input_value("#ir-form [name='annee']") == "2026"
+    for nom, valeur in (("salaires_1", "36 000"), ("revenu_imposable", "32 400"), ("revenu_fiscal", "32 400"),
+                        ("impot_net", "1 500"), ("bareme", "1 500"), ("retenue_source", "1 400"), ("solde", "100")):
+        page.fill(f"#ir-form [name='{nom}']", valeur)
+    page.click("#ir-form button[type='submit']")
+    page.wait_for_selector(".toast")
+    attendre(lambda: page.locator("#ir-historique tr[data-annee='2026']").count() == 1)
+    assert page.locator("#ir-historique tr[data-annee='2026'] .ir-statut").inner_text() == "à payer"
+    assert "Tous les contrôles sont OK" in page.inner_text("#ir-bandeau")
+    assert _api(page, "/api/fiscalite/impot")["annees"][-1]["avis_en"] == 2027
+    assert erreurs == []
+
+
+def test_avis_en_ecart_signale(ouvrir):
+    page, erreurs, _ = ouvrir("fiscalite?onglet=impot", "#ir-historique tbody tr")
+    page.click("#ir-historique tr[data-annee='2025'] [data-action='modifier']")
+    page.wait_for_selector("#fi-dialogue[open]")
+    credit = page.input_value("#ir-form [name='credit_garde']")
+    assert credit.startswith("-")
+    page.fill("#ir-form [name='credit_garde']", credit[1:])   # le crédit saisi en positif : le barème ne tombe plus juste
+    page.click("#ir-form button[type='submit']")
+    page.wait_for_selector(".toast")
+    attendre(lambda: "1 contrôle en écart" in page.inner_text("#ir-bandeau"))
+    assert "écart" in page.inner_text("#ir-bareme tr[data-annee='2025'] .ir-controle")
+    page.click("#ir-bandeau [data-action='voir-ecart']")
     assert erreurs == []
