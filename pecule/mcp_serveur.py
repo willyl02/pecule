@@ -3,7 +3,7 @@
 Claude Desktop lance « pecule --mcp » et dialogue avec lui par l'entrée et la sortie standard (rien d'autre ne doit
 y être écrit). Chaque outil ouvre une connexion de lecture (toute écriture y est refusée), calcule avec les mêmes
 fonctions que les pages de Pécule, ferme la connexion et rend un dictionnaire JSON. Les montants sont en centimes.
-L'épargne, les factures et les impôts viendront avec leurs lots.
+Les factures (eau, électricité) et les impôts viendront avec leurs lots.
 """
 from __future__ import annotations
 
@@ -16,13 +16,13 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from . import (__version__, analyse, budget, db, echelonnes, explorateur, journal, prevision, recurrent,
-               referentiels, tableau_de_bord, tendances)
+from . import (__version__, analyse, budget, cartes, db, echelonnes, epargne, explorateur, journal, paypal,
+               prevision, recurrent, referentiels, surveillance, tableau_de_bord, tendances)
 from .projection import projeter
 
 INSTRUCTIONS = """\
 Pécule tient les finances d'un foyer : le journal des opérations bancaires, les charges et revenus récurrents, la
-prévision de l'année et ses analyses. Les données sont dans une base SQLite sur le PC du foyer.
+prévision de l'année et ses analyses, les cartes bancaires et PayPal, la surveillance et les livrets d'épargne. Les données sont dans une base SQLite sur le PC du foyer.
 
 Repères :
 - Lecture seule : tu peux tout lire, rien modifier. Pour changer quelque chose, l'utilisateur passe par Pécule.
@@ -35,7 +35,9 @@ Repères :
   donne la liste, avec la nature de chaque catégorie (Besoin, Envie, Épargne).
 - statut donne les années présentes et la date de la dernière opération : les chiffres ne vont pas plus loin que
   le dernier import de relevés.
-- L'épargne, les factures (eau, électricité) et les impôts ne sont pas encore dans Pécule.
+- La surveillance est calculée à la date de la dernière opération du journal (son champ au), pas à celle du jour :
+  une charge « pas encore prélevée » peut simplement attendre le prochain import.
+- Les factures (eau, électricité) et les impôts ne sont pas encore dans Pécule.
 """
 
 BASE_ABSENTE = "Pécule n'a pas encore de base : ouvre Pécule une première fois."
@@ -193,5 +195,32 @@ def creer(chemin: Path) -> MCPServer:
                                    for x in referentiels.lister_categories(c)],
                     "comptes": [{"nom": x["nom"], "nature": x["nature"]} for x in referentiels.lister_comptes(c)]}
         return lire(calcul)
+
+    @serveur.tool(name="cartes", annotations=LECTURE)
+    def lire_cartes(annee: int) -> dict[str, Any]:
+        """Les cartes bancaires de l'année : synthèse par carte (achats, panier moyen, règlements prélevés, écart),
+        rapprochement mois par mois (achats détaillés face aux prélèvements de fin de mois) et répartition des
+        achats par catégorie, par mois et par sous-catégorie."""
+        return lire(lambda c: cartes.vue(c, annee))
+
+    @serveur.tool(name="paypal", annotations=LECTURE)
+    def lire_paypal(annee: int, nature: str | None = None) -> dict[str, Any]:
+        """Les opérations PayPal de l'année, avec leur nature (Achat, Prélèvement bancaire…) et, pour un
+        prélèvement, l'opération bancaire correspondante du journal. nature absente : toutes."""
+        return lire(lambda c: paypal.lister(c, annee, nature))
+
+    @serveur.tool(name="surveillance", annotations=LECTURE)
+    def lire_surveillance() -> dict[str, Any]:
+        """Les quatre contrôles, à la date de la dernière opération du journal (au) : charges attendues pas encore
+        prélevées, écarts de montant des charges, libellés jamais vus des 60 derniers jours, paiements non
+        ventilés regroupés par libellé."""
+        return lire(surveillance.calculer)
+
+    @serveur.tool(name="epargne", annotations=LECTURE)
+    def lire_epargne(annee: int) -> dict[str, Any]:
+        """Les livrets d'épargne de l'année : solde au 1er janvier, versements, retraits, solde estimé, intérêts
+        projetés, solde au 31 décembre et solde relevé, avec les totaux et le contrôle d'attribution (mouvements
+        d'épargne du journal, part attribuée aux livrets, reste à reclasser)."""
+        return lire(lambda c: epargne.calculer(c, annee))
 
     return serveur
