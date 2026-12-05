@@ -64,3 +64,29 @@ def test_cartes_paypal_s_affiche(ouvrir):
     page.wait_for_selector("#pp-table tbody tr")
     assert page.input_value("#pp-natures select") == "Prélèvement bancaire"
     assert erreurs == []
+
+
+def test_surveillance_s_affiche(ouvrir):
+    page, erreurs, capturer = ouvrir("surveillance", "#sv-non-ventiles")
+    api = page.evaluate("async () => (await fetch('/api/surveillance')).json()")
+    assert re.search(r"au 30/11/2026, date de la dernière opération du journal", page.inner_text("#sv-au"))
+    # Les quatre blocs ont des lignes, et leur nombre dans le titre
+    for bloc, nombre in (("#sv-attendues", len(api["attendues"])), ("#sv-ecarts", len(api["ecarts"])),
+                         ("#sv-nouveaux", len(api["nouveaux"])), ("#sv-non-ventiles", len(api["non_ventiles"]["lignes"]))):
+        assert nombre >= 1, bloc
+        assert page.locator(f"{bloc} .su-ligne").count() == nombre, bloc
+        assert re.search(rf"\b{nombre}\b", page.inner_text(f"{bloc} h2")), bloc
+    # Les liens : la charge, le libellé au journal
+    assert page.get_attribute("#sv-attendues .su-ligne a", "href") == "#/charges?texte=Assurance+habitation"
+    assert re.search(r"Plusieurs montants : 38,45\s€ / 44,22\s€", page.inner_text("#sv-ecarts"))
+    assert page.locator("#sv-ecarts .su-ligne svg").count() >= 1   # un écart : une icône, pas la couleur seule
+    lien = page.get_attribute("#sv-nouveaux .su-ligne a", "href")
+    assert lien.startswith("#/journal?texte=")
+    capturer("surveillance")
+    # « Créer une règle » ouvre Reclasser en masse avec le libellé prérempli et son aperçu
+    cle = api["non_ventiles"]["lignes"][0]["cle"]
+    page.locator("#sv-non-ventiles .su-ligne").first.locator("a", has_text="Créer une règle").click()
+    page.wait_for_selector("#reclasser")
+    assert page.input_value("#reclasser [name=texte]") == cle
+    attendre(lambda: "Aperçu" in page.inner_text("#reclasser .cl-apercu"))
+    assert erreurs == []
