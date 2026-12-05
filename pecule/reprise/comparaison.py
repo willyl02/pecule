@@ -9,13 +9,16 @@ Un bloc lit le classeur soit par `cellules` (libellé → « Feuille!A1 »), soi
 """
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from .. import analyse, budget, echelonnes, journal, prevision, recurrent, tableau_de_bord, tendances
+from .. import analyse, budget, echelonnes, epargne, journal, prevision, recurrent, tableau_de_bord, tendances
+from ..cartes import lister_cartes
+from ..cartes import vue as vue_cartes
 from ..argent import diviser, en_centimes
 from ..db import sans_accents
 from . import appliquer
@@ -39,6 +42,13 @@ class Bloc:
     # (base, année, aujourd'hui) → {"Feuille!A1": valeur Excel} : pour poser dans le classeur inventé les résultats
     # d'un bloc lu par `lire_excel` (les blocs à `cellules` n'en ont pas besoin)
     vers_excel: Callable[[sqlite3.Connection, int, date], dict[str, object]] | None = None
+
+    def unite(self, libelle: str) -> str:
+        """L'unité d'un libellé : exacte, ou par un préfixe de `unites` finissant par « — » (libellés construits sur
+        des noms lus dans le classeur, comme « Achats — Carte … »)."""
+        if libelle in self.unites:
+            return self.unites[libelle]
+        return next((u for k, u in self.unites.items() if k.endswith("— ") and libelle.startswith(k)), "euros")
 
 
 @dataclass
@@ -139,7 +149,7 @@ def _t(cellule: str) -> str:
 def _indicateurs_cellules(a: int) -> dict[str, str]:
     return {f"Revenus {a}": _t("C6"), f"Dépenses {a}": _t("C7"), f"Solde {a}": _t("C8"),
             "Charges fixes (annuel)": _t("C10"), "Reste à vivre moyen / mois": _t("C12"),
-            f"Versé sur l'épargne en {a}": _t("C14")}
+            "Épargne estimée": _t("C13"), f"Versé sur l'épargne en {a}": _t("C14")}
 
 
 def _indicateurs_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict[str, Valeur]:
@@ -147,7 +157,8 @@ def _indicateurs_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date)
     i = tableau_de_bord.indicateurs(conn, annee)
     return {f"Revenus {annee}": r["revenus"], f"Dépenses {annee}": r["depenses"],
             f"Solde {annee}": r["revenus"] - r["depenses"], "Charges fixes (annuel)": i["charges_fixes"],
-            "Reste à vivre moyen / mois": i["reste_a_vivre"], f"Versé sur l'épargne en {annee}": i["verse_epargne"]}
+            "Reste à vivre moyen / mois": i["reste_a_vivre"], "Épargne estimée": i["epargne_estimee"],
+            f"Versé sur l'épargne en {annee}": i["verse_epargne"]}
 
 
 # ------------------------------------------------------------- douze mois (vision budget)
@@ -420,6 +431,163 @@ def _budget_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date, *,
     return {libelle: s[cle] for libelle, (_, cle) in BUDGET_CELLULES.items()}
 
 
+# ------------------------------------------------------------- cartes, épargne (lot 4)
+CARTES, EPARGNE = "Cartes", "Épargne"
+_QUATRE = re.compile(r"(?<!\d)(\d{4})(?!\d)")
+SYNTHESE_CARTES = {"C": "Achats", "D": "Total des achats", "E": "Panier moyen", "H": "Règlements prélevés",
+                   "I": "Écart"}
+TOUTES = "toutes les cartes"
+
+
+def parametres_cartes(wb) -> dict:
+    """Les cartes de la synthèse (A7:A9) et, parmi elles, celles des répartitions : dont les quatre chiffres
+    figurent dans les en-têtes B32 ou C32."""
+    if CARTES not in wb.sheetnames:
+        return {}
+    ws = wb[CARTES]
+    noms = [n for n in (_texte(ws[f"A{r}"].value) for r in range(7, 10)) if n]
+    entetes = {q for c in ("B32", "C32") for q in _QUATRE.findall(_texte(ws[c].value))}
+    return {"cartes": noms, "cartes_repartition": [n for n in noms if set(_QUATRE.findall(n)) & entetes]}
+
+
+def _cartes_excel(wb) -> dict[str, Valeur]:
+    if CARTES not in wb.sheetnames:
+        return {}
+    ws, valeurs = wb[CARTES], {}
+    for r in range(7, 10):
+        nom = _texte(ws[f"A{r}"].value)
+        if not nom:
+            continue
+        for col, libelle in SYNTHESE_CARTES.items():
+            valeurs[f"{libelle} — {nom}"] = (lire_cellule(wb, f"{CARTES}!C{r}", "nombre") if col == "C"
+                                             else centimes(ws[f"{col}{r}"].value))
+    valeurs[f"Achats — {TOUTES}"] = lire_cellule(wb, f"{CARTES}!C10", "nombre")
+    for col in "DHI":
+        valeurs[f"{SYNTHESE_CARTES[col]} — {TOUTES}"] = centimes(ws[f"{col}10"].value)
+    for m in range(1, 13):
+        valeurs[f"Prélevé — {NOMS_DES_MOIS[m - 1]}"] = centimes(ws[f"H{15 + m}"].value)
+        valeurs[f"Détaillé — {NOMS_DES_MOIS[m - 1]}"] = centimes(ws[f"I{15 + m}"].value)
+        valeurs[f"Achats du mois — {NOMS_DES_MOIS[m - 1]}"] = centimes(ws[f"D{67 + m}"].value)
+    valeurs["Prélevé — année"], valeurs["Détaillé — année"] = centimes(ws["H28"].value), centimes(ws["I28"].value)
+    for r in range(33, 64):
+        categorie = _texte(ws[f"A{r}"].value)
+        if categorie:
+            nom = "total" if categorie.upper() == "TOTAL" else categorie
+            valeurs[f"Par catégorie — {nom}"] = centimes(ws[f"D{r}"].value)
+    return valeurs
+
+
+def cartes_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date, *, cartes: list[str] | None = None,
+                  cartes_repartition: list[str] | None = None) -> dict[str, Valeur]:
+    """Comme le classeur (les remboursements s'ajoutent) ; une carte du classeur est le compte carte de Pécule qui
+    porte ses quatre chiffres, sinon le compte de même nom."""
+    numeros = {c["numero"]: c["compte"] for c in lister_cartes(conn) if c["numero"]}
+
+    def compte(nom: str) -> str:
+        return next((numeros[q] for q in _QUATRE.findall(nom) if q in numeros), nom)
+    noms = [c["compte"] for c in lister_cartes(conn)] if cartes is None else cartes
+    repartition = noms if cartes_repartition is None else cartes_repartition
+    v = vue_cartes(conn, annee, cartes=[compte(n) for n in noms], cartes_repartition=[compte(n) for n in repartition],
+                   comme_le_classeur=True)
+    valeurs: dict[str, Valeur] = {}
+    for nom, l in zip(noms, v["synthese"]["lignes"]):
+        valeurs |= {f"Achats — {nom}": l["achats"], f"Total des achats — {nom}": l["total"],
+                    f"Panier moyen — {nom}": l["panier"], f"Règlements prélevés — {nom}": l["preleve"],
+                    f"Écart — {nom}": l["ecart"]}
+    t = v["synthese"]["totaux"]
+    valeurs |= {f"Achats — {TOUTES}": t["achats"], f"Total des achats — {TOUTES}": t["total"],
+                f"Règlements prélevés — {TOUTES}": t["preleve"], f"Écart — {TOUTES}": t["ecart"]}
+    for m in v["rapprochement"]["mois"]:
+        valeurs[f"Prélevé — {NOMS_DES_MOIS[m['mois'] - 1]}"] = m["preleve"]
+        valeurs[f"Détaillé — {NOMS_DES_MOIS[m['mois'] - 1]}"] = m["detaille"]
+    valeurs["Prélevé — année"] = v["rapprochement"]["totaux"]["preleve"]
+    valeurs["Détaillé — année"] = v["rapprochement"]["totaux"]["detaille"]
+    valeurs |= {f"Par catégorie — {l['categorie']}": l["total"] for l in v["par_categorie"]["lignes"]}
+    valeurs["Par catégorie — total"] = v["par_categorie"]["total"]
+    valeurs |= {f"Achats du mois — {NOMS_DES_MOIS[m['mois'] - 1]}": m["total"] for m in v["par_mois"]}
+    return valeurs
+
+
+def _cartes_vers_excel(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict[str, object]:
+    """Les cellules du classeur inventé : ses cartes sont celles de Pécule (A7:A9, les deux premières dans les
+    répartitions), ses catégories celles du référentiel (A33…)."""
+    noms = [c["compte"] for c in lister_cartes(conn)][:3]
+    calcul = cartes_pecule(conn, annee, aujourd_hui, cartes=noms, cartes_repartition=noms[:2])
+
+    def e(libelle: str) -> float | None:
+        return None if calcul[libelle] is None else calcul[libelle] / 100
+    valeurs: dict[str, object] = {}
+    for r, nom in enumerate(noms, start=7):
+        valeurs[f"{CARTES}!C{r}"] = calcul[f"Achats — {nom}"]
+        valeurs |= {f"{CARTES}!{col}{r}": e(f"{libelle} — {nom}") for col, libelle in SYNTHESE_CARTES.items()
+                    if col != "C"}
+    valeurs[f"{CARTES}!C10"] = calcul[f"Achats — {TOUTES}"]
+    valeurs |= {f"{CARTES}!{col}10": e(f"{SYNTHESE_CARTES[col]} — {TOUTES}") for col in "DHI"}
+    for m, mois in enumerate(NOMS_DES_MOIS, start=1):
+        valeurs |= {f"{CARTES}!H{15 + m}": e(f"Prélevé — {mois}"), f"{CARTES}!I{15 + m}": e(f"Détaillé — {mois}"),
+                    f"{CARTES}!D{67 + m}": e(f"Achats du mois — {mois}")}
+    valeurs |= {f"{CARTES}!H28": e("Prélevé — année"), f"{CARTES}!I28": e("Détaillé — année"),
+                f"{CARTES}!D63": e("Par catégorie — total")}
+    for r, nom in enumerate(analyse.referentiel(conn)[:30], start=33):
+        valeurs[f"{CARTES}!D{r}"] = e(f"Par catégorie — {nom}")
+    return valeurs
+
+
+LIVRET_COLONNES = {"D": ("Versements", "versements"), "E": ("Retraits", "retraits"),
+                   "F": ("Solde estimé", "solde_estime"), "G": ("Intérêts projetés", "interets"),
+                   "H": ("Solde au 31/12", "solde_fin")}
+EPARGNE_CELLULES = {"C5": "Total au 1er janvier", "C6": "Total estimé aujourd'hui",
+                    "C7": "Total projeté au 31 décembre", "C18": "Mouvements épargne du journal",
+                    "C19": "Dont attribué aux livrets", "C20": "Reste à reclasser"}
+
+
+def _epargne_excel(wb) -> dict[str, Valeur]:
+    """Lignes 11 à 14 au titulaire non vide (l'écart J seulement si un solde relevé I est saisi), C5:C7, C18:C20."""
+    if EPARGNE not in wb.sheetnames:
+        return {}
+    ws, valeurs = wb[EPARGNE], {}
+    for r in range(11, 15):
+        titulaire = _texte(ws[f"A{r}"].value)
+        if not titulaire:
+            continue
+        nom = f"{titulaire} ({_texte(ws[f'B{r}'].value)})"
+        valeurs |= {f"{libelle} — {nom}": centimes(ws[f"{col}{r}"].value)
+                    for col, (libelle, _) in LIVRET_COLONNES.items()}
+        if _nombre(ws[f"I{r}"].value) and ws[f"I{r}"].value:
+            valeurs[f"Écart — {nom}"] = centimes(ws[f"J{r}"].value)
+    valeurs |= {libelle: centimes(ws[c].value) for c, libelle in EPARGNE_CELLULES.items()}
+    return valeurs
+
+
+def _epargne_calcul(conn: sqlite3.Connection, annee: int) -> tuple[list[tuple[str, dict]], dict[str, Valeur]]:
+    e = epargne.calculer(conn, annee)
+    livrets = [(f"{l['titulaire']} ({l['sous_categorie']})", l) for l in e["livrets"]]
+    totaux = {"Total au 1er janvier": e["totaux"]["solde_debut"], "Total estimé aujourd'hui": e["estime_aujourd_hui"],
+              "Total projeté au 31 décembre": e["projete_fin"], "Mouvements épargne du journal": e["mouvements"],
+              "Dont attribué aux livrets": e["attribue"], "Reste à reclasser": e["a_reclasser"]}
+    return livrets, totaux
+
+
+def epargne_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict[str, Valeur]:
+    livrets, valeurs = _epargne_calcul(conn, annee)
+    for nom, l in livrets:
+        valeurs |= {f"{libelle} — {nom}": l[cle] for libelle, cle in LIVRET_COLONNES.values()}
+        if l["ecart"] is not None:
+            valeurs[f"Écart — {nom}"] = l["ecart"]
+    return valeurs
+
+
+def _epargne_vers_excel(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict[str, object]:
+    livrets, totaux = _epargne_calcul(conn, annee)
+    valeurs: dict[str, object] = {}
+    for r, (_, l) in enumerate(livrets[:4], start=11):
+        valeurs |= {f"{EPARGNE}!{col}{r}": l[cle] / 100 for col, (_, cle) in LIVRET_COLONNES.items()}
+        if l["ecart"] is not None:
+            valeurs[f"{EPARGNE}!J{r}"] = l["ecart"] / 100
+    valeurs |= {f"{EPARGNE}!{c}": totaux[libelle] / 100 for c, libelle in EPARGNE_CELLULES.items()}
+    return valeurs
+
+
 BLOCS: list[Bloc] = [
     Bloc("Journal", _journal_excel, _journal_pecule, {"Nombre d'opérations": "nombre", "Dernière date": "date"}),
     Bloc("Indicateurs de l'année", None, _indicateurs_pecule, cellules=_indicateurs_cellules),
@@ -438,12 +606,15 @@ BLOCS: list[Bloc] = [
          vers_excel=_tendances_vers_excel),
     Bloc("Budget", None, _budget_pecule, parametres=_parametres_budget,
          cellules=lambda a: {libelle: f"{FLUX}!{c}" for libelle, (c, _) in BUDGET_CELLULES.items()}),
+    Bloc("Cartes", _cartes_excel, cartes_pecule, {"Achats — ": "nombre"}, libelles_du_classeur=True,
+         parametres=parametres_cartes, vers_excel=_cartes_vers_excel),
+    Bloc("Épargne", _epargne_excel, epargne_pecule, vers_excel=_epargne_vers_excel),
 ]
 
 
 def lire_bloc(wb, bloc: Bloc, annee: int) -> dict[str, Valeur]:
     if bloc.cellules is not None:
-        return {libelle: lire_cellule(wb, adresse, bloc.unites.get(libelle, "euros"))
+        return {libelle: lire_cellule(wb, adresse, bloc.unite(libelle))
                 for libelle, adresse in bloc.cellules(annee).items()}
     return bloc.lire_excel(wb)
 
@@ -460,7 +631,7 @@ def comparer(conn: sqlite3.Connection, chemin_classeur: Path | None = None) -> l
             excel, pecule = lire_bloc(wb, bloc, annee), bloc.calculer(conn, annee, aujourd_hui, **parametres)
             for libelle in (excel if bloc.libelles_du_classeur else dict.fromkeys([*excel, *pecule])):
                 e, p = excel.get(libelle), pecule.get(libelle)
-                unite = bloc.unites.get(libelle, "euros")
+                unite = bloc.unite(libelle)
                 # une date vide des deux côtés est un accord (aucune échéance) ; un nombre vide, une cellule mal lue
                 egal = e == p and (e is not None or unite == "date")
                 lignes.append(LigneComparaison(bloc.nom, libelle, e, p, egal, unite))

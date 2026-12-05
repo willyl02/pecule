@@ -153,3 +153,15 @@ def test_reprise_remplace_les_blocs(conn, classeur, qui):
     r = remplacer_tout(conn, qui, lire(classeur))
     assert [tuple(x) for x in conn.execute("SELECT categorie, bloc FROM budget_blocs")] == [("Courses", "pilotable")]
     assert r["comptes"]["blocs_budget"] == 1
+
+
+def test_reprise_remplace_les_livrets(conn, classeur, qui):
+    from pecule import epargne
+    conn.execute("INSERT INTO livrets (titulaire, categorie, sous_categorie) VALUES ('Personne B', 'X', 'Y')")
+    for _ in range(2):   # relançable
+        r = remplacer_tout(conn, qui, lire(classeur))
+    assert r["comptes"]["livrets"] == 1
+    assert [(l["titulaire"], l["categorie"], l["sous_categorie"]) for l in epargne.lister_livrets(conn)] == [
+        ("Personne A", "Épargne", "Livret")]
+    assert [tuple(x) for x in conn.execute("SELECT annee, solde_debut, solde_releve FROM livrets_soldes")] == [
+        (2026, 250000, None)]

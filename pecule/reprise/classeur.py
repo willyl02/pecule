@@ -55,6 +55,7 @@ class DonneesClasseur:
     prevision: dict | None = None
     rapprochement: dict | None = None
     blocs_budget: list[dict] = field(default_factory=list)
+    livrets: list[dict] = field(default_factory=list)
     anomalies: list[str] = field(default_factory=list)
     chemin: Path | None = None
 
@@ -602,6 +603,53 @@ def _blocs_budget(wb, d: DonneesClasseur, lecteur: _Lecteur) -> list[dict]:
     return blocs
 
 
+EPARGNE = "Épargne"
+
+
+def _livrets(wb, d: DonneesClasseur, lecteur: _Lecteur) -> list[dict]:
+    """Les livrets (lignes 11 à 14, clé B) et leurs soldes de l'année analysée (R9) : A titulaire, B sous-catégorie,
+    C solde au 1er janvier, I solde relevé (0 : non saisi). La catégorie est celle du référentiel qui contient la
+    sous-catégorie, de préférence de nature Épargne."""
+    if EPARGNE not in wb.sheetnames:
+        return []
+    ws, f = wb[EPARGNE], EPARGNE
+    natures = {c["nom"]: c["nature"] for c in d.categories}
+    r9 = wb["Paramètres"]["R9"].value if "Paramètres" in wb.sheetnames else None   # illisible : signalé par la prévision
+    annee = int(r9) if isinstance(r9, int | float) and not isinstance(r9, bool) and float(r9).is_integer() else None
+    livrets, vus = [], set()
+    for n in range(11, 15):
+        titulaire = lecteur.texte(ws[f"A{n}"], f, n, "titulaire")
+        sous_categorie = lecteur.texte(ws[f"B{n}"], f, n, "sous-catégorie")
+        if not sous_categorie:
+            if titulaire:
+                lecteur.signaler(f, n, f"livret de « {titulaire} » sans sous-catégorie (ignoré).")
+            continue
+        categories = sorted((s["categorie"] for s in d.sous_categories if s["nom"] == sous_categorie),
+                            key=lambda c: natures.get(c) != "Épargne")
+        if not categories:
+            lecteur.signaler(f, n, f"sous-catégorie « {sous_categorie} » absente de Paramètres (livret ignoré).")
+            continue
+        if (categories[0], sous_categorie) in vus:
+            lecteur.signaler(f, n, f"un livret est déjà rattaché à « {sous_categorie} » (ignoré).")
+            continue
+        vus.add((categories[0], sous_categorie))
+        if not titulaire:
+            lecteur.signaler(f, n, f"livret sans titulaire (nommé « {sous_categorie} »).")
+            titulaire = sous_categorie
+        soldes = {}
+        for champ, cellule, libelle in (("solde_debut", "C", "solde au 1er janvier"), ("solde_releve", "I", "solde relevé")):
+            montant = lecteur.montant(ws[f"{cellule}{n}"], f, n, libelle)
+            if montant is not None and montant < 0:
+                lecteur.signaler(f, n, f"{libelle} négatif (ignoré).")
+                montant = None
+            soldes[champ] = montant
+        if not soldes["solde_releve"]:
+            soldes["solde_releve"] = None
+        livrets.append({"titulaire": titulaire, "categorie": categories[0], "sous_categorie": sous_categorie,
+                        "annee": annee, **soldes})
+    return livrets
+
+
 @contextmanager
 def ouvrir(chemin: Path, *, formules: bool = False) -> Iterator:
     """Le classeur ouvert sur une copie (il peut rester ouvert dans Excel), avec les valeurs enregistrées.
@@ -642,6 +690,7 @@ def lire(chemin: Path) -> DonneesClasseur:
         d.prevision = _prevision(wb, wf, lecteur)
         d.rapprochement = _rapprochement(wb, d, lecteur)
         d.blocs_budget = _blocs_budget(wb, d, lecteur)
+        d.livrets = _livrets(wb, d, lecteur)
     d.anomalies[:] = _dans_l_ordre(d.anomalies)
     return d
 

@@ -43,6 +43,7 @@ DATE_DU_CLASSEUR = date(2026, 12, 2)   # dernier enregistrement du classeur inve
 EN_TETES_ECHELONNES = ["Marchand", "Payé via", "Montant total", "Échéances", "Montant par\néchéance", "1re échéance",
                        "Dernière\néchéance", "Déjà\npayées", "Reste à payer", "Avancement", "Statut",
                        "Prochaine\néchéance", "Ligne de\ncharge"]
+NOMS = [m.capitalize() for m in MOIS]
 NATURES_HORS = {"Revenu": "Revenu", "Paiements non ventilés": "Non classé", "Banque": "Hors budget"}
 
 
@@ -232,6 +233,44 @@ def _comprendre(feuilles: dict, foyer: FoyerFictif) -> None:
             flux[f"F{r}"] = LIBELLES_BLOCS[foyer.blocs_budget[nom]]
 
 
+def _cartes_et_epargne(feuilles: dict, foyer: FoyerFictif) -> None:
+    """Les zones de saisie de Cartes (les cartes A7:A9, les en-têtes des répartitions B32:C32, les catégories A33:A62)
+    et d'Épargne (A11:C14, I11:I14). Les résultats viennent de `valeurs_calculees`."""
+    ws = feuilles["Cartes"]
+    ws["A1"], ws["A3"], ws["C3"] = "Cartes à débit différé", "Année analysée", 2026
+    for col, titre in zip("ABCDEFGHIJ", ["Carte", "Titulaire", "Nb d'achats", "Total des achats", "Panier moyen",
+                                         "1er achat", "Dernier achat", "Règlements prélevés", "Écart",
+                                         "Détail disponible"]):
+        ws[f"{col}6"] = titre
+    cartes = [c for c in foyer.comptes if c["nature"] == "carte"]
+    for r, c in enumerate(cartes[:3], start=7):
+        ws[f"A{r}"], ws[f"B{r}"] = c["nom"], c["nom"].split("(")[-1].rstrip(")")
+    ws["A10"], ws["A15"], ws["H15"], ws["I15"], ws["J15"] = "TOTAL", "Mois de règlement", "Total prélevé", \
+        "Total détaillé", "Écart"
+    for r in range(16, 28):
+        ws[f"A{r}"] = NOMS[r - 16]
+    ws["A28"], ws["A32"], ws["D32"], ws["A63"] = "TOTAL", "Catégorie", "Total", "TOTAL"
+    ws["A67"], ws["D67"] = "Mois", "Total"
+    for col, c in zip("BC", cartes[:2]):
+        ws[f"{col}32"] = ws[f"{col}67"] = f"Carte {c['numero_carte']}"
+    for r, c in enumerate(foyer.categories[:30], start=33):
+        ws[f"A{r}"] = c["nom"]
+    for r in range(68, 80):
+        ws[f"A{r}"] = NOMS[r - 68]
+    ws = feuilles["Épargne"]
+    ws["A1"], ws["A4"], ws["A5"] = "Épargne", "Taux du Livret A", "Total au 1er janvier"
+    ws["A6"], ws["A7"] = "Total estimé aujourd'hui", "Total projeté au 31 décembre"
+    for col, titre in zip("ABCDEFGHIJ", ["Titulaire", "Sous-catégorie", "Solde au 1er janvier", "Versements",
+                                         "Retraits", "Solde estimé", "Intérêts projetés", "Solde au 31/12",
+                                         "Solde relevé", "Écart"]):
+        ws[f"{col}10"] = titre
+    for r, l in enumerate(foyer.livrets[:4], start=11):
+        ws[f"A{r}"], ws[f"B{r}"] = l["titulaire"], l["sous_categorie"]
+        ws[f"C{r}"], ws[f"I{r}"] = _euros(l["solde_debut"]), _euros(l["solde_releve"])
+    ws["A15"], ws["A18"] = "TOTAL", "Mouvements Épargne & placements du journal"
+    ws["A19"], ws["A20"] = "Dont attribué aux quatre livrets", "Reste à reclasser"
+
+
 def valeurs_tableau_de_bord(foyer: FoyerFictif, annee: int) -> dict[str, object]:
     """Ce que le tableau de bord du classeur afficherait (docs/reference/tableau-de-bord.md), calculé à part sur le
     foyer : à passer en `valeurs_calculees` pour que le contrôle des chiffres soit tout vert."""
@@ -241,6 +280,12 @@ def valeurs_tableau_de_bord(foyer: FoyerFictif, annee: int) -> dict[str, object]
     revenus, depenses = somme("Revenu"), somme("Dépense")
     valeurs: dict[str, object] = {"Tableau de bord!C3": annee, "Tableau de bord!C6": revenus / 100,
                                   "Tableau de bord!C7": depenses / 100, "Tableau de bord!C8": (revenus - depenses) / 100}
+    # épargne estimée (Épargne C6) : soldes au 1er janvier + mouvements des catégories d'épargne de l'année
+    epargne = {c["nom"] for c in foyer.categories if c["nature"] == "Épargne"}
+    mouvements = sum((o["montant"] if o["type"] == "Dépense" else -o["montant"]) for o in foyer.operations
+                     if o["categorie"] in epargne and o["date"].startswith(str(annee)))
+    if foyer.livrets:
+        valeurs["Tableau de bord!C13"] = (sum(l["solde_debut"] or 0 for l in foyer.livrets) + mouvements) / 100
     for mois in range(1, 13):
         valeurs[f"Tableau de bord!C{15 + mois}"] = somme("Revenu", mois) / 100
         valeurs[f"Tableau de bord!D{15 + mois}"] = somme("Dépense", mois) / 100
@@ -266,7 +311,7 @@ def valeurs_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> d
         if bloc.cellules is not None:
             calcul = bloc.calculer(conn, annee, aujourd_hui)
             for libelle, adresse in bloc.cellules(annee).items():
-                valeurs[adresse] = _valeur_excel(calcul.get(libelle), bloc.unites.get(libelle, "euros"))
+                valeurs[adresse] = _valeur_excel(calcul.get(libelle), bloc.unite(libelle))
         elif bloc.vers_excel is not None:
             valeurs.update(bloc.vers_excel(conn, annee, aujourd_hui))
     return valeurs
@@ -327,6 +372,7 @@ def fabriquer(chemin: Path, foyer: FoyerFictif, *, valeurs_calculees: dict[str, 
     wb.defined_names["Decouvert_Autorise"] = DefinedName("Decouvert_Autorise", attr_text="'Paramètres'!$I$5")
     _prevision(feuilles["Prévision annuelle"], foyer)
     _comprendre(feuilles, foyer)
+    _cartes_et_epargne(feuilles, foyer)
     tdb = feuilles["Tableau de bord"]
     tdb["A31"] = "RAPPROCHEMENT BANCAIRE"
     tdb["A32"], tdb["C32"] = "Compte à rapprocher", foyer.rapprochement["compte"]

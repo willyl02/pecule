@@ -77,6 +77,10 @@ HYPOTHESES = [  # les clés que donne la reprise du classeur (docs/reference/rep
      "commentaire": "Valeur d'exemple"},
 ]
 
+# Le livret de la feuille Épargne (A titulaire, B sous-catégorie, C solde au 1er janvier, I solde relevé).
+LIVRETS = [{"titulaire": "Personne A", "categorie": "Épargne", "sous_categorie": "Livret", "solde_debut": 250000,
+            "solde_releve": None}]
+
 REGLES = [
     ("SALAIRE EXEMPLE", "Salaires", "Personne A"), ("SALAIRE ATELIER", "Salaires", "Personne B"),
     ("CREDIT IMMO", "Logement", "Crédit immobilier"), ("ENERGIE EXEMPLE", "Logement", "Électricité"),
@@ -184,6 +188,7 @@ class FoyerFictif:
     prevision: dict = field(init=False)
     rapprochement: dict = field(init=False)
     blocs_budget: dict[str, str] = field(init=False)   # catégorie → bloc forcé (page Budget)
+    livrets: list[dict] = field(init=False)            # page Épargne : solde au 1er janvier 2026
 
     def __post_init__(self) -> None:
         self.categories = [dict(c, sous_categories=list(c["sous_categories"])) for c in CATEGORIES]
@@ -193,6 +198,7 @@ class FoyerFictif:
         self.correspondances = list(CORRESPONDANCES)
         self.hypotheses = [dict(h) for h in HYPOTHESES]
         self.blocs_budget = {"Courses": "pilotable"}
+        self.livrets = [dict(l) for l in LIVRETS]
         hasard = random.Random(self.graine)
         self.mouvements, self.paypal_brut = [], []
         self._generer(hasard)
@@ -232,14 +238,17 @@ class FoyerFictif:
             for jour, libelle, montant, banque in [
                 (2, "VIR LIVRET EXEMPLE", -15000, ("Epargne", "Livret")),
                 (5, "PRLV CREDIT IMMO EXEMPLE", -84512, ("Logement", "Pret immobilier")),
-                (6, "PRLV ASSURANCE EXEMPLE", -3845, ("Logement", "Assurance")),
+                # l'assurance augmente de 15 % en septembre et manque en novembre (pour la Surveillance)
+                (6, "PRLV ASSURANCE EXEMPLE", -4422 if mois >= 9 else -3845, ("Logement", "Assurance")),
                 (8, "PRLV ABONNEMENT BOX EXEMPLE", -2999, ("Telecom", "Internet")),
                 (10, "PRLV ENERGIE EXEMPLE", -9600, ("Logement", "Energie")),
                 (12, "PRLV ABONNEMENT MOBILE EXEMPLE", -1299, ("Telecom", "Mobile")),
                 (12, "PRLV ABONNEMENT MOBILE EXEMPLE", -1299, ("Telecom", "Mobile")),
                 (15, "PRLV IMPOT EXEMPLE", -12300, ("Impots", "Impot sur le revenu")),
             ]:
-                compte(_jour(mois, jour), libelle, montant, banque, reference=ref(), recurrente=True)
+                reference = ref()   # tirée même pour une ligne omise : le reste du hasard ne bouge pas
+                if not (mois == 11 and "ASSURANCE" in libelle):
+                    compte(_jour(mois, jour), libelle, montant, banque, reference=reference, recurrente=True)
             if mois <= 10:
                 compte(_jour(mois, 15), "PRLV TAXE FONCIERE EXEMPLE", -8150, ("Impots", "Taxe fonciere"), reference=ref(), recurrente=True)
             if mois in (1, 4, 7, 10):

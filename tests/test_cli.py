@@ -49,6 +49,20 @@ def test_demo_remplit_une_base_temporaire(tmp_path, monkeypatch, appels):
         assert web.get("/api/moi").json()["demo"] is True
 
 
+def test_demo_remplit_la_surveillance(tmp_path, monkeypatch):
+    from pecule import epargne, surveillance
+    monkeypatch.setenv("PECULE_DATA", str(tmp_path / "vraies-donnees"))
+    conn = db.connecter(cli.preparer_demo(tmp_path / "demo") / "pecule.db")
+    s = surveillance.calculer(conn)
+    assert s["au"] == "2026-11-30"
+    assert [a["libelle"] for a in s["attendues"]] == ["Assurance habitation"]   # pas de prélèvement en novembre
+    [e] = s["ecarts"]
+    assert (e["libelle"], e["motif"], e["paliers"]) == ("Assurance habitation", "Plusieurs montants", [3845, 4422])
+    assert s["nouveaux"] and s["non_ventiles"]["lignes"]
+    assert [l["titulaire"] for l in epargne.calculer(conn, 2026)["livrets"]] == ["Personne A"]
+    conn.close()
+
+
 def test_demo_puis_bureau(tmp_path, monkeypatch, appels):
     monkeypatch.setenv("PECULE_DATA", str(tmp_path / "vraies-donnees"))
     monkeypatch.setenv("PECULE_DEMO", "0")

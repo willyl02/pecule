@@ -24,10 +24,11 @@ _horloge = time.monotonic
 _APERCUS: dict[str, tuple[float, DonneesClasseur, bytes]] = {}  # id → (expire, données, classeur)
 ENTITES = ("categories", "sous_categories", "comptes", "periodicites", "regles", "correspondances", "hypotheses",
            "operations", "imports", "paypal", "charges", "revenus", "echelonnes", "saisies_prevision",
-           "blocs_budget")
+           "blocs_budget", "livrets")
 TABLES_REMPLACEES = ("operations", "paypal", "imports", "regles", "correspondances", "sous_categories", "categories",
                      "comptes", "periodicites", "hypotheses", "charges", "revenus", "echelonnes", "prevision_modes",
-                     "prevision_reglages", "prevision_saisies", "rapprochements", "budget_blocs")
+                     "prevision_reglages", "prevision_saisies", "rapprochements", "budget_blocs",
+                     "livrets_soldes", "livrets")
 SANS_EFFET = {"reprise du classeur", "réglage des sauvegardes", "accès téléphone"}
 
 
@@ -147,6 +148,18 @@ def _ecrire(conn: sqlite3.Connection, d: DonneesClasseur, quand: str) -> None:
     _ecrire_lot2(conn, d, quand)
     conn.executemany("INSERT INTO budget_blocs (categorie, bloc, modifie_le) VALUES (?, ?, ?)",
                      [(b["categorie"], b["bloc"], quand) for b in d.blocs_budget])
+    _ecrire_lot4(conn, d, quand)
+
+
+def _ecrire_lot4(conn: sqlite3.Connection, d: DonneesClasseur, quand: str) -> None:
+    """Les livrets et leurs soldes de l'année analysée (rien sans année lisible ni solde saisi)."""
+    for ordre, l in enumerate(d.livrets, start=1):
+        livret = conn.execute("INSERT INTO livrets (titulaire, categorie, sous_categorie, ordre, cree_le)"
+                              " VALUES (?, ?, ?, ?, ?)",
+                              (l["titulaire"], l["categorie"], l["sous_categorie"], ordre, quand)).lastrowid
+        if l["annee"] is not None and (l["solde_debut"] is not None or l["solde_releve"] is not None):
+            conn.execute("INSERT INTO livrets_soldes (livret_id, annee, solde_debut, solde_releve, modifie_le)"
+                         " VALUES (?, ?, ?, ?, ?)", (livret, l["annee"], l["solde_debut"], l["solde_releve"], quand))
 
 
 def _ecrire_lot2(conn: sqlite3.Connection, d: DonneesClasseur, quand: str) -> None:
