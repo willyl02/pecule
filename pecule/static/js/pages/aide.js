@@ -1,4 +1,5 @@
-// Aide de Pécule : les gestes des lots livrés, pas à pas, puis ce qui arrive avec les lots suivants (lu dans le menu).
+// Aide de Pécule : les gestes, pas à pas, et les questions fréquentes. Une page pas encore livrée serait listée à la
+// fin (lue dans le menu) ; le lot 5 livré, il n'y en a plus.
 import * as api from "../api.js";
 import { echapper } from "../format.js";
 import { icone } from "../icones.js";
@@ -134,6 +135,31 @@ const GUIDE = [
     <p>Le <b>solde au 1er janvier</b> se saisit chaque année (un clic sur le montant, Entrée pour enregistrer, Échap pour
     annuler) ; sans saisie, il est <b>reporté</b> : le solde projeté de l'année précédente. Le solde relevé, facultatif,
     se compare au solde estimé. Le contrôle d'attribution dit ce qui reste à reclasser.</p>`],
+  ["drop", "Eau et électricité",
+   `<p><a href="#/eau">Eau</a> et <a href="#/electricite">Électricité</a> : une ligne par facture. « Saisir une facture »
+    demande la date, la fin de période, l'index relevé et le montant de chaque bloc (abonnement, consommation…). Chaque
+    facture part de l'<b>index</b> où la précédente s'est arrêtée : le volume est la différence des deux (coche « Nouveau
+    compteur » quand l'index repart d'une autre valeur). Le total calculé se compare au total imprimé : l'écart doit valoir
+    0.</p>
+    <p>Après les factures reçues, Pécule <b>projette</b> les suivantes : la même période de l'année précédente, revalorisée
+    par les dérives du prix et du volume, réglées sur place dans « Hypothèses ». Une facture <b>exceptionnelle</b> (une
+    fuite) ne sert pas de référence. Rattachée à une sous-catégorie du journal, la page dit aussi ce qui a été
+    <b>prélevé</b> chaque année.</p>`],
+  ["receipt", "La taxe foncière et la fiscalité locale",
+   `<p><a href="#/fiscalite">Fiscalité</a>, onglet Taxe foncière : « Saisir un avis » avec la base, le taux de chaque
+    collectivité (vide : taxe non appliquée cette année-là) et le montant de l'avis. Le total calculé ajoute les frais de
+    gestion (${reglage("hypotheses", "Hypothèses")}) et doit égaler l'avis. Une année sans avis est projetée : base
+    revalorisée, taux reconduits.</p>
+    <p>L'onglet <a href="#/fiscalite?onglet=locale">Fiscalité locale</a> additionne la taxe foncière et le service déchets :
+    « Saisir une année de déchets » (tarif, abonnement, régularisation, nombre de levées de bac). La simulation chiffre
+    une sortie de bac en moins : change l'objectif de <b>levées</b> sur place, l'économie se recalcule.</p>`],
+  ["list", "L'impôt sur le revenu",
+   `<p><a href="#/fiscalite?onglet=impot">Fiscalité, onglet Impôt sur le revenu</a> : « Saisir un avis » par année de
+    revenus, avec les lignes de l'avis <b>signées comme sur l'avis</b> (une décote, une réduction, un crédit sont
+    négatifs ; un solde positif reste à payer, négatif est remboursé).</p>
+    <p>Trois contrôles refont chaque avis à partir de ses lignes : le revenu fiscal de référence, le barème jusqu'à
+    l'impôt net, le prélèvement à la source jusqu'au solde. Ils tolèrent <b>un euro</b> d'écart (les arrondis de
+    l'administration). Le bandeau en tête dit si tout est OK ; sinon, un montant est mal saisi ou de signe inversé.</p>`],
   ["chat", "Poser tes questions à Claude",
    `<p>Relié à <b>Claude Desktop</b>, installé sur ce PC, Pécule répond aux questions que tu poses à Claude : « combien
     avons-nous dépensé en courses ce trimestre ? », « quels postes ont le plus augmenté ? ». Pour le relier :
@@ -158,6 +184,8 @@ const GUIDE = [
 ];
 
 const QUESTIONS = [
+  ["Quand quitter le classeur ?",
+   "Quand Réglages → Reprise du classeur → « Comparer avec le classeur » est tout vert. La comparaison couvre les cinq lots : le journal, la prévision et les analyses, les cartes et l'épargne, l'eau, l'électricité, la taxe foncière, la fiscalité locale et l'impôt. Reprends une dernière fois le classeur, compare, puis ne saisis plus que dans Pécule."],
   ["Où sont mes données ?",
    "Sur ce PC seulement, dans le dossier de Pécule de ta session Windows (%LOCALAPPDATA%\\Pecule), et dans tes sauvegardes. Rien ne part sur internet : les téléphones passent par Tailscale, le réseau privé du foyer. Seule la recherche de mise à jour interroge GitHub, avec le numéro de version. Si tu as relié Claude Desktop, ce que Claude lit pour te répondre part dans votre conversation."],
   ["Je cherche une page, une charge ou une opération",
@@ -186,7 +214,8 @@ export async function afficher(conteneur) {
       <div class="head-sub">Pécule tient les finances du foyer, sur ce PC : le journal des opérations, l'import des relevés,
       la reprise du classeur, les sauvegardes, le tableau de bord, la prévision, les charges, les revenus, les paiements
       échelonnés, les pages pour comprendre (analyse, tendances, explorateur, budget, graphiques), les cartes et PayPal,
-      la surveillance et l'épargne, avec Claude en lecture seule. Voici les gestes, pas à pas.</div></div></div>
+      la surveillance et l'épargne, et la maison : l'eau, l'électricité et la fiscalité (taxe foncière, fiscalité locale,
+      impôt sur le revenu), avec Claude en lecture seule. Voici les gestes, pas à pas.</div></div></div>
     <div class="aide">
       <div class="cards aide-guide">${GUIDE.map(([ic, titre, texte], i) => `<details class="card"${i === 0 ? " open" : ""}>
         <summary>${icone(ic)}<b>${titre}</b></summary><div class="aide-texte">${texte}</div></details>`).join("")}</div>

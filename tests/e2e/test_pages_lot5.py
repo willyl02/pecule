@@ -7,14 +7,6 @@ import pytest
 
 from outils import attendre, dessine, series
 
-from pecule.web import navigation
-
-
-@pytest.fixture(autouse=True)
-def lot5_montre(monkeypatch):
-    """Les pages du lot 5 sont montrées dans ces tests, avant que le lot soit publié."""
-    monkeypatch.setattr(navigation, "LOT_LIVRE", 5)
-
 
 def _vue(page, compteur):
     return page.evaluate(f"async () => (await fetch('/api/maison/{compteur}')).json()")

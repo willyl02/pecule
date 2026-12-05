@@ -55,16 +55,15 @@ def test_api_moi_en_installation(client):
 
 
 def test_api_navigation(client, deux_personnes):
-    attendu = [{"groupe": g["groupe"], "pages": [{**p, "pret": p["lot"] <= 4} for p in g["pages"]]} for g in MENU]
+    attendu = [{"groupe": g["groupe"], "pages": [{**p, "pret": p["lot"] <= 5} for p in g["pages"]]} for g in MENU]
     assert client.get("/api/navigation").json() == attendu
 
 
-def test_menu_lot4_pret(client, deux_personnes):
+def test_menu_complet(client, deux_personnes):
+    """Le lot 5 livré, toutes les pages du menu sont prêtes."""
     pages = {p["id"]: p for g in client.get("/api/navigation").json() for p in g["pages"]}
-    assert all(p["pret"] for p in pages.values() if p["lot"] <= 4)
-    assert all(pages[i]["pret"] for i in ("cartes-paypal", "surveillance", "epargne"))
-    assert not any(p["pret"] for p in pages.values() if p["lot"] >= 5)
-    assert {i for i, p in pages.items() if not p["pret"]} == {"eau", "electricite", "fiscalite"}
+    assert all(p["pret"] for p in pages.values())
+    assert {"eau", "electricite", "fiscalite"} <= set(pages)
 
 
 def test_installation_cree_les_personnes(chemin, client):

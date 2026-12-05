@@ -60,7 +60,7 @@ def demo(tmp_path, monkeypatch):
         monkeypatch.setenv(variable, "")
     for variable in ("HOME", "USERPROFILE"):
         monkeypatch.setenv(variable, str(tmp_path / "maison"))
-    monkeypatch.setattr(navigation, "LOT_LIVRE", max(navigation.LOT_LIVRE, 4))
+    monkeypatch.setattr(navigation, "LOT_LIVRE", max(navigation.LOT_LIVRE, 5))
     preparer_demo(tmp_path / "donnees")
     sock = desktop.reserver_port(0)
     serveur = desktop.ServeurWeb(create_app(), sock)

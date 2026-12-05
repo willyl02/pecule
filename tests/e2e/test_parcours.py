@@ -1,7 +1,8 @@
 """Le parcours complet, dans un vrai navigateur : premier lancement, les deux personnes, reprise d'un faux classeur et
 comparaison toute verte, import de relevés de décembre, pointage, reclassement d'un libellé avec aperçu, sauvegarde
-puis restauration, les cinq pages du lot 2, les cinq du lot 3 et les trois du lot 4, l'Aide. Chaque écran est capturé
-en largeur PC et téléphone (375 px), sans débordement. Et la recherche Ctrl+K, qui trouve une charge."""
+puis restauration, les cinq pages du lot 2, les cinq du lot 3, les trois du lot 4 et celles de la maison, l'Aide.
+Chaque écran est capturé en largeur PC et téléphone (375 px), sans débordement. Et la recherche Ctrl+K, qui trouve une
+charge."""
 import os
 import time
 from datetime import date
@@ -206,17 +207,32 @@ def test_parcours_complet(navigateur, appli, tmp_path):
             assert "au 03/12/2026, date de la dernière opération du journal" in page.inner_text("#sv-au")
     assert page.locator("#ep-table tbody tr").count() == len(foyer.livrets)
 
-    # 8. L'Aide : les gestes des lots livrés, et ce qui arrive ensuite (lu dans le menu)
+    # 7 quater. La maison (lot 5) sur le classeur repris : une facture projetée, les trois onglets de la fiscalité
+    for chemin, pret in (("eau", "#ma-factures tbody tr.ma-projetee"), ("electricite", "#ma-factures tbody tr.ma-projetee"),
+                         ("fiscalite", "#tf-annees tbody tr"), ("fiscalite?onglet=locale", "#fl-logement tbody tr"),
+                         ("fiscalite?onglet=impot", "#ir-historique tbody tr")):
+        page.goto(f"{appli}/#/{chemin}")
+        page.wait_for_selector(pret)
+        capturer(chemin.replace("?onglet=", "-"))
+    assert page.locator("#ir-historique tbody tr").count() == len(foyer.maison["impot"])
+    assert "Tous les contrôles sont OK" in page.inner_text("#ir-bandeau")
+
+    # 8. L'Aide : les gestes de tous les lots, plus rien « à venir »
     page.goto(f"{appli}/#/aide")
-    page.wait_for_selector(".aide-avenir")
+    page.wait_for_selector(".aide-guide details")
     assert "les pages pour comprendre" in page.inner_text(".head-sub")
-    assert all(m in page.inner_text(".head-sub") for m in ("cartes", "PayPal", "surveillance", "épargne"))
-    assert page.locator(".aide-guide details").count() >= 25
+    assert all(m in page.inner_text(".head-sub") for m in ("cartes", "PayPal", "surveillance", "épargne", "eau",
+                                                           "électricité", "fiscalité"))
+    assert page.locator(".aide-guide details").count() >= 28
+    titres = [t.strip() for t in page.locator(".aide-guide summary").all_inner_texts()]
     for titre in ("Le tableau de bord", "La prévision", "Les charges", "Les revenus", "Les paiements échelonnés",
                   "L'analyse", "Les tendances", "L'explorateur", "Le budget", "Les graphiques",
                   "Les cartes à débit différé", "Le relevé PayPal", "La surveillance", "L'épargne",
+                  "Eau et électricité", "La taxe foncière et la fiscalité locale", "L'impôt sur le revenu",
                   "Poser tes questions à Claude"):
-        assert titre in page.inner_text(".aide-guide")
+        assert titre in titres, titre
+    assert titres.index("L'impôt sur le revenu") < titres.index("Poser tes questions à Claude")
+    assert page.locator(".aide-avenir").count() == 0 and "Lot 5" not in page.inner_text(".aide")
     def texte(titre):
         fiche = page.locator(".aide-guide details").filter(has=page.locator("summary", has_text=titre))
         return fiche.evaluate("(d) => d.textContent")
@@ -224,8 +240,11 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     assert "Hypothèses" in texte("L'épargne") and "reporté" in texte("L'épargne")
     claude = page.locator(".aide-guide details", has_text="Poser tes questions à Claude")
     assert "part dans la conversation" in claude.evaluate("(d) => d.textContent")
-    avenir = page.inner_text(".aide-avenir")
-    assert "Lot 5" in avenir and not any(m in avenir for m in ("Lot 3", "Lot 4", "Épargne", "Surveillance", "Cartes"))
+    assert "index" in texte("Eau et électricité") and "exceptionnelle" in texte("Eau et électricité")
+    assert "levées" in texte("La taxe foncière et la fiscalité locale")
+    assert "un euro" in texte("L'impôt sur le revenu")
+    bascule = page.locator(".aide details", has_text="Quand quitter le classeur")
+    assert "cinq lots" in bascule.evaluate("(d) => d.textContent")
     page.locator(".aide-guide details").nth(3).locator("summary").click()   # Importer les relevés
     capturer("aide")
 
