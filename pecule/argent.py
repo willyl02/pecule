@@ -59,3 +59,18 @@ def diviser(total: int, n: int) -> int:
     if 2 * reste >= n:
         quotient += 1
     return -quotient if total < 0 else quotient
+
+
+def arrondir(valeur: Decimal, pas: int = 1) -> int:
+    """`valeur` au multiple de `pas` le plus proche, la moitié s'éloignant de zéro, comme ARRONDI d'Excel : pas = 1
+    pour ARRONDI(… ; 2) sur des centimes, pas = 100 pour ARRONDI(… ; 0) sur des euros exprimés en centimes."""
+    return int((Decimal(valeur) / pas).quantize(Decimal(1), rounding=ROUND_HALF_UP)) * pas
+
+
+def produit(montant: int, *taux: float, pas: int = 1) -> int:
+    """`montant × taux…` arrondi une seule fois, au multiple de `pas` (les taux sont lus par leur écriture décimale :
+    0.03 vaut exactement 3 %)."""
+    d = Decimal(montant)
+    for t in taux:
+        d *= Decimal(str(t))
+    return arrondir(d, pas)
