@@ -9,10 +9,9 @@ from outils import attendre as _attendre, dessine as _dessine
 def test_tableau_de_bord_s_affiche(ouvrir):
     page, erreurs, capturer = ouvrir("tableau-de-bord", ".tb-tuiles .tb-tuile")
 
-    # Les indicateurs de l'année, l'épargne estimée renvoyée au lot 4
+    # Les indicateurs de l'année
     tuiles = page.locator(".tb-tuiles .tb-tuile")
     assert tuiles.count() == 9
-    assert "lot 4" in page.inner_text(".tb-tuile[data-indicateur=epargne_estimee]")
     # Les douze mois et leur total, d'accord avec la tuile des revenus (deux calculs différents)
     assert page.locator("#tb-mois tbody tr").count() == 12
     total = page.inner_text("#tb-mois tfoot td[data-col=revenus]")

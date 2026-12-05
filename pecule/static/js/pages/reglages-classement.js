@@ -23,6 +23,8 @@ async function classement(boite, parametres) {
   let vue = VUES.some(([v]) => v === q.get("vue")) ? q.get("vue") : "regles";
   // « Créer une règle » depuis le Journal : le formulaire de nouvelle règle arrive prérempli (une fois)
   let prerempli = q.get("mot_cle") ? { mot_cle: q.get("mot_cle"), categorie: q.get("categorie") || "", sous_categorie: q.get("sous_categorie") || "" } : null;
+  // « Créer une règle » depuis la Surveillance : Reclasser en masse arrive avec le libellé cherché (une fois)
+  if (vue === "reclasser" && q.get("texte")) prerempli = { texte: q.get("texte") };
   boite.innerHTML = `<div class="segmented cl-vues" role="tablist">${VUES.map(([v, l]) =>
       `<button type="button" role="tab" data-vue="${v}" aria-pressed="${v === vue}">${l}</button>`).join("")}</div>
     <div id="cl-vue"></div>`;
@@ -215,7 +217,7 @@ function correspondances(zone, categories) {
 // --------------------------------------------------------- reclasser en masse
 const MODES = [["libelle", "Reclasser un libellé"], ["categorie", "Renommer une catégorie"], ["sous_categorie", "Renommer une sous-catégorie"]];
 
-async function reclasser(zone, categories) {
+async function reclasser(zone, categories, prerempli) {
   let mode = "libelle";
   const formulaire = () => {
     if (mode === "libelle") {
@@ -279,6 +281,12 @@ async function reclasser(zone, categories) {
     });
   };
   peindre();
+  if (prerempli?.texte) {
+    const f = zone.querySelector("#reclasser");
+    f.texte.value = prerempli.texte;
+    f.texte.dispatchEvent(new Event("input", { bubbles: true }));   // l'aperçu se calcule
+    f.nouvelle_categorie?.focus();
+  }
 }
 
 // ----------------------------------------------------------- rejouer les règles

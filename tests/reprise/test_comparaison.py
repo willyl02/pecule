@@ -33,7 +33,7 @@ def test_comparaison_verte_apres_reprise_du_faux_classeur(conn, repris):
     assert lignes and all(l.egal for l in lignes), [l for l in lignes if not l.egal]
     assert [b for b in dict.fromkeys(l.bloc for l in lignes)] == [
         *LOT1, "Rapprochement", "Projection du mois", "Prévision", "Charges", "Revenus", "Échelonnés", "Analyse",
-        "Tendances", "Budget"]
+        "Tendances", "Budget", "Cartes", "Épargne"]
     assert sum(l.bloc == "Douze mois" for l in lignes) == 36 and sum(l.bloc == "Prévision" for l in lignes) == 52
     journal = {l.libelle: l.pecule for l in lignes if l.bloc == "Journal"}
     assert journal["Nombre d'opérations"] == len(foyer.operations)
@@ -136,7 +136,7 @@ def test_deux_dates_vides_sont_egales(conn, repris, monkeypatch):
 def test_blocs_du_lot3(conn, repris):
     lignes = comparaison.comparer(conn)
     blocs = list(dict.fromkeys(l.bloc for l in lignes))
-    assert blocs[-3:] == ["Analyse", "Tendances", "Budget"]
+    assert blocs[-5:-2] == ["Analyse", "Tendances", "Budget"]
     libelles = {(l.bloc, l.libelle) for l in lignes}
     assert {("Analyse", "Total de l'année"), ("Analyse", "Total — Courses"), ("Tendances", "Somme des 30"),
             ("Tendances", "50/30/20 — Total"), ("Tendances", "Moyenne mobile — Décembre"),
@@ -194,3 +194,64 @@ def test_un_centime_d_ecart_en_rouge(conn, repris):
     rouges = {(l.bloc, l.libelle): l.ecart for l in comparaison.comparer(conn) if not l.egal}
     assert rouges[("Tendances", "50/30/20 — Total")] == 1 and rouges[("Analyse", "Total — Courses")] == 1
     assert rouges[("Budget", "Dépenses")] == 1
+    conn.execute("UPDATE operations SET montant = montant + 1 WHERE id = (SELECT id FROM operations"
+                 " WHERE sous_categorie = 'Livret' AND date LIKE '2026-03-%')")
+    rouges = {(l.bloc, l.libelle): l.ecart for l in comparaison.comparer(conn) if not l.egal}
+    assert rouges[("Épargne", "Versements — Personne A (Livret)")] == 1
+    assert rouges[("Épargne", "Total projeté au 31 décembre")] == 1
+    assert rouges[("Indicateurs de l'année", "Épargne estimée")] == 1
+
+
+# ================================================================== lot 4
+CARTE_A, CARTE_B = "Carte 1111 (Personne A)", "Carte 2222 (Personne B)"
+
+
+def test_parametres_cartes_lus(tmp_path):
+    import openpyxl
+    chemin = tmp_path / "classeur.xlsx"
+    fabriquer(chemin, FoyerFictif())
+    wb = openpyxl.load_workbook(chemin, data_only=True)
+    assert comparaison.parametres_cartes(wb) == {"cartes": [CARTE_A, CARTE_B], "cartes_repartition": [CARTE_A, CARTE_B]}
+    fabriquer(chemin, FoyerFictif(), valeurs_calculees={"Cartes!A9": "Carte 3333 (Personne B)",
+                                                        "Cartes!C32": "Carte 3333"})
+    wb = openpyxl.load_workbook(chemin, data_only=True)
+    assert comparaison.parametres_cartes(wb) == {"cartes": [CARTE_A, CARTE_B, "Carte 3333 (Personne B)"],
+                                                 "cartes_repartition": [CARTE_A, "Carte 3333 (Personne B)"]}
+
+
+def test_comparaison_cartes_comme_le_classeur(conn, repris):
+    from pecule import cartes
+    lignes = {(l.bloc, l.libelle): l for l in comparaison.comparer(conn) if l.bloc == "Cartes"}
+    assert all(l.egal for l in lignes.values()), [l for l in lignes.values() if not l.egal]
+    for libelle in (f"Achats — {CARTE_A}", f"Écart — {CARTE_B}", "Achats — toutes les cartes", "Prélevé — Janvier",
+                    "Détaillé — année", "Par catégorie — Sorties", "Par catégorie — total", "Achats du mois — Juin"):
+        assert ("Cartes", libelle) in lignes, libelle
+    assert lignes[("Cartes", f"Achats — {CARTE_A}")].unite == "nombre"
+    # un remboursement en juin sur la carte 2222 : le classeur l'ajoute, Pécule hors comparaison le retranche
+    total_pecule = {l["compte"]: l["total"] for l in cartes.vue(conn, ANNEE)["synthese"]["lignes"]}[CARTE_B]
+    assert lignes[("Cartes", f"Total des achats — {CARTE_B}")].excel == total_pecule + 2 * 3500
+
+
+def test_comparaison_cartes_d_une_carte_renommee(conn, repris):
+    conn.execute("UPDATE comptes SET nom = 'Carte 2222' WHERE nom = ?", (CARTE_B,))
+    conn.execute("UPDATE operations SET compte = 'Carte 2222' WHERE compte = ?", (CARTE_B,))
+    lignes = [l for l in comparaison.comparer(conn) if l.bloc == "Cartes"]
+    assert lignes and all(l.egal for l in lignes), [l for l in lignes if not l.egal]
+
+
+def test_comparaison_epargne(conn, repris):
+    lignes = {l.libelle: l for l in comparaison.comparer(conn) if l.bloc == "Épargne"}
+    assert all(l.egal for l in lignes.values())
+    assert lignes["Versements — Personne A (Livret)"].excel == 11 * 15000
+    assert lignes["Total au 1er janvier"].excel == 250000 and lignes["Reste à reclasser"].excel == 0
+    assert "Écart — Personne A (Livret)" not in lignes   # pas de solde relevé
+
+
+def test_epargne_estimee_comparee(conn, repris):
+    _, foyer = repris
+    versements = sum(o["montant"] for o in foyer.operations if o["categorie"] == "Épargne")
+    [l] = [l for l in comparaison.comparer(conn) if l.libelle == "Épargne estimée"]
+    assert l.bloc == "Indicateurs de l'année" and l.egal and l.excel == 250000 + versements
+    conn.execute("DELETE FROM livrets")   # sans livret, Pécule n'estime rien : rouge
+    [l] = [l for l in comparaison.comparer(conn) if l.libelle == "Épargne estimée"]
+    assert not l.egal and l.pecule is None

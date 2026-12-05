@@ -1,5 +1,18 @@
 # Historique des versions
 
+## 0.4.0 — 2026-12-05
+
+- Les cartes à débit différé : la synthèse par carte, le rapprochement des achats avec les prélèvements mois par
+  mois, et les achats par mois, par catégorie et par sous-catégorie.
+- Le relevé PayPal : chaque opération avec sa nature, et le prélèvement bancaire retrouvé dans le journal.
+- La surveillance : les charges attendues pas encore prélevées, les écarts de montant, les libellés jamais vus et
+  les paiements non ventilés, avec « Créer une règle ».
+- L'épargne : les livrets, leurs versements, retraits et intérêts projetés, le solde relevé et le contrôle
+  d'attribution ; l'épargne estimée au tableau de bord.
+- Claude lit aussi les cartes, PayPal, la surveillance et l'épargne.
+- La reprise du classeur reprend aussi les livrets d'épargne, et la comparaison vérifie les cartes et l'épargne.
+- L'Aide décrit les nouvelles pages.
+
 ## 0.3.1 — 2026-12-04
 
 - La page Analyse s'affiche même quand un bloqueur de publicité est installé dans le navigateur (il bloquait son

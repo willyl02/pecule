@@ -1,0 +1,154 @@
+"""L'épargne : les livrets du foyer, leur solde au 1er janvier et leur solde relevé par année, les versements et
+retraits de l'année d'après leur couple (catégorie, sous-catégorie), les intérêts projetés et le contrôle
+d'attribution (docs/reference/epargne.md).
+
+Les intérêts supposent les versements nets placés en moyenne à mi-année : `taux × début + taux × (versements −
+retraits) / 2`, arrondi au centime comme ARRONDI d'Excel. Un solde au 1er janvier non saisi reprend le solde projeté
+au 31 décembre de l'année précédente, de proche en proche depuis la dernière année saisie.
+"""
+from __future__ import annotations
+
+import sqlite3
+from decimal import ROUND_HALF_UP, Decimal
+
+from . import actions
+from .db import transaction
+
+MAINTENANT = "strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
+HYPOTHESE_TAUX = "taux_livret_a"
+_TOTAUX = ("solde_debut", "versements", "retraits", "solde_estime", "interets", "solde_fin", "solde_releve")
+
+
+def lister_livrets(conn: sqlite3.Connection) -> list[dict]:
+    return [dict(r) for r in conn.execute("SELECT id, titulaire, categorie, sous_categorie, ordre FROM livrets"
+                                          " ORDER BY ordre, id")]
+
+
+def enregistrer_livret(conn: sqlite3.Connection, personne_id: int | None, *, id: int | None, titulaire: str,
+                       categorie: str, sous_categorie: str) -> int:
+    """Crée (id None) ou modifie un livret ; le couple doit exister et n'être rattaché à aucun autre livret."""
+    titulaire = " ".join((titulaire or "").split())
+    if not titulaire:
+        raise ValueError("Donne le titulaire du livret.")
+    with transaction(conn):
+        if not conn.execute("SELECT 1 FROM sous_categories s JOIN categories c ON c.id = s.categorie_id"
+                            " WHERE c.nom = ? AND s.nom = ?", (categorie, sous_categorie)).fetchone():
+            raise ValueError(f"La sous-catégorie « {categorie} / {sous_categorie} » n'existe pas.")
+        if conn.execute("SELECT 1 FROM livrets WHERE categorie = ? AND sous_categorie = ? AND id IS NOT ?",
+                        (categorie, sous_categorie, id)).fetchone():
+            raise ValueError(f"Un livret est déjà rattaché à « {categorie} / {sous_categorie} ».")
+        if id is None:
+            ordre = conn.execute("SELECT coalesce(max(ordre), 0) + 1 FROM livrets").fetchone()[0]
+            id = conn.execute("INSERT INTO livrets (titulaire, categorie, sous_categorie, ordre, cree_par)"
+                              " VALUES (?, ?, ?, ?, ?)", (titulaire, categorie, sous_categorie, ordre,
+                                                          personne_id)).lastrowid
+            actions.noter(conn, personne_id, "livret créé", f"{titulaire} ({sous_categorie})")
+            return id
+        if not conn.execute(f"UPDATE livrets SET titulaire = ?, categorie = ?, sous_categorie = ?, modifie_par = ?,"
+                            f" modifie_le = {MAINTENANT} WHERE id = ?",
+                            (titulaire, categorie, sous_categorie, personne_id, id)).rowcount:
+            raise ValueError("Ce livret n'existe plus.")
+        actions.noter(conn, personne_id, "livret modifié", f"{titulaire} ({sous_categorie})")
+    return id
+
+
+def supprimer_livret(conn: sqlite3.Connection, personne_id: int | None, id: int) -> None:
+    """Le livret et ses soldes ; le journal n'est pas touché."""
+    with transaction(conn):
+        livret = conn.execute("SELECT titulaire, sous_categorie FROM livrets WHERE id = ?", (id,)).fetchone()
+        if livret is None:
+            return
+        conn.execute("DELETE FROM livrets WHERE id = ?", (id,))
+        actions.noter(conn, personne_id, "livret supprimé", f"{livret['titulaire']} ({livret['sous_categorie']})")
+
+
+def regler_soldes(conn: sqlite3.Connection, personne_id: int | None, livret_id: int, annee: int, *,
+                  solde_debut: int | None, solde_releve: int | None) -> None:
+    """Le solde au 1er janvier et le solde relevé d'une année (centimes) ; None efface la saisie."""
+    for valeur in (solde_debut, solde_releve):
+        if valeur is not None and valeur < 0:
+            raise ValueError("Un solde de livret n'est pas négatif.")
+    with transaction(conn):
+        livret = conn.execute("SELECT titulaire FROM livrets WHERE id = ?", (livret_id,)).fetchone()
+        if livret is None:
+            raise ValueError("Ce livret n'existe plus.")
+        if solde_debut is None and solde_releve is None:
+            conn.execute("DELETE FROM livrets_soldes WHERE livret_id = ? AND annee = ?", (livret_id, annee))
+        else:
+            conn.execute(f"INSERT INTO livrets_soldes (livret_id, annee, solde_debut, solde_releve, modifie_par,"
+                         f" modifie_le) VALUES (?, ?, ?, ?, ?, {MAINTENANT}) ON CONFLICT (livret_id, annee) DO UPDATE"
+                         " SET solde_debut = excluded.solde_debut, solde_releve = excluded.solde_releve,"
+                         " modifie_par = excluded.modifie_par, modifie_le = excluded.modifie_le",
+                         (livret_id, annee, solde_debut, solde_releve, personne_id))
+        actions.noter(conn, personne_id, "soldes du livret", f"{livret['titulaire']} {annee}")
+
+
+def mouvements_epargne(conn: sqlite3.Connection, annee: int) -> int:
+    """Dépenses moins revenus de l'année des catégories de nature Épargne (sans filtre budget) : le « versé à
+    l'épargne » du tableau de bord."""
+    return conn.execute(
+        "SELECT coalesce(sum(CASE o.type WHEN 'Dépense' THEN o.montant ELSE -o.montant END), 0) FROM operations o"
+        " JOIN categories c ON c.nom = o.categorie WHERE c.nature = 'Épargne' AND o.date >= ? AND o.date < ?",
+        (f"{annee}-01-01", f"{annee + 1}-01-01")).fetchone()[0]
+
+
+def _taux(conn: sqlite3.Connection) -> float | None:
+    ligne = conn.execute("SELECT valeur FROM hypotheses WHERE cle = ?", (HYPOTHESE_TAUX,)).fetchone()
+    return ligne["valeur"] if ligne and ligne["valeur"] is not None else None
+
+
+def _interets(taux: float | None, debut: int, net: int) -> int:
+    t = Decimal(str(taux or 0))
+    return int((t * debut + t * net / 2).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def _flux(conn: sqlite3.Connection, livret: dict, annee: int) -> tuple[int, int]:
+    """(versements, retraits) de l'année au couple du livret, sans filtre budget."""
+    return tuple(conn.execute(
+        "SELECT coalesce(sum(CASE WHEN type = 'Dépense' THEN montant END), 0),"
+        " coalesce(sum(CASE WHEN type = 'Revenu' THEN montant END), 0) FROM operations"
+        " WHERE categorie = ? AND sous_categorie = ? AND date >= ? AND date < ?",
+        (livret["categorie"], livret["sous_categorie"], f"{annee}-01-01", f"{annee + 1}-01-01")).fetchone())
+
+
+def _debut(conn: sqlite3.Connection, livret: dict, annee: int, taux: float | None) -> tuple[int, str]:
+    """Le solde au 1er janvier et son origine : « saisi », « reporté » (projeté de l'année précédente) ou « aucun »."""
+    saisi = conn.execute("SELECT annee, solde_debut FROM livrets_soldes WHERE livret_id = ? AND annee <= ?"
+                         " AND solde_debut IS NOT NULL ORDER BY annee DESC LIMIT 1", (livret["id"], annee)).fetchone()
+    if saisi is None:
+        return 0, "aucun"
+    if saisi["annee"] == annee:
+        return saisi["solde_debut"], "saisi"
+    solde = saisi["solde_debut"]
+    for a in range(saisi["annee"], annee):
+        versements, retraits = _flux(conn, livret, a)
+        net = versements - retraits
+        solde += net + _interets(taux, solde, net)
+    return solde, "reporté"
+
+
+def calculer(conn: sqlite3.Connection, annee: int) -> dict:
+    """Chaque livret dans l'année, les totaux et le contrôle d'attribution (montants en centimes)."""
+    taux = _taux(conn)
+    livrets = []
+    for livret in lister_livrets(conn):
+        debut, origine = _debut(conn, livret, annee, taux)
+        versements, retraits = _flux(conn, livret, annee)
+        estime = debut + versements - retraits
+        interets = _interets(taux, debut, versements - retraits)
+        releve = conn.execute("SELECT solde_releve FROM livrets_soldes WHERE livret_id = ? AND annee = ?",
+                              (livret["id"], annee)).fetchone()
+        releve = releve["solde_releve"] if releve else None
+        fin = estime + interets
+        livrets.append({"id": livret["id"], "titulaire": livret["titulaire"], "categorie": livret["categorie"],
+                        "sous_categorie": livret["sous_categorie"], "solde_debut": debut, "origine_debut": origine,
+                        "versements": versements, "retraits": retraits, "solde_estime": estime,
+                        "interets": interets, "solde_fin": fin, "solde_releve": releve,
+                        "ecart": None if releve is None else releve - fin})
+    totaux = {k: sum(l[k] or 0 for l in livrets) for k in _TOTAUX}
+    mouvements = mouvements_epargne(conn, annee)
+    attribue = totaux["versements"] - totaux["retraits"]
+    a_reclasser = mouvements - attribue
+    return {"taux": taux, "livrets": livrets, "totaux": totaux, "mouvements": mouvements, "attribue": attribue,
+            "a_reclasser": a_reclasser, "estime_aujourd_hui": totaux["solde_estime"] + a_reclasser,
+            "projete_fin": totaux["solde_fin"] + a_reclasser}

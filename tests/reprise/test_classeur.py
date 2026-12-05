@@ -171,3 +171,36 @@ def test_blocs_forces_lus(tmp_path):
     assert sorted((b["categorie"], b["bloc"]) for b in d.blocs_budget) == [
         ("Courses", "pilotable"), ("Logement", "incompressible")]
     assert any("Flux budget" in a and "Bloc Exemple" in a for a in d.anomalies)
+
+
+# ================================================================== lot 4
+LIVRET_DEMO = {"titulaire": "Personne A", "categorie": "Épargne", "sous_categorie": "Livret", "annee": 2026,
+               "solde_debut": 250000, "solde_releve": None}
+
+
+def test_livrets_lus(tmp_path):
+    chemin = tmp_path / "classeur.xlsx"
+    foyer = FoyerFictif()
+    assert foyer.livrets == [{k: v for k, v in LIVRET_DEMO.items() if k != "annee"}]
+    fabriquer(chemin, foyer)
+    d = lire(chemin)
+    assert d.anomalies == [] and d.livrets == [LIVRET_DEMO]
+    # le même nom de sous-catégorie ailleurs : la catégorie de nature Épargne l'emporte ; un relevé à 0 est vide
+    next(c for c in foyer.categories if c["nom"] == "Logement")["sous_categories"].append("Livret")
+    fabriquer(chemin, foyer, valeurs_calculees={
+        "Épargne!I11": 2612.5,
+        "Épargne!A12": "Personne B", "Épargne!B12": "Plan Exemple", "Épargne!C12": 100.0,   # sous-catégorie inconnue
+        "Épargne!A13": "Personne B", "Épargne!I13": 50.0,                                    # sans sous-catégorie
+        "Épargne!A14": "Personne B", "Épargne!B14": "Livret", "Épargne!I14": 0})             # même couple
+    d = lire(chemin)
+    assert d.livrets == [{**LIVRET_DEMO, "solde_releve": 261250}]
+    assert [a.split(" : ", 1)[0] for a in d.anomalies] == [f"Épargne, ligne {n}" for n in (12, 13, 14)]
+    assert "Plan Exemple" in d.anomalies[0] and "sous-catégorie" in d.anomalies[1] and "déjà" in d.anomalies[2]
+
+
+def test_livret_sans_titulaire_ni_solde_negatif(tmp_path):
+    chemin = tmp_path / "classeur.xlsx"
+    fabriquer(chemin, FoyerFictif(), valeurs_calculees={"Épargne!A11": None, "Épargne!C11": -5.0})
+    d = lire(chemin)
+    assert d.livrets == [{**LIVRET_DEMO, "titulaire": "Livret", "solde_debut": None}]
+    assert [a.split(" : ", 1)[0] for a in d.anomalies] == ["Épargne, ligne 11"] * 2

@@ -31,7 +31,8 @@ const TUILES = [
 const NOTES = {
   part_charges_fixes: "des dépenses",
   reste_a_vivre: "revenus moins charges fixes, sur 12 mois",
-  epargne_estimee: "avec la page Épargne, lot 4",
+  epargne_estimee: (v) => (v === null || v === undefined ? '<a href="#/epargne">déclare tes livrets dans Épargne</a>'
+    : '<a href="#/epargne">livrets et reste à reclasser</a>'),
   verse_epargne: "virements vers l'épargne cette année",
 };
 
@@ -42,7 +43,7 @@ function tuiles(ind) {
     return `<div class="tb-tuile" data-indicateur="${cle}">
       <span class="tb-titre">${titre}</span>
       <b class="tb-valeur montant ${classe}">${echapper(v === null || v === undefined ? "–" : format(v))}</b>
-      ${NOTES[cle] ? `<small>${NOTES[cle]}</small>` : ""}
+      ${NOTES[cle] ? `<small>${typeof NOTES[cle] === "function" ? NOTES[cle](v) : NOTES[cle]}</small>` : ""}
     </div>`;
   }).join("");
 }

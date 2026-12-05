@@ -12,7 +12,8 @@ import pytest
 from pecule import db, mcp_serveur, referentiels
 
 OUTILS = {"statut", "operations", "resume_periode", "tableau_de_bord", "prevision", "charges", "revenus", "echelonnes",
-          "analyse", "detail_categorie", "tendances", "explorer", "budget", "categories"}
+          "analyse", "detail_categorie", "tendances", "explorer", "budget", "categories", "cartes", "paypal",
+          "surveillance", "epargne"}
 RACINE = Path(__file__).resolve().parents[1]
 
 
@@ -114,12 +115,27 @@ def test_chaque_outil_repond_sur_la_demo(tmp_path, monkeypatch):
         "analyse": {"annee": 2026, "type": "Dépense"},
         "detail_categorie": {"annee": 2026, "type": "Dépense", "categorie": "Logement"},
         "tendances": {"annee": 2026}, "explorer": {"annee": 2026, "periode": "1er trimestre", "categorie": "Courses"},
-        "budget": {"annee": 2026}, "categories": {},
+        "budget": {"annee": 2026}, "categories": {}, "cartes": {"annee": 2026},
+        "paypal": {"annee": 2026, "nature": "Achat"}, "surveillance": {}, "epargne": {"annee": 2026},
     }
     assert set(appels) == OUTILS
     for nom, arguments in appels.items():
         r = _appeler(serveur, nom, **arguments)
         assert r["montants"] == "centimes" and "erreur" not in r, nom
+
+
+def test_surveillance_par_claude(base):
+    """À la date de la dernière opération du journal, pas à celle du jour."""
+    r = _appeler(mcp_serveur.creer(base), "surveillance")
+    assert r["montants"] == "centimes" and r["au"] == "2026-02-05"
+    assert r["attendues"] == [] and r["ecarts"] == []   # aucune charge déclarée
+    assert "CB SUPERMARCHE EXEMPLE" in {l["libelle"] for l in r["nouveaux"]}
+
+
+def test_epargne_par_claude(base):
+    """Sans livret : une liste vide, et les mouvements d'épargne du journal (aucun ici)."""
+    r = _appeler(mcp_serveur.creer(base), "epargne", annee=2026)
+    assert r["montants"] == "centimes" and r["livrets"] == [] and r["mouvements"] == 0
 
 
 def _mcp_check():
