@@ -135,3 +135,35 @@ def test_electricite_deux_cadrans(ouvrir):
     assert page.locator("#ma-hypotheses [name='mensualite']").input_value() == "96,00"
     capturer("electricite")
     assert erreurs == []
+
+
+
+def test_supprimer_apres_un_redessin_demande_une_fois(ouvrir):
+    """Un redessin (ici : enregistrer les hypothèses) ne doit pas empiler les écouteurs de la page."""
+    page, erreurs, _ = ouvrir("eau", "#ma-factures tbody tr")
+    messages = []
+    page.on("dialog", lambda d: messages.append(d.message))
+    page.click("#ma-hypotheses button[type='submit']")
+    page.wait_for_selector(".toast")
+    page.wait_for_function("document.querySelector('.toast') === null", timeout=10000)
+    page.locator("#ma-factures tbody tr:not(.ma-projetee) [data-action='supprimer']").last.click()
+    attendre(lambda: page.locator("#ma-factures tbody tr:not(.ma-projetee)").count() == 5)
+    page.wait_for_timeout(300)
+    assert len(messages) == 1
+    assert erreurs == []
+
+
+def test_la_page_eau_quittee_n_agit_plus(ouvrir):
+    """Après Eau, un bouton « Supprimer » d'une autre page ne déclenche plus rien côté factures."""
+    page, erreurs, _ = ouvrir("eau", "#ma-factures tbody tr")
+    avant = len(_vue(page, "eau")["factures"])
+    messages = []
+    page.on("dialog", lambda d: messages.append(d.message))
+    page.evaluate("location.hash = '#/epargne'")
+    page.wait_for_selector("[data-action='supprimer'][title='Supprimer le livret']")
+    page.locator("[data-action='supprimer'][title='Supprimer le livret']").first.click()
+    page.wait_for_timeout(500)
+    assert not [m for m in messages if "facture" in m]
+    assert len(_vue(page, "eau")["factures"]) == avant
+    assert [e for e in erreurs if "facture" in e] == []
+

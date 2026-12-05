@@ -301,7 +301,9 @@ export async function afficher(conteneur, parametres) {
   const c = v.compteur, recues = v.en_ce_moment.reelles;
   const redessiner = () => afficher(conteneur, parametres).catch(echec);
   const prochaine = v.prochaine ? `prochaine facture attendue vers le ${dateCourte(v.prochaine.date_facture || v.prochaine.fin)}` : "";
-  conteneur.innerHTML = `
+  // Tout vit dans .ma-page, recréée à chaque rendu : ses écouteurs disparaissent avec elle (#page sert à toutes les
+  // pages, un écouteur posé dessus survivrait au redessin et à la page suivante).
+  conteneur.innerHTML = `<div class="ma-page">
     <div class="head"><div><h1>${echapper(c.nom)}</h1>
       <div class="head-sub">${recues ? `${recues} facture${recues > 1 ? "s" : ""} reçue${recues > 1 ? "s" : ""}${prochaine ? ` ; ${prochaine}` : ""}.`
     : "Saisis tes factures : Pécule enchaîne les index et projette les suivantes."}</div></div>
@@ -334,7 +336,8 @@ export async function afficher(conteneur, parametres) {
           <ul class="lg-legende"></ul><div class="tb-graphique" id="ma-g-rythme"></div></section>
       </div>
     </div>
-    <dialog class="ma-dialogue" id="ma-dialogue" aria-label="Saisir une facture"></dialog>`;
+    <dialog class="ma-dialogue" id="ma-dialogue" aria-label="Saisir une facture"></dialog></div>`;
+  const racine = conteneur.querySelector(".ma-page");
 
   const p = G.palette();
   if (recues >= 2) {
@@ -345,9 +348,9 @@ export async function afficher(conteneur, parametres) {
     conteneur.querySelectorAll(".tb-graphique").forEach((el) => { el.outerHTML = '<p class="tb-vide">Les graphiques viendront avec la deuxième facture.</p>'; });
   }
 
-  conteneur.addEventListener("click", async (ev) => {
+  racine.addEventListener("click", async (ev) => {
     const bouton = ev.target.closest("[data-action]");
-    if (!bouton || !conteneur.contains(bouton) || bouton.closest("#ma-dialogue")) return;
+    if (!bouton || bouton.closest("#ma-dialogue")) return;
     const action = bouton.dataset.action;
     const f = v.factures.find((x) => String(x.id) === bouton.dataset.id);
     if (action === "saisir") ouvrirSaisie(conteneur, v, null, redessiner);
