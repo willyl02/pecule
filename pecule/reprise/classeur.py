@@ -24,6 +24,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 from ..argent import en_centimes
 from ..db import sans_accents
 from ..imports import lecture
+from . import maison
 
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre",
         "décembre"]
@@ -56,6 +57,11 @@ class DonneesClasseur:
     rapprochement: dict | None = None
     blocs_budget: list[dict] = field(default_factory=list)
     livrets: list[dict] = field(default_factory=list)
+    compteurs: dict[str, dict] = field(default_factory=dict)
+    factures: list[dict] = field(default_factory=list)
+    taxe_fonciere: list[dict] = field(default_factory=list)
+    dechets: list[dict] = field(default_factory=list)
+    impot_revenu: list[dict] = field(default_factory=list)
     anomalies: list[str] = field(default_factory=list)
     chemin: Path | None = None
 
@@ -691,6 +697,8 @@ def lire(chemin: Path) -> DonneesClasseur:
         d.rapprochement = _rapprochement(wb, d, lecteur)
         d.blocs_budget = _blocs_budget(wb, d, lecteur)
         d.livrets = _livrets(wb, d, lecteur)
+        maison.lire_compteurs(wb, d, lecteur)
+        maison.lire_fiscalite(wb, wf, d, lecteur)
     d.anomalies[:] = _dans_l_ordre(d.anomalies)
     return d
 

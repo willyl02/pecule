@@ -22,6 +22,9 @@ const ENTITES = [
   ["saisies_prevision", "saisie de prévision", "saisies de prévision"],
   ["blocs_budget", "bloc forcé du budget", "blocs forcés du budget"],
   ["livrets", "livret d'épargne", "livrets d'épargne"],
+  ["factures", "facture d'eau et d'électricité", "factures d'eau et d'électricité"],
+  ["taxe_fonciere", "avis de taxe foncière", "avis de taxe foncière"],
+  ["dechets", "année de déchets", "années de déchets"], ["impot_revenu", "avis d'impôt", "avis d'impôt"],
 ];
 const MONTRES = 40;
 const nombre = (n) => n.toLocaleString("fr-FR");

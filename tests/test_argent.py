@@ -48,3 +48,18 @@ def test_diviser_arrondit_comme_excel():
     assert diviser(-5, 2) == -3
     assert diviser(-10000, 3) == -3333
     assert diviser(0, 12) == 0
+
+
+def test_arrondir_au_pas():
+    from pecule.argent import arrondir
+    assert arrondir(Decimal("2.5")) == 3 and arrondir(Decimal("-2.5")) == -3 and arrondir(Decimal("2.49")) == 2
+    assert arrondir(Decimal(12350), 100) == 12400 and arrondir(Decimal(12349), 100) == 12300
+    assert arrondir(Decimal(-12350), 100) == -12400
+
+
+def test_produit():
+    from pecule.argent import produit
+    assert produit(200000, 0.2, pas=100) == 40000
+    assert produit(23500, 1.03) == 24205
+    assert produit(1000, 1.05, 1.1) == 1155
+    assert produit(333, 0.5) == 167   # 166,5 → 167 : la moitié s'éloigne de zéro

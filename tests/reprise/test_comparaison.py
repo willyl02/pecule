@@ -25,6 +25,7 @@ def repris(conn, qui, tmp_path):
     return chemin, foyer
 
 LOT1 = ("Journal", "Indicateurs de l'année", "Douze mois")
+MAISON = ("Eau", "Électricité", "Taxe foncière", "Fiscalité locale", "Impôt sur le revenu")
 
 
 def test_comparaison_verte_apres_reprise_du_faux_classeur(conn, repris):
@@ -33,7 +34,7 @@ def test_comparaison_verte_apres_reprise_du_faux_classeur(conn, repris):
     assert lignes and all(l.egal for l in lignes), [l for l in lignes if not l.egal]
     assert [b for b in dict.fromkeys(l.bloc for l in lignes)] == [
         *LOT1, "Rapprochement", "Projection du mois", "Prévision", "Charges", "Revenus", "Échelonnés", "Analyse",
-        "Tendances", "Budget", "Cartes", "Épargne"]
+        "Tendances", "Budget", "Cartes", "Épargne", *MAISON]
     assert sum(l.bloc == "Douze mois" for l in lignes) == 36 and sum(l.bloc == "Prévision" for l in lignes) == 52
     journal = {l.libelle: l.pecule for l in lignes if l.bloc == "Journal"}
     assert journal["Nombre d'opérations"] == len(foyer.operations)
@@ -136,7 +137,7 @@ def test_deux_dates_vides_sont_egales(conn, repris, monkeypatch):
 def test_blocs_du_lot3(conn, repris):
     lignes = comparaison.comparer(conn)
     blocs = list(dict.fromkeys(l.bloc for l in lignes))
-    assert blocs[-5:-2] == ["Analyse", "Tendances", "Budget"]
+    assert blocs[blocs.index("Analyse"):blocs.index("Analyse") + 3] == ["Analyse", "Tendances", "Budget"]
     libelles = {(l.bloc, l.libelle) for l in lignes}
     assert {("Analyse", "Total de l'année"), ("Analyse", "Total — Courses"), ("Tendances", "Somme des 30"),
             ("Tendances", "50/30/20 — Total"), ("Tendances", "Moyenne mobile — Décembre"),
@@ -255,3 +256,68 @@ def test_epargne_estimee_comparee(conn, repris):
     conn.execute("DELETE FROM livrets")   # sans livret, Pécule n'estime rien : rouge
     [l] = [l for l in comparaison.comparer(conn) if l.libelle == "Épargne estimée"]
     assert not l.egal and l.pecule is None
+
+
+# ================================================================== lot 5
+def test_blocs_maison_presents(conn, repris):
+    lignes = comparaison.comparer(conn)
+    par_bloc = {b: [l for l in lignes if l.bloc == b] for b in MAISON}
+    assert all(par_bloc.values()) and all(l.egal for b in MAISON for l in par_bloc[b])
+    libelles = {(l.bloc, l.libelle): l for l in lignes}
+    assert libelles[("Eau", "Factures du tableau")].pecule == 29
+    assert libelles[("Électricité", "Factures du tableau")].pecule == 18
+    assert libelles[("Eau", "Volume — facture du 05/06/2024")].pecule == 44
+    assert libelles[("Eau", "Statut — facture du 05/06/2027")].pecule == "projection"
+    assert libelles[("Taxe foncière", "Années du tableau")].pecule == 5
+    assert libelles[("Taxe foncière", "Écart — 2023")].pecule == -100
+    assert libelles[("Fiscalité locale", "Total — 2025")].pecule == 157300
+    assert libelles[("Impôt sur le revenu", "Contrôle du barème — 2021")].pecule == "OK"
+    assert libelles[("Impôt sur le revenu", "Années remboursées")].unite == "nombre"
+
+
+def test_facture_modifiee_rouge(conn, repris):
+    conn.execute("UPDATE factures SET total_facture = total_facture + 1 WHERE compteur = 'eau'"
+                 " AND date_facture = '2024-06-05'")
+    rouges = [(l.bloc, l.libelle, l.ecart) for l in comparaison.comparer(conn) if not l.egal]
+    assert ("Eau", "Écart — facture du 05/06/2024", -1) in rouges
+    assert {b for b, _, _ in rouges} == {"Eau"}
+
+
+def test_cellule_vide_non_comparee(conn, repris):
+    lignes = [l for l in comparaison.comparer(conn) if l.bloc == "Eau"]
+    assert all(l.excel is not None for l in lignes)
+    # une facture projetée n'a pas d'écart (pas de total imprimé) : la cellule est vide, rien n'est comparé
+    assert not any(l.libelle == "Écart — facture du 05/06/2027" for l in lignes)
+    assert any(l.libelle == "Écart — facture du 05/06/2024" for l in lignes)
+
+
+def test_controle_ecart_normalise(tmp_path):
+    import openpyxl
+    chemin = tmp_path / "classeur.xlsx"
+    fabriquer(chemin, FoyerFictif(), valeurs_calculees={"Impôt sur le revenu!I40": "écart 3",
+                                                        "Impôt sur le revenu!I73": "OK"})
+    wb = openpyxl.load_workbook(chemin, data_only=True)
+    impot = comparaison.lire_bloc(wb, {b.nom: b for b in comparaison.BLOCS}["Impôt sur le revenu"], ANNEE)
+    assert impot["Contrôle du revenu fiscal — 2021"] == "écart"
+    assert impot["Contrôle du barème — 2021"] == "OK"
+    assert impot["Années du tableau"] == 5
+
+
+def test_horizon_lu_dans_le_classeur(tmp_path):
+    import openpyxl
+    chemin = tmp_path / "classeur.xlsx"
+    dates = {f"Eau!A{n}": datetime(2030, 1, 1) for n in range(20, 43)}   # 6 factures reçues + 23 lignes datées
+    fabriquer(chemin, FoyerFictif(), valeurs_calculees=dates)
+    wb = openpyxl.load_workbook(chemin, data_only=True)
+    blocs = {b.nom: b for b in comparaison.BLOCS}
+    assert blocs["Eau"].parametres(wb) == {"lignes": 29, "comme_le_classeur": True}
+    assert blocs["Électricité"].parametres(wb) == {"lignes": 5, "comme_le_classeur": True}
+    assert blocs["Taxe foncière"].parametres(wb) == {"jusqu_a": 2026, "comme_le_classeur": True}
+
+
+def test_comparaison_reexporte_bloc():
+    from pecule.reprise import blocs
+    from pecule.reprise.comparaison import Bloc, LigneComparaison, Valeur, centimes, lire_cellule
+    assert Bloc is blocs.Bloc and LigneComparaison is blocs.LigneComparaison and Valeur is blocs.Valeur
+    assert centimes is blocs.centimes and lire_cellule is blocs.lire_cellule
+    assert all(b.libelles_du_classeur for b in comparaison.BLOCS if b.nom in MAISON)

@@ -28,6 +28,7 @@ TABLES_NOMMEES: list[tuple[str, str, str]] = [
     ("revenus", "categorie", "sous_categorie"),
     ("echelonnes", "categorie", "sous_categorie"),
     ("livrets", "categorie", "sous_categorie"),
+    ("compteurs", "categorie", "sous_categorie"),
 ]
 # Tables qui nomment une catégorie sans sous-catégorie (les postes de la prévision, les blocs du budget).
 TABLES_CATEGORIE: list[tuple[str, str]] = [("prevision_reglages", "categorie"), ("prevision_saisies", "categorie"),

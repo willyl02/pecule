@@ -16,13 +16,15 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from . import (__version__, analyse, budget, cartes, db, echelonnes, epargne, explorateur, journal, paypal,
-               prevision, recurrent, referentiels, surveillance, tableau_de_bord, tendances)
+from . import (__version__, analyse, budget, cartes, compteurs, db, echelonnes, epargne, explorateur, fiscalite,
+               impot, journal, paypal, prevision, recurrent, referentiels, surveillance, tableau_de_bord, tendances)
 from .projection import projeter
 
 INSTRUCTIONS = """\
 Pécule tient les finances d'un foyer : le journal des opérations bancaires, les charges et revenus récurrents, la
-prévision de l'année et ses analyses, les cartes bancaires et PayPal, la surveillance et les livrets d'épargne. Les données sont dans une base SQLite sur le PC du foyer.
+prévision de l'année et ses analyses, les cartes bancaires et PayPal, la surveillance, les livrets d'épargne, les
+compteurs d'eau et d'électricité et la fiscalité (taxe foncière, fiscalité locale, impôt sur le revenu). Les données
+sont dans une base SQLite sur le PC du foyer.
 
 Repères :
 - Lecture seule : tu peux tout lire, rien modifier. Pour changer quelque chose, l'utilisateur passe par Pécule.
@@ -37,7 +39,12 @@ Repères :
   le dernier import de relevés.
 - La surveillance est calculée à la date de la dernière opération du journal (son champ au), pas à celle du jour :
   une charge « pas encore prélevée » peut simplement attendre le prochain import.
-- Les factures (eau, électricité) et les impôts ne sont pas encore dans Pécule.
+- eau et electricite : les factures du compteur, les reçues (statut « réel ») puis celles que Pécule projette
+  (statut « projection »), l'année par année et les hypothèses. fiscalite : la taxe foncière (onglet taxe_fonciere),
+  la fiscalité locale du logement (locale) ou l'impôt sur le revenu (impot), une ligne par année, réelle quand l'avis
+  est saisi, sinon projetée. Montants en centimes, ici signés : une régularisation, un écart, un solde peuvent être
+  négatifs ; les lignes d'un avis d'impôt sont signées comme sur l'avis (un crédit est négatif). Un contrôle de
+  l'impôt tolère 1 € d'écart.
 """
 
 BASE_ABSENTE = "Pécule n'a pas encore de base : ouvre Pécule une première fois."
@@ -222,5 +229,34 @@ def creer(chemin: Path) -> MCPServer:
         projetés, solde au 31 décembre et solde relevé, avec les totaux et le contrôle d'attribution (mouvements
         d'épargne du journal, part attribuée aux livrets, reste à reclasser)."""
         return lire(lambda c: epargne.calculer(c, annee))
+
+    @serveur.tool(name="eau", annotations=LECTURE)
+    def lire_eau() -> dict[str, Any]:
+        """Le compteur d'eau : en ce moment (volume et coût sur 12 mois, prix moyen, mensualité), hypothèses, chaque
+        facture (index, volume, montant par bloc, total calculé et imprimé, écart, statut « réel » ou « projection »),
+        l'année par année face à ce que le journal a prélevé, et la prochaine facture attendue."""
+        return lire(lambda c: compteurs.vue(c, "eau", date.today()))
+
+    @serveur.tool(name="electricite", annotations=LECTURE)
+    def lire_electricite() -> dict[str, Any]:
+        """Le compteur d'électricité, comme eau : une facture par an, deux cadrans possibles, mensualités réglées et
+        solde de chaque facture (positif : à payer, négatif : remboursé)."""
+        return lire(lambda c: compteurs.vue(c, "electricite", date.today()))
+
+    onglets_fiscalite = {"taxe_fonciere": lambda c: fiscalite.taxe_fonciere(c, date.today()),
+                         "locale": lambda c: fiscalite.fiscalite_locale(c, date.today()),
+                         "impot": impot.calculer}
+
+    @serveur.tool(name="fiscalite", annotations=LECTURE)
+    def lire_fiscalite(onglet: str = "taxe_fonciere") -> dict[str, Any]:
+        """La fiscalité, par onglet. taxe_fonciere : base, taux et cotisation de chaque collectivité, frais, total
+        calculé face à l'avis. locale : ce que coûte le logement (taxe foncière et service déchets), la facture
+        déchets, les levées de bac, la simulation d'une levée en moins et le coût qu'aurait eu la TEOM. impot : les
+        avis d'impôt sur le revenu, leurs contrôles (revenu fiscal, barème, prélèvement à la source), le crédit pour
+        frais de garde, l'exonération des heures supplémentaires et la synthèse des années."""
+        calcul = onglets_fiscalite.get(onglet)
+        if calcul is None:
+            return {"erreur": "onglet : taxe_fonciere, locale ou impot"}
+        return lire(calcul)
 
     return serveur

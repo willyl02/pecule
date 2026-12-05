@@ -1,5 +1,23 @@
 # Historique des versions
 
+## 0.5.0 — 2026-12-05
+
+- L'eau et l'électricité : chaque facture enchaînée sur l'index de la précédente, son volume, son total calculé
+  face au total imprimé, puis les factures projetées (même période de l'année précédente, revalorisée) ; en ce
+  moment, les hypothèses saisissables sur place, l'année par année face à ce que le journal a prélevé, et deux
+  graphiques.
+- La taxe foncière : base, taux et cotisation de chaque collectivité, frais de gestion, total face à l'avis, et les
+  années projetées.
+- La fiscalité locale : ce que coûte le logement (taxe foncière et service déchets), la facture déchets, les levées
+  de bac, la simulation d'une sortie de bac en moins et le coût qu'aurait eu la TEOM.
+- L'impôt sur le revenu : l'historique des avis, trois contrôles qui refont chaque avis à partir de ses lignes, le
+  crédit pour frais de garde, l'exonération des heures supplémentaires et ce que disent ces années.
+- Claude lit aussi l'eau, l'électricité et la fiscalité.
+- La reprise du classeur reprend les factures, les avis de taxe foncière, les années de déchets et les avis
+  d'impôt ; la comparaison vérifie ces cinq feuilles.
+- Le menu est complet : plus aucune page « en construction ». L'Aide décrit les nouvelles pages et quand quitter le
+  classeur.
+
 ## 0.4.0 — 2026-12-05
 
 - Les cartes à débit différé : la synthèse par carte, le rapprochement des achats avec les prélèvements mois par

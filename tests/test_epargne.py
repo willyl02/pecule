@@ -176,6 +176,6 @@ def test_epargne_estimee_au_tableau_de_bord(base):
 
 
 def test_migration_4(conn):
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert conn.execute("PRAGMA user_version").fetchone()[0] >= 4   # les lots suivants ajoutent des migrations
     colonnes = {r[1] for r in conn.execute("PRAGMA table_info(livrets_soldes)")}
     assert colonnes >= {"livret_id", "annee", "solde_debut", "solde_releve"}

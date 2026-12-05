@@ -2,10 +2,11 @@ import sqlite3
 
 import pytest
 
-from pecule import actions, journal, personnes, sauvegardes
+from pecule import actions, compteurs, journal, personnes, sauvegardes
 from pecule.demo.classeur import fabriquer
 from pecule.demo.foyer import FoyerFictif
-from pecule.reprise.appliquer import hors_liste, preparer, remplacer_tout
+from pecule.demo.maison import MAISON
+from pecule.reprise.appliquer import hors_liste, preparer, remplacer_tout, reprise_le
 from pecule.reprise.classeur import lire
 from pecule.sauvegardes import SauvegardeImpossible
 
@@ -45,7 +46,8 @@ def test_remplacer_tout_est_relancable(conn, classeur, qui):
         "operations": len(foyer.operations), "categories": len(foyer.categories),
         "sous_categories": sum(len(c["sous_categories"]) for c in foyer.categories), "comptes": len(foyer.comptes),
         "periodicites": len(foyer.periodicites), "regles": len(foyer.regles),
-        "correspondances": len(foyer.correspondances), "hypotheses": len(foyer.hypotheses),
+        "correspondances": len(foyer.correspondances),
+        "hypotheses": len(foyer.hypotheses) + len(foyer.maison["simulation"]),
         "imports": len(foyer.imports), "paypal": len(foyer.paypal)}
     assert r["comptes"]["operations"] == len(foyer.operations)
     assert conn.execute("SELECT valeur FROM meta WHERE cle = 'reprise_le'").fetchone()[0]
@@ -165,3 +167,32 @@ def test_reprise_remplace_les_livrets(conn, classeur, qui):
         ("Personne A", "Épargne", "Livret")]
     assert [tuple(x) for x in conn.execute("SELECT annee, solde_debut, solde_releve FROM livrets_soldes")] == [
         (2026, 250000, None)]
+
+
+def test_reprise_ecrit_le_lot5(conn, classeur, qui):
+    m = MAISON
+    apercu = preparer(conn, classeur)
+    attendus = {"factures": len(m["factures_eau"]) + len(m["factures_electricite"]),
+                "taxe_fonciere": len(m["taxe_fonciere"]), "dechets": len(m["dechets"]),
+                "impot_revenu": len(m["impot"])}
+    assert {e: apercu.comptes[e] for e in attendus} == attendus
+    remplacer_tout(conn, qui, lire(classeur))
+    assert {t: compter(conn, t) for t in attendus} == attendus
+    for cid, reglages in m["compteurs"].items():
+        ligne = dict(conn.execute("SELECT categorie, sous_categorie, derive_prix, derive_volume, mensualite"
+                                  " FROM compteurs WHERE id = ?", (cid,)).fetchone())
+        assert ligne == reglages
+    recues = [f for f in compteurs.factures(conn, "eau") if f["statut"] == "réel"]
+    assert [f["volume"] for f in recues] == [44, 47, 42, 47, 43, 46]
+    assert conn.execute("SELECT cree_le FROM factures LIMIT 1").fetchone()[0] == reprise_le(conn)
+    assert {h["cle"] for h in m["simulation"]} <= {r[0] for r in conn.execute("SELECT cle FROM hypotheses")}
+
+
+def test_reprise_remplace_les_factures_saisies(conn, classeur, qui):
+    remplacer_tout(conn, qui, lire(classeur))
+    total = compter(conn, "factures")
+    compteurs.enregistrer_facture(conn, qui, "eau", id=None, date_facture="2027-06-05", fin="2027-05-31",
+                                  index_fin=1600, montants={"eau": 5000})
+    assert compter(conn, "factures") == total + 1
+    remplacer_tout(conn, qui, lire(classeur))
+    assert compter(conn, "factures") == total
