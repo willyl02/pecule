@@ -9,7 +9,7 @@ TABLES = {"personnes", "identites", "preferences", "meta", "comptes", "categorie
           "periodicites", "hypotheses", "regles", "correspondances", "imports", "operations", "paypal",
           "actions", "charges", "revenus", "echelonnes", "prevision_modes", "prevision_reglages",
           "prevision_saisies", "rapprochements", "budget_blocs", "livrets", "livrets_soldes",
-          "compteurs", "factures", "taxe_fonciere", "dechets"}
+          "compteurs", "factures", "taxe_fonciere", "dechets", "impot_revenu"}
 
 
 def _tables(conn):
@@ -24,7 +24,7 @@ def _operation(conn, montant):
 
 def test_migrer_cree_les_tables(conn):
     assert _tables(conn) == TABLES
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 6
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 7
 
 
 def test_migration_0003_cree_les_blocs_du_budget(conn):
@@ -50,7 +50,7 @@ def test_migration_0002_cree_les_tables(conn):
 
 def test_migrer_est_idempotent(conn):
     _operation(conn, 100)
-    assert db.migrer(conn) == 6
+    assert db.migrer(conn) == 7
     assert _tables(conn) == TABLES
     assert conn.execute("SELECT count(*) FROM operations").fetchone()[0] == 1
 
