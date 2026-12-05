@@ -27,6 +27,10 @@ def enregistrer_avis(conn: sqlite3.Connection, personne_id: int | None, *, annee
     if inconnus:
         raise ValueError(f"Champ inconnu : {', '.join(sorted(inconnus))}.")
     valeurs = {c: champs.get(c) for c in (*NOMBRES, *MONTANTS)}
+    for c, v in valeurs.items():
+        entier = isinstance(v, int) and not isinstance(v, bool)
+        if v is not None and not (entier or (c in ("parts", "taux_marginal") and isinstance(v, float))):
+            raise ValueError(f"Valeur invalide : {c}.")
     if valeurs["avis_en"] is None:
         valeurs["avis_en"] = annee + 1
     with transaction(conn):
