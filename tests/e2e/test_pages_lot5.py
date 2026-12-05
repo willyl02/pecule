@@ -167,3 +167,98 @@ def test_la_page_eau_quittee_n_agit_plus(ouvrir):
     assert len(_vue(page, "eau")["factures"]) == avant
     assert [e for e in erreurs if "facture" in e] == []
 
+
+# ================================================================== Fiscalité : taxe foncière et fiscalité locale
+def _api(page, url):
+    return page.evaluate("async (u) => (await fetch(u)).json()", url)
+
+
+def test_taxe_fonciere_s_affiche(ouvrir):
+    page, erreurs, capturer = ouvrir("fiscalite", "#tf-annees tbody tr")
+    vue = _api(page, "/api/fiscalite/taxe-fonciere")
+    assert page.inner_text(".fi-onglets [aria-current='page']").strip() == "Taxe foncière"
+    lignes = page.locator("#tf-annees tbody tr")
+    assert lignes.count() == len(vue["annees"])
+    statuts = [a["statut"] for a in vue["annees"]]
+    assert statuts[:4] == ["réel"] * 4 and "projection" in statuts
+    assert page.locator("#tf-annees tbody tr.fi-projetee").count() == statuts.count("projection")
+    assert page.locator("#tf-annees tbody tr:not(.fi-projetee) [data-action='modifier']").count() == 4
+    entetes = page.inner_text("#tf-annees thead")
+    for c in vue["collectivites"]:
+        assert (c["libelle"] in entetes) == c["utilisee"]
+    capturer("fiscalite-taxe-fonciere")
+    # Sans les deux années où la TEOM existait, sa colonne disparaît
+    for annee in (2022, 2023):
+        page.evaluate("async (a) => { const r = await fetch(`/api/fiscalite/taxe-fonciere/${a}`, {method: 'DELETE',"
+                      " headers: {'X-Pecule': '1'}}); if (!r.ok) throw new Error(r.status); }", annee)
+    page.reload()
+    page.wait_for_selector("#tf-annees tbody tr")
+    assert "Ordures ménagères" not in page.inner_text("#tf-annees thead")
+    assert "Commune" in page.inner_text("#tf-annees thead")
+    # L'onglet « impot » n'existe pas encore : il montre la taxe foncière
+    page.goto(page.url.split("#")[0] + "#/fiscalite?onglet=impot")
+    page.wait_for_selector("#tf-annees tbody tr")
+    assert erreurs == []
+
+
+def test_saisir_un_avis_de_taxe_fonciere(ouvrir):
+    page, erreurs, _ = ouvrir("fiscalite", "#tf-annees tbody tr")
+    premiere = next(a for a in _api(page, "/api/fiscalite/taxe-fonciere")["annees"] if a["statut"] != "réel")
+    page.click("#tf-saisir")
+    page.wait_for_selector("#fi-dialogue[open]")
+    assert page.input_value("#tf-form [name='annee']") == str(premiere["annee"])
+    assert page.input_value("#tf-form [name='commune']") == f"{premiere['taux']['commune'] * 100:g}".replace(".", ",")
+    page.fill("#tf-form [name='avis']", "1 400,00")
+    page.click("#tf-form button[type='submit']")
+    page.wait_for_selector(".toast")
+    ligne = f"#tf-annees tr[data-annee='{premiere['annee']}']"
+    attendre(lambda: page.locator(f"{ligne} .fi-statut").inner_text() == "réel")
+    assert not page.locator("#fi-dialogue[open]").count()
+    assert re.search(r"1\s?400,00\s€", page.inner_text(ligne))
+    assert erreurs == []
+
+
+def test_fiscalite_locale_s_affiche(ouvrir):
+    page, erreurs, capturer = ouvrir("fiscalite?onglet=locale", "#fl-logement tbody tr")
+    vue = _api(page, "/api/fiscalite/locale")
+    assert page.inner_text(".fi-onglets [aria-current='page']").strip() == "Fiscalité locale"
+    for section in ("#fl-logement", "#fl-factures", "#fl-levees", "#fl-simulation", "#fl-teom"):
+        assert page.locator(section).count() == 1
+    assert page.locator("#fl-logement tbody tr").count() == len(vue["annees"])
+    assert "Depuis" in page.inner_text("#fl-logement tfoot")
+    assert page.locator("#fl-factures tbody tr").count() == len(vue["factures"])
+    assert page.locator("#fl-levees tbody tr").count() == len(vue["levees"])
+    assert page.input_value("#fl-simulation [name='dechets_objectif_levees']") == "10"
+    assert page.input_value("#fl-teom [name='teom_taux_avant']") == "10,5"
+    assert re.search(r"\d", page.inner_text("#fl-economie"))
+    capturer("fiscalite-locale")
+    assert erreurs == []
+
+
+def test_simulation_recalculee(ouvrir):
+    page, erreurs, _ = ouvrir("fiscalite?onglet=locale", "#fl-logement tbody tr")
+    avant = page.inner_text("#fl-economie")
+    page.fill("#fl-simulation [name='dechets_objectif_levees']", "8")
+    page.click("#fl-simulation button[type='submit']")
+    page.wait_for_selector(".toast")
+    attendre(lambda: page.inner_text("#fl-economie") != avant)
+    assert _api(page, "/api/fiscalite/locale")["simulation"]["objectif"] == 8
+    commentaires = {h["cle"]: h["commentaire"] for h in _api(page, "/api/hypotheses")}
+    assert commentaires["dechets_objectif_levees"]   # le commentaire de l'hypothèse est gardé
+    assert erreurs == []
+
+
+def test_saisir_une_annee_de_dechets(ouvrir):
+    page, erreurs, _ = ouvrir("fiscalite?onglet=locale", "#fl-logement tbody tr")
+    page.click("#fl-saisir")
+    page.wait_for_selector("#fi-dialogue[open]")
+    assert page.input_value("#fl-form [name='annee']") == "2027"
+    page.fill("#fl-form [name='tarif']", "200,00")
+    page.fill("#fl-form [name='abonnement']", "200,00")
+    page.fill("#fl-form [name='levees']", "8")
+    page.click("#fl-form button[type='submit']")
+    page.wait_for_selector(".toast")
+    attendre(lambda: page.locator("#fl-factures tr[data-annee='2027']").count() == 1)
+    assert page.locator("#fl-levees tr[data-annee='2027']").count() == 1
+    assert not page.locator("#fi-dialogue[open]").count()
+    assert erreurs == []

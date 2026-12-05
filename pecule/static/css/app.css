@@ -990,6 +990,7 @@ body.installation .main { border-left: 0; }
 .ma-hypotheses .ma-large { grid-column: span 2; }
 .ma-hypotheses .inline-actions { margin: 0 0 14px; }
 .ma-suffixe { display: flex; align-items: center; gap: 6px; }
+.field > .ma-suffixe { font: inherit; color: var(--ink); }
 .ma-suffixe input { flex: 1 1 auto; min-width: 0; width: 100%; }
 .ma-references { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 4px; }
 .ma-dialogue { width: min(680px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 22px; border: 1px solid var(--hair);
@@ -1007,3 +1008,22 @@ body.installation .main { border-left: 0; }
   .ma-references { grid-template-columns: minmax(0, 1fr); }
   .ma-dialogue { padding: 16px; }
 }
+
+/* Fiscalité (lot 5) */
+.fi-onglets { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; padding: 3px; width: fit-content; max-width: 100%;
+  border-radius: 10px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hair); }
+.fi-onglets a { padding: 6px 14px; border-radius: 7px; color: var(--ink-2); font-size: 14.5px; text-decoration: none; }
+.fi-onglets a:hover { color: var(--ink); }
+.fi-onglets a[aria-current="page"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--hair); }
+.fi-table td.num, .fi-table th.num { white-space: nowrap; }
+.fi-table thead th.fi-groupe { white-space: normal; min-width: 92px; max-width: 120px; line-height: 1.25; vertical-align: bottom; }
+.fi-table th small, .fi-table .fi-taux { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.fi-table tr.fi-projetee > * { color: var(--muted); font-style: italic; }
+.fi-table tr.fi-projetee > th[scope="row"] { padding-left: 22px; }
+.fi-table tr.fi-projetee b { font-weight: 500; }
+.fi-table tfoot th, .fi-table tfoot td { border-top: 1px solid var(--base); font-weight: 600; }
+.fi-statut { white-space: nowrap; }
+.fi-manque { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--warn);
+  border-radius: 10px; color: var(--ink); }
+.fi-manque svg { width: 17px; height: 17px; flex: none; color: var(--warn); margin-top: 2px; }
+.fi-resultats { margin-top: 4px; }
