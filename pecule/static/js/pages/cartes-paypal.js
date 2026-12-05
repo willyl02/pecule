@@ -145,7 +145,7 @@ async function vueCartes(conteneur, annee) {
   if (!v.cartes.length) {
     conteneur.innerHTML = `${entete(`Les cartes à débit différé en ${annee}.`)}
       <section class="card tb-carte"><p class="tb-vide" id="ca-synthese">Aucune carte à débit différé : un compte de nature
-        « carte » se déclare dans <a href="#/reglages?section=referentiels">Réglages → Référentiels</a>.</p></section>`;
+        « carte » se déclare dans <a href="#/reglages?section=comptes">Réglages → Comptes</a>.</p></section>`;
     brancher(conteneur);
     return;
   }

@@ -90,3 +90,55 @@ def test_surveillance_s_affiche(ouvrir):
     assert page.input_value("#reclasser [name=texte]") == cle
     attendre(lambda: "Aperçu" in page.inner_text("#reclasser .cl-apercu"))
     assert erreurs == []
+
+
+def test_epargne_saisie(ouvrir):
+    page, erreurs, capturer = ouvrir("epargne", "#ep-table tbody tr")
+    lignes = page.locator("#ep-table tbody tr")
+    assert lignes.count() == 1 and "Personne A" in lignes.first.inner_text()
+    assert page.locator("#ep-tuiles .tb-tuile").count() == 4
+    assert re.search(r"Reste à reclasser", page.inner_text("#ep-controle"))
+    assert page.get_attribute("#ep-controle a", "href").startswith("#/journal?categorie=")
+    assert "écart" not in lignes.first.inner_text()
+
+    # Échap annule, Entrée enregistre ; l'écart avec le relevé apparaît et reste après rechargement
+    page.click("#ep-table tbody tr [data-champ=solde_debut]")
+    page.fill("#ep-table input[name=solde_debut]", "9 999,99")
+    page.press("#ep-table input[name=solde_debut]", "Escape")
+    attendre(lambda: page.locator("#ep-table input").count() == 0)
+    assert "9 999,99" not in page.inner_text("#ep-table tbody")
+    page.click("#ep-table tbody tr [data-champ=solde_releve]")
+    page.fill("#ep-table input[name=solde_releve]", "4 200,00")
+    page.press("#ep-table input[name=solde_releve]", "Enter")
+    attendre(lambda: "écart" in page.inner_text("#ep-table tbody tr"))
+    page.reload()
+    page.wait_for_selector("#ep-table tbody tr")
+    ligne = page.inner_text("#ep-table tbody tr")
+    assert "écart" in ligne and re.search(r"4\s200,00", ligne)
+    assert page.locator("#ep-table tbody tr .ep-ecart svg").count() == 1
+    capturer("epargne")
+
+    # Ajouter un livret sur une nouvelle sous-catégorie d'épargne, puis le supprimer
+    page.evaluate("""async () => {
+        const cats = await (await fetch('/api/categories')).json();
+        const c = cats.find((x) => x.nom === 'Épargne');
+        const r = await fetch('/api/sous-categories', {method: 'POST', headers: {'X-Pecule': '1',
+          'Content-Type': 'application/json'}, body: JSON.stringify({categorie_id: c.id, nom: 'Livret Exemple'})});
+        if (!r.ok) throw new Error(await r.text()); }""")
+    page.reload()
+    page.wait_for_selector("#ep-ajouter")
+    page.fill("#ep-ajouter [name=titulaire]", "Personne B")
+    page.select_option("#ep-ajouter [name=couple]", label="Épargne / Livret Exemple")
+    page.click("#ep-ajouter button[type=submit]")
+    attendre(lambda: page.locator("#ep-table tbody tr").count() == 2)
+    assert "Personne B" in page.inner_text("#ep-table tbody")
+    page.locator("#ep-table tbody tr", has_text="Personne B").locator("button[data-action=supprimer]").click()
+    attendre(lambda: page.locator("#ep-table tbody tr").count() == 1)
+
+    # Le tableau de bord montre l'épargne estimée
+    estime = page.evaluate("async () => (await (await fetch('/api/epargne?annee=2026')).json()).estime_aujourd_hui")
+    page.goto(page.url.split("#")[0] + "#/tableau-de-bord")
+    page.wait_for_selector(".tb-tuile[data-indicateur=epargne_estimee]")
+    tuile = page.inner_text(".tb-tuile[data-indicateur=epargne_estimee]")
+    assert estime and "€" in tuile and "lot 4" not in tuile
+    assert erreurs == []

@@ -1,0 +1,187 @@
+// Épargne : les livrets du foyer, leur solde au 1er janvier et leur solde relevé (saisis sur place, par année), les
+// versements et retraits de l'année, les intérêts projetés et le contrôle d'attribution (docs/reference/epargne.md).
+import * as api from "../api.js";
+import { echapper, euros, pourChamp, versCentimes } from "../format.js";
+import { icone } from "../icones.js";
+
+const TAUX = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 2 });
+const echec = (err) => api.toast(err.message, "erreur");
+const couple = (c) => `${c.categorie} / ${c.sous_categorie}`;
+
+function lire(texte) {
+  return `<details class="tb-lire"><summary>${icone("info")}Comment lire</summary>${texte}</details>`;
+}
+
+function tuiles(e, annee) {
+  const t = (titre, valeur, note, id = "") => `<div class="tb-tuile"${id ? ` id="${id}"` : ""}><span class="tb-titre">${titre}</span>
+    <b class="tb-valeur">${valeur}</b>${note ? `<small>${note}</small>` : ""}</div>`;
+  const taux = e.taux === null || e.taux === undefined
+    ? `<a class="ep-a-renseigner" href="#/reglages?section=hypotheses">${icone("warning")}taux à renseigner</a>`
+    : TAUX.format(e.taux).replace(/\s/g, " ");
+  return `<div class="tb-tuiles" id="ep-tuiles">
+    ${t("Total au 1er janvier", `<span class="montant">${euros(e.totaux.solde_debut)}</span>`, `${annee}, tous livrets`)}
+    ${t("Estimé aujourd'hui", `<span class="montant">${euros(e.estime_aujourd_hui)}</span>`, "versements et retraits compris")}
+    ${t("Projeté au 31 décembre", `<span class="montant">${euros(e.projete_fin)}</span>`, "avec les intérêts de l'année")}
+    ${t("Taux du livret", taux, e.taux === null || e.taux === undefined ? "dans Réglages → Hypothèses" : "hypothèse de calcul")}
+  </div>`;
+}
+
+/** Une cellule de solde saisissable : un bouton qui devient un champ (Entrée enregistre, Échap annule). */
+function saisissable(l, champ, libelle) {
+  const v = l[champ];
+  const affiche = v === null || v === undefined ? '<span class="an-zero">à saisir</span>' : `<span class="montant">${euros(v)}</span>`;
+  const reporte = champ === "solde_debut" && l.origine_debut === "reporté" ? '<small class="ep-reporte">reporté</small>' : "";
+  return `<button type="button" class="ep-saisie" data-champ="${champ}" data-id="${l.id}" title="${libelle} : cliquer pour saisir">${affiche}</button>${reporte}`;
+}
+
+function ecart(v) {
+  if (v === null || v === undefined) return '<span class="an-zero">–</span>';
+  if (!v) return '<span class="ca-ok">0 €</span>';
+  return `<span class="ep-ecart">${icone("warning")}<span class="montant">${euros(v, { signe: true })}</span> écart</span>`;
+}
+
+function tableau(e, annee) {
+  const ligne = (l) => `<tr data-id="${l.id}">
+      <th scope="row">${echapper(l.titulaire)}<small>${echapper(couple(l))}</small></th>
+      <td class="num">${saisissable(l, "solde_debut", `Solde au 1er janvier ${annee}`)}</td>
+      <td class="num montant">${euros(l.versements)}</td>
+      <td class="num montant">${euros(l.retraits)}</td>
+      <td class="num montant">${euros(l.solde_estime)}</td>
+      <td class="num montant">${euros(l.interets)}</td>
+      <td class="num"><b class="montant">${euros(l.solde_fin)}</b></td>
+      <td class="num">${saisissable(l, "solde_releve", `Solde relevé ${annee}`)}</td>
+      <td class="num">${ecart(l.ecart)}</td>
+      <td class="ep-actions"><button type="button" class="btn btn-ghost btn-icone" data-action="modifier" data-id="${l.id}" title="Modifier le livret">${icone("pencil", "Modifier")}</button>
+        <button type="button" class="btn btn-ghost btn-icone btn-danger" data-action="supprimer" data-id="${l.id}" title="Supprimer le livret">${icone("trash", "Supprimer")}</button></td>
+    </tr>`;
+  const t = e.totaux;
+  return `<div class="cp-defile"><table class="table ep-table" id="ep-table">
+      <thead><tr><th scope="col">Livret</th><th scope="col" class="num">Au 1er janvier</th><th scope="col" class="num">Versements</th>
+        <th scope="col" class="num">Retraits</th><th scope="col" class="num">Solde estimé</th><th scope="col" class="num">Intérêts projetés</th>
+        <th scope="col" class="num">Au 31/12</th><th scope="col" class="num">Solde relevé</th><th scope="col" class="num">Écart</th><th scope="col"></th></tr></thead>
+      <tbody>${e.livrets.map(ligne).join("") || '<tr><td colspan="10" class="tb-vide">Aucun livret : ajoute le premier ci-dessous.</td></tr>'}</tbody>
+      ${e.livrets.length ? `<tfoot><tr><th scope="row">Total</th>${["solde_debut", "versements", "retraits", "solde_estime", "interets", "solde_fin", "solde_releve"]
+    .map((k) => `<td class="num montant">${euros(t[k])}</td>`).join("")}<td></td><td></td></tr></tfoot>` : ""}
+    </table></div>`;
+}
+
+function controle(e, annee) {
+  const categories = [...new Set(e.sous_categories_epargne.map((c) => c.categorie))];
+  const liens = categories.map((c) => `<a href="#/journal?${new URLSearchParams({ categorie: c })}">${echapper(c)}</a>`).join(", ");
+  return `<div id="ep-controle"><dl class="ep-controle">
+      <div><dt>Mouvements d'épargne du journal</dt><dd class="montant">${euros(e.mouvements)}</dd></div>
+      <div><dt>Dont attribué aux livrets</dt><dd class="montant">${euros(e.attribue)}</dd></div>
+      <div class="${e.a_reclasser ? "ep-reste" : ""}"><dt>Reste à reclasser</dt><dd>${e.a_reclasser
+  ? `<span class="ep-ecart">${icone("warning")}<span class="montant">${euros(e.a_reclasser)}</span></span>` : '<span class="montant">0,00 €</span>'}</dd></div>
+    </dl>
+    <p class="an-note"><span>${categories.length ? `Les opérations de ${annee} au journal : ${liens}.` : "Aucune catégorie de nature Épargne dans tes catégories."}</span></p></div>`;
+}
+
+function formulaire(e, livret = null) {
+  const pris = new Set(e.livrets.filter((l) => !livret || l.id !== livret.id).map((l) => couple(l)));
+  const libres = e.sous_categories_epargne.filter((c) => !pris.has(couple(c)));
+  const id = livret ? "ep-modifier" : "ep-ajouter";
+  if (!libres.length) {
+    return `<p class="an-note" id="${id}">${icone("info")}<span>Chaque sous-catégorie d'épargne a déjà son livret : ajoute une
+      sous-catégorie à une catégorie de nature Épargne dans <a href="#/reglages?section=categories">Réglages → Catégories</a>.</span></p>`;
+  }
+  const options = libres.map((c) => `<option value="${echapper(JSON.stringify(c))}"${livret && couple(c) === couple(livret) ? " selected" : ""}>${echapper(couple(c))}</option>`).join("");
+  return `<form class="ep-form" id="${id}"${livret ? ` data-id="${livret.id}"` : ""}>
+      <label class="field"><span>Titulaire</span><input name="titulaire" required autocomplete="off" value="${echapper(livret?.titulaire || "")}"></label>
+      <label class="field"><span>Sous-catégorie rattachée</span><select name="couple" required>${options}</select></label>
+      <div class="inline-actions"><button class="btn btn-primary" type="submit">${livret ? "Enregistrer" : `${icone("plus")}Ajouter le livret`}</button>
+        ${livret ? '<button class="btn btn-ghost" type="button" data-action="annuler">Annuler</button>' : ""}</div>
+    </form>`;
+}
+
+async function enregistrerLivret(f) {
+  const c = JSON.parse(f.couple.value);
+  const corps = { titulaire: f.titulaire.value, categorie: c.categorie, sous_categorie: c.sous_categorie };
+  if (f.dataset.id) await api.put(`/api/livrets/${f.dataset.id}`, corps);
+  else await api.post("/api/livrets", corps);
+}
+
+export async function afficher(conteneur, parametres) {
+  const annee = parametres.annee;
+  const e = await api.get(`/api/epargne?${new URLSearchParams({ annee })}`);
+  const redessiner = () => afficher(conteneur, parametres).catch(echec);
+  conteneur.innerHTML = `
+    <div class="head"><div><h1>Épargne</h1>
+      <div class="head-sub">${e.livrets.length ? `${e.livrets.length} livret${e.livrets.length > 1 ? "s" : ""} en ${annee} : estimé aujourd'hui à
+        <b class="montant">${euros(e.estime_aujourd_hui)}</b>.` : `Déclare tes livrets pour suivre leur solde en ${annee}.`}</div></div></div>
+    ${tuiles(e, annee)}
+    <div class="an-pile">
+      <section class="card tb-carte"><h2>Les livrets</h2>
+        ${lire(`<p>Chaque livret est rattaché à une sous-catégorie d'épargne : un versement est une dépense du compte vers
+          cette sous-catégorie, un retrait un revenu. Solde estimé = solde au 1er janvier + versements − retraits ; les
+          intérêts supposent les versements nets placés en moyenne à mi-année. Clique un solde pour le saisir (Entrée
+          enregistre, Échap annule). Un solde au 1er janvier non saisi reprend le solde projeté de l'année précédente
+          (« reporté »). Le solde relevé, celui de ta banque au 31 décembre, donne l'écart avec le calcul.</p>`)}
+        ${tableau(e, annee)}
+        <div id="ep-edition"></div>
+        <h3 class="ep-titre">Ajouter un livret</h3>
+        ${formulaire(e)}</section>
+      <section class="card tb-carte"><h2>Contrôle d'attribution</h2>
+        ${lire(`<p>Tout ce que le journal a mis dans les catégories d'épargne cette année, face à ce qui est rattaché aux
+          livrets. Le reste à reclasser devrait tendre vers 0 : une opération d'épargne sans sous-catégorie, ou dans une
+          sous-catégorie sans livret. Il compte dans les totaux estimés, sans intérêts.</p>`)}
+        ${controle(e, annee)}</section>
+    </div>`;
+
+  // soldes saisis sur place
+  conteneur.querySelectorAll(".ep-saisie").forEach((b) => b.addEventListener("click", () => {
+    const livret = e.livrets.find((l) => String(l.id) === b.dataset.id);
+    const champ = b.dataset.champ;
+    const champs = document.createElement("input");
+    Object.assign(champs, { name: champ, inputMode: "decimal", autocomplete: "off", className: "ep-champ", value: pourChamp(livret[champ] ?? null) });
+    champs.setAttribute("aria-label", b.title.split(" : ")[0]);
+    if (champ === "solde_debut" && livret.origine_debut !== "saisi") champs.value = "";
+    b.replaceWith(champs);
+    champs.focus();
+    champs.select();
+    let fini = false;
+    champs.addEventListener("keydown", async (ev) => {
+      if (ev.key === "Escape") { fini = true; redessiner(); return; }
+      if (ev.key !== "Enter") return;
+      ev.preventDefault();
+      const valeur = versCentimes(champs.value);
+      if (Number.isNaN(valeur)) { api.toast("Montant illisible.", "erreur"); return; }
+      fini = true;
+      const saisi = (k) => (k === champ ? valeur : (k === "solde_debut" && livret.origine_debut !== "saisi" ? null : livret[k]));
+      try {
+        await api.put(`/api/livrets/${livret.id}/soldes`, { annee, solde_debut: saisi("solde_debut"), solde_releve: saisi("solde_releve") });
+        api.toast("Solde enregistré.", "ok");
+      } catch (err) { echec(err); }
+      redessiner();
+    });
+    champs.addEventListener("blur", () => { if (!fini) { fini = true; redessiner(); } });
+  }));
+
+  // ajouter, modifier, supprimer un livret
+  const brancherFormulaire = (f) => f?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try {
+      await enregistrerLivret(f);
+      api.toast(f.dataset.id ? "Livret modifié." : "Livret ajouté.", "ok");
+      redessiner();
+    } catch (err) { echec(err); }
+  });
+  brancherFormulaire(conteneur.querySelector("#ep-ajouter"));
+  conteneur.querySelectorAll("[data-action=modifier]").forEach((b) => b.addEventListener("click", () => {
+    const livret = e.livrets.find((l) => String(l.id) === b.dataset.id);
+    const zone = conteneur.querySelector("#ep-edition");
+    zone.innerHTML = `<h3 class="ep-titre">Modifier le livret de ${echapper(livret.titulaire)}</h3>${formulaire(e, livret)}`;
+    brancherFormulaire(zone.querySelector("#ep-modifier"));
+    zone.querySelector("[data-action=annuler]")?.addEventListener("click", () => { zone.innerHTML = ""; });
+    zone.querySelector("[name=titulaire]")?.focus();
+  }));
+  conteneur.querySelectorAll("[data-action=supprimer]").forEach((b) => b.addEventListener("click", async () => {
+    const livret = e.livrets.find((l) => String(l.id) === b.dataset.id);
+    if (!confirm(`Supprimer le livret de ${livret.titulaire} (${livret.sous_categorie}) et ses soldes ? Le journal n'est pas touché.`)) return;
+    try {
+      await api.del(`/api/livrets/${livret.id}`);
+      api.toast("Livret supprimé.", "ok");
+      redessiner();
+    } catch (err) { echec(err); }
+  }));
+}
