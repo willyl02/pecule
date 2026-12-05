@@ -8,12 +8,14 @@ sortis du budget, prélèvements PayPal rapprochés des achats.
 from __future__ import annotations
 
 import calendar
+import copy
 import random
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from ..classement import A_CLASSER, Classeur
 from ..imports.releves import LigneBanque, LignePayPal
+from .maison import MAISON
 from .releves import csv_carte, csv_compte, csv_paypal
 
 DEBUT, FIN = date(2026, 1, 1), date(2026, 11, 30)
@@ -189,6 +191,7 @@ class FoyerFictif:
     rapprochement: dict = field(init=False)
     blocs_budget: dict[str, str] = field(init=False)   # catégorie → bloc forcé (page Budget)
     livrets: list[dict] = field(init=False)            # page Épargne : solde au 1er janvier 2026
+    maison: dict = field(init=False)                   # lot 5 : compteurs et fiscalité (demo/maison.py)
 
     def __post_init__(self) -> None:
         self.categories = [dict(c, sous_categories=list(c["sous_categories"])) for c in CATEGORIES]
@@ -199,6 +202,7 @@ class FoyerFictif:
         self.hypotheses = [dict(h) for h in HYPOTHESES]
         self.blocs_budget = {"Courses": "pilotable"}
         self.livrets = [dict(l) for l in LIVRETS]
+        self.maison = copy.deepcopy(MAISON)
         hasard = random.Random(self.graine)
         self.mouvements, self.paypal_brut = [], []
         self._generer(hasard)

@@ -18,6 +18,7 @@ from openpyxl.writer.excel import ExcelWriter
 from ..argent import diviser
 from ..echeancier import libelle_echelonne
 from ..reprise.classeur import HYPOTHESES_PARAMETRES, MOIS, TAUX_LIVRET
+from . import maison
 from .foyer import FoyerFictif
 
 FEUILLES = ["Tableau de bord", "Prévision annuelle", "Transactions", "Cartes", "PayPal", "Charges récurrentes",
@@ -373,6 +374,7 @@ def fabriquer(chemin: Path, foyer: FoyerFictif, *, valeurs_calculees: dict[str, 
     _prevision(feuilles["Prévision annuelle"], foyer)
     _comprendre(feuilles, foyer)
     _cartes_et_epargne(feuilles, foyer)
+    maison.ecrire_feuilles(feuilles, foyer.maison)
     tdb = feuilles["Tableau de bord"]
     tdb["A31"] = "RAPPROCHEMENT BANCAIRE"
     tdb["A32"], tdb["C32"] = "Compte à rapprocher", foyer.rapprochement["compte"]

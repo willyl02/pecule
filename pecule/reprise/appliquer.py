@@ -24,11 +24,11 @@ _horloge = time.monotonic
 _APERCUS: dict[str, tuple[float, DonneesClasseur, bytes]] = {}  # id → (expire, données, classeur)
 ENTITES = ("categories", "sous_categories", "comptes", "periodicites", "regles", "correspondances", "hypotheses",
            "operations", "imports", "paypal", "charges", "revenus", "echelonnes", "saisies_prevision",
-           "blocs_budget", "livrets")
+           "blocs_budget", "livrets", "factures", "taxe_fonciere", "dechets", "impot_revenu")
 TABLES_REMPLACEES = ("operations", "paypal", "imports", "regles", "correspondances", "sous_categories", "categories",
                      "comptes", "periodicites", "hypotheses", "charges", "revenus", "echelonnes", "prevision_modes",
                      "prevision_reglages", "prevision_saisies", "rapprochements", "budget_blocs",
-                     "livrets_soldes", "livrets")
+                     "livrets_soldes", "livrets", "factures", "taxe_fonciere", "dechets", "impot_revenu")
 SANS_EFFET = {"reprise du classeur", "réglage des sauvegardes", "accès téléphone"}
 
 
@@ -149,6 +149,31 @@ def _ecrire(conn: sqlite3.Connection, d: DonneesClasseur, quand: str) -> None:
     conn.executemany("INSERT INTO budget_blocs (categorie, bloc, modifie_le) VALUES (?, ?, ?)",
                      [(b["categorie"], b["bloc"], quand) for b in d.blocs_budget])
     _ecrire_lot4(conn, d, quand)
+    _ecrire_lot5(conn, d, quand)
+
+
+def _ecrire_lot5(conn: sqlite3.Connection, d: DonneesClasseur, quand: str) -> None:
+    """Les réglages des deux compteurs (remis à zéro sans leur feuille), leurs factures reçues, les avis de taxe
+    foncière, les années du service déchets et les avis d'impôt. Les hypothèses de la simulation sont déjà écrites
+    avec les autres."""
+    for compteur in ("eau", "electricite"):
+        r = d.compteurs.get(compteur, {"categorie": None, "sous_categorie": None, "derive_prix": 0.0,
+                                       "derive_volume": 0.0, "mensualite": None})
+        conn.execute("UPDATE compteurs SET categorie = :categorie, sous_categorie = :sous_categorie,"
+                     " derive_prix = :derive_prix, derive_volume = :derive_volume, mensualite = :mensualite,"
+                     " modifie_par = NULL, modifie_le = :quand WHERE id = :id", {**r, "id": compteur, "quand": quand})
+    if d.factures:
+        champs = [c for c in d.factures[0] if c != "compteur"]
+        conn.executemany(f"INSERT INTO factures (compteur, {', '.join(champs)}, cree_le) VALUES"
+                         f" (:compteur, {', '.join(':' + c for c in champs)}, :cree_le)",
+                         [{**f, "cree_le": quand} for f in d.factures])
+    for table, lignes in (("taxe_fonciere", d.taxe_fonciere), ("dechets", d.dechets),
+                          ("impot_revenu", d.impot_revenu)):
+        if lignes:
+            champs = list(lignes[0])
+            conn.executemany(f"INSERT INTO {table} ({', '.join(champs)}, modifie_le) VALUES"
+                             f" ({', '.join(':' + c for c in champs)}, :modifie_le)",
+                             [{**ligne, "modifie_le": quand} for ligne in lignes])
 
 
 def _ecrire_lot4(conn: sqlite3.Connection, d: DonneesClasseur, quand: str) -> None:

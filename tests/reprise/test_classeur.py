@@ -31,7 +31,7 @@ def test_lit_le_journal_et_les_referentiels_du_faux_classeur(tmp_path):
     assert d.periodicites == foyer.periodicites
     assert sorted(d.regles) == sorted(foyer.regles)
     assert sorted(d.correspondances) == sorted(foyer.correspondances)
-    assert d.hypotheses == foyer.hypotheses
+    assert d.hypotheses == foyer.hypotheses + foyer.maison["simulation"]   # Paramètres, puis Fiscalité locale
     champs = ("date_import", "source", "debut", "fin", "lignes", "montant", "fichier", "remarque")
     assert _tri(d.imports, champs) == _tri(foyer.imports, champs)
     champs = ("date", "heure", "marchand", "nature", "type_paypal", "etat", "montant", "numero", "categorie",
