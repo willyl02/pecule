@@ -1,7 +1,7 @@
 """Le parcours complet, dans un vrai navigateur : premier lancement, les deux personnes, reprise d'un faux classeur et
 comparaison toute verte, import de relevés de décembre, pointage, reclassement d'un libellé avec aperçu, sauvegarde
-puis restauration, les cinq pages du lot 2 et les cinq du lot 3, l'Aide. Chaque écran est capturé en largeur PC et téléphone (375 px), sans
-débordement. Et la recherche Ctrl+K, qui trouve une charge."""
+puis restauration, les cinq pages du lot 2, les cinq du lot 3 et les trois du lot 4, l'Aide. Chaque écran est capturé
+en largeur PC et téléphone (375 px), sans débordement. Et la recherche Ctrl+K, qui trouve une charge."""
 import os
 import time
 from datetime import date
@@ -196,19 +196,36 @@ def test_parcours_complet(navigateur, appli, tmp_path):
         page.wait_for_selector(pret)
         capturer(chemin)
 
+    # 7 ter. Les pages du lot 4 sur le classeur repris : les cartes, PayPal, la surveillance, le livret repris
+    for chemin, pret in (("cartes-paypal", "#ca-synthese tbody tr"), ("cartes-paypal?vue=paypal", "#pp-table tbody tr"),
+                         ("surveillance", "#sv-non-ventiles"), ("epargne", "#ep-table tbody tr")):
+        page.goto(f"{appli}/#/{chemin}")
+        page.wait_for_selector(pret)
+        capturer(chemin.replace("?vue=", "-"))
+        if chemin == "surveillance":   # à la date du dernier relevé importé (le 3 décembre)
+            assert "au 03/12/2026, date de la dernière opération du journal" in page.inner_text("#sv-au")
+    assert page.locator("#ep-table tbody tr").count() == len(foyer.livrets)
+
     # 8. L'Aide : les gestes des lots livrés, et ce qui arrive ensuite (lu dans le menu)
     page.goto(f"{appli}/#/aide")
     page.wait_for_selector(".aide-avenir")
     assert "les pages pour comprendre" in page.inner_text(".head-sub")
-    assert page.locator(".aide-guide details").count() >= 21
+    assert all(m in page.inner_text(".head-sub") for m in ("cartes", "PayPal", "surveillance", "épargne"))
+    assert page.locator(".aide-guide details").count() >= 25
     for titre in ("Le tableau de bord", "La prévision", "Les charges", "Les revenus", "Les paiements échelonnés",
                   "L'analyse", "Les tendances", "L'explorateur", "Le budget", "Les graphiques",
+                  "Les cartes à débit différé", "Le relevé PayPal", "La surveillance", "L'épargne",
                   "Poser tes questions à Claude"):
         assert titre in page.inner_text(".aide-guide")
+    def texte(titre):
+        fiche = page.locator(".aide-guide details").filter(has=page.locator("summary", has_text=titre))
+        return fiche.evaluate("(d) => d.textContent")
+    assert "dernière opération du journal" in texte("La surveillance")
+    assert "Hypothèses" in texte("L'épargne") and "reporté" in texte("L'épargne")
     claude = page.locator(".aide-guide details", has_text="Poser tes questions à Claude")
     assert "part dans la conversation" in claude.evaluate("(d) => d.textContent")
     avenir = page.inner_text(".aide-avenir")
-    assert "Lot 3" not in avenir and "Analyse" not in avenir and "Claude" not in avenir and "Lot 4" in avenir
+    assert "Lot 5" in avenir and not any(m in avenir for m in ("Lot 3", "Lot 4", "Épargne", "Surveillance", "Cartes"))
     page.locator(".aide-guide details").nth(3).locator("summary").click()   # Importer les relevés
     capturer("aide")
 

@@ -106,6 +106,34 @@ const GUIDE = [
     solde du compte en fin de mois, la cascade des revenus au solde, les 12 postes les plus lourds, le socle par
     catégorie, la part fixe et variable des dépenses, et la part des dépenses identifiées (classées dans une catégorie
     qui a une nature).</p>`],
+  ["card", "Les cartes à débit différé",
+   `<p>Une carte à débit différé est un compte du journal : ses achats y arrivent un par un avec son relevé, et le compte
+    courant porte un seul prélèvement « DEBIT DIFFERE » par mois. <a href="#/cartes-paypal">Cartes &amp; PayPal</a>
+    compare les deux, carte par carte : le détail est <b>Complet</b> quand les achats reconstituent les prélèvements,
+    <b>Partiel</b> s'il manque un relevé de carte ou si les derniers achats ne sont pas encore prélevés.</p>
+    <p>Le rapprochement mois par mois montre où est l'écart (une icône et le mot « écart ») ; en dessous, les achats
+    par mois, par catégorie et par sous-catégorie. Les cartes se déclarent dans ${reglage("comptes", "Comptes")}.</p>`],
+  ["receipt", "Le relevé PayPal",
+   `<p>La vue PayPal de <a href="#/cartes-paypal?vue=paypal">Cartes &amp; PayPal</a> liste les opérations du relevé
+    PayPal importé (<code>Download.csv</code>), avec leur nature : achat, prélèvement bancaire, remboursement… Le filtre
+    par nature reste dans l'adresse.</p>
+    <p>Chaque prélèvement bancaire est rapproché de la ligne « PAYPAL » du journal (même montant, 0 à 6 jours plus
+    tard) : la colonne « À la banque » donne sa date et ouvre le journal. « Pas encore au relevé bancaire » attend le
+    prochain import du compte.</p>`],
+  ["eye", "La surveillance",
+   `<p><a href="#/surveillance">Surveillance</a> fait quatre contrôles à chaque ouverture : les charges attendues pas
+    encore prélevées, les écarts de montant d'une charge, les libellés jamais vus des 60 derniers jours et les paiements
+    non ventilés. Elle se calcule à la <b>date de la dernière opération du journal</b>, pas à celle du jour : après un
+    import, elle est à jour.</p>
+    <p>Un écart de montant : mets la charge à jour si le nouveau montant est le bon. Un paiement non ventilé : « Créer une
+    règle » ouvre Reclasser en masse avec son libellé, pour ces lignes et les prochains imports.</p>`],
+  ["piggy", "L'épargne",
+   `<p><a href="#/epargne">Épargne</a> : un livret par sous-catégorie d'une catégorie de nature Épargne. Les versements
+    et les retraits viennent du journal ; les intérêts sont projetés avec le taux réglé dans
+    ${reglage("hypotheses", "Hypothèses")}.</p>
+    <p>Le <b>solde au 1er janvier</b> se saisit chaque année (un clic sur le montant, Entrée pour enregistrer, Échap pour
+    annuler) ; sans saisie, il est <b>reporté</b> : le solde projeté de l'année précédente. Le solde relevé, facultatif,
+    se compare au solde estimé. Le contrôle d'attribution dit ce qui reste à reclasser.</p>`],
   ["chat", "Poser tes questions à Claude",
    `<p>Relié à <b>Claude Desktop</b>, installé sur ce PC, Pécule répond aux questions que tu poses à Claude : « combien
     avons-nous dépensé en courses ce trimestre ? », « quels postes ont le plus augmenté ? ». Pour le relier :
@@ -157,8 +185,8 @@ export async function afficher(conteneur) {
   conteneur.innerHTML = `<div class="head"><div><h1>Aide</h1>
       <div class="head-sub">Pécule tient les finances du foyer, sur ce PC : le journal des opérations, l'import des relevés,
       la reprise du classeur, les sauvegardes, le tableau de bord, la prévision, les charges, les revenus, les paiements
-      échelonnés et les pages pour comprendre (analyse, tendances, explorateur, budget, graphiques), avec Claude en lecture
-      seule. Voici les gestes, pas à pas.</div></div></div>
+      échelonnés, les pages pour comprendre (analyse, tendances, explorateur, budget, graphiques), les cartes et PayPal,
+      la surveillance et l'épargne, avec Claude en lecture seule. Voici les gestes, pas à pas.</div></div></div>
     <div class="aide">
       <div class="cards aide-guide">${GUIDE.map(([ic, titre, texte], i) => `<details class="card"${i === 0 ? " open" : ""}>
         <summary>${icone(ic)}<b>${titre}</b></summary><div class="aide-texte">${texte}</div></details>`).join("")}</div>
