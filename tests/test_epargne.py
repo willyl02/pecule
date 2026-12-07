@@ -43,7 +43,7 @@ def test_calcul_exemple(base):
                  "solde_debut": 100000, "origine_debut": "saisi", "versements": 60000, "retraits": 10000,
                  "solde_estime": 150000, "interets": 3750, "solde_fin": 153750, "solde_releve": None, "ecart": None,
                  "soldes_a_date": [], "type": None, "taux_propre": None, "taux": 0.03, "nom": None, "plafond": None,
-                 "reste_plafond": None}
+                 "reste_plafond": None, "dont_charges": 0}
     assert r["totaux"] == {"solde_debut": 100000, "versements": 60000, "retraits": 10000, "solde_estime": 150000,
                            "interets": 3750, "solde_fin": 153750, "solde_releve": 0}
     assert (r["mouvements"], r["attribue"], r["a_reclasser"]) == (50000, 50000, 0)
@@ -397,3 +397,54 @@ def test_tableau_livret_refus(base):
         epargne.tableau_livret(base, 999, 2026, aujourdhui=date(2026, 12, 10))
     with pytest.raises(ValueError, match="versement"):
         epargne.tableau_livret(base, l, 2026, aujourdhui=date(2026, 12, 10), versement_mensuel=-1)
+
+
+# --- une charge qui alimente un livret ------------------------------------------------------------------------------
+
+@pytest.fixture
+def poche(base):
+    """Un livret d'enfant alimenté par une charge mensuelle classée hors épargne (« Argent de poche »)."""
+    from pecule import recurrent
+    base.execute("INSERT INTO periodicites (nom, occurrences, premier_mois, mois_consecutifs) VALUES ('Mensuel', 12,"
+                 " NULL, 1)")
+    livret = _livret(base, "Enfant Exemple", "Livret B")
+    charge = recurrent.enregistrer(base, None, "charges", id=None, champs={
+        "libelle": "Argent de poche exemple", "categorie": "Enfants", "sous_categorie": "Argent de poche",
+        "montant": 1000, "periodicite": "Mensuel", "jour": 30, "libelle_bancaire": "VIR POCHE EXEMPLE",
+        "livret_id": livret})
+    for jour in ("2026-01-30", "2026-02-27"):
+        base.execute("INSERT INTO operations (date, type, montant, categorie, sous_categorie, libelle, budget) VALUES"
+                     " (?, 'Dépense', 1000, 'Enfants', 'Argent de poche', 'VIR POCHE EXEMPLE', 1)", (jour,))
+    return livret, charge
+
+
+def test_charge_liee_compte_dans_le_livret(base, poche):
+    livret, _ = poche
+    r = epargne.calculer(base, 2026)
+    [x] = r["livrets"]
+    assert (x["id"], x["versements"], x["dont_charges"], x["solde_estime"]) == (livret, 2000, 2000, 2000)
+    # le contrôle d'attribution ne compte que les catégories d'épargne : rien à reclasser
+    assert (r["mouvements"], r["attribue"], r["a_reclasser"]) == (0, 0, 0)
+    assert r["estime_aujourd_hui"] == 2000
+
+
+def test_charge_liee_deja_classee_au_livret_comptee_une_fois(base, poche):
+    base.execute("UPDATE operations SET categorie = ?, sous_categorie = 'Livret B' WHERE date = '2026-01-30'", (CAT,))
+    [x] = epargne.calculer(base, 2026)["livrets"]
+    assert (x["versements"], x["dont_charges"]) == (2000, 1000)
+    r = epargne.calculer(base, 2026)
+    assert (r["mouvements"], r["attribue"], r["a_reclasser"]) == (1000, 1000, 0)
+
+
+def test_tableau_livret_versements_prevus(base, poche):
+    from datetime import date
+    livret, charge = poche
+    t = epargne.tableau_livret(base, livret, 2026, aujourdhui=date(2026, 12, 10))
+    assert t["versements_prevus"] == [{"id": charge, "libelle": "Argent de poche exemple", "montant": 1000,
+                                       "periodicite": "Mensuel", "jour": 30, "mensuel": 1000,
+                                       "prochaine": "2026-12-30"}]
+    assert [m["libelle"] for m in t["mouvements"]] == ["VIR POCHE EXEMPLE", "VIR POCHE EXEMPLE"]
+    # deux versements sur douze mois : rythme 167 ; les versements prévus (1 000 par mois) l'emportent par défaut
+    assert (t["rythme_mensuel"], t["versement_mensuel"]) == (167, 1000)
+    t = epargne.tableau_livret(base, livret, 2026, aujourdhui=date(2026, 12, 31))
+    assert t["versements_prevus"][0]["prochaine"] == "2027-01-30"

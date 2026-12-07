@@ -1,5 +1,14 @@
 # Historique des versions
 
+## 0.5.5 — 2026-12-07
+
+- Une charge peut alimenter un livret (« Livret alimenté » dans son formulaire) : l'argent de poche viré chaque mois
+  sur le livret d'un enfant, par exemple. Ses prélèvements, reconnus au journal par son libellé bancaire, comptent
+  comme des versements du livret, quelle que soit leur catégorie ; le contrôle d'attribution ne regarde toujours que
+  les catégories d'épargne.
+- Le tableau de bord du livret montre ces versements prévus et la date du prochain ; la projection part au moins de
+  leur montant mensuel. Dans Charges, la ligne porte l'étiquette du livret, qui y mène.
+
 ## 0.5.4 — 2026-12-07
 
 - Chaque livret a son tableau de bord : le solde estimé, le projeté au 31 décembre, le taux, ce qu'il reste avant le

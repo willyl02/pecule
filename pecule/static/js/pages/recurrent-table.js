@@ -36,7 +36,7 @@ function historique(l) {
 export async function afficherTable(boite, { quoi, texte = "", apresChangement = () => {} }) {
   const noms = NOMS[quoi];
   const cols = colonnes(quoi);
-  const etat = { lignes: [], categories: [], periodicites: [], texte, categorie: "", tri: null, sens: 1, ouverte: null };
+  const etat = { lignes: [], categories: [], periodicites: [], livrets: [], texte, categorie: "", tri: null, sens: 1, ouverte: null };
 
   boite.innerHTML = `<div class="rc-boite">
     <div class="card rc-nouveau" id="rc-nouveau" hidden></div>
@@ -54,9 +54,10 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
 
   // ------------------------------------------------------------ lecture
   async function recharger() {
-    const [lignes, categories, periodicites] = await Promise.all([
-      api.get(`/api/${quoi}`), api.get("/api/categories"), api.get("/api/periodicites")]);
-    Object.assign(etat, { lignes, categories, periodicites });
+    const [lignes, categories, periodicites, livrets] = await Promise.all([
+      api.get(`/api/${quoi}`), api.get("/api/categories"), api.get("/api/periodicites"),
+      quoi === "charges" ? api.get("/api/livrets") : []]);
+    Object.assign(etat, { lignes, categories, periodicites, livrets });
     const choisie = etat.categorie;
     const presentes = [...new Set(lignes.map((l) => l.categorie).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
     filtres.categorie.innerHTML = `<option value="">Toutes les catégories</option>${presentes.map((c) => `<option ${
@@ -83,6 +84,13 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
   }
 
   // ------------------------------------------------------------ dessin
+  /** Le livret qu'alimente une charge : ses prélèvements comptent comme versements de ce livret. */
+  function nomLivret(x) { return x.nom || x.titulaire; }
+  function livretTag(l) {
+    const x = l.livret_id ? etat.livrets.find((v) => v.id === l.livret_id) : null;
+    return x ? `<a class="tag rc-livret" href="#/livret?id=${x.id}" title="Ses prélèvements comptent comme versements de ce livret">${icone("piggy")}livret : ${echapper(nomLivret(x))}</a>` : "";
+  }
+
   function ligne(l) {
     const alertes = (l.alertes || []).map((a) => `<span class="rc-alerte" title="Contrôle doublon">${icone("warning")}${
       echapper(a.verdict)} avec « ${echapper(a.autre_libelle)} »</span>`).join("");
@@ -90,6 +98,7 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       l.jour ? "" : '<span class="tag rc-sans-jour" title="Sans jour, la charge reste hors de la projection du mois">jour manquant</span>',
       l.periodicite && !l.occurrences ? '<span class="tag hors">périodicité inconnue</span>' : "",
       l.doublon_verifie ? '<span class="tag" title="Alerte de doublon écartée">vérifiée</span>' : "",
+      livretTag(l),
     ].join("");
     const cellules = {
       libelle: `<td class="rc-lib"><span>${echapper(l.libelle)}</span>${l.commentaire ? `<small>${echapper(l.commentaire)}</small>` : ""}
@@ -154,7 +163,9 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       ${charge ? `<label class="field"><span>1<sup>er</sup> mois</span><select name="premier_mois"><option value="">celui de la périodicité</option>${
     MOIS.map((m, i) => `<option value="${i + 1}" ${l.premier_mois === i + 1 ? "selected" : ""}>${m}</option>`).join("")}</select></label>
       <label class="field"><span>Libellé bancaire</span><input type="text" name="libelle_bancaire" value="${echapper(l.libelle_bancaire || "")}"
-        placeholder="texte cherché dans le journal"></label>` : ""}
+        placeholder="texte cherché dans le journal"></label>
+      <label class="field"><span>Livret alimenté</span><select name="livret_id"><option value="">aucun</option>${etat.livrets.map((x) => `<option value="${x.id}" ${
+    l.livret_id === x.id ? "selected" : ""}>${echapper(nomLivret(x))}</option>`).join("")}</select></label>` : ""}
       <label class="field j-large"><span>Commentaire</span><input type="text" name="commentaire" value="${echapper(l.commentaire || "")}"></label>
       <div class="j-coches">
         <label class="check"><input type="checkbox" name="projection" ${l.projection !== false ? "checked" : ""}>Compte dans la projection du mois</label>
@@ -180,7 +191,8 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
     };
     if (quoi === "charges") {
       Object.assign(champs, { prevision: form.prevision.checked, libelle_bancaire: f.get("libelle_bancaire"),
-        premier_mois: f.get("premier_mois") ? Number(f.get("premier_mois")) : null });
+        premier_mois: f.get("premier_mois") ? Number(f.get("premier_mois")) : null,
+        livret_id: f.get("livret_id") ? Number(f.get("livret_id")) : null });
     }
     return champs;
   }

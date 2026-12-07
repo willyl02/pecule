@@ -99,3 +99,23 @@ def test_synthese_par_categorie_et_plus_lourdes(conn, qui):
         ("Échelonné : Magasin Exemple (3 fois)", 20000, "echelonne"), ("Abonnement exemple", 18000, "charge")]
     assert {"categorie": "Équipement", "annuel": 10000} in recurrent.synthese(conn, 2027)["par_categorie"]
     assert recurrent.charges_fixes_annuelles(conn, 2026) == s["total_annuel"]
+
+
+def test_charge_alimente_un_livret(conn, qui):
+    from pecule import epargne, referentiels
+    cat = referentiels.enregistrer_categorie(conn, None, id=None, nom="Épargne", type="Revenu / Dépense",
+                                             nature="Épargne", budget_variable=False)
+    referentiels.enregistrer_sous_categorie(conn, None, id=None, categorie_id=cat, nom="Livret Exemple")
+    livret = epargne.enregistrer_livret(conn, None, id=None, titulaire="Enfant Exemple", categorie="Épargne",
+                                        sous_categorie="Livret Exemple")
+    id = _charge(conn, qui, livret_id=livret)
+    assert recurrent.lister(conn, "charges")[0]["livret_id"] == livret
+    recurrent.enregistrer(conn, qui, "charges", id=id, champs={"livret_id": None})
+    assert recurrent.lister(conn, "charges")[0]["livret_id"] is None
+    with pytest.raises(ValueError, match="Ce livret n'existe plus"):
+        _charge(conn, qui, livret_id=999)
+    with pytest.raises(ValueError, match="Champ inconnu"):
+        recurrent.enregistrer(conn, qui, "revenus", id=None, champs={"libelle": "Salaire exemple", "livret_id": livret})
+    recurrent.enregistrer(conn, qui, "charges", id=id, champs={"livret_id": livret})
+    epargne.supprimer_livret(conn, None, livret)
+    assert recurrent.lister(conn, "charges")[0]["livret_id"] is None    # le livret parti, la charge reste

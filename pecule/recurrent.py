@@ -15,7 +15,7 @@ QUOI = ("charges", "revenus")
 MAINTENANT = "strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
 CHAMPS = {
     "charges": ("libelle", "categorie", "sous_categorie", "montant", "periodicite", "jour", "commentaire", "projection",
-                "prevision", "libelle_bancaire", "premier_mois"),
+                "prevision", "libelle_bancaire", "premier_mois", "livret_id"),
     "revenus": ("libelle", "categorie", "sous_categorie", "montant", "periodicite", "jour", "commentaire",
                 "projection"),
 }
@@ -89,6 +89,13 @@ def _valider(conn: sqlite3.Connection, champ: str, valeur) -> object:
         if nom and not conn.execute("SELECT 1 FROM periodicites WHERE nom = ?", (nom,)).fetchone():
             raise ValueError(f"Périodicité inconnue : « {nom} ». Ajoute-la dans Réglages → Périodicités.")
         return nom
+    if champ == "livret_id":
+        if valeur is None or valeur == "":
+            return None
+        if isinstance(valeur, bool) or not isinstance(valeur, int) or not conn.execute(
+                "SELECT 1 FROM livrets WHERE id = ?", (valeur,)).fetchone():
+            raise ValueError("Ce livret n'existe plus.")
+        return valeur
     if champ == "commentaire":
         return str(valeur or "").strip()
     return " ".join(str(valeur or "").split())

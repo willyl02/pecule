@@ -298,3 +298,36 @@ def test_livret_tableau_de_bord(ouvrir):
     attendre(lambda: "n'existe plus" in page.inner_text("#page"))
     assert page.locator("#page a[href='#/epargne']").count() == 1
     assert not erreurs
+
+
+def test_charge_qui_alimente_un_livret(ouvrir):
+    """Une charge (argent de poche viré au livret d'un enfant) alimente un livret : le livret voit ses versements à venir."""
+    page, erreurs, _capturer = ouvrir("charges", "#rc-table tbody tr[data-id]")
+    livret = page.evaluate("async () => (await (await fetch('/api/livrets')).json())[0]")
+    page.click("#rc-ajouter")
+    page.wait_for_selector("#rc-nouveau form.rc-form")
+    f = "#rc-nouveau form.rc-form"
+    page.fill(f"{f} [name=libelle]", "Argent de poche exemple")
+    page.fill(f"{f} [name=montant]", "10")
+    page.select_option(f"{f} [name=periodicite]", "Mensuel")
+    page.fill(f"{f} [name=jour]", "28")
+    page.fill(f"{f} [name=libelle_bancaire]", "POCHE EXEMPLE")
+    page.select_option(f"{f} [name=livret_id]", str(livret["id"]))
+    page.click(f"{f} [type=submit]")
+    attendre(lambda: page.locator("#rc-table tbody tr[data-id]", has_text="Argent de poche exemple").count() == 1)
+    ligne = page.locator("#rc-table tbody tr[data-id]", has_text="Argent de poche exemple")
+    assert f"livret : {livret['titulaire']}" in ligne.inner_text()
+    charge = page.evaluate("""async () => (await (await fetch('/api/charges')).json())
+        .find((c) => c.libelle === 'Argent de poche exemple')""")
+    assert charge["livret_id"] == livret["id"]
+
+    # le formulaire de modification reprend le livret
+    ligne.click()
+    assert page.input_value("#rc-table form.rc-form [name=livret_id]") == str(livret["id"])
+
+    # le tableau de bord du livret montre le versement prévu
+    page.evaluate(f"location.hash = '#/livret?id={livret['id']}'")
+    page.wait_for_selector("#lv-prevus")
+    prevus = page.inner_text("#lv-prevus")
+    assert "Argent de poche exemple" in prevus and "prochain le" in prevus
+    assert not erreurs
