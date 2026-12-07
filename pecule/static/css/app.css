@@ -958,8 +958,10 @@ body.installation .main { border-left: 0; }
 .ep-actions .btn-icone { padding: 4px; min-height: 0; }
 .ep-actions .btn-icone svg { width: 16px; height: 16px; }
 .ep-titre { margin: 18px 0 8px; font: 600 15px/1.3 var(--font); }
-.ep-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
-.ep-form .inline-actions { margin: 0; }
+.ep-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; align-items: end; }
+.ep-table th small.ep-type { color: var(--ink); }
+.ep-form .inline-actions { margin: 0 0 14px; }
+.ep-form :is(input, select) { width: 100%; }
 .ep-soldes-dates { grid-column: 1 / -1; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .ep-soldes-dates li { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .ep-controle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }

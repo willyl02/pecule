@@ -137,7 +137,10 @@ const GUIDE = [
     se compare au solde estimé. Le contrôle d'attribution dit ce qui reste à reclasser.</p>
     <p>En cours d'année, le bouton calendrier d'un livret enregistre son <b>solde à une date</b> (celui de la banque, ce
     jour-là) : Pécule en déduit le solde au 1er janvier avec les versements et les retraits du journal, puis tout repart
-    en automatique. Un virement va dans un livret quand on le classe dans la sous-catégorie de ce livret.</p>`],
+    en automatique. Un virement va dans un livret quand on le classe dans la sous-catégorie de ce livret.</p>
+    <p>À la création, un livret reçoit son <b>titulaire</b> (une personne du foyer, ou un prénom tapé, celui d'un enfant
+    par exemple), son <b>type</b> (Livret A, LEP, livret enfant…) et, s'il le faut, son <b>taux propre</b> ; sans taux
+    propre, il suit le taux du Livret A. « Par titulaire » additionne les livrets de chacun.</p>`],
   ["drop", "Eau et électricité",
    `<p><a href="#/eau">Eau</a> et <a href="#/electricite">Électricité</a> : une ligne par facture. « Saisir une facture »
     demande la date, la fin de période, l'index relevé et le montant de chaque bloc (abonnement, consommation…). Chaque

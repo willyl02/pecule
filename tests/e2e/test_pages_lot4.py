@@ -163,3 +163,44 @@ def test_epargne_solde_a_date(ouvrir):
     page.click("#ep-table tbody tr [data-action=solde-a-date]")
     assert page.evaluate("document.documentElement.scrollWidth") <= 375
     assert not erreurs
+
+
+def test_epargne_type_taux_et_titulaire(ouvrir):
+    """Un livret a un type, un taux propre facultatif et un titulaire choisi parmi le foyer ou tapé (un enfant)."""
+    page, erreurs, _capturer = ouvrir("epargne", "#ep-table tbody tr")
+    page.evaluate("""async () => {
+        const cats = await (await fetch('/api/categories')).json();
+        const c = cats.find((x) => x.nom === 'Épargne');
+        const r = await fetch('/api/sous-categories', {method: 'POST', headers: {'X-Pecule': '1',
+          'Content-Type': 'application/json'}, body: JSON.stringify({categorie_id: c.id, nom: 'Livret Exemple'})});
+        if (!r.ok) throw new Error(await r.text()); }""")
+    page.reload()
+    page.wait_for_selector("#ep-ajouter")
+    proposes = page.eval_on_selector_all("#ep-titulaires option", "os => os.map((o) => o.value)")
+    assert "Personne A" in proposes and "Personne B" in proposes
+    assert page.get_attribute("#ep-ajouter [name=titulaire]", "list") == "ep-titulaires"
+    page.fill("#ep-ajouter [name=titulaire]", "Enfant Exemple")
+    page.select_option("#ep-ajouter [name=type]", "Livret enfant")
+    page.fill("#ep-ajouter [name=taux]", "3,5")
+    page.select_option("#ep-ajouter [name=couple]", label="Épargne / Livret Exemple")
+    page.click("#ep-ajouter button[type=submit]")
+    attendre(lambda: page.locator("#ep-table tbody tr").count() == 2)
+    ligne = page.locator("#ep-table tbody tr", has_text="Enfant Exemple")
+    assert re.search(r"Livret enfant · 3,5\s%", ligne.inner_text())
+    livret = page.evaluate("""async () => (await (await fetch('/api/epargne?annee=2026')).json()).livrets
+        .find((l) => l.titulaire === 'Enfant Exemple')""")
+    assert (livret["type"], livret["taux_propre"]) == ("Livret enfant", 0.035)
+    par = page.inner_text("#ep-par-titulaire")
+    assert "Enfant Exemple" in par and "Personne A" in par
+
+    # modifier : le formulaire reprend le type et le taux ; vider le taux revient au taux des Hypothèses
+    ligne.locator("button[data-action=modifier]").click()
+    assert page.input_value("#ep-modifier [name=type]") == "Livret enfant"
+    assert page.input_value("#ep-modifier [name=taux]") == "3,5"
+    page.fill("#ep-modifier [name=taux]", "")
+    page.click("#ep-modifier button[type=submit]")
+    attendre(lambda: "3,5" not in page.locator("#ep-table tbody tr", has_text="Enfant Exemple").inner_text())
+    page.set_viewport_size({"width": 375, "height": 800})
+    page.locator("#ep-table tbody tr", has_text="Enfant Exemple").locator("button[data-action=modifier]").click()
+    assert page.evaluate("document.documentElement.scrollWidth") <= 375
+    assert not erreurs

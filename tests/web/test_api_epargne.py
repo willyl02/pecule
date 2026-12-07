@@ -62,3 +62,16 @@ def test_api_solde_a_date(client, deux_personnes, couples):
                       headers=ECRIRE).status_code == 400
     client.put(f"/api/livrets/{id}/solde-a-date", json={"date": "2026-12-10", "solde": None}, headers=ECRIRE)
     assert client.get("/api/epargne?annee=2026").json()["livrets"][0]["soldes_a_date"] == []
+
+
+def test_api_livret_type_taux_et_titulaires(client, deux_personnes, couples):
+    corps = {"titulaire": "Enfant Exemple", "categorie": CAT, "sous_categorie": "Livret A", "type": "Livret enfant",
+             "taux": 0.035}
+    assert client.post("/api/livrets", json=corps, headers=ECRIRE).status_code == 200
+    r = client.get("/api/epargne", params={"annee": 2026}).json()
+    [l] = r["livrets"]
+    assert (l["type"], l["taux_propre"]) == ("Livret enfant", 0.035)
+    assert r["titulaires_connus"] == ["Enfant Exemple", "Personne A", "Personne B"]
+    assert r["types"][0] == "Livret A"
+    r = client.post("/api/livrets", json={**corps, "sous_categorie": "Livret B", "type": "Inventé"}, headers=ECRIRE)
+    assert r.status_code == 400 and "Type de livret inconnu" in r.json()["detail"]

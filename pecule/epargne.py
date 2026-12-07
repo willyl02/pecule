@@ -17,20 +17,31 @@ from .db import transaction
 
 MAINTENANT = "strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
 HYPOTHESE_TAUX = "taux_livret_a"
+# Les types proposés à la création d'un livret ; « Autre » pour le reste. Un type ne fixe pas de taux : les taux
+# réglementés changent, le taux se règle dans les Hypothèses (Livret A) ou sur le livret (taux propre).
+TYPES = ("Livret A", "LDDS", "LEP", "Livret Jeune", "Livret enfant", "Compte sur livret", "CEL", "PEL",
+         "Compte courant", "Autre")
 _TOTAUX = ("solde_debut", "versements", "retraits", "solde_estime", "interets", "solde_fin", "solde_releve")
 
 
 def lister_livrets(conn: sqlite3.Connection) -> list[dict]:
-    return [dict(r) for r in conn.execute("SELECT id, titulaire, categorie, sous_categorie, ordre FROM livrets"
+    return [dict(r) for r in conn.execute("SELECT id, titulaire, categorie, sous_categorie, type, taux, ordre"
+                                          " FROM livrets"
                                           " ORDER BY ordre, id")]
 
 
 def enregistrer_livret(conn: sqlite3.Connection, personne_id: int | None, *, id: int | None, titulaire: str,
-                       categorie: str, sous_categorie: str) -> int:
-    """Crée (id None) ou modifie un livret ; le couple doit exister et n'être rattaché à aucun autre livret."""
+                       categorie: str, sous_categorie: str, type: str | None = None, taux: float | None = None) -> int:
+    """Crée (id None) ou modifie un livret ; le couple doit exister et n'être rattaché à aucun autre livret. `type`
+    est l'un des TYPES (None : non précisé) ; `taux` est le taux propre du livret (0,035 pour 3,5 %), None pour suivre
+    le taux du Livret A des Hypothèses."""
     titulaire = " ".join((titulaire or "").split())
     if not titulaire:
         raise ValueError("Donne le titulaire du livret.")
+    if type is not None and type not in TYPES:
+        raise ValueError(f"Type de livret inconnu : « {type} ».")
+    if taux is not None and (isinstance(taux, bool) or not isinstance(taux, int | float) or not 0 <= taux < 1):
+        raise ValueError("Le taux d'un livret est entre 0 et 100 % (3,5 % s'écrit 0,035).")
     with transaction(conn):
         if not conn.execute("SELECT 1 FROM sous_categories s JOIN categories c ON c.id = s.categorie_id"
                             " WHERE c.nom = ? AND s.nom = ?", (categorie, sous_categorie)).fetchone():
@@ -40,14 +51,14 @@ def enregistrer_livret(conn: sqlite3.Connection, personne_id: int | None, *, id:
             raise ValueError(f"Un livret est déjà rattaché à « {categorie} / {sous_categorie} ».")
         if id is None:
             ordre = conn.execute("SELECT coalesce(max(ordre), 0) + 1 FROM livrets").fetchone()[0]
-            id = conn.execute("INSERT INTO livrets (titulaire, categorie, sous_categorie, ordre, cree_par)"
-                              " VALUES (?, ?, ?, ?, ?)", (titulaire, categorie, sous_categorie, ordre,
-                                                          personne_id)).lastrowid
+            id = conn.execute("INSERT INTO livrets (titulaire, categorie, sous_categorie, type, taux, ordre, cree_par)"
+                              " VALUES (?, ?, ?, ?, ?, ?, ?)", (titulaire, categorie, sous_categorie, type, taux, ordre,
+                                                                personne_id)).lastrowid
             actions.noter(conn, personne_id, "livret créé", f"{titulaire} ({sous_categorie})")
             return id
-        if not conn.execute(f"UPDATE livrets SET titulaire = ?, categorie = ?, sous_categorie = ?, modifie_par = ?,"
-                            f" modifie_le = {MAINTENANT} WHERE id = ?",
-                            (titulaire, categorie, sous_categorie, personne_id, id)).rowcount:
+        if not conn.execute(f"UPDATE livrets SET titulaire = ?, categorie = ?, sous_categorie = ?, type = ?, taux = ?,"
+                            f" modifie_par = ?, modifie_le = {MAINTENANT} WHERE id = ?",
+                            (titulaire, categorie, sous_categorie, type, taux, personne_id, id)).rowcount:
             raise ValueError("Ce livret n'existe plus.")
         actions.noter(conn, personne_id, "livret modifié", f"{titulaire} ({sous_categorie})")
     return id
@@ -184,10 +195,13 @@ def _debut(conn: sqlite3.Connection, livret: dict, annee: int, taux: float | Non
 
 
 def calculer(conn: sqlite3.Connection, annee: int) -> dict:
-    """Chaque livret dans l'année, les totaux et le contrôle d'attribution (montants en centimes)."""
-    taux = _taux(conn)
+    """Chaque livret dans l'année, les totaux, le sous-total par titulaire et le contrôle d'attribution (montants en
+    centimes). `taux` est celui du Livret A des Hypothèses ; chaque livret a son taux effectif (propre, sinon
+    celui-là)."""
+    taux_hypothese = _taux(conn)
     livrets = []
     for livret in lister_livrets(conn):
+        taux = livret["taux"] if livret["taux"] is not None else taux_hypothese
         debut, origine = _debut(conn, livret, annee, taux)
         versements, retraits = _flux(conn, livret, annee)
         estime = debut + versements - retraits
@@ -203,11 +217,20 @@ def calculer(conn: sqlite3.Connection, annee: int) -> dict:
                         "ecart": None if releve is None else releve - fin,
                         "soldes_a_date": [dict(r) for r in conn.execute(
                             "SELECT date, solde FROM livrets_soldes_dates WHERE livret_id = ? AND date >= ?"
-                            " AND date < ? ORDER BY date", (livret["id"], f"{annee}-01-01", f"{annee + 1}-01-01"))]})
+                            " AND date < ? ORDER BY date", (livret["id"], f"{annee}-01-01", f"{annee + 1}-01-01"))],
+                        "type": livret["type"], "taux_propre": livret["taux"], "taux": taux})
     totaux = {k: sum(l[k] or 0 for l in livrets) for k in _TOTAUX}
+    par_titulaire: dict[str, dict] = {}
+    for l in livrets:
+        t = par_titulaire.setdefault(l["titulaire"], {"titulaire": l["titulaire"], "livrets": 0, "solde_estime": 0,
+                                                      "solde_fin": 0})
+        t["livrets"] += 1
+        t["solde_estime"] += l["solde_estime"]
+        t["solde_fin"] += l["solde_fin"]
     mouvements = mouvements_epargne(conn, annee)
     attribue = totaux["versements"] - totaux["retraits"]
     a_reclasser = mouvements - attribue
-    return {"taux": taux, "livrets": livrets, "totaux": totaux, "mouvements": mouvements, "attribue": attribue,
+    return {"taux": taux_hypothese, "livrets": livrets, "totaux": totaux,
+            "par_titulaire": list(par_titulaire.values()), "mouvements": mouvements, "attribue": attribue,
             "a_reclasser": a_reclasser, "estime_aujourd_hui": totaux["solde_estime"] + a_reclasser,
             "projete_fin": totaux["solde_fin"] + a_reclasser}
