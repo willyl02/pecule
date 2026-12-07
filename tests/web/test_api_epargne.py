@@ -75,3 +75,23 @@ def test_api_livret_type_taux_et_titulaires(client, deux_personnes, couples):
     assert r["types"][0] == "Livret A"
     r = client.post("/api/livrets", json={**corps, "sous_categorie": "Livret B", "type": "Inventé"}, headers=ECRIRE)
     assert r.status_code == 400 and "Type de livret inconnu" in r.json()["detail"]
+
+
+def test_api_livret_nom_et_nouvelle_sous_categorie(client, deux_personnes, couples):
+    corps = {"titulaire": "Enfant Exemple", "categorie": CAT, "sous_categorie": "Livret A Enfant", "type": "Livret A",
+             "nom": "Livret Exemple", "nouvelle_sous_categorie": True}
+    assert client.post("/api/livrets", json=corps, headers=ECRIRE).status_code == 200
+    r = client.get("/api/epargne", params={"annee": 2026}).json()
+    assert r["livrets"][0]["nom"] == "Livret Exemple"
+    assert {"categorie": CAT, "sous_categorie": "Livret A Enfant"} in r["sous_categories_epargne"]
+    assert r["categories_epargne"] == [CAT]
+    r = client.post("/api/livrets", json=corps, headers=ECRIRE)
+    assert r.status_code == 400 and "existe déjà" in r.json()["detail"]
+
+
+def test_api_livret_plafond(client, deux_personnes, couples):
+    corps = {"titulaire": "Personne A", "categorie": CAT, "sous_categorie": "Livret A", "plafond": 1000000}
+    assert client.post("/api/livrets", json=corps, headers=ECRIRE).status_code == 200
+    r = client.get("/api/epargne", params={"annee": 2026}).json()
+    assert (r["livrets"][0]["plafond"], r["livrets"][0]["reste_plafond"]) == (1000000, 1000000)
+    assert r["plafonds_usuels"]["Livret A"] == 2295000

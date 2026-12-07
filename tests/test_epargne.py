@@ -42,7 +42,8 @@ def test_calcul_exemple(base):
     assert x == {"id": l, "titulaire": "Personne A", "categorie": CAT, "sous_categorie": "Livret A",
                  "solde_debut": 100000, "origine_debut": "saisi", "versements": 60000, "retraits": 10000,
                  "solde_estime": 150000, "interets": 3750, "solde_fin": 153750, "solde_releve": None, "ecart": None,
-                 "soldes_a_date": [], "type": None, "taux_propre": None, "taux": 0.03}
+                 "soldes_a_date": [], "type": None, "taux_propre": None, "taux": 0.03, "nom": None, "plafond": None,
+                 "reste_plafond": None}
     assert r["totaux"] == {"solde_debut": 100000, "versements": 60000, "retraits": 10000, "solde_estime": 150000,
                            "interets": 3750, "solde_fin": 153750, "solde_releve": 0}
     assert (r["mouvements"], r["attribue"], r["a_reclasser"]) == (50000, 50000, 0)
@@ -285,3 +286,58 @@ def test_sous_total_par_titulaire(base):
     assert r["par_titulaire"] == [
         {"titulaire": "Personne A", "livrets": 2, "solde_estime": 150000, "solde_fin": 154500},
         {"titulaire": "Enfant Exemple", "livrets": 1, "solde_estime": 20000, "solde_fin": 20600}]
+
+
+def test_livret_nom_usuel(base):
+    a = _livret(base, nom="  Compte   Exemple ")
+    _livret(base, "Personne B", "Livret B", nom="   ")
+    x, y = epargne.calculer(base, 2026)["livrets"]
+    assert (x["id"], x["nom"], y["nom"]) == (a, "Compte Exemple", None)
+    with pytest.raises(ValueError, match="60 caractères"):
+        _livret(base, "Personne B", "Assurance vie", nom="x" * 61)
+
+
+def test_livret_avec_nouvelle_sous_categorie(base):
+    l = _livret(base, "Enfant Exemple", "Livret A Enfant", type="Livret A", nouvelle_sous_categorie=True)
+    assert base.execute("SELECT count(*) FROM sous_categories WHERE nom = 'Livret A Enfant'").fetchone()[0] == 1
+    _mouvement(base, "2026-03-01", "Dépense", 5000, sous_categorie="Livret A Enfant")
+    [x] = epargne.calculer(base, 2026)["livrets"]
+    assert (x["id"], x["sous_categorie"], x["versements"]) == (l, "Livret A Enfant", 5000)
+
+
+@pytest.mark.parametrize("categorie, sous_categorie, message", [
+    (CAT, "Livret A", "existe déjà"),
+    ("Courses", "Livret Exemple", "pas une catégorie d'épargne"),
+    ("Inconnue", "Livret Exemple", "pas une catégorie d'épargne"),
+])
+def test_nouvelle_sous_categorie_refusee(base, categorie, sous_categorie, message):
+    referentiels.enregistrer_categorie(base, None, id=None, nom="Courses", type="Dépense", nature="Besoin",
+                                       budget_variable=True)
+    avant = base.execute("SELECT count(*) FROM sous_categories").fetchone()[0]
+    with pytest.raises(ValueError, match=message):
+        epargne.enregistrer_livret(base, None, id=None, titulaire="Personne A", categorie=categorie,
+                                   sous_categorie=sous_categorie, nouvelle_sous_categorie=True)
+    assert epargne.lister_livrets(base) == []
+    assert base.execute("SELECT count(*) FROM sous_categories").fetchone()[0] == avant
+
+
+def test_livret_plafond_et_reste(base):
+    l = _livret(base, type="Livret A", plafond=200000)
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=150000, solde_releve=None)
+    _mouvement(base, "2026-03-01", "Dépense", 30000)
+    [x] = epargne.calculer(base, 2026)["livrets"]
+    assert (x["plafond"], x["reste_plafond"]) == (200000, 20000)
+    _mouvement(base, "2026-04-01", "Dépense", 30000)
+    [x] = epargne.calculer(base, 2026)["livrets"]
+    assert x["reste_plafond"] == -10000      # au-dessus du plafond
+
+
+@pytest.mark.parametrize("plafond", [0, -100, True, 12.5])
+def test_plafond_refuse(base, plafond):
+    with pytest.raises(ValueError, match="plafond"):
+        _livret(base, plafond=plafond)
+
+
+def test_plafonds_usuels():
+    assert epargne.PLAFONDS_USUELS["Livret A"] == 2295000
+    assert set(epargne.PLAFONDS_USUELS) <= set(epargne.TYPES)
