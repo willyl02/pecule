@@ -134,7 +134,10 @@ const GUIDE = [
     ${reglage("hypotheses", "Hypothèses")}.</p>
     <p>Le <b>solde au 1er janvier</b> se saisit chaque année (un clic sur le montant, Entrée pour enregistrer, Échap pour
     annuler) ; sans saisie, il est <b>reporté</b> : le solde projeté de l'année précédente. Le solde relevé, facultatif,
-    se compare au solde estimé. Le contrôle d'attribution dit ce qui reste à reclasser.</p>`],
+    se compare au solde estimé. Le contrôle d'attribution dit ce qui reste à reclasser.</p>
+    <p>En cours d'année, le bouton calendrier d'un livret enregistre son <b>solde à une date</b> (celui de la banque, ce
+    jour-là) : Pécule en déduit le solde au 1er janvier avec les versements et les retraits du journal, puis tout repart
+    en automatique. Un virement va dans un livret quand on le classe dans la sous-catégorie de ce livret.</p>`],
   ["drop", "Eau et électricité",
    `<p><a href="#/eau">Eau</a> et <a href="#/electricite">Électricité</a> : une ligne par facture. « Saisir une facture »
     demande la date, la fin de période, l'index relevé et le montant de chaque bloc (abonnement, consommation…). Chaque

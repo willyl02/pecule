@@ -1,6 +1,6 @@
 [project]
 name = "pecule"
-version = "0.5.0"
+version = "0.5.1"
 description = "Pécule — les finances du foyer, sur ton PC"
 readme = "README.md"
 license = "MIT"

@@ -1,5 +1,11 @@
 # Historique des versions
 
+## 0.5.1 — 2026-12-07
+
+- Épargne : le solde d'un livret à une date. En cours d'année, on saisit le solde que donne la banque un jour donné ;
+  Pécule en déduit le solde au 1er janvier avec les versements et les retraits du journal, puis la suite (intérêts,
+  années suivantes) repart en automatique. Les soldes saisis se retirent d'un clic. L'Aide l'explique.
+
 ## 0.5.0 — 2026-12-05
 
 - L'eau et l'électricité : chaque facture enchaînée sur l'index de la précédente, son volume, son total calculé

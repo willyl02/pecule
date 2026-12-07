@@ -1,7 +1,7 @@
 // Épargne : les livrets du foyer, leur solde au 1er janvier et leur solde relevé (saisis sur place, par année), les
 // versements et retraits de l'année, les intérêts projetés et le contrôle d'attribution (docs/reference/epargne.md).
 import * as api from "../api.js";
-import { echapper, euros, pourChamp, versCentimes } from "../format.js";
+import { dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
 
 const TAUX = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 2 });
@@ -30,7 +30,8 @@ function tuiles(e, annee) {
 function saisissable(l, champ, libelle) {
   const v = l[champ];
   const affiche = v === null || v === undefined ? '<span class="an-zero">à saisir</span>' : `<span class="montant">${euros(v)}</span>`;
-  const reporte = champ === "solde_debut" && l.origine_debut === "reporté" ? '<small class="ep-reporte">reporté</small>' : "";
+  const origine = champ === "solde_debut" && l.origine_debut !== "saisi" && l.origine_debut !== "aucun";
+  const reporte = origine ? `<small class="ep-reporte">${echapper(l.origine_debut)}</small>` : "";
   return `<button type="button" class="ep-saisie" data-champ="${champ}" data-id="${l.id}" title="${libelle} : cliquer pour saisir">${affiche}</button>${reporte}`;
 }
 
@@ -51,7 +52,8 @@ function tableau(e, annee) {
       <td class="num"><b class="montant">${euros(l.solde_fin)}</b></td>
       <td class="num">${saisissable(l, "solde_releve", `Solde relevé ${annee}`)}</td>
       <td class="num">${ecart(l.ecart)}</td>
-      <td class="ep-actions"><button type="button" class="btn btn-ghost btn-icone" data-action="modifier" data-id="${l.id}" title="Modifier le livret">${icone("pencil", "Modifier")}</button>
+      <td class="ep-actions"><button type="button" class="btn btn-ghost btn-icone" data-action="solde-a-date" data-id="${l.id}" title="Solde à une date">${icone("calendar", "Solde à une date")}</button>
+        <button type="button" class="btn btn-ghost btn-icone" data-action="modifier" data-id="${l.id}" title="Modifier le livret">${icone("pencil", "Modifier")}</button>
         <button type="button" class="btn btn-ghost btn-icone btn-danger" data-action="supprimer" data-id="${l.id}" title="Supprimer le livret">${icone("trash", "Supprimer")}</button></td>
     </tr>`;
   const t = e.totaux;
@@ -116,7 +118,10 @@ export async function afficher(conteneur, parametres) {
           cette sous-catégorie, un retrait un revenu. Solde estimé = solde au 1er janvier + versements − retraits ; les
           intérêts supposent les versements nets placés en moyenne à mi-année. Clique un solde pour le saisir (Entrée
           enregistre, Échap annule). Un solde au 1er janvier non saisi reprend le solde projeté de l'année précédente
-          (« reporté »). Le solde relevé, celui de ta banque au 31 décembre, donne l'écart avec le calcul.</p>`)}
+          (« reporté »). Le solde relevé, celui de ta banque au 31 décembre, donne l'écart avec le calcul.</p>
+          <p>Pour reprendre un livret en cours d'année, donne son <b>solde à une date</b> (icône calendrier) : Pécule en
+          déduit le solde au 1er janvier (« déduit du JJ/MM »), puis le calcul repart tout seul, années suivantes
+          comprises. Un virement va au livret dont il porte la sous-catégorie : classe-le dans le Journal.</p>`)}
         ${tableau(e, annee)}
         <div id="ep-edition"></div>
         <h3 class="ep-titre">Ajouter un livret</h3>
@@ -174,6 +179,42 @@ export async function afficher(conteneur, parametres) {
     brancherFormulaire(zone.querySelector("#ep-modifier"));
     zone.querySelector("[data-action=annuler]")?.addEventListener("click", () => { zone.innerHTML = ""; });
     zone.querySelector("[name=titulaire]")?.focus();
+  }));
+  conteneur.querySelectorAll("[data-action=solde-a-date]").forEach((b) => b.addEventListener("click", () => {
+    const livret = e.livrets.find((l) => String(l.id) === b.dataset.id);
+    const zone = conteneur.querySelector("#ep-edition");
+    const j = new Date();
+    const aujourdhui = `${j.getFullYear()}-${String(j.getMonth() + 1).padStart(2, "0")}-${String(j.getDate()).padStart(2, "0")}`;
+    const saisis = livret.soldes_a_date.map((s) => `<li>${dateCourte(s.date)} : <span class="montant">${euros(s.solde)}</span>
+        <button type="button" class="btn btn-ghost btn-icone btn-danger" data-action="retirer-solde" data-date="${s.date}" title="Retirer ce solde">${icone("trash", "Retirer")}</button></li>`).join("");
+    zone.innerHTML = `<h3 class="ep-titre">Solde à une date — ${echapper(livret.titulaire)} (${echapper(livret.sous_categorie)})</h3>
+      <form class="ep-form" id="ep-solde-date">
+        <label class="field"><span>Date</span><input type="date" name="date" value="${aujourdhui}" required></label>
+        <label class="field"><span>Solde ce jour-là</span><input type="text" name="solde" inputmode="decimal" autocomplete="off" required></label>
+        <div class="inline-actions"><button class="btn btn-primary" type="submit">Enregistrer</button>
+          <button class="btn btn-ghost" type="button" data-action="annuler">Annuler</button></div>
+        ${saisis ? `<ul class="ep-soldes-dates">${saisis}</ul>` : ""}
+      </form>`;
+    const f = zone.querySelector("#ep-solde-date");
+    const envoyer = async (date, solde) => {
+      try {
+        await api.put(`/api/livrets/${livret.id}/solde-a-date`, { date, solde });
+        api.toast(solde === null ? "Solde retiré." : "Solde enregistré.", "ok");
+        redessiner();
+      } catch (err) { echec(err); }
+    };
+    f.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const solde = versCentimes(f.elements.solde.value);
+      if (solde === null || Number.isNaN(solde)) { api.toast("Montant illisible.", "erreur"); return; }
+      envoyer(f.elements.date.value, solde);
+    });
+    f.addEventListener("click", (ev) => {
+      const retirer = ev.target.closest("[data-action=retirer-solde]");
+      if (retirer) envoyer(retirer.dataset.date, null);
+      if (ev.target.closest("[data-action=annuler]")) zone.innerHTML = "";
+    });
+    f.elements.solde.focus();
   }));
   conteneur.querySelectorAll("[data-action=supprimer]").forEach((b) => b.addEventListener("click", async () => {
     const livret = e.livrets.find((l) => String(l.id) === b.dataset.id);

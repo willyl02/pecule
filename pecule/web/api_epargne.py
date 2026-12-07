@@ -56,3 +56,15 @@ def regler_soldes(id: int, corps: Soldes, c: sqlite3.Connection = Depends(conn),
                   qui: Personne = Depends(personne)) -> dict:
     epargne.regler_soldes(c, qui.id, id, corps.annee, solde_debut=corps.solde_debut, solde_releve=corps.solde_releve)
     return {"ok": True}
+
+
+class SoldeADate(BaseModel):
+    date: str
+    solde: int | None = None
+
+
+@routeur.put("/livrets/{id}/solde-a-date")
+def regler_solde_a_date(id: int, corps: SoldeADate, c: sqlite3.Connection = Depends(conn),
+                        qui: Personne = Depends(personne)) -> dict:
+    epargne.regler_solde_a_date(c, qui.id, id, date=corps.date, solde=corps.solde)
+    return {"ok": True}
