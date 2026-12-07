@@ -4,8 +4,7 @@
 
 **Goal:** livrer la version 0.6.0 de Pécule : le reste à vivre du mois en tête du Tableau de bord, le calendrier des
 prélèvements dans Charges, la règle 50/30/20 mois par mois dans Tendances, le patrimoine (comptes, livrets, biens et
-dettes) dans Épargne, la page Bilan du mois avec l'analyse écrite par Claude et rangée dans Pécule ; le solde d'un livret à une date (reprise en cours
-d'année) ; trois outils et une commande de plus pour Claude, dont **la seule écriture** du connecteur.
+dettes) dans Épargne, la page Bilan du mois avec l'analyse écrite par Claude et rangée dans Pécule ; trois outils et une commande de plus pour Claude, dont **la seule écriture** du connecteur.
 
 **Architecture:** trois modules de calcul nouveaux (`calendrier`, `patrimoine`, `bilan`) et deux extensions
 (`projection.reste_a_vivre`, `tendances` par mois), testés seuls sur des exemples inventés. La base ne garde que ce
@@ -87,9 +86,9 @@ pecule/projection.py                + reste_a_vivre, solde à garder
 pecule/calendrier.py                le mois en échéances, jour par jour
 pecule/tendances.py                 + 50/30/20 par mois
 pecule/patrimoine.py                biens et dettes, valeurs datées, patrimoine mois par mois
-pecule/epargne.py                   + solde d'un livret à une date
+pecule/epargne.py                   + solde_livret_au (le solde à une date est livré en 0.5.1)
 pecule/bilan.py                     bilan du mois, analyses de Claude
-pecule/migrations/0008_voir_clair.sql
+pecule/migrations/0009_voir_clair.sql
 pecule/web/api_bilan.py             bilan ; + routes du patrimoine (api_epargne), du calendrier (api_recurrent)
 pecule/static/js/pages/bilan.js     nouvelle page ; + tableau-de-bord.js, charges.js, tendances.js, epargne.js
 tests/test_{calendrier,patrimoine,bilan}.py, tests/web/test_api_voir_clair.py, tests/e2e/test_pages_lot6.py
@@ -201,12 +200,12 @@ tests/test_{calendrier,patrimoine,bilan}.py, tests/web/test_api_voir_clair.py, t
 ### Task 4: Patrimoine — schéma et calcul
 
 **Files:**
-- Create: `pecule/migrations/0008_voir_clair.sql`, `pecule/patrimoine.py`, `tests/test_patrimoine.py`
-- Modify: `pecule/epargne.py`, `pecule/reprise/appliquer.py`, `tests/test_db.py` (version 8),
+- Create: `pecule/migrations/0009_voir_clair.sql`, `pecule/patrimoine.py`, `tests/test_patrimoine.py`
+- Modify: `pecule/epargne.py`, `pecule/reprise/appliquer.py`, `tests/test_db.py` (version 9),
   `tests/test_epargne.py`
 
 **Interfaces:**
-- Produces (migration, version 8 du schéma, commentaire d'en-tête comme les autres) :
+- Produces (migration, version 9 du schéma, commentaire d'en-tête comme les autres) :
   - `patrimoine_elements` (`id`, `nom TEXT NOT NULL UNIQUE CHECK (nom <> '')`, `genre TEXT NOT NULL CHECK (genre IN
     ('bien', 'dette'))`, `ordre INTEGER NOT NULL DEFAULT 0`, `cree_par`, `cree_le`, `modifie_par`, `modifie_le` comme
     `livrets`) ;
@@ -249,7 +248,7 @@ tests/test_{calendrier,patrimoine,bilan}.py, tests/web/test_api_voir_clair.py, t
   `test_valeur_negative_refusee` ; `test_supprimer_un_element_supprime_ses_valeurs` ;
   `test_actions_du_patrimoine_sans_effet_sur_la_reprise` (`appliquer.modifie_depuis` ne les liste pas). (`tests/test_epargne.py`)
   `test_solde_livret_au_en_cours_d_annee`, `test_solde_livret_au_31_decembre_releve`, `test_livret_reporte` (année
-  sans solde saisi : reporté de l'année précédente). `tests/test_db.py` attend la version 8.
+  sans solde saisi : reporté de l'année précédente). `tests/test_db.py` attend la version 9.
 - [ ] **Step 2:** `uv run --quiet pytest -q tests/test_patrimoine.py tests/test_epargne.py tests/test_db.py` → FAIL.
 - [ ] **Step 3: Écrire** la migration, `patrimoine.py`, `solde_livret_au`, `SANS_EFFET`.
 - [ ] **Step 4:** même commande, puis `uv run --quiet pytest -q tests/reprise` → PASS.
@@ -494,40 +493,7 @@ tests/test_{calendrier,patrimoine,bilan}.py, tests/web/test_api_voir_clair.py, t
 
 ---
 
-### Task 12: Livrets — un solde à une date
-
-**Files:**
-- Modify: `pecule/migrations/0008_voir_clair.sql`, `pecule/epargne.py`, `pecule/web/api_epargne.py`,
-  `pecule/static/js/pages/epargne.js`, `tests/test_epargne.py`, `tests/web/test_api_epargne.py`,
-  `tests/e2e/test_pages_lot6.py`
-
-**Interfaces:**
-- Produces (migration 0008) : `livrets_soldes_dates` (`livret_id INTEGER NOT NULL REFERENCES livrets(id) ON DELETE
-  CASCADE`, `date TEXT NOT NULL`, `solde INTEGER NOT NULL CHECK (solde >= 0)`, `PRIMARY KEY (livret_id, date)`).
-  Elle suit les livrets : une reprise, qui remplace les livrets, la vide aussi.
-- Produces: `epargne.regler_solde_a_date(conn, personne_id, livret_id: int, *, date: str, solde: int | None) ->
-  None` (None supprime ; action « solde d'un livret à une date »).
-- Produces: `_debut(conn, livret, annee, taux)` : si l'année a un solde à une date (le plus récent de l'année), il
-  l'emporte sur le solde saisi au 1er janvier : solde au 1er janvier **déduit** = solde à la date − (versements −
-  retraits du 1er janvier à la date incluse), origine `"déduit du {JJ/MM}"`. Tout le reste (estimé, intérêts, fin,
-  patrimoine par `solde_livret_au`, outil `epargne` de Claude) suit sans autre changement. L'année suivante repart
-  « reportée » de ce calcul, comme aujourd'hui.
-- Produces: `PUT /api/epargne/livrets/{id}/solde-a-date` (`date`, `solde` ; `solde` null → supprime) ; dans la page
-  Épargne, la boîte d'un livret gagne « Solde à une date » (date, montant) et le tableau dit l'origine du solde au
-  1er janvier. « Comment lire » rappelle qu'un virement va au livret dont il porte la sous-catégorie.
-
-- [ ] **Step 1: Tests** : `test_solde_a_date_deduit_le_debut` (5 000 000 au 2026-12-10, versements de 10 000 en
-  février et en novembre → début 4 980 000, origine « déduit du 10/12 ») ; `test_solde_a_date_le_plus_recent` ;
-  `test_solde_a_date_supprime` (retour au solde saisi) ; `test_annee_suivante_reportee_du_solde_a_date` ;
-  `test_solde_a_date_negatif_refuse` ; API : `test_solde_a_date_api` ; e2e : `test_saisir_un_solde_a_date`.
-- [ ] **Step 2:** `uv run --quiet pytest -q tests/test_epargne.py tests/web/test_api_epargne.py` → FAIL.
-- [ ] **Step 3: Écrire** la table, le calcul, la route, le champ.
-- [ ] **Step 4:** même commande, puis `uv run --quiet pytest -q tests/e2e/test_pages_lot6.py` → PASS.
-- [ ] **Step 5: Commit** `git commit -m "Livrets : reprendre en cours d'année avec un solde à une date"`.
-
----
-
-### Task 13: Aide, Réglages → Claude, version 0.6.0
+### Task 12: Aide, Réglages → Claude, version 0.6.0
 
 **Files:**
 - Modify: `pecule/web/navigation.py` (`LOT_LIVRE = 6`), `tests/web/test_coquille.py` (`p["lot"] <= 6`),
@@ -535,7 +501,7 @@ tests/test_{calendrier,patrimoine,bilan}.py, tests/web/test_api_voir_clair.py, t
   `tests/e2e/test_parcours.py`, `pyproject.toml`, `pecule/__init__.py`, `uv.lock`, `CHANGELOG.md`, `README.md`
 
 **Interfaces:**
-- Produces: Aide : quatre fiches et la fiche Épargne complétée (solde à une date) (« Le reste à vivre du mois », « Le calendrier des prélèvements », « Le patrimoine »,
+- Produces: Aide : quatre fiches (« Le reste à vivre du mois », « Le calendrier des prélèvements », « Le patrimoine »,
   « Le bilan du mois et l'analyse de Claude » : comment demander l'analyse, que Claude n'écrit que ce texte, qu'on
   peut la supprimer) avant « Poser tes questions à Claude » ; la fiche Claude, l'introduction de l'Aide, Réglages →
   Claude, l'aide de `--mcp` et le README disent « rien modifier, sauf écrire l'analyse du bilan du mois » ; README :

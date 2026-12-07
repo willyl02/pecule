@@ -175,9 +175,10 @@ montants.
 
 ### 6.7 Livrets : reprendre en cours d'année
 
-Un livret peut recevoir un **solde à une date** (« 5 230 € au 10/12 ») : le calcul de l'année en déduit le solde au
-1er janvier, puis repart tout seul (versements, retraits, intérêts, années suivantes). Un virement est attribué à un
-livret en le classant dans la sous-catégorie du livret (une par livret), comme aujourd'hui.
+**Livré à part, en correctif 0.5.1** (migration 0008) : un livret peut recevoir un **solde à une date** (« 5 230 €
+au 10/12 ») ; le calcul de l'année en déduit le solde au 1er janvier, puis repart tout seul (versements, retraits,
+intérêts, années suivantes). Un virement est attribué à un livret en le classant dans la sous-catégorie du livret.
+Le patrimoine du lot 6 s'appuie dessus sans rien y changer ; la migration du lot 6 devient donc la 0009.
 
 Reportés : la personnalisation (« Modifier la vue » du Tableau de bord, palettes de couleurs) au lot 7 ; la lecture
 des PDF (factures, avis) au lot 8. Importer plusieurs fichiers d'un coup existe déjà.
