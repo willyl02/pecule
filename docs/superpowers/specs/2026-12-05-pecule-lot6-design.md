@@ -173,7 +173,16 @@ montants.
 - La reprise du classeur ne touche ni aux analyses ni aux biens et dettes, et leur saisie ne compte pas comme « des
   modifications faites dans Pécule depuis la dernière reprise ».
 
-### 6.7 Le reste
+### 6.7 Livrets : reprendre en cours d'année
+
+Un livret peut recevoir un **solde à une date** (« 5 230 € au 10/12 ») : le calcul de l'année en déduit le solde au
+1er janvier, puis repart tout seul (versements, retraits, intérêts, années suivantes). Un virement est attribué à un
+livret en le classant dans la sous-catégorie du livret (une par livret), comme aujourd'hui.
+
+Reportés : la personnalisation (« Modifier la vue » du Tableau de bord, palettes de couleurs) au lot 7 ; la lecture
+des PDF (factures, avis) au lot 8. Importer plusieurs fichiers d'un coup existe déjà.
+
+### 6.8 Le reste
 
 - Aide : quatre fiches (le reste à vivre du mois, le calendrier des prélèvements, le patrimoine, le bilan du mois et
   l'analyse de Claude) ; la fiche Claude et Réglages → Claude disent « rien modifier, sauf écrire l'analyse du bilan
