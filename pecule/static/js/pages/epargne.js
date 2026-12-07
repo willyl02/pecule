@@ -7,6 +7,20 @@ import { icone } from "../icones.js";
 const TAUX = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 2 });
 const echec = (err) => api.toast(err.message, "erreur");
 const couple = (c) => `${c.categorie} / ${c.sous_categorie}`;
+const tauxEnTexte = (t) => (t === null || t === undefined ? "" : String(Number((t * 100).toFixed(4))).replace(".", ","));
+
+/** « 3,5 » ou « 3,5 % » → 0.035 ; vide → null ; illisible → NaN. */
+function versTaux(texte) {
+  const propre = (texte || "").replace(/[\s%]/g, "").replace(",", ".");
+  if (!propre) return null;
+  const v = Number(propre);
+  return Number.isFinite(v) ? Number((v / 100).toFixed(6)) : NaN;
+}
+
+/** Le type et le taux propre d'un livret, « Livret enfant · 3,5 % ». */
+function reglagesLivret(l) {
+  return [l.type, l.taux_propre === null || l.taux_propre === undefined ? "" : TAUX.format(l.taux_propre)].filter(Boolean).join(" · ");
+}
 
 function lire(texte) {
   return `<details class="tb-lire"><summary>${icone("info")}Comment lire</summary>${texte}</details>`;
@@ -43,7 +57,7 @@ function ecart(v) {
 
 function tableau(e, annee) {
   const ligne = (l) => `<tr data-id="${l.id}">
-      <th scope="row">${echapper(l.titulaire)}<small>${echapper(couple(l))}</small></th>
+      <th scope="row">${echapper(l.titulaire)}${reglagesLivret(l) ? `<small class="ep-type">${echapper(reglagesLivret(l))}</small>` : ""}<small>${echapper(couple(l))}</small></th>
       <td class="num">${saisissable(l, "solde_debut", `Solde au 1er janvier ${annee}`)}</td>
       <td class="num montant">${euros(l.versements)}</td>
       <td class="num montant">${euros(l.retraits)}</td>
@@ -67,6 +81,13 @@ function tableau(e, annee) {
     </table></div>`;
 }
 
+function parTitulaire(e) {
+  if (e.par_titulaire.length < 2) return "";
+  return `<h3 class="ep-titre">Par titulaire</h3><dl class="ep-controle" id="ep-par-titulaire">${e.par_titulaire.map((t) => `<div>
+      <dt>${echapper(t.titulaire)} · ${t.livrets} livret${t.livrets > 1 ? "s" : ""}</dt>
+      <dd class="montant">${euros(t.solde_estime)}</dd><small class="ep-reporte">au 31/12 : <span class="montant">${euros(t.solde_fin)}</span></small></div>`).join("")}</dl>`;
+}
+
 function controle(e, annee) {
   const categories = [...new Set(e.sous_categories_epargne.map((c) => c.categorie))];
   const liens = categories.map((c) => `<a href="#/journal?${new URLSearchParams({ categorie: c })}">${echapper(c)}</a>`).join(", ");
@@ -88,8 +109,14 @@ function formulaire(e, livret = null) {
       sous-catégorie à une catégorie de nature Épargne dans <a href="#/reglages?section=categories">Réglages → Catégories</a>.</span></p>`;
   }
   const options = libres.map((c) => `<option value="${echapper(JSON.stringify(c))}"${livret && couple(c) === couple(livret) ? " selected" : ""}>${echapper(couple(c))}</option>`).join("");
+  const types = ['<option value="">Non précisé</option>', ...e.types.map((t) => `<option${livret?.type === t ? " selected" : ""}>${echapper(t)}</option>`)].join("");
+  const tauxLivretA = e.taux === null || e.taux === undefined ? "à régler dans les Hypothèses" : TAUX.format(e.taux);
   return `<form class="ep-form" id="${id}"${livret ? ` data-id="${livret.id}"` : ""}>
-      <label class="field"><span>Titulaire</span><input name="titulaire" required autocomplete="off" value="${echapper(livret?.titulaire || "")}"></label>
+      <label class="field"><span>Titulaire (à qui il appartient)</span><input type="text" name="titulaire" list="ep-titulaires" required autocomplete="off"
+        placeholder="Choisir ou taper un nom" value="${echapper(livret?.titulaire || "")}"></label>
+      <label class="field"><span>Type</span><select name="type">${types}</select></label>
+      <label class="field"><span>Taux propre (%)</span><input type="text" name="taux" inputmode="decimal" autocomplete="off"
+        placeholder="vide : Livret A, ${echapper(tauxLivretA)}" value="${tauxEnTexte(livret?.taux_propre)}"></label>
       <label class="field"><span>Sous-catégorie rattachée</span><select name="couple" required>${options}</select></label>
       <div class="inline-actions"><button class="btn btn-primary" type="submit">${livret ? "Enregistrer" : `${icone("plus")}Ajouter le livret`}</button>
         ${livret ? '<button class="btn btn-ghost" type="button" data-action="annuler">Annuler</button>' : ""}</div>
@@ -98,7 +125,9 @@ function formulaire(e, livret = null) {
 
 async function enregistrerLivret(f) {
   const c = JSON.parse(f.couple.value);
-  const corps = { titulaire: f.titulaire.value, categorie: c.categorie, sous_categorie: c.sous_categorie };
+  const taux = versTaux(f.taux.value);
+  if (Number.isNaN(taux)) throw new Error("Taux illisible : écris par exemple 3,5 pour 3,5 %.");
+  const corps = { titulaire: f.titulaire.value, categorie: c.categorie, sous_categorie: c.sous_categorie, type: f.type.value || null, taux };
   if (f.dataset.id) await api.put(`/api/livrets/${f.dataset.id}`, corps);
   else await api.post("/api/livrets", corps);
 }
@@ -121,8 +150,13 @@ export async function afficher(conteneur, parametres) {
           (« reporté »). Le solde relevé, celui de ta banque au 31 décembre, donne l'écart avec le calcul.</p>
           <p>Pour reprendre un livret en cours d'année, donne son <b>solde à une date</b> (icône calendrier) : Pécule en
           déduit le solde au 1er janvier (« déduit du JJ/MM »), puis le calcul repart tout seul, années suivantes
-          comprises. Un virement va au livret dont il porte la sous-catégorie : classe-le dans le Journal.</p>`)}
+          comprises. Un virement va au livret dont il porte la sous-catégorie : classe-le dans le Journal.</p>
+          <p>Chaque livret a un titulaire (une personne du foyer, ou un prénom tapé, celui d'un enfant par exemple), un
+          type et, s'il le faut, un <b>taux propre</b> (LEP, livret enfant…) ; sans taux propre, il suit le taux du
+          Livret A des Hypothèses. « Par titulaire » additionne les livrets de chacun.</p>`)}
         ${tableau(e, annee)}
+        ${parTitulaire(e)}
+        <datalist id="ep-titulaires">${e.titulaires_connus.map((n) => `<option value="${echapper(n)}"></option>`).join("")}</datalist>
         <div id="ep-edition"></div>
         <h3 class="ep-titre">Ajouter un livret</h3>
         ${formulaire(e)}</section>

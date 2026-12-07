@@ -24,7 +24,7 @@ def _operation(conn, montant):
 
 def test_migrer_cree_les_tables(conn):
     assert _tables(conn) == TABLES
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 8
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 9
 
 
 def test_migration_0003_cree_les_blocs_du_budget(conn):
@@ -50,7 +50,7 @@ def test_migration_0002_cree_les_tables(conn):
 
 def test_migrer_est_idempotent(conn):
     _operation(conn, 100)
-    assert db.migrer(conn) == 8
+    assert db.migrer(conn) == 9
     assert _tables(conn) == TABLES
     assert conn.execute("SELECT count(*) FROM operations").fetchone()[0] == 1
 

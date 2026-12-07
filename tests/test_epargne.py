@@ -19,9 +19,9 @@ def base(conn):
     return conn
 
 
-def _livret(conn, titulaire="Personne A", sous_categorie="Livret A"):
+def _livret(conn, titulaire="Personne A", sous_categorie="Livret A", **reglages):
     return epargne.enregistrer_livret(conn, None, id=None, titulaire=titulaire, categorie=CAT,
-                                      sous_categorie=sous_categorie)
+                                      sous_categorie=sous_categorie, **reglages)
 
 
 def _mouvement(conn, jour, type_, montant, sous_categorie="Livret A", budget=1):
@@ -42,7 +42,7 @@ def test_calcul_exemple(base):
     assert x == {"id": l, "titulaire": "Personne A", "categorie": CAT, "sous_categorie": "Livret A",
                  "solde_debut": 100000, "origine_debut": "saisi", "versements": 60000, "retraits": 10000,
                  "solde_estime": 150000, "interets": 3750, "solde_fin": 153750, "solde_releve": None, "ecart": None,
-                 "soldes_a_date": []}
+                 "soldes_a_date": [], "type": None, "taux_propre": None, "taux": 0.03}
     assert r["totaux"] == {"solde_debut": 100000, "versements": 60000, "retraits": 10000, "solde_estime": 150000,
                            "interets": 3750, "solde_fin": 153750, "solde_releve": 0}
     assert (r["mouvements"], r["attribue"], r["a_reclasser"]) == (50000, 50000, 0)
@@ -227,3 +227,61 @@ def test_solde_a_date_refuse(base):
         epargne.regler_solde_a_date(base, None, l, date="10/12/2026", solde=100)
     with pytest.raises(ValueError):
         epargne.regler_solde_a_date(base, None, 999, date="2026-12-10", solde=100)
+
+
+def test_livret_type_et_taux_propre(base):
+    l = _livret(base, type="LEP", taux=0.04)
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=100000, solde_releve=None)
+    [x] = epargne.calculer(base, 2026)["livrets"]
+    assert (x["type"], x["taux_propre"], x["taux"]) == ("LEP", 0.04, 0.04)
+    assert (x["interets"], x["solde_fin"]) == (4000, 104000)
+    assert epargne.lister_livrets(base)[0]["type"] == "LEP"
+
+
+def test_sans_taux_propre_le_taux_des_hypotheses(base):
+    _livret(base, type="Livret A")
+    [x] = epargne.calculer(base, 2026)["livrets"]
+    assert (x["type"], x["taux_propre"], x["taux"]) == ("Livret A", None, 0.03)
+
+
+def test_taux_propre_pour_l_annee_reportee(base):
+    l = _livret(base, taux=0.04)
+    epargne.regler_soldes(base, None, l, 2025, solde_debut=100000, solde_releve=None)
+    [x] = epargne.calculer(base, 2026)["livrets"]
+    assert (x["solde_debut"], x["origine_debut"]) == (104000, "reporté")
+
+
+def test_modifier_type_et_taux(base):
+    l = _livret(base, type="LEP", taux=0.04)
+    epargne.enregistrer_livret(base, None, id=l, titulaire="Personne A", categorie=CAT, sous_categorie="Livret A",
+                               type=None, taux=None)
+    [x] = epargne.calculer(base, 2026)["livrets"]
+    assert (x["type"], x["taux_propre"], x["taux"]) == (None, None, 0.03)
+
+
+@pytest.mark.parametrize("reglages, message", [
+    ({"type": "Livret inventé"}, "Type de livret inconnu"),
+    ({"taux": 1.5}, "entre 0 et 100 %"),
+    ({"taux": -0.01}, "entre 0 et 100 %"),
+    ({"taux": True}, "entre 0 et 100 %"),
+])
+def test_type_ou_taux_refuse(base, reglages, message):
+    with pytest.raises(ValueError, match=message):
+        _livret(base, **reglages)
+    assert epargne.lister_livrets(base) == []
+
+
+def test_types_proposes():
+    assert epargne.TYPES[0] == "Livret A" and "Livret enfant" in epargne.TYPES and epargne.TYPES[-1] == "Autre"
+
+
+def test_sous_total_par_titulaire(base):
+    a = _livret(base, "Personne A", "Livret A")
+    b = _livret(base, "Enfant Exemple", "Livret B")
+    c = _livret(base, "Personne A", "Assurance vie")
+    for livret, solde in ((a, 100000), (b, 20000), (c, 50000)):
+        epargne.regler_soldes(base, None, livret, 2026, solde_debut=solde, solde_releve=None)
+    r = epargne.calculer(base, 2026)
+    assert r["par_titulaire"] == [
+        {"titulaire": "Personne A", "livrets": 2, "solde_estime": 150000, "solde_fin": 154500},
+        {"titulaire": "Enfant Exemple", "livrets": 1, "solde_estime": 20000, "solde_fin": 20600}]

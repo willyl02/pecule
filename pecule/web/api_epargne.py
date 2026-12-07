@@ -18,6 +18,8 @@ class Livret(BaseModel):
     titulaire: str
     categorie: str
     sous_categorie: str
+    type: str | None = None
+    taux: float | None = None
 
 
 class Soldes(BaseModel):
@@ -31,7 +33,9 @@ def lire_epargne(annee: int, c: sqlite3.Connection = Depends(conn)) -> dict:
     couples = [{"categorie": r["categorie"], "sous_categorie": r["sous_categorie"]} for r in c.execute(
         "SELECT c.nom AS categorie, s.nom AS sous_categorie FROM sous_categories s JOIN categories c"
         " ON c.id = s.categorie_id WHERE c.nature = 'Épargne' ORDER BY c.ordre, c.id, s.ordre, s.id")]
-    return {**epargne.calculer(c, annee), "sous_categories_epargne": couples}
+    titulaires = {r[0] for r in c.execute("SELECT nom FROM personnes UNION SELECT titulaire FROM livrets")}
+    return {**epargne.calculer(c, annee), "sous_categories_epargne": couples, "types": list(epargne.TYPES),
+            "titulaires_connus": sorted(titulaires, key=str.casefold)}
 
 
 @routeur.post("/livrets")

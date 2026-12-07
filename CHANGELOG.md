@@ -1,5 +1,13 @@
 # Historique des versions
 
+## 0.5.2 — 2026-12-07
+
+- Épargne : un livret a maintenant un type (Livret A, LDDS, LEP, Livret Jeune, livret enfant, compte sur livret, CEL,
+  PEL, compte courant, autre) et un taux propre facultatif ; sans taux propre, il suit le taux du Livret A des
+  Hypothèses. Le titulaire se choisit parmi les personnes du foyer et les titulaires déjà utilisés, ou se tape (le
+  livret d'un enfant). Un sous-total « Par titulaire » apparaît dès qu'il y a deux titulaires.
+- Les champs texte du formulaire des livrets ont le même style que les autres.
+
 ## 0.5.1 — 2026-12-07
 
 - Épargne : le solde d'un livret à une date. En cours d'année, on saisit le solde que donne la banque un jour donné ;
