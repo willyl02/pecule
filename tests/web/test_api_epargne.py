@@ -49,3 +49,16 @@ def test_api_soldes_negatifs_400(client, deux_personnes, couples):
     r = client.put(f"/api/livrets/{id}/soldes", json={"annee": 2026, "solde_debut": -5, "solde_releve": None},
                    headers=ECRIRE)
     assert r.status_code == 400 and "négatif" in r.json()["detail"]
+
+
+def test_api_solde_a_date(client, deux_personnes, couples):
+    id = client.post("/api/livrets", json={"titulaire": "Personne A", "categorie": CAT,
+                                           "sous_categorie": "Livret A"}, headers=ECRIRE).json()["id"]
+    r = client.put(f"/api/livrets/{id}/solde-a-date", json={"date": "2026-12-10", "solde": 523000}, headers=ECRIRE)
+    assert r.status_code == 200
+    [x] = client.get("/api/epargne?annee=2026").json()["livrets"]
+    assert (x["solde_debut"], x["origine_debut"]) == (523000, "déduit du 10/12")
+    assert client.put(f"/api/livrets/{id}/solde-a-date", json={"date": "2026-12-10", "solde": -1},
+                      headers=ECRIRE).status_code == 400
+    client.put(f"/api/livrets/{id}/solde-a-date", json={"date": "2026-12-10", "solde": None}, headers=ECRIRE)
+    assert client.get("/api/epargne?annee=2026").json()["livrets"][0]["soldes_a_date"] == []

@@ -41,7 +41,8 @@ def test_calcul_exemple(base):
     [x] = r["livrets"]
     assert x == {"id": l, "titulaire": "Personne A", "categorie": CAT, "sous_categorie": "Livret A",
                  "solde_debut": 100000, "origine_debut": "saisi", "versements": 60000, "retraits": 10000,
-                 "solde_estime": 150000, "interets": 3750, "solde_fin": 153750, "solde_releve": None, "ecart": None}
+                 "solde_estime": 150000, "interets": 3750, "solde_fin": 153750, "solde_releve": None, "ecart": None,
+                 "soldes_a_date": []}
     assert r["totaux"] == {"solde_debut": 100000, "versements": 60000, "retraits": 10000, "solde_estime": 150000,
                            "interets": 3750, "solde_fin": 153750, "solde_releve": 0}
     assert (r["mouvements"], r["attribue"], r["a_reclasser"]) == (50000, 50000, 0)
@@ -179,3 +180,50 @@ def test_migration_4(conn):
     assert conn.execute("PRAGMA user_version").fetchone()[0] >= 4   # les lots suivants ajoutent des migrations
     colonnes = {r[1] for r in conn.execute("PRAGMA table_info(livrets_soldes)")}
     assert colonnes >= {"livret_id", "annee", "solde_debut", "solde_releve"}
+
+
+def test_solde_a_date_deduit_le_debut(base):
+    l = _livret(base)
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=100000, solde_releve=None)
+    _mouvement(base, "2026-02-01", "Dépense", 10000)
+    _mouvement(base, "2026-11-02", "Dépense", 10000)
+    _mouvement(base, "2026-12-20", "Dépense", 30000)   # après la date : compte dans l'année, pas dans la déduction
+    epargne.regler_solde_a_date(base, None, l, date="2026-12-10", solde=5000000)
+    [x] = epargne.calculer(base, 2026)["livrets"]
+    assert (x["solde_debut"], x["origine_debut"]) == (4980000, "déduit du 10/12")
+    assert x["solde_estime"] == 4980000 + 50000
+    assert x["soldes_a_date"] == [{"date": "2026-12-10", "solde": 5000000}]
+
+
+def test_solde_a_date_le_plus_recent(base):
+    l = _livret(base)
+    epargne.regler_solde_a_date(base, None, l, date="2026-03-01", solde=200000)
+    epargne.regler_solde_a_date(base, None, l, date="2026-06-01", solde=300000)
+    [x] = epargne.calculer(base, 2026)["livrets"]
+    assert (x["solde_debut"], x["origine_debut"]) == (300000, "déduit du 01/06")
+
+
+def test_solde_a_date_supprime(base):
+    l = _livret(base)
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=100000, solde_releve=None)
+    epargne.regler_solde_a_date(base, None, l, date="2026-12-10", solde=5000000)
+    epargne.regler_solde_a_date(base, None, l, date="2026-12-10", solde=None)
+    [x] = epargne.calculer(base, 2026)["livrets"]
+    assert (x["solde_debut"], x["origine_debut"], x["soldes_a_date"]) == (100000, "saisi", [])
+
+
+def test_annee_suivante_reportee_du_solde_a_date(base):
+    l = _livret(base)
+    epargne.regler_solde_a_date(base, None, l, date="2026-12-10", solde=100000)
+    [x] = epargne.calculer(base, 2027)["livrets"]
+    assert (x["solde_debut"], x["origine_debut"]) == (103000, "reporté")   # 1 000 € × 1,03
+
+
+def test_solde_a_date_refuse(base):
+    l = _livret(base)
+    with pytest.raises(ValueError):
+        epargne.regler_solde_a_date(base, None, l, date="2026-12-10", solde=-1)
+    with pytest.raises(ValueError):
+        epargne.regler_solde_a_date(base, None, l, date="10/12/2026", solde=100)
+    with pytest.raises(ValueError):
+        epargne.regler_solde_a_date(base, None, 999, date="2026-12-10", solde=100)

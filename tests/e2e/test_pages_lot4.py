@@ -142,3 +142,24 @@ def test_epargne_saisie(ouvrir):
     tuile = page.inner_text(".tb-tuile[data-indicateur=epargne_estimee]")
     assert estime and "€" in tuile and "lot 4" not in tuile
     assert erreurs == []
+
+
+def test_epargne_solde_a_date(ouvrir):
+    """Reprendre un livret en cours d'année : un solde à une date, dont Pécule déduit le solde au 1er janvier."""
+    page, erreurs, _capturer = ouvrir("epargne", "#ep-table tbody tr")
+    page.click("#ep-table tbody tr [data-action=solde-a-date]")
+    page.fill("#ep-solde-date [name=date]", "2026-11-30")
+    page.fill("#ep-solde-date [name=solde]", "5 230,00")
+    page.click("#ep-solde-date button[type=submit]")
+    attendre(lambda: "déduit du 30/11" in page.inner_text("#ep-table tbody tr"))
+    livret = page.evaluate("async () => (await (await fetch('/api/epargne?annee=2026')).json()).livrets[0]")
+    assert livret["soldes_a_date"] == [{"date": "2026-11-30", "solde": 523000}]
+    assert livret["origine_debut"] == "déduit du 30/11"
+    # la saisie se retire : retour à l'origine d'avant
+    page.click("#ep-table tbody tr [data-action=solde-a-date]")
+    page.click("#ep-solde-date [data-action=retirer-solde][data-date='2026-11-30']")
+    attendre(lambda: "déduit du" not in page.inner_text("#ep-table tbody tr"))
+    page.set_viewport_size({"width": 375, "height": 800})
+    page.click("#ep-table tbody tr [data-action=solde-a-date]")
+    assert page.evaluate("document.documentElement.scrollWidth") <= 375
+    assert not erreurs

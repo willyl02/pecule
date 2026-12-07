@@ -9,6 +9,7 @@ au 31 décembre de l'année précédente, de proche en proche depuis la dernièr
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from . import actions
@@ -83,6 +84,38 @@ def regler_soldes(conn: sqlite3.Connection, personne_id: int | None, livret_id: 
         actions.noter(conn, personne_id, "soldes du livret", f"{livret['titulaire']} {annee}")
 
 
+def regler_solde_a_date(conn: sqlite3.Connection, personne_id: int | None, livret_id: int, *, date: str,
+                        solde: int | None) -> None:
+    """Le solde du livret à une date (centimes) ; None efface cette saisie. Le solde au 1er janvier de l'année en est
+    déduit (reprise d'un livret en cours d'année)."""
+    try:
+        jour = _date(date)
+    except ValueError:
+        raise ValueError("Date du solde invalide (AAAA-MM-JJ).") from None
+    if solde is not None and (isinstance(solde, bool) or not isinstance(solde, int) or solde < 0):
+        raise ValueError("Un solde de livret n'est pas négatif.")
+    with transaction(conn):
+        livret = conn.execute("SELECT titulaire FROM livrets WHERE id = ?", (livret_id,)).fetchone()
+        if livret is None:
+            raise ValueError("Ce livret n'existe plus.")
+        if solde is None:
+            conn.execute("DELETE FROM livrets_soldes_dates WHERE livret_id = ? AND date = ?",
+                         (livret_id, jour.isoformat()))
+        else:
+            conn.execute(f"INSERT INTO livrets_soldes_dates (livret_id, date, solde, modifie_par, modifie_le)"
+                         f" VALUES (?, ?, ?, ?, {MAINTENANT}) ON CONFLICT (livret_id, date) DO UPDATE"
+                         " SET solde = excluded.solde, modifie_par = excluded.modifie_par,"
+                         " modifie_le = excluded.modifie_le", (livret_id, jour.isoformat(), solde, personne_id))
+        actions.noter(conn, personne_id, "solde d'un livret à une date",
+                      f"{livret['titulaire']} au {jour:%d/%m/%Y}")
+
+
+def _date(texte: str) -> date:
+    if not isinstance(texte, str) or len(texte) != 10:
+        raise ValueError
+    return date.fromisoformat(texte)
+
+
 def mouvements_epargne(conn: sqlite3.Connection, annee: int) -> int:
     """Dépenses moins revenus de l'année des catégories de nature Épargne (sans filtre budget) : le « versé à
     l'épargne » du tableau de bord."""
@@ -104,23 +137,46 @@ def _interets(taux: float | None, debut: int, net: int) -> int:
 
 def _flux(conn: sqlite3.Connection, livret: dict, annee: int) -> tuple[int, int]:
     """(versements, retraits) de l'année au couple du livret, sans filtre budget."""
+    return _flux_entre(conn, livret, f"{annee}-01-01", f"{annee + 1}-01-01")
+
+
+def _flux_entre(conn: sqlite3.Connection, livret: dict, du: str, avant: str) -> tuple[int, int]:
+    """(versements, retraits) au couple du livret, du jour `du` inclus au jour `avant` exclu."""
     return tuple(conn.execute(
         "SELECT coalesce(sum(CASE WHEN type = 'Dépense' THEN montant END), 0),"
         " coalesce(sum(CASE WHEN type = 'Revenu' THEN montant END), 0) FROM operations"
         " WHERE categorie = ? AND sous_categorie = ? AND date >= ? AND date < ?",
-        (livret["categorie"], livret["sous_categorie"], f"{annee}-01-01", f"{annee + 1}-01-01")).fetchone())
+        (livret["categorie"], livret["sous_categorie"], du, avant)).fetchone())
+
+
+def _ancre(conn: sqlite3.Connection, livret: dict, annee: int) -> tuple[int, int, str] | None:
+    """(année, solde au 1er janvier, origine) le plus récent jusqu'à `annee` : un solde saisi au 1er janvier, ou un
+    solde à une date dont on déduit celui du 1er janvier. Une même année, le solde à une date l'emporte."""
+    saisi = conn.execute("SELECT annee, solde_debut FROM livrets_soldes WHERE livret_id = ? AND annee <= ?"
+                         " AND solde_debut IS NOT NULL ORDER BY annee DESC LIMIT 1", (livret["id"], annee)).fetchone()
+    a_date = conn.execute("SELECT date, solde FROM livrets_soldes_dates WHERE livret_id = ? AND date < ?"
+                          " ORDER BY date DESC LIMIT 1", (livret["id"], f"{annee + 1}-01-01")).fetchone()
+    if a_date is not None:
+        jour = date.fromisoformat(a_date["date"])
+        if saisi is None or jour.year >= saisi["annee"]:
+            lendemain = date.fromordinal(jour.toordinal() + 1).isoformat()
+            versements, retraits = _flux_entre(conn, livret, f"{jour.year}-01-01", lendemain)
+            return jour.year, a_date["solde"] - (versements - retraits), f"déduit du {jour:%d/%m}"
+    if saisi is not None:
+        return saisi["annee"], saisi["solde_debut"], "saisi"
+    return None
 
 
 def _debut(conn: sqlite3.Connection, livret: dict, annee: int, taux: float | None) -> tuple[int, str]:
-    """Le solde au 1er janvier et son origine : « saisi », « reporté » (projeté de l'année précédente) ou « aucun »."""
-    saisi = conn.execute("SELECT annee, solde_debut FROM livrets_soldes WHERE livret_id = ? AND annee <= ?"
-                         " AND solde_debut IS NOT NULL ORDER BY annee DESC LIMIT 1", (livret["id"], annee)).fetchone()
-    if saisi is None:
+    """Le solde au 1er janvier et son origine : « saisi », « déduit du JJ/MM » (d'un solde à une date), « reporté »
+    (projeté de l'année précédente) ou « aucun »."""
+    ancre = _ancre(conn, livret, annee)
+    if ancre is None:
         return 0, "aucun"
-    if saisi["annee"] == annee:
-        return saisi["solde_debut"], "saisi"
-    solde = saisi["solde_debut"]
-    for a in range(saisi["annee"], annee):
+    depuis, solde, origine = ancre
+    if depuis == annee:
+        return solde, origine
+    for a in range(depuis, annee):
         versements, retraits = _flux(conn, livret, a)
         net = versements - retraits
         solde += net + _interets(taux, solde, net)
@@ -144,7 +200,10 @@ def calculer(conn: sqlite3.Connection, annee: int) -> dict:
                         "sous_categorie": livret["sous_categorie"], "solde_debut": debut, "origine_debut": origine,
                         "versements": versements, "retraits": retraits, "solde_estime": estime,
                         "interets": interets, "solde_fin": fin, "solde_releve": releve,
-                        "ecart": None if releve is None else releve - fin})
+                        "ecart": None if releve is None else releve - fin,
+                        "soldes_a_date": [dict(r) for r in conn.execute(
+                            "SELECT date, solde FROM livrets_soldes_dates WHERE livret_id = ? AND date >= ?"
+                            " AND date < ? ORDER BY date", (livret["id"], f"{annee}-01-01", f"{annee + 1}-01-01"))]})
     totaux = {k: sum(l[k] or 0 for l in livrets) for k in _TOTAUX}
     mouvements = mouvements_epargne(conn, annee)
     attribue = totaux["versements"] - totaux["retraits"]
