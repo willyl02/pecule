@@ -88,7 +88,7 @@ pecule/tendances.py                 + 50/30/20 par mois
 pecule/patrimoine.py                biens et dettes, valeurs datées, patrimoine mois par mois
 pecule/epargne.py                   + solde_livret_au (le solde à une date est livré en 0.5.1)
 pecule/bilan.py                     bilan du mois, analyses de Claude
-pecule/migrations/0010_voir_clair.sql
+pecule/migrations/0011_voir_clair.sql
 pecule/web/api_bilan.py             bilan ; + routes du patrimoine (api_epargne), du calendrier (api_recurrent)
 pecule/static/js/pages/bilan.js     nouvelle page ; + tableau-de-bord.js, charges.js, tendances.js, epargne.js
 tests/test_{calendrier,patrimoine,bilan}.py, tests/web/test_api_voir_clair.py, tests/e2e/test_pages_lot6.py
@@ -200,12 +200,12 @@ tests/test_{calendrier,patrimoine,bilan}.py, tests/web/test_api_voir_clair.py, t
 ### Task 4: Patrimoine — schéma et calcul
 
 **Files:**
-- Create: `pecule/migrations/0010_voir_clair.sql`, `pecule/patrimoine.py`, `tests/test_patrimoine.py`
-- Modify: `pecule/epargne.py`, `pecule/reprise/appliquer.py`, `tests/test_db.py` (version 10),
+- Create: `pecule/migrations/0011_voir_clair.sql`, `pecule/patrimoine.py`, `tests/test_patrimoine.py`
+- Modify: `pecule/epargne.py`, `pecule/reprise/appliquer.py`, `tests/test_db.py` (version 11),
   `tests/test_epargne.py`
 
 **Interfaces:**
-- Produces (migration, version 10 du schéma, commentaire d'en-tête comme les autres) :
+- Produces (migration, version 11 du schéma, commentaire d'en-tête comme les autres) :
   - `patrimoine_elements` (`id`, `nom TEXT NOT NULL UNIQUE CHECK (nom <> '')`, `genre TEXT NOT NULL CHECK (genre IN
     ('bien', 'dette'))`, `ordre INTEGER NOT NULL DEFAULT 0`, `cree_par`, `cree_le`, `modifie_par`, `modifie_le` comme
     `livrets`) ;
@@ -249,7 +249,7 @@ tests/test_{calendrier,patrimoine,bilan}.py, tests/web/test_api_voir_clair.py, t
   `test_valeur_negative_refusee` ; `test_supprimer_un_element_supprime_ses_valeurs` ;
   `test_actions_du_patrimoine_sans_effet_sur_la_reprise` (`appliquer.modifie_depuis` ne les liste pas). (`tests/test_epargne.py`)
   `test_solde_livret_au_en_cours_d_annee`, `test_solde_livret_au_31_decembre_releve`, `test_livret_reporte` (année
-  sans solde saisi : reporté de l'année précédente). `tests/test_db.py` attend la version 10.
+  sans solde saisi : reporté de l'année précédente). `tests/test_db.py` attend la version 11.
 - [ ] **Step 2:** `uv run --quiet pytest -q tests/test_patrimoine.py tests/test_epargne.py tests/test_db.py` → FAIL.
 - [ ] **Step 3: Écrire** la migration, `patrimoine.py`, `solde_livret_au`, `SANS_EFFET`.
 - [ ] **Step 4:** même commande, puis `uv run --quiet pytest -q tests/reprise` → PASS.
