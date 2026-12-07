@@ -180,8 +180,10 @@ au 10/12 ») ; le calcul de l'année en déduit le solde au 1er janvier, puis re
 intérêts, années suivantes). Un virement est attribué à un livret en le classant dans la sous-catégorie du livret.
 Puis le **correctif 0.5.2** (migration 0009) : le type d'un livret, son taux propre facultatif et le choix du
 titulaire ; et le **correctif 0.5.3** (migration 0010) : nom usuel, plafond, nouvelle sous-catégorie créée avec le
-livret. Le patrimoine du lot 6 s'appuie sur les trois sans rien y changer (taux effectif de chaque livret) ; la
-migration du lot 6 devient donc la 0011.
+livret ; en 0.5.4 le tableau de bord de chaque livret ; en 0.5.5 (migration 0011) une charge qui alimente un
+livret (ses prélèvements comptent comme versements du livret). Le patrimoine du lot 6 s'appuie sur tout cela sans
+rien y changer (taux effectif de chaque livret, versements des charges liées compris) ; la migration du lot 6
+devient donc la 0012.
 
 Reportés : la personnalisation (« Modifier la vue » du Tableau de bord, palettes de couleurs) au lot 7 ; la lecture
 des PDF (factures, avis) au lot 8. Importer plusieurs fichiers d'un coup existe déjà.
