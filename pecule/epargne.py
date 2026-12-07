@@ -8,11 +8,13 @@ au 31 décembre de l'année précédente, de proche en proche depuis la dernièr
 """
 from __future__ import annotations
 
+import calendar
 import sqlite3
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from . import actions, referentiels
+from . import actions, echeancier, recurrent, referentiels, surveillance
+from .argent import diviser
 from .db import transaction
 
 MAINTENANT = "strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
@@ -176,12 +178,42 @@ def _flux(conn: sqlite3.Connection, livret: dict, annee: int) -> tuple[int, int]
 
 
 def _flux_entre(conn: sqlite3.Connection, livret: dict, du: str, avant: str) -> tuple[int, int]:
-    """(versements, retraits) au couple du livret, du jour `du` inclus au jour `avant` exclu."""
-    return tuple(conn.execute(
+    """(versements, retraits) au couple du livret, du jour `du` inclus au jour `avant` exclu ; plus les prélèvements
+    des charges qui alimentent le livret (`livret["ops_charges"]`, voir `_avec_charges`)."""
+    versements, retraits = conn.execute(
         "SELECT coalesce(sum(CASE WHEN type = 'Dépense' THEN montant END), 0),"
         " coalesce(sum(CASE WHEN type = 'Revenu' THEN montant END), 0) FROM operations"
         " WHERE categorie = ? AND sous_categorie = ? AND date >= ? AND date < ?",
-        (livret["categorie"], livret["sous_categorie"], du, avant)).fetchone())
+        (livret["categorie"], livret["sous_categorie"], du, avant)).fetchone()
+    return versements + _charges_entre(livret, du, avant), retraits
+
+
+def _charges_entre(livret: dict, du: str, avant: str) -> int:
+    return sum(o["montant"] for o in livret.get("ops_charges", ()) if du <= o["date"] < avant)
+
+
+def _avec_charges(conn: sqlite3.Connection) -> list[dict]:
+    """Les livrets, chacun avec `ops_charges` : les prélèvements des charges qui l'alimentent (reconnus au journal
+    par `surveillance.rattacher`), hors ceux déjà classés dans le couple du livret, qui comptent déjà."""
+    livrets = lister_livrets(conn)
+    liees = conn.execute("SELECT id, livret_id FROM charges WHERE livret_id IS NOT NULL").fetchall()
+    for livret in livrets:
+        livret["ops_charges"] = []
+    if not liees:
+        return livrets
+    rattaches = surveillance.rattacher(conn)
+    par_id = {l["id"]: l for l in livrets}
+    for charge in liees:
+        livret = par_id.get(charge["livret_id"])
+        ids = [o["id"] for o in rattaches.get(charge["id"], [])]
+        if livret is None or not ids:
+            continue
+        deja = {o["id"] for o in livret["ops_charges"]}
+        livret["ops_charges"] += [dict(r) for r in conn.execute(
+            f"SELECT id, date, libelle, type, montant FROM operations WHERE id IN ({', '.join('?' * len(ids))})"
+            " AND NOT (categorie = ? AND sous_categorie = ?)", (*ids, livret["categorie"], livret["sous_categorie"]))
+            if r["id"] not in deja]
+    return livrets
 
 
 def _ancre(conn: sqlite3.Connection, livret: dict, annee: int) -> tuple[int, int, str] | None:
@@ -224,7 +256,7 @@ def calculer(conn: sqlite3.Connection, annee: int) -> dict:
     celui-là)."""
     taux_hypothese = _taux(conn)
     livrets = []
-    for livret in lister_livrets(conn):
+    for livret in _avec_charges(conn):
         taux = livret["taux"] if livret["taux"] is not None else taux_hypothese
         debut, origine = _debut(conn, livret, annee, taux)
         versements, retraits = _flux(conn, livret, annee)
@@ -244,7 +276,8 @@ def calculer(conn: sqlite3.Connection, annee: int) -> dict:
                             " AND date < ? ORDER BY date", (livret["id"], f"{annee}-01-01", f"{annee + 1}-01-01"))],
                         "type": livret["type"], "taux_propre": livret["taux"], "taux": taux, "nom": livret["nom"],
                         "plafond": livret["plafond"],
-                        "reste_plafond": None if livret["plafond"] is None else livret["plafond"] - estime})
+                        "reste_plafond": None if livret["plafond"] is None else livret["plafond"] - estime,
+                        "dont_charges": _charges_entre(livret, f"{annee}-01-01", f"{annee + 1}-01-01")})
     totaux = {k: sum(l[k] or 0 for l in livrets) for k in _TOTAUX}
     par_titulaire: dict[str, dict] = {}
     for l in livrets:
@@ -254,7 +287,8 @@ def calculer(conn: sqlite3.Connection, annee: int) -> dict:
         t["solde_estime"] += l["solde_estime"]
         t["solde_fin"] += l["solde_fin"]
     mouvements = mouvements_epargne(conn, annee)
-    attribue = totaux["versements"] - totaux["retraits"]
+    # le contrôle d'attribution ne regarde que les catégories d'épargne : sans les prélèvements des charges liées
+    attribue = totaux["versements"] - totaux["retraits"] - sum(l["dont_charges"] for l in livrets)
     a_reclasser = mouvements - attribue
     return {"taux": taux_hypothese, "livrets": livrets, "totaux": totaux,
             "par_titulaire": list(par_titulaire.values()), "mouvements": mouvements, "attribue": attribue,
@@ -277,11 +311,13 @@ def tableau_livret(conn: sqlite3.Connection, livret_id: int, annee: int, *, aujo
     ligne = next((l for l in calculer(conn, annee)["livrets"] if l["id"] == livret_id), None)
     if ligne is None:
         raise ValueError("Ce livret n'existe plus.")
+    livret = next(l for l in _avec_charges(conn) if l["id"] == livret_id)
     du = date.fromordinal(aujourdhui.toordinal() - 365).isoformat()
     lendemain = date.fromordinal(aujourdhui.toordinal() + 1).isoformat()
-    versements, retraits = _flux_entre(conn, ligne, du, lendemain)
+    versements, retraits = _flux_entre(conn, livret, du, lendemain)
     rythme = int((Decimal(versements - retraits) / 12).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-    mensuel = max(rythme, 0) if versement_mensuel is None else versement_mensuel
+    prevus = _versements_prevus(conn, livret_id, aujourdhui)
+    mensuel = max(rythme, sum(p["mensuel"] for p in prevus), 0) if versement_mensuel is None else versement_mensuel
     projection, solde, plafond = [], ligne["solde_fin"], ligne["plafond"]
     for a in range(annee + 1, annee + duree + 1):
         voulu = 12 * mensuel
@@ -295,7 +331,35 @@ def tableau_livret(conn: sqlite3.Connection, livret_id: int, annee: int, *, aujo
     else:
         atteint = next((p["annee"] for p in projection if p["plafonne"]), None)
     mouvements = [dict(r) for r in conn.execute(
-        "SELECT date, libelle, type, montant FROM operations WHERE categorie = ? AND sous_categorie = ?"
+        "SELECT id, date, libelle, type, montant FROM operations WHERE categorie = ? AND sous_categorie = ?"
         " ORDER BY date DESC, id DESC LIMIT 10", (ligne["categorie"], ligne["sous_categorie"]))]
+    mouvements = sorted(mouvements + livret["ops_charges"], key=lambda m: (m["date"], m["id"]), reverse=True)[:10]
     return {"livret": ligne, "rythme_mensuel": rythme, "versement_mensuel": mensuel, "projection": projection,
-            "plafond_atteint": atteint, "mouvements": mouvements}
+            "plafond_atteint": atteint, "versements_prevus": prevus,
+            "mouvements": [{k: m[k] for k in ("date", "libelle", "type", "montant")} for m in mouvements]}
+
+
+def _versements_prevus(conn: sqlite3.Connection, livret_id: int, aujourdhui: date) -> list[dict]:
+    """Les charges qui alimentent le livret : montant par échéance, mensualisé, et la prochaine échéance (à partir
+    d'aujourd'hui, None sans jour ou sans périodicité connue)."""
+    connues = echeancier.periodicites(conn)
+    prevus = []
+    for c in conn.execute("SELECT id, libelle, montant, periodicite, jour, premier_mois FROM charges"
+                          " WHERE livret_id = ? ORDER BY ordre, id", (livret_id,)):
+        periodicite = connues.get(c["periodicite"])
+        annuel = recurrent.cout_annuel(c["montant"], periodicite["occurrences"] if periodicite else None)
+        rythme = echeancier.rythme(periodicite, c["premier_mois"])
+        prochaine = None
+        if c["jour"] and rythme.occurrences:
+            for n in range(25):
+                debut = echeancier.plus_mois(aujourdhui.replace(day=1), n)
+                if not echeancier.du(rythme, debut.month):
+                    continue
+                jour = min(c["jour"], calendar.monthrange(debut.year, debut.month)[1])
+                if (echeance := debut.replace(day=jour)) >= aujourdhui:
+                    prochaine = echeance.isoformat()
+                    break
+        prevus.append({"id": c["id"], "libelle": c["libelle"], "montant": c["montant"], "periodicite": c["periodicite"],
+                       "jour": c["jour"], "mensuel": 0 if annuel is None else diviser(annuel, 12),
+                       "prochaine": prochaine})
+    return prevus

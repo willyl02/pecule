@@ -57,6 +57,21 @@ function projection(t, simule) {
       <tbody>${lignes}</tbody></table></div>`;
 }
 
+function prevus(t) {
+  if (!t.versements_prevus.length) {
+    return `<p class="an-note" id="lv-prevus">${icone("info")}<span>Une charge peut alimenter ce livret (l'argent de poche
+      viré chaque mois, par exemple) : dans <a href="#/charges">Charges</a>, choisis ce livret dans « Livret alimenté ».
+      Ses prélèvements compteront alors comme des versements ici.</span></p>`;
+  }
+  const items = t.versements_prevus.map((p) => `<li><span class="lv-libelle"><a href="#/charges">${echapper(p.libelle)}</a>
+      <small>${echapper(p.periodicite || "sans périodicité")}${p.jour ? `, le ${p.jour}` : ""}</small></span>
+      <span class="lv-prochaine">${p.prochaine ? `prochain le ${dateCourte(p.prochaine)}` : "date inconnue"}</span>
+      <span class="montant">+${euros(p.montant)}</span></li>`).join("");
+  const mensuel = t.versements_prevus.reduce((s, p) => s + p.mensuel, 0);
+  return `<ul class="lv-mouvements lv-prevus" id="lv-prevus">${items}</ul>
+    <p class="an-note">Soit <b class="montant">${euros(mensuel)}</b> par mois : la projection part au moins de là.</p>`;
+}
+
 function mouvements(t) {
   const l = t.livret;
   const journal = `#/journal?${new URLSearchParams({ categorie: l.categorie, sous_categorie: l.sous_categorie })}`;
@@ -110,9 +125,11 @@ export async function afficher(conteneur, parametres, versement = null) {
       <section class="card tb-carte"><h2>Projection sur ${t.projection.length} ans</h2>
         ${lire(`<p>La projection part du solde projeté au 31 décembre ${annee} et ajoute chaque année douze versements,
           placés en moyenne à mi-année, au taux du livret. Par défaut, le versement est le rythme des douze derniers mois
-          (versements moins retraits, jamais moins de 0) ; change-le pour simuler. Un plafond arrête les versements, pas
+          (versements moins retraits), ou les versements prévus par les charges s'ils sont plus élevés ; change-le pour
+          simuler. Un plafond arrête les versements, pas
           les intérêts. Les taux réglementés changent : c'est une projection, pas une promesse.</p>`)}
         ${projection(t, versement !== null)}</section>
+      <section class="card tb-carte"><h2>Versements prévus</h2>${prevus(t)}</section>
       <section class="card tb-carte"><h2>Derniers mouvements</h2>${mouvements(t)}</section>
     </div>`;
   graphique(t, annee);

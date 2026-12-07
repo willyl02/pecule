@@ -147,7 +147,12 @@ const GUIDE = [
     attribue les virements : pour un deuxième Livret A, choisis « Nouvelle sous-catégorie » dans le formulaire.</p>
     <p>Chaque livret a son <b>tableau de bord</b> : clique son nom dans Épargne, ou son entrée sous « Épargne » dans le
     bandeau. Il montre l'année du livret, la projection des dix années suivantes au rythme des douze derniers mois (ou
-    à un versement par mois que tu simules), l'année où le plafond serait atteint et les derniers mouvements.</p>`],
+    à un versement par mois que tu simules), l'année où le plafond serait atteint et les derniers mouvements.</p>
+    <p>Une <b>charge peut alimenter un livret</b> (l'argent de poche viré chaque mois sur le livret d'un enfant) :
+    dans Charges, choisis le livret dans « Livret alimenté ». Ses prélèvements, reconnus au journal par son libellé
+    bancaire, comptent alors comme des versements du livret, quelle que soit leur catégorie ; le tableau de bord du
+    livret montre les versements prévus et la date du prochain. Le contrôle d'attribution, lui, ne regarde que les
+    catégories d'épargne.</p>`],
   ["drop", "Eau et électricité",
    `<p><a href="#/eau">Eau</a> et <a href="#/electricite">Électricité</a> : une ligne par facture. « Saisir une facture »
     demande la date, la fin de période, l'index relevé et le montant de chaque bloc (abonnement, consommation…). Chaque

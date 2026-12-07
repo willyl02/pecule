@@ -1069,3 +1069,8 @@ body.installation .main { border-left: 0; }
 .lv-date { color: var(--muted); font-size: 13px; }
 .lv-libelle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lv-retire { color: var(--ink-2); }
+.lv-prevus li { grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; }
+.lv-prevus small { display: block; color: var(--muted); font-size: 12.5px; }
+.lv-prochaine { color: var(--ink-2); font-size: 13px; }
+.rc-livret { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+.rc-livret svg { width: 13px; height: 13px; }
