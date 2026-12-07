@@ -178,7 +178,9 @@ montants.
 **Livré à part, en correctif 0.5.1** (migration 0008) : un livret peut recevoir un **solde à une date** (« 5 230 €
 au 10/12 ») ; le calcul de l'année en déduit le solde au 1er janvier, puis repart tout seul (versements, retraits,
 intérêts, années suivantes). Un virement est attribué à un livret en le classant dans la sous-catégorie du livret.
-Le patrimoine du lot 6 s'appuie dessus sans rien y changer ; la migration du lot 6 devient donc la 0009.
+Puis le **correctif 0.5.2** (migration 0009) : le type d'un livret, son taux propre facultatif et le choix du
+titulaire. Le patrimoine du lot 6 s'appuie sur les deux sans rien y changer (taux effectif de chaque livret) ; la
+migration du lot 6 devient donc la 0010.
 
 Reportés : la personnalisation (« Modifier la vue » du Tableau de bord, palettes de couleurs) au lot 7 ; la lecture
 des PDF (factures, avis) au lot 8. Importer plusieurs fichiers d'un coup existe déjà.
