@@ -4,7 +4,9 @@ import * as api from "./api.js";
 import { echapper, dateCourte, euros, plier, reglerCentimes } from "./format.js";
 import { icone, logo } from "./icones.js";
 
-const etat = { moi: null, menu: [], pages: {}, passage: 0 };
+const etat = { moi: null, menu: [], pages: {}, passage: 0, livrets: [] };
+// Les pages hors du menu, ouvertes depuis une page parente : le tableau de bord d'un livret (#/livret?id=…).
+const SOUS_PAGES = [{ id: "livret", titre: "Livret", parent: "epargne", icone: "piggy" }];
 const THEMES = ["auto", "clair", "sombre"];
 const LIBELLE_THEME = { auto: "Thème : automatique", clair: "Thème : clair", sombre: "Thème : sombre" };
 const $ = (sel, racine = document) => racine.querySelector(sel);
@@ -30,6 +32,7 @@ async function demarrer() {
     return;
   }
   etat.pages = Object.fromEntries(etat.menu.flatMap((g) => g.pages).map((p) => [p.id, p]));
+  for (const s of SOUS_PAGES) if (etat.pages[s.parent]?.pret) etat.pages[s.id] = { ...s, pret: true };
   appliquerPreferences(etat.moi.preferences);
   if (etat.moi.installation) { afficherInstallation(); return; }
   installerChrome();
@@ -123,12 +126,29 @@ function peindreBarre() {
 
 function pageCourante() { return location.hash.slice(2).split("?")[0]; }
 
+/** Les livrets du foyer, en entrées décalées sous « Épargne » : relus à chaque page (ajout, nom changé…). */
+function rafraichirLivrets() {
+  if (!etat.pages.livret) return;
+  api.get("/api/livrets").then((livrets) => {
+    if (JSON.stringify(livrets) === JSON.stringify(etat.livrets)) return;
+    etat.livrets = livrets;
+    peindreNav();
+  }).catch(() => { /* le bandeau garde la liste d'avant */ });
+}
+
+function sousEntrees(p, courante) {
+  if (p.id !== "epargne" || !etat.pages.livret) return "";
+  const id = new URLSearchParams(location.hash.split("?")[1] || "").get("id");
+  return etat.livrets.map((l) => `<a class="nav-item nav-sous" href="#/livret?id=${l.id}"${courante === "livret" && id === String(l.id)
+    ? ' aria-current="page"' : ""}><span>${echapper(l.nom || l.titulaire)}</span></a>`).join("");
+}
+
 function peindreNav() {
   const courante = pageCourante();
   $("#nav").innerHTML = etat.menu.map((g, i) => {
     const titre = g.groupe ? `<div class="nav-group">${echapper(g.groupe)}</div>` : (i ? '<div class="nav-sep" role="separator"></div>' : "");
     return titre + g.pages.map((p) => `<a class="nav-item${p.pret ? "" : " later"}" href="#/${p.id}" ${p.id === courante ? 'aria-current="page"' : ""}
-        ${p.pret ? "" : `title="Arrive avec le lot ${p.lot}"`}>${icone(p.icone)}<span>${echapper(p.titre)}</span></a>`).join("");
+        ${p.pret ? "" : `title="Arrive avec le lot ${p.lot}"`}>${icone(p.icone)}<span>${echapper(p.titre)}</span></a>${sousEntrees(p, courante)}`).join("");
   }).join("");
   $("#nav").querySelectorAll("a").forEach((a) => a.addEventListener("click", () => $("#rail").classList.remove("open")));
 }
@@ -137,7 +157,7 @@ function peindreNav() {
 function pageParDefaut() {
   const voulue = etat.pages[etat.moi.preferences?.page_ouverture];
   if (voulue?.pret) return voulue.id;
-  return Object.values(etat.pages).find((p) => p.pret && p.id !== "reglages" && p.id !== "aide")?.id || "reglages";
+  return Object.values(etat.pages).find((p) => p.pret && !p.parent && p.id !== "reglages" && p.id !== "aide")?.id || "reglages";
 }
 
 async function router() {
@@ -146,6 +166,7 @@ async function router() {
   const page = etat.pages[id];
   if (!page) { history.replaceState(null, "", `#/${pageParDefaut()}`); return router(); }
   peindreNav();
+  rafraichirLivrets();
   $("#rail").classList.remove("open");
   document.title = `${page.titre} — Pécule`;
   const passage = ++etat.passage;
@@ -180,7 +201,7 @@ function ouvrirRecherche() {
   const fond = $("#palette");
   const champ = $("#palette-input");
   const liste = $("#palette-list");
-  const toutes = Object.values(etat.pages);
+  const toutes = Object.values(etat.pages).filter((p) => !p.parent);
   let choix = 0;
   let elements = [];
   let operations = [];

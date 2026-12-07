@@ -95,3 +95,14 @@ def test_api_livret_plafond(client, deux_personnes, couples):
     r = client.get("/api/epargne", params={"annee": 2026}).json()
     assert (r["livrets"][0]["plafond"], r["livrets"][0]["reste_plafond"]) == (1000000, 1000000)
     assert r["plafonds_usuels"]["Livret A"] == 2295000
+
+
+def test_api_liste_et_tableau_d_un_livret(client, deux_personnes, couples):
+    corps = {"titulaire": "Personne A", "categorie": CAT, "sous_categorie": "Livret A", "nom": "Livret Exemple"}
+    id = client.post("/api/livrets", json=corps, headers=ECRIRE).json()["id"]
+    assert client.get("/api/livrets").json() == [
+        {"id": id, "nom": "Livret Exemple", "titulaire": "Personne A", "type": None}]
+    t = client.get(f"/api/livrets/{id}/tableau", params={"annee": 2026, "versement": 5000}).json()
+    assert t["livret"]["nom"] == "Livret Exemple" and t["versement_mensuel"] == 5000 and len(t["projection"]) == 10
+    r = client.get("/api/livrets/999/tableau", params={"annee": 2026})
+    assert r.status_code == 400 and "n'existe plus" in r.json()["detail"]

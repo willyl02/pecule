@@ -260,3 +260,42 @@ def calculer(conn: sqlite3.Connection, annee: int) -> dict:
             "par_titulaire": list(par_titulaire.values()), "mouvements": mouvements, "attribue": attribue,
             "a_reclasser": a_reclasser, "estime_aujourd_hui": totaux["solde_estime"] + a_reclasser,
             "projete_fin": totaux["solde_fin"] + a_reclasser}
+
+
+def tableau_livret(conn: sqlite3.Connection, livret_id: int, annee: int, *, aujourdhui: date,
+                   versement_mensuel: int | None = None, duree: int = 10) -> dict:
+    """Le tableau de bord d'un livret : sa ligne de l'année (comme `calculer`), son rythme (versements moins retraits
+    des douze derniers mois, par mois), la projection des `duree` années suivantes et ses derniers mouvements.
+
+    La projection part du solde projeté au 31 décembre de `annee` et verse chaque année 12 × `versement_mensuel`
+    (par défaut le rythme, jamais négatif : on ne projette pas de retraits), placés à mi-année comme dans `calculer`,
+    au taux effectif du livret. Un plafond limite les versements, pas les intérêts : un livret plein continue de
+    rapporter."""
+    if versement_mensuel is not None and (isinstance(versement_mensuel, bool) or not isinstance(versement_mensuel, int)
+                                          or versement_mensuel < 0):
+        raise ValueError("Le versement mensuel est un montant positif ou nul.")
+    ligne = next((l for l in calculer(conn, annee)["livrets"] if l["id"] == livret_id), None)
+    if ligne is None:
+        raise ValueError("Ce livret n'existe plus.")
+    du = date.fromordinal(aujourdhui.toordinal() - 365).isoformat()
+    lendemain = date.fromordinal(aujourdhui.toordinal() + 1).isoformat()
+    versements, retraits = _flux_entre(conn, ligne, du, lendemain)
+    rythme = int((Decimal(versements - retraits) / 12).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    mensuel = max(rythme, 0) if versement_mensuel is None else versement_mensuel
+    projection, solde, plafond = [], ligne["solde_fin"], ligne["plafond"]
+    for a in range(annee + 1, annee + duree + 1):
+        voulu = 12 * mensuel
+        net = voulu if plafond is None else min(voulu, max(plafond - solde, 0))
+        interets = _interets(ligne["taux"], solde, net)
+        projection.append({"annee": a, "solde_debut": solde, "versements": net, "interets": interets,
+                           "solde_fin": solde + net + interets, "plafonne": net < voulu})
+        solde += net + interets
+    if ligne["reste_plafond"] is not None and ligne["reste_plafond"] <= 0:
+        atteint = annee
+    else:
+        atteint = next((p["annee"] for p in projection if p["plafonne"]), None)
+    mouvements = [dict(r) for r in conn.execute(
+        "SELECT date, libelle, type, montant FROM operations WHERE categorie = ? AND sous_categorie = ?"
+        " ORDER BY date DESC, id DESC LIMIT 10", (ligne["categorie"], ligne["sous_categorie"]))]
+    return {"livret": ligne, "rythme_mensuel": rythme, "versement_mensuel": mensuel, "projection": projection,
+            "plafond_atteint": atteint, "mouvements": mouvements}
