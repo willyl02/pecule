@@ -951,6 +951,8 @@ body.installation .main { border-left: 0; }
 .ep-saisie:hover, .ep-saisie:focus-visible { background: var(--surface-2); }
 .ep-champ { width: 110px; text-align: right; padding: 3px 7px; min-height: 30px; }
 .ep-reporte { display: block; color: var(--muted); font-size: 11.5px; }
+.ep-depasse { display: flex; justify-content: flex-end; align-items: center; gap: 3px; color: var(--ink); }
+.ep-depasse svg { width: 13px; height: 13px; flex: none; color: var(--warn); }
 .ep-ecart, .ep-a-renseigner { display: inline-flex; align-items: center; gap: 5px; color: var(--warn); font-weight: 500; }
 .ep-ecart svg, .ep-a-renseigner svg { width: 15px; height: 15px; flex: none; }
 .ep-ecart .montant { color: var(--ink); }
@@ -962,6 +964,7 @@ body.installation .main { border-left: 0; }
 .ep-table th small.ep-type { color: var(--ink); }
 .ep-form .inline-actions { margin: 0 0 14px; }
 .ep-form :is(input, select) { width: 100%; }
+.ep-form .ep-nouvelle[hidden] { display: none; }
 .ep-soldes-dates { grid-column: 1 / -1; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .ep-soldes-dates li { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .ep-controle { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }

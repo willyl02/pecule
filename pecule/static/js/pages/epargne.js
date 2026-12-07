@@ -49,6 +49,21 @@ function saisissable(l, champ, libelle) {
   return `<button type="button" class="ep-saisie" data-champ="${champ}" data-id="${l.id}" title="${libelle} : cliquer pour saisir">${affiche}</button>${reporte}`;
 }
 
+/** Sous le nom usuel : le titulaire, le type et le taux propre ; sans nom usuel, le titulaire est déjà le titre. */
+function details(l) {
+  return [l.nom ? l.titulaire : "", reglagesLivret(l)].filter(Boolean).join(" · ");
+}
+
+/** Sous le solde estimé : ce qu'il reste avant le plafond, ou de combien il est dépassé. */
+function plafond(l) {
+  if (l.plafond === null || l.plafond === undefined) return "";
+  const titre = `Plafond de versements : ${euros(l.plafond)}`;
+  if (l.reste_plafond < 0) {
+    return `<small class="ep-reporte ep-plafond ep-depasse" title="${titre}">${icone("warning")}dépasse le plafond de <span class="montant">${euros(-l.reste_plafond)}</span></small>`;
+  }
+  return `<small class="ep-reporte ep-plafond" title="${titre}">reste <span class="montant">${euros(l.reste_plafond)}</span> avant le plafond</small>`;
+}
+
 function ecart(v) {
   if (v === null || v === undefined) return '<span class="an-zero">–</span>';
   if (!v) return '<span class="ca-ok">0 €</span>';
@@ -57,11 +72,11 @@ function ecart(v) {
 
 function tableau(e, annee) {
   const ligne = (l) => `<tr data-id="${l.id}">
-      <th scope="row">${echapper(l.titulaire)}${reglagesLivret(l) ? `<small class="ep-type">${echapper(reglagesLivret(l))}</small>` : ""}<small>${echapper(couple(l))}</small></th>
+      <th scope="row">${echapper(l.nom || l.titulaire)}${details(l) ? `<small class="ep-type">${echapper(details(l))}</small>` : ""}<small>${echapper(couple(l))}</small></th>
       <td class="num">${saisissable(l, "solde_debut", `Solde au 1er janvier ${annee}`)}</td>
       <td class="num montant">${euros(l.versements)}</td>
       <td class="num montant">${euros(l.retraits)}</td>
-      <td class="num montant">${euros(l.solde_estime)}</td>
+      <td class="num"><span class="montant">${euros(l.solde_estime)}</span>${plafond(l)}</td>
       <td class="num montant">${euros(l.interets)}</td>
       <td class="num"><b class="montant">${euros(l.solde_fin)}</b></td>
       <td class="num">${saisissable(l, "solde_releve", `Solde relevé ${annee}`)}</td>
@@ -104,20 +119,28 @@ function formulaire(e, livret = null) {
   const pris = new Set(e.livrets.filter((l) => !livret || l.id !== livret.id).map((l) => couple(l)));
   const libres = e.sous_categories_epargne.filter((c) => !pris.has(couple(c)));
   const id = livret ? "ep-modifier" : "ep-ajouter";
-  if (!libres.length) {
-    return `<p class="an-note" id="${id}">${icone("info")}<span>Chaque sous-catégorie d'épargne a déjà son livret : ajoute une
-      sous-catégorie à une catégorie de nature Épargne dans <a href="#/reglages?section=categories">Réglages → Catégories</a>.</span></p>`;
+  if (!libres.length && !e.categories_epargne.length) {
+    return `<p class="an-note" id="${id}">${icone("info")}<span>Un livret se rattache à une catégorie de nature Épargne : crée-la dans
+      <a href="#/reglages?section=categories">Réglages → Catégories</a>.</span></p>`;
   }
-  const options = libres.map((c) => `<option value="${echapper(JSON.stringify(c))}"${livret && couple(c) === couple(livret) ? " selected" : ""}>${echapper(couple(c))}</option>`).join("");
+  // Chaque livret a sa sous-catégorie (c'est elle qui lui attribue les virements) : on peut en créer une sur place.
+  const nouvelles = e.categories_epargne.map((cat) => `<option value="${echapper(JSON.stringify({ categorie: cat, nouvelle: true }))}">＋ Nouvelle sous-catégorie${e.categories_epargne.length > 1 ? ` dans « ${echapper(cat)} »` : "…"}</option>`);
+  const options = [...libres.map((c) => `<option value="${echapper(JSON.stringify(c))}"${livret && couple(c) === couple(livret) ? " selected" : ""}>${echapper(couple(c))}</option>`), ...nouvelles].join("");
   const types = ['<option value="">Non précisé</option>', ...e.types.map((t) => `<option${livret?.type === t ? " selected" : ""}>${echapper(t)}</option>`)].join("");
   const tauxLivretA = e.taux === null || e.taux === undefined ? "à régler dans les Hypothèses" : TAUX.format(e.taux);
   return `<form class="ep-form" id="${id}"${livret ? ` data-id="${livret.id}"` : ""}>
+      <label class="field"><span>Nom usuel (facultatif)</span><input type="text" name="nom" maxlength="60" autocomplete="off"
+        placeholder="ex. Livret de vacances" value="${echapper(livret?.nom || "")}"></label>
       <label class="field"><span>Titulaire (à qui il appartient)</span><input type="text" name="titulaire" list="ep-titulaires" required autocomplete="off"
         placeholder="Choisir ou taper un nom" value="${echapper(livret?.titulaire || "")}"></label>
       <label class="field"><span>Type</span><select name="type">${types}</select></label>
       <label class="field"><span>Taux propre (%)</span><input type="text" name="taux" inputmode="decimal" autocomplete="off"
         placeholder="vide : Livret A, ${echapper(tauxLivretA)}" value="${tauxEnTexte(livret?.taux_propre)}"></label>
+      <label class="field"><span>Plafond (facultatif)</span><input type="text" name="plafond" inputmode="decimal" autocomplete="off"
+        placeholder="ex. 22 950" value="${pourChamp(livret?.plafond ?? null)}"></label>
       <label class="field"><span>Sous-catégorie rattachée</span><select name="couple" required>${options}</select></label>
+      <label class="field ep-nouvelle" hidden><span>Nom de la nouvelle sous-catégorie</span><input type="text" name="nouvelle_sc"
+        autocomplete="off" placeholder="ex. Livret A Enfant"></label>
       <div class="inline-actions"><button class="btn btn-primary" type="submit">${livret ? "Enregistrer" : `${icone("plus")}Ajouter le livret`}</button>
         ${livret ? '<button class="btn btn-ghost" type="button" data-action="annuler">Annuler</button>' : ""}</div>
     </form>`;
@@ -127,9 +150,37 @@ async function enregistrerLivret(f) {
   const c = JSON.parse(f.couple.value);
   const taux = versTaux(f.taux.value);
   if (Number.isNaN(taux)) throw new Error("Taux illisible : écris par exemple 3,5 pour 3,5 %.");
-  const corps = { titulaire: f.titulaire.value, categorie: c.categorie, sous_categorie: c.sous_categorie, type: f.type.value || null, taux };
+  const plafond = versCentimes(f.plafond.value);
+  if (Number.isNaN(plafond)) throw new Error("Plafond illisible : écris par exemple 22 950.");
+  const corps = { plafond, nom: f.nom.value || null, titulaire: f.titulaire.value, categorie: c.categorie, type: f.type.value || null, taux,
+    sous_categorie: c.nouvelle ? f.nouvelle_sc.value : c.sous_categorie, nouvelle_sous_categorie: Boolean(c.nouvelle) };
   if (f.dataset.id) await api.put(`/api/livrets/${f.dataset.id}`, corps);
   else await api.post("/api/livrets", corps);
+}
+
+/** Le champ de la nouvelle sous-catégorie : visible quand on la choisit, proposé d'après le nom usuel (ou le type et le
+ * titulaire) tant qu'on ne l'a pas tapé soi-même. Le plafond réglementaire du type est proposé de même. */
+function brancherAides(f, plafondsUsuels) {
+  let plafondTape = f.plafond.value !== "";
+  let plafondPropose = "";
+  f.plafond.addEventListener("input", () => { plafondTape = true; });
+  f.type.addEventListener("change", () => {
+    if (plafondTape && f.plafond.value !== plafondPropose) return;
+    plafondTape = false;
+    plafondPropose = pourChamp(plafondsUsuels[f.type.value] ?? null);
+    f.plafond.value = plafondPropose;
+  });
+  const zone = f.querySelector(".ep-nouvelle");
+  let tape = false;
+  const proposer = () => { if (!tape) f.nouvelle_sc.value = f.nom.value.trim() || `${f.type.value} ${f.titulaire.value}`.trim(); };
+  const montrer = () => { zone.hidden = !JSON.parse(f.couple.value).nouvelle; };
+  f.nouvelle_sc.addEventListener("input", () => { tape = true; });
+  f.nom.addEventListener("input", proposer);
+  f.titulaire.addEventListener("input", proposer);
+  f.type.addEventListener("change", proposer);
+  f.couple.addEventListener("change", montrer);
+  proposer();
+  montrer();
 }
 
 export async function afficher(conteneur, parametres) {
@@ -153,7 +204,11 @@ export async function afficher(conteneur, parametres) {
           comprises. Un virement va au livret dont il porte la sous-catégorie : classe-le dans le Journal.</p>
           <p>Chaque livret a un titulaire (une personne du foyer, ou un prénom tapé, celui d'un enfant par exemple), un
           type et, s'il le faut, un <b>taux propre</b> (LEP, livret enfant…) ; sans taux propre, il suit le taux du
-          Livret A des Hypothèses. « Par titulaire » additionne les livrets de chacun.</p>`)}
+          Livret A des Hypothèses. « Par titulaire » additionne les livrets de chacun.</p>
+          <p>Un <b>nom usuel</b> remplace le titulaire en tête de ligne. Le <b>plafond</b> (proposé d'après le type, à
+          corriger pour un livret de banque) fait dire sous le solde estimé ce qu'il reste avant lui, ou de combien il
+          est dépassé. Chaque livret a sa propre sous-catégorie : « Nouvelle sous-catégorie » la crée en même temps
+          que le livret.</p>`)}
         ${tableau(e, annee)}
         ${parTitulaire(e)}
         <datalist id="ep-titulaires">${e.titulaires_connus.map((n) => `<option value="${echapper(n)}"></option>`).join("")}</datalist>
@@ -197,19 +252,23 @@ export async function afficher(conteneur, parametres) {
   }));
 
   // ajouter, modifier, supprimer un livret
-  const brancherFormulaire = (f) => f?.addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    try {
-      await enregistrerLivret(f);
-      api.toast(f.dataset.id ? "Livret modifié." : "Livret ajouté.", "ok");
-      redessiner();
-    } catch (err) { echec(err); }
-  });
+  const brancherFormulaire = (f) => {
+    if (f?.tagName !== "FORM") return;
+    brancherAides(f, e.plafonds_usuels);
+    f.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      try {
+        await enregistrerLivret(f);
+        api.toast(f.dataset.id ? "Livret modifié." : "Livret ajouté.", "ok");
+        redessiner();
+      } catch (err) { echec(err); }
+    });
+  };
   brancherFormulaire(conteneur.querySelector("#ep-ajouter"));
   conteneur.querySelectorAll("[data-action=modifier]").forEach((b) => b.addEventListener("click", () => {
     const livret = e.livrets.find((l) => String(l.id) === b.dataset.id);
     const zone = conteneur.querySelector("#ep-edition");
-    zone.innerHTML = `<h3 class="ep-titre">Modifier le livret de ${echapper(livret.titulaire)}</h3>${formulaire(e, livret)}`;
+    zone.innerHTML = `<h3 class="ep-titre">Modifier ${livret.nom ? `« ${echapper(livret.nom)} »` : `le livret de ${echapper(livret.titulaire)}`}</h3>${formulaire(e, livret)}`;
     brancherFormulaire(zone.querySelector("#ep-modifier"));
     zone.querySelector("[data-action=annuler]")?.addEventListener("click", () => { zone.innerHTML = ""; });
     zone.querySelector("[name=titulaire]")?.focus();
@@ -252,7 +311,7 @@ export async function afficher(conteneur, parametres) {
   }));
   conteneur.querySelectorAll("[data-action=supprimer]").forEach((b) => b.addEventListener("click", async () => {
     const livret = e.livrets.find((l) => String(l.id) === b.dataset.id);
-    if (!confirm(`Supprimer le livret de ${livret.titulaire} (${livret.sous_categorie}) et ses soldes ? Le journal n'est pas touché.`)) return;
+    if (!confirm(`Supprimer ${livret.nom ? `« ${livret.nom} »` : `le livret de ${livret.titulaire}`} (${livret.sous_categorie}) et ses soldes ? Le journal n'est pas touché.`)) return;
     try {
       await api.del(`/api/livrets/${livret.id}`);
       api.toast("Livret supprimé.", "ok");

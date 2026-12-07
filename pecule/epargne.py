@@ -12,7 +12,7 @@ import sqlite3
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from . import actions
+from . import actions, referentiels
 from .db import transaction
 
 MAINTENANT = "strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
@@ -21,20 +21,29 @@ HYPOTHESE_TAUX = "taux_livret_a"
 # réglementés changent, le taux se règle dans les Hypothèses (Livret A) ou sur le livret (taux propre).
 TYPES = ("Livret A", "LDDS", "LEP", "Livret Jeune", "Livret enfant", "Compte sur livret", "CEL", "PEL",
          "Compte courant", "Autre")
+# Les plafonds réglementaires de versements (centimes), proposés quand on choisit le type : ils se corrigent dans le
+# formulaire (un livret de banque a le sien, un plafond peut changer).
+PLAFONDS_USUELS = {"Livret A": 2295000, "LDDS": 1200000, "LEP": 1000000, "Livret Jeune": 160000, "CEL": 1530000,
+                   "PEL": 6120000}
 _TOTAUX = ("solde_debut", "versements", "retraits", "solde_estime", "interets", "solde_fin", "solde_releve")
 
 
 def lister_livrets(conn: sqlite3.Connection) -> list[dict]:
-    return [dict(r) for r in conn.execute("SELECT id, titulaire, categorie, sous_categorie, type, taux, ordre"
+    return [dict(r) for r in conn.execute("SELECT id, nom, titulaire, categorie, sous_categorie, type, taux, plafond, ordre"
                                           " FROM livrets"
                                           " ORDER BY ordre, id")]
 
 
 def enregistrer_livret(conn: sqlite3.Connection, personne_id: int | None, *, id: int | None, titulaire: str,
-                       categorie: str, sous_categorie: str, type: str | None = None, taux: float | None = None) -> int:
+                       categorie: str, sous_categorie: str, type: str | None = None, taux: float | None = None,
+                       nom: str | None = None, plafond: int | None = None,
+                       nouvelle_sous_categorie: bool = False) -> int:
     """Crée (id None) ou modifie un livret ; le couple doit exister et n'être rattaché à aucun autre livret. `type`
     est l'un des TYPES (None : non précisé) ; `taux` est le taux propre du livret (0,035 pour 3,5 %), None pour suivre
-    le taux du Livret A des Hypothèses."""
+    le taux du Livret A des Hypothèses. `nom` est le nom usuel, `plafond` le plafond de versements
+    (centimes), tous deux facultatifs. Avec `nouvelle_sous_categorie`, la
+    sous-catégorie est d'abord créée dans `categorie` (de nature Épargne), dans la même transaction : chaque livret a
+    la sienne, c'est elle qui lui attribue les virements."""
     titulaire = " ".join((titulaire or "").split())
     if not titulaire:
         raise ValueError("Donne le titulaire du livret.")
@@ -42,7 +51,20 @@ def enregistrer_livret(conn: sqlite3.Connection, personne_id: int | None, *, id:
         raise ValueError(f"Type de livret inconnu : « {type} ».")
     if taux is not None and (isinstance(taux, bool) or not isinstance(taux, int | float) or not 0 <= taux < 1):
         raise ValueError("Le taux d'un livret est entre 0 et 100 % (3,5 % s'écrit 0,035).")
+    nom = " ".join((nom or "").split()) or None
+    if nom is not None and len(nom) > 60:
+        raise ValueError("Le nom usuel d'un livret tient en 60 caractères.")
+    if plafond is not None and (isinstance(plafond, bool) or not isinstance(plafond, int) or plafond <= 0):
+        raise ValueError("Le plafond d'un livret est un montant positif.")
     with transaction(conn):
+        if nouvelle_sous_categorie:
+            cat = conn.execute("SELECT id FROM categories WHERE nom = ? AND nature = 'Épargne'",
+                               (categorie,)).fetchone()
+            if cat is None:
+                raise ValueError(f"« {categorie} » n'est pas une catégorie d'épargne.")
+            referentiels.enregistrer_sous_categorie(conn, personne_id, id=None, categorie_id=cat["id"],
+                                                    nom=sous_categorie)
+            sous_categorie = " ".join(sous_categorie.split())
         if not conn.execute("SELECT 1 FROM sous_categories s JOIN categories c ON c.id = s.categorie_id"
                             " WHERE c.nom = ? AND s.nom = ?", (categorie, sous_categorie)).fetchone():
             raise ValueError(f"La sous-catégorie « {categorie} / {sous_categorie} » n'existe pas.")
@@ -51,14 +73,16 @@ def enregistrer_livret(conn: sqlite3.Connection, personne_id: int | None, *, id:
             raise ValueError(f"Un livret est déjà rattaché à « {categorie} / {sous_categorie} ».")
         if id is None:
             ordre = conn.execute("SELECT coalesce(max(ordre), 0) + 1 FROM livrets").fetchone()[0]
-            id = conn.execute("INSERT INTO livrets (titulaire, categorie, sous_categorie, type, taux, ordre, cree_par)"
-                              " VALUES (?, ?, ?, ?, ?, ?, ?)", (titulaire, categorie, sous_categorie, type, taux, ordre,
-                                                                personne_id)).lastrowid
+            id = conn.execute("INSERT INTO livrets (nom, titulaire, categorie, sous_categorie, type, taux, plafond,"
+                              " ordre, cree_par) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                              (nom, titulaire, categorie, sous_categorie, type, taux, plafond, ordre,
+                               personne_id)).lastrowid
             actions.noter(conn, personne_id, "livret créé", f"{titulaire} ({sous_categorie})")
             return id
-        if not conn.execute(f"UPDATE livrets SET titulaire = ?, categorie = ?, sous_categorie = ?, type = ?, taux = ?,"
+        if not conn.execute(f"UPDATE livrets SET nom = ?, titulaire = ?, categorie = ?, sous_categorie = ?, type = ?, taux = ?, plafond = ?,"
                             f" modifie_par = ?, modifie_le = {MAINTENANT} WHERE id = ?",
-                            (titulaire, categorie, sous_categorie, type, taux, personne_id, id)).rowcount:
+                            (nom, titulaire, categorie, sous_categorie, type, taux, plafond, personne_id,
+                             id)).rowcount:
             raise ValueError("Ce livret n'existe plus.")
         actions.noter(conn, personne_id, "livret modifié", f"{titulaire} ({sous_categorie})")
     return id
@@ -218,7 +242,9 @@ def calculer(conn: sqlite3.Connection, annee: int) -> dict:
                         "soldes_a_date": [dict(r) for r in conn.execute(
                             "SELECT date, solde FROM livrets_soldes_dates WHERE livret_id = ? AND date >= ?"
                             " AND date < ? ORDER BY date", (livret["id"], f"{annee}-01-01", f"{annee + 1}-01-01"))],
-                        "type": livret["type"], "taux_propre": livret["taux"], "taux": taux})
+                        "type": livret["type"], "taux_propre": livret["taux"], "taux": taux, "nom": livret["nom"],
+                        "plafond": livret["plafond"],
+                        "reste_plafond": None if livret["plafond"] is None else livret["plafond"] - estime})
     totaux = {k: sum(l[k] or 0 for l in livrets) for k in _TOTAUX}
     par_titulaire: dict[str, dict] = {}
     for l in livrets:

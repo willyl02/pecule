@@ -1,5 +1,14 @@
 # Historique des versions
 
+## 0.5.3 — 2026-12-07
+
+- Épargne : un livret peut recevoir un nom usuel (il remplace le titulaire en tête de ligne) et un plafond de
+  versements. Le type propose le plafond réglementaire (Livret A, LDDS, LEP, Livret Jeune, CEL, PEL), à corriger
+  pour un livret de banque ; sous le solde estimé, la page dit ce qu'il reste avant le plafond ou de combien il est
+  dépassé.
+- Plus de livret bloqué faute de sous-catégorie : « Nouvelle sous-catégorie » la crée en même temps que le livret
+  (chaque livret garde la sienne, c'est elle qui lui attribue les virements), par exemple pour un deuxième Livret A.
+
 ## 0.5.2 — 2026-12-07
 
 - Épargne : un livret a maintenant un type (Livret A, LDDS, LEP, Livret Jeune, livret enfant, compte sur livret, CEL,

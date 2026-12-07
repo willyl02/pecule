@@ -204,3 +204,62 @@ def test_epargne_type_taux_et_titulaire(ouvrir):
     page.locator("#ep-table tbody tr", has_text="Enfant Exemple").locator("button[data-action=modifier]").click()
     assert page.evaluate("document.documentElement.scrollWidth") <= 375
     assert not erreurs
+
+
+def test_epargne_nom_usuel_et_nouvelle_sous_categorie(ouvrir):
+    """Toutes les sous-catégories d'épargne sont prises : le formulaire en crée une nouvelle, nommée d'après le livret."""
+    page, erreurs, _capturer = ouvrir("epargne", "#ep-table tbody tr")
+    assert page.locator("form#ep-ajouter").count() == 1
+    assert page.locator("#ep-ajouter [name=nouvelle_sc]").is_visible()
+    page.fill("#ep-ajouter [name=nom]", "Livret Exemple 2")
+    page.fill("#ep-ajouter [name=titulaire]", "Enfant Exemple")
+    page.select_option("#ep-ajouter [name=type]", "Livret A")
+    assert page.input_value("#ep-ajouter [name=nouvelle_sc]") == "Livret Exemple 2"
+    page.click("#ep-ajouter button[type=submit]")
+    attendre(lambda: page.locator("#ep-table tbody tr").count() == 2)
+    ligne = page.locator("#ep-table tbody tr", has_text="Livret Exemple 2").inner_text()
+    assert "Enfant Exemple · Livret A" in ligne and "Épargne / Livret Exemple 2" in ligne
+    r = page.evaluate("async () => (await (await fetch('/api/epargne?annee=2026')).json())")
+    assert {"categorie": "Épargne", "sous_categorie": "Livret Exemple 2"} in r["sous_categories_epargne"]
+    # une sous-catégorie libre se choisit encore dans la liste ; le champ de la nouvelle se cache alors
+    page.evaluate("""async () => {
+        const cats = await (await fetch('/api/categories')).json();
+        const c = cats.find((x) => x.nom === 'Épargne');
+        await fetch('/api/sous-categories', {method: 'POST', headers: {'X-Pecule': '1', 'Content-Type': 'application/json'},
+          body: JSON.stringify({categorie_id: c.id, nom: 'Livret Libre'})}); }""")
+    page.reload()
+    page.wait_for_selector("form#ep-ajouter")
+    page.select_option("#ep-ajouter [name=couple]", label="Épargne / Livret Libre")
+    assert not page.locator("#ep-ajouter [name=nouvelle_sc]").is_visible()
+    page.select_option("#ep-ajouter [name=couple]", label="＋ Nouvelle sous-catégorie…")
+    assert page.locator("#ep-ajouter [name=nouvelle_sc]").is_visible()
+    page.set_viewport_size({"width": 375, "height": 800})
+    assert page.evaluate("document.documentElement.scrollWidth") <= 375
+    assert not erreurs
+
+
+def test_epargne_plafond(ouvrir):
+    """Le type propose son plafond réglementaire ; le tableau dit ce qu'il reste avant le plafond, ou le dépassement."""
+    page, erreurs, _capturer = ouvrir("epargne", "#ep-table tbody tr")
+    page.select_option("#ep-ajouter [name=type]", "Livret A")
+    assert page.input_value("#ep-ajouter [name=plafond]") == "22950,00"
+    page.select_option("#ep-ajouter [name=type]", "Livret enfant")
+    assert page.input_value("#ep-ajouter [name=plafond]") == ""
+    page.fill("#ep-ajouter [name=plafond]", "5 000")
+    page.select_option("#ep-ajouter [name=type]", "Livret A")
+    assert page.input_value("#ep-ajouter [name=plafond]") == "5 000"   # tapé : on n'y touche plus
+
+    # le livret de démonstration, plafonné sous son solde estimé : le dépassement se voit
+    ligne = page.locator("#ep-table tbody tr").first
+    ligne.locator("button[data-action=modifier]").click()
+    page.fill("#ep-modifier [name=plafond]", "1 000,00")
+    page.click("#ep-modifier button[type=submit]")
+    attendre(lambda: "dépasse le plafond" in page.locator("#ep-table tbody tr").first.inner_text())
+    livret = page.evaluate("async () => (await (await fetch('/api/epargne?annee=2026')).json()).livrets[0]")
+    assert livret["plafond"] == 100000 and livret["reste_plafond"] < 0
+    assert page.locator("#ep-table tbody tr").first.locator(".ep-plafond svg").count() == 1
+    page.locator("#ep-table tbody tr").first.locator("button[data-action=modifier]").click()
+    page.fill("#ep-modifier [name=plafond]", "99 999,00")
+    page.click("#ep-modifier button[type=submit]")
+    attendre(lambda: "avant le plafond" in page.locator("#ep-table tbody tr").first.inner_text())
+    assert not erreurs

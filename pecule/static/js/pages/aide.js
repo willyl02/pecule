@@ -140,7 +140,11 @@ const GUIDE = [
     en automatique. Un virement va dans un livret quand on le classe dans la sous-catégorie de ce livret.</p>
     <p>À la création, un livret reçoit son <b>titulaire</b> (une personne du foyer, ou un prénom tapé, celui d'un enfant
     par exemple), son <b>type</b> (Livret A, LEP, livret enfant…) et, s'il le faut, son <b>taux propre</b> ; sans taux
-    propre, il suit le taux du Livret A. « Par titulaire » additionne les livrets de chacun.</p>`],
+    propre, il suit le taux du Livret A. « Par titulaire » additionne les livrets de chacun.</p>
+    <p>On peut aussi lui donner un <b>nom usuel</b> et un <b>plafond</b> : le type propose le plafond réglementaire
+    (Livret A, LDDS, LEP, Livret Jeune, CEL, PEL), à corriger pour un livret de banque ; la page dit ce qu'il reste
+    avant le plafond, ou de combien il est dépassé. Chaque livret a sa propre sous-catégorie, c'est elle qui lui
+    attribue les virements : pour un deuxième Livret A, choisis « Nouvelle sous-catégorie » dans le formulaire.</p>`],
   ["drop", "Eau et électricité",
    `<p><a href="#/eau">Eau</a> et <a href="#/electricite">Électricité</a> : une ligne par facture. « Saisir une facture »
     demande la date, la fin de période, l'index relevé et le montant de chaque bloc (abonnement, consommation…). Chaque
