@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -77,3 +78,15 @@ def regler_solde_a_date(id: int, corps: SoldeADate, c: sqlite3.Connection = Depe
                         qui: Personne = Depends(personne)) -> dict:
     epargne.regler_solde_a_date(c, qui.id, id, date=corps.date, solde=corps.solde)
     return {"ok": True}
+
+
+@routeur.get("/livrets")
+def lister_livrets(c: sqlite3.Connection = Depends(conn)) -> list[dict]:
+    """Les livrets pour le bandeau latéral (une entrée par livret sous « Épargne »)."""
+    return [{"id": l["id"], "nom": l["nom"], "titulaire": l["titulaire"], "type": l["type"]}
+            for l in epargne.lister_livrets(c)]
+
+
+@routeur.get("/livrets/{id}/tableau")
+def tableau_livret(id: int, annee: int, versement: int | None = None, c: sqlite3.Connection = Depends(conn)) -> dict:
+    return epargne.tableau_livret(c, id, annee, aujourdhui=date.today(), versement_mensuel=versement)

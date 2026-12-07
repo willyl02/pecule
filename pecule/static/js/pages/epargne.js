@@ -72,7 +72,7 @@ function ecart(v) {
 
 function tableau(e, annee) {
   const ligne = (l) => `<tr data-id="${l.id}">
-      <th scope="row">${echapper(l.nom || l.titulaire)}${details(l) ? `<small class="ep-type">${echapper(details(l))}</small>` : ""}<small>${echapper(couple(l))}</small></th>
+      <th scope="row"><a class="ep-lien" href="#/livret?id=${l.id}" title="Ouvrir le tableau de bord du livret">${echapper(l.nom || l.titulaire)}</a>${details(l) ? `<small class="ep-type">${echapper(details(l))}</small>` : ""}<small>${echapper(couple(l))}</small></th>
       <td class="num">${saisissable(l, "solde_debut", `Solde au 1er janvier ${annee}`)}</td>
       <td class="num montant">${euros(l.versements)}</td>
       <td class="num montant">${euros(l.retraits)}</td>

@@ -144,7 +144,10 @@ const GUIDE = [
     <p>On peut aussi lui donner un <b>nom usuel</b> et un <b>plafond</b> : le type propose le plafond réglementaire
     (Livret A, LDDS, LEP, Livret Jeune, CEL, PEL), à corriger pour un livret de banque ; la page dit ce qu'il reste
     avant le plafond, ou de combien il est dépassé. Chaque livret a sa propre sous-catégorie, c'est elle qui lui
-    attribue les virements : pour un deuxième Livret A, choisis « Nouvelle sous-catégorie » dans le formulaire.</p>`],
+    attribue les virements : pour un deuxième Livret A, choisis « Nouvelle sous-catégorie » dans le formulaire.</p>
+    <p>Chaque livret a son <b>tableau de bord</b> : clique son nom dans Épargne, ou son entrée sous « Épargne » dans le
+    bandeau. Il montre l'année du livret, la projection des dix années suivantes au rythme des douze derniers mois (ou
+    à un versement par mois que tu simules), l'année où le plafond serait atteint et les derniers mouvements.</p>`],
   ["drop", "Eau et électricité",
    `<p><a href="#/eau">Eau</a> et <a href="#/electricite">Électricité</a> : une ligne par facture. « Saisir une facture »
     demande la date, la fin de période, l'index relevé et le montant de chaque bloc (abonnement, consommation…). Chaque

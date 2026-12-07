@@ -1,5 +1,13 @@
 # Historique des versions
 
+## 0.5.4 — 2026-12-07
+
+- Chaque livret a son tableau de bord : le solde estimé, le projeté au 31 décembre, le taux, ce qu'il reste avant le
+  plafond ; la projection des dix années suivantes (courbe et tableau) au rythme des douze derniers mois ou à un
+  versement mensuel simulé, avec l'année où le plafond serait atteint ; les derniers mouvements.
+- On l'ouvre en cliquant le nom du livret dans Épargne, ou par son entrée, décalée sous « Épargne », dans le bandeau
+  latéral.
+
 ## 0.5.3 — 2026-12-07
 
 - Épargne : un livret peut recevoir un nom usuel (il remplace le titulaire en tête de ligne) et un plafond de

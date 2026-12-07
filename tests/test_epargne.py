@@ -341,3 +341,59 @@ def test_plafond_refuse(base, plafond):
 def test_plafonds_usuels():
     assert epargne.PLAFONDS_USUELS["Livret A"] == 2295000
     assert set(epargne.PLAFONDS_USUELS) <= set(epargne.TYPES)
+
+
+# --- le tableau de bord d'un livret --------------------------------------------------------------------------------
+
+def test_tableau_livret_projection(base):
+    from datetime import date
+    l = _livret(base)
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=100000, solde_releve=None)
+    t = epargne.tableau_livret(base, l, 2026, aujourdhui=date(2026, 12, 10), versement_mensuel=10000)
+    assert t["livret"]["solde_fin"] == 103000 and t["versement_mensuel"] == 10000
+    assert len(t["projection"]) == 10 and t["projection"][0] == {
+        "annee": 2027, "solde_debut": 103000, "versements": 120000, "interets": 4890, "solde_fin": 227890,
+        "plafonne": False}
+    assert t["projection"][1]["solde_debut"] == 227890 and t["projection"][-1]["annee"] == 2036
+    assert t["plafond_atteint"] is None
+
+
+def test_tableau_livret_plafond_atteint(base):
+    from datetime import date
+    l = _livret(base, plafond=200000)
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=100000, solde_releve=None)
+    t = epargne.tableau_livret(base, l, 2026, aujourdhui=date(2026, 12, 10), versement_mensuel=10000)
+    p27, p28 = t["projection"][:2]
+    assert (p27["versements"], p27["interets"], p27["solde_fin"], p27["plafonne"]) == (97000, 4545, 204545, True)
+    assert (p28["versements"], p28["interets"], p28["solde_fin"]) == (0, 6136, 210681)   # les intérêts continuent
+    assert t["plafond_atteint"] == 2027
+
+
+def test_tableau_livret_rythme_et_mouvements(base):
+    from datetime import date
+    l = _livret(base)
+    _mouvement(base, "2025-12-01", "Dépense", 99999)    # plus d'un an avant : hors du rythme
+    _mouvement(base, "2026-01-15", "Dépense", 60000)
+    _mouvement(base, "2026-06-01", "Revenu", 12000)
+    _mouvement(base, "2026-07-01", "Dépense", 5000, sous_categorie="Livret B")   # un autre livret
+    t = epargne.tableau_livret(base, l, 2026, aujourdhui=date(2026, 12, 10))
+    assert (t["rythme_mensuel"], t["versement_mensuel"]) == (4000, 4000)
+    assert [(m["date"], m["type"], m["montant"]) for m in t["mouvements"]] == [
+        ("2026-06-01", "Revenu", 12000), ("2026-01-15", "Dépense", 60000), ("2025-12-01", "Dépense", 99999)]
+
+
+def test_tableau_livret_retraits_au_rythme_negatif(base):
+    from datetime import date
+    l = _livret(base)
+    _mouvement(base, "2026-06-01", "Revenu", 24000)
+    t = epargne.tableau_livret(base, l, 2026, aujourdhui=date(2026, 12, 10))
+    assert (t["rythme_mensuel"], t["versement_mensuel"]) == (-2000, 0)   # on ne projette pas de retraits
+
+
+def test_tableau_livret_refus(base):
+    from datetime import date
+    l = _livret(base)
+    with pytest.raises(ValueError, match="n'existe plus"):
+        epargne.tableau_livret(base, 999, 2026, aujourdhui=date(2026, 12, 10))
+    with pytest.raises(ValueError, match="versement"):
+        epargne.tableau_livret(base, l, 2026, aujourdhui=date(2026, 12, 10), versement_mensuel=-1)

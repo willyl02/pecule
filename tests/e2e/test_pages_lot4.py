@@ -263,3 +263,38 @@ def test_epargne_plafond(ouvrir):
     page.click("#ep-modifier button[type=submit]")
     attendre(lambda: "avant le plafond" in page.locator("#ep-table tbody tr").first.inner_text())
     assert not erreurs
+
+
+def test_livret_tableau_de_bord(ouvrir):
+    """Chaque livret a sa page : sous « Épargne » dans le bandeau, et en cliquant son nom dans le tableau."""
+    page, erreurs, capturer = ouvrir("epargne", "#ep-table tbody tr")
+    sous = page.locator("#nav a.nav-sous")
+    attendre(lambda: sous.count() == 1)
+    assert sous.first.inner_text().strip() == "Personne A"
+    assert sous.first.get_attribute("href").startswith("#/livret?id=")
+
+    page.click("#ep-table tbody tr th a")
+    page.wait_for_selector("#lv-tuiles")
+    assert "#/livret?id=" in page.url
+    assert page.inner_text("h1") == "Personne A"
+    assert page.locator("#lv-tuiles .tb-tuile").count() == 4
+    assert sous.first.get_attribute("aria-current") == "page"
+    assert page.locator("#lv-graphique canvas").count() == 1
+    assert page.locator("#lv-projection tbody tr").count() == 10
+    assert page.locator("#lv-mouvements li").count() > 0
+    assert page.input_value("#lv-simulation [name=versement]") != ""
+
+    # simuler un autre versement mensuel : la projection suit
+    page.fill("#lv-simulation [name=versement]", "300")
+    page.click("#lv-simulation button[type=submit]")
+    attendre(lambda: re.search(r"3\s600,00", page.inner_text("#lv-projection tbody tr:first-child")) is not None)
+    capturer("livret")
+
+    page.set_viewport_size({"width": 375, "height": 800})
+    assert page.evaluate("document.documentElement.scrollWidth") <= 375
+
+    # un livret disparu : un message et le chemin du retour
+    page.evaluate("location.hash = '#/livret?id=999'")
+    attendre(lambda: "n'existe plus" in page.inner_text("#page"))
+    assert page.locator("#page a[href='#/epargne']").count() == 1
+    assert not erreurs
