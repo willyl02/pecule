@@ -37,6 +37,7 @@ class Facture(BaseModel):
     reglees: int | None = None
     exceptionnelle: bool = False
     commentaire: str = ""
+    depuis_pdf: bool = False
 
 
 def _compteur(compteur: str) -> str:

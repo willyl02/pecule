@@ -43,7 +43,7 @@ def _d(taux: float | None) -> Decimal:
 
 # ------------------------------------------------------------------ saisie
 def enregistrer_taxe_fonciere(conn: sqlite3.Connection, personne_id: int | None, *, annee: int, base: int | None,
-                              taux: dict[str, float | None], avis: int | None) -> None:
+                              taux: dict[str, float | None], avis: int | None, depuis_pdf: bool = False) -> None:
     """Remplace l'avis de l'année : base (centimes), taux par collectivité (fractions, vide = taxe non appliquée),
     montant de l'avis (vide = pas encore reçu)."""
     annee = _annee(annee)
@@ -58,7 +58,7 @@ def enregistrer_taxe_fonciere(conn: sqlite3.Connection, personne_id: int | None,
         conn.execute("INSERT OR REPLACE INTO taxe_fonciere (annee, base, taux_commune, taux_interco, taux_teom,"
                      " taux_tse, taux_gemapi, avis, modifie_par) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                      (annee, base, *((taux or {}).get(c) for c in COLLECTIVITES), avis, personne_id))
-        actions.noter(conn, personne_id, "avis de taxe foncière", str(annee))
+        actions.noter(conn, personne_id, "avis de taxe foncière", str(annee), depuis_pdf=depuis_pdf)
 
 
 def supprimer_taxe_fonciere(conn: sqlite3.Connection, personne_id: int | None, annee: int) -> None:
@@ -68,7 +68,8 @@ def supprimer_taxe_fonciere(conn: sqlite3.Connection, personne_id: int | None, a
 
 
 def enregistrer_dechets(conn: sqlite3.Connection, personne_id: int | None, *, annee: int, tarif: int | None,
-                        abonnement: int | None, regularisation: int | None, levees: int | None) -> None:
+                        abonnement: int | None, regularisation: int | None, levees: int | None,
+                        depuis_pdf: bool = False) -> None:
     """Remplace l'année du service déchets : la facture (centimes) et le nombre de levées de bac."""
     annee = _annee(annee)
     if all(v is None for v in (tarif, abonnement, regularisation, levees)):
@@ -78,7 +79,7 @@ def enregistrer_dechets(conn: sqlite3.Connection, personne_id: int | None, *, an
     with transaction(conn):
         conn.execute("INSERT OR REPLACE INTO dechets (annee, tarif, abonnement, regularisation, levees, modifie_par)"
                      " VALUES (?, ?, ?, ?, ?, ?)", (annee, tarif, abonnement, regularisation, levees, personne_id))
-        actions.noter(conn, personne_id, "année de déchets", str(annee))
+        actions.noter(conn, personne_id, "année de déchets", str(annee), depuis_pdf=depuis_pdf)
 
 
 def supprimer_dechets(conn: sqlite3.Connection, personne_id: int | None, annee: int) -> None:

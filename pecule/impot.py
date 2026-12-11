@@ -19,7 +19,8 @@ EVOLUTIONS = ("salaires_1", "salaires_2", "total_brut", "revenu_imposable", "rev
 TOLERANCE = 100
 
 
-def enregistrer_avis(conn: sqlite3.Connection, personne_id: int | None, *, annee: int, **champs) -> None:
+def enregistrer_avis(conn: sqlite3.Connection, personne_id: int | None, *, annee: int, depuis_pdf: bool = False,
+                     **champs) -> None:
     """Remplace l'avis de l'année de revenus `annee` ; « avis établi en » vaut par défaut l'année suivante."""
     if isinstance(annee, bool) or not isinstance(annee, int) or not 1900 < annee < 3000:
         raise ValueError("Année invalide.")
@@ -36,7 +37,7 @@ def enregistrer_avis(conn: sqlite3.Connection, personne_id: int | None, *, annee
     with transaction(conn):
         conn.execute(f"INSERT OR REPLACE INTO impot_revenu (annee, {', '.join(valeurs)}, modifie_par)"
                      f" VALUES (?, {', '.join('?' * len(valeurs))}, ?)", (annee, *valeurs.values(), personne_id))
-        actions.noter(conn, personne_id, "avis d'impôt sur le revenu", str(annee))
+        actions.noter(conn, personne_id, "avis d'impôt sur le revenu", str(annee), depuis_pdf=depuis_pdf)
 
 
 def supprimer_avis(conn: sqlite3.Connection, personne_id: int | None, annee: int) -> None:

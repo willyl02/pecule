@@ -146,7 +146,7 @@ def enregistrer_facture(conn: sqlite3.Connection, personne_id: int | None, compt
                         index_depart: int | None = None, index_fin_2: int | None = None,
                         index_depart_2: int | None = None, montants: dict[str, int | None],
                         total_facture: int | None = None, mensualite: int | None = None, reglees: int | None = None,
-                        exceptionnelle: bool = False, commentaire: str = "") -> int:
+                        exceptionnelle: bool = False, commentaire: str = "", depuis_pdf: bool = False) -> int:
     """Crée (id None) ou modifie une facture reçue ; refuse ce qui casserait la chaîne des index."""
     reglage = _reglage(compteur)
     montants = dict(montants or {})
@@ -198,7 +198,7 @@ def enregistrer_facture(conn: sqlite3.Connection, personne_id: int | None, compt
                               f" modifie_le = {MAINTENANT} WHERE id = ? AND compteur = ?",
                               (*valeurs.values(), personne_id, id, compteur)).rowcount:
             raise ValueError("Cette facture n'existe plus.")
-        actions.noter(conn, personne_id, f"facture {reglage.article}", f"du {_fr(jour_facture)}")
+        actions.noter(conn, personne_id, f"facture {reglage.article}", f"du {_fr(jour_facture)}", depuis_pdf=depuis_pdf)
     return id
 
 

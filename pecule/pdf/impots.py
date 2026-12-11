@@ -137,11 +137,19 @@ def _lire_impot(texte: str) -> dict:
     return {"saisies": [saisie("fiscalite", champs, attendus, onglet="impot")], "controles": [], "rien": None}
 
 
+def _titre_impot(texte: str) -> str:
+    annee = _annee(texte, r"Imp[ôo]t sur les revenus de (\d{4})")
+    if annee is None:
+        return "Avis d'impôt sur le revenu"
+    avis_en = _annee(texte, r"d[ée]claration de revenus\s+effectu[ée]e\s+en\s+(\d{4})") or annee + 1
+    return f"Avis d'impôt {avis_en} sur les revenus {annee}"
+
+
 IMPOT = Lecteur(
     type="impot",
     reconnait=lambda t: (re.search(r"Imp[ôo]t sur les revenus de \d{4}", t, re.IGNORECASE) is not None
                          and contient(t, "Revenu fiscal de référence")),
-    titre=lambda t: f"Avis d'impôt sur les revenus de {_annee(t, r'Imp[ôo]t sur les revenus de (\d{4})')}",
+    titre=lambda t: _titre_impot(t),
     lire=_lire_impot,
 )
 
