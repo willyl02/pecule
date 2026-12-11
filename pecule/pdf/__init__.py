@@ -43,7 +43,11 @@ def lire_document(contenu: bytes, conn: sqlite3.Connection, nom: str) -> dict:
     lecteur = reconnaitre(texte)
     if lecteur is None:
         return {**document, "statut": "inconnu", "message": INCONNU}
-    lecture = lecteur.lire(texte)
+    try:
+        lecture = lecteur.lire(texte)
+    except Exception:  # noqa: BLE001 — une mise en page inattendue ne doit pas empêcher de lire les autres fichiers
+        return {**document, "statut": "illisible", "type": lecteur.type,
+                "message": "Ce document a été reconnu, mais sa mise en page n'a pas pu être lue : saisis-le à la main."}
     saisies = [{**s, "existant": _existant(conn, s)} for s in lecture["saisies"]]
     document |= {"type": lecteur.type, "titre": lecteur.titre(texte), "saisies": saisies,
                  "controles": lecture["controles"]}

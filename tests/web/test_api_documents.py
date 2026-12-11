@@ -95,3 +95,19 @@ def test_lire_depuis_le_telephone(client, deux_personnes, base):
     telephone = {**ECRIRE, "Host": "pc.exemple.ts.net", "Tailscale-User-Login": "b@exemple.fr"}
     [doc] = _lire(client, ("eau.pdf", F.pdf(F.FACTURE_EAU)), headers=telephone)
     assert doc["statut"] == "pret"
+
+
+def test_un_lecteur_qui_echoue_n_empeche_pas_les_autres(client, deux_personnes, monkeypatch):
+    """Une mise en page inattendue fait échouer un lecteur : ce document est « illisible », les autres sont lus."""
+    from pecule import pdf
+    from pecule.pdf.texte import Lecteur
+
+    def casse(texte):
+        raise IndexError("mise en page inattendue")
+
+    fragile = Lecteur(type="impot", reconnait=pdf.IMPOT.reconnait, titre=pdf.IMPOT.titre, lire=casse)
+    monkeypatch.setattr(pdf, "LECTEURS", tuple(fragile if l.type == "impot" else l for l in pdf.LECTEURS))
+    avis, eau = _lire(client, ("avis.pdf", F.pdf(F.AVIS_IMPOT)), ("eau.pdf", F.pdf(F.FACTURE_EAU)))
+    assert (avis["statut"], avis["saisies"]) == ("illisible", [])
+    assert "saisis-le à la main" in avis["message"]
+    assert eau["statut"] == "pret"
