@@ -11,7 +11,7 @@ def test_menu_conforme_a_la_spec():
         ("Aujourd'hui", ["Tableau de bord", "Prévision"]),
         ("Opérations", ["Journal", "Importer", "Cartes & PayPal"]),
         ("Récurrent", ["Charges", "Revenus", "Échelonnés"]),
-        ("Comprendre", ["Analyse", "Tendances", "Explorateur", "Budget", "Graphiques"]),
+        ("Comprendre", ["Bilan", "Analyse", "Tendances", "Explorateur", "Budget", "Graphiques"]),
         ("Maison", ["Eau", "Électricité", "Fiscalité"]),
         ("", ["Épargne", "Surveillance"]),
         ("", ["Réglages", "Aide"])]
@@ -20,7 +20,7 @@ def test_menu_conforme_a_la_spec():
 def test_chaque_page_a_un_identifiant_unique_et_un_lot():
     pages = [p for g in MENU for p in g["pages"]]
     assert len({p["id"] for p in pages}) == len(pages)
-    assert {p["lot"] for p in pages} == {1, 2, 3, 4, 5}
+    assert {p["lot"] for p in pages} == {1, 2, 3, 4, 5, 6}
     assert {p["id"] for p in pages if p["lot"] == 1} == {"journal", "importer", "reglages", "aide"}
 
 
@@ -55,12 +55,12 @@ def test_api_moi_en_installation(client):
 
 
 def test_api_navigation(client, deux_personnes):
-    attendu = [{"groupe": g["groupe"], "pages": [{**p, "pret": p["lot"] <= 5} for p in g["pages"]]} for g in MENU]
+    attendu = [{"groupe": g["groupe"], "pages": [{**p, "pret": p["lot"] <= 6} for p in g["pages"]]} for g in MENU]
     assert client.get("/api/navigation").json() == attendu
 
 
 def test_menu_complet(client, deux_personnes):
-    """Le lot 5 livré, toutes les pages du menu sont prêtes."""
+    """Le lot 6 livré, toutes les pages du menu sont prêtes."""
     pages = {p["id"]: p for g in client.get("/api/navigation").json() for p in g["pages"]}
     assert all(p["pret"] for p in pages.values())
     assert {"eau", "electricite", "fiscalite"} <= set(pages)

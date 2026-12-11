@@ -121,3 +121,58 @@ def test_projection_non_cochee_exclue(conn, qui):
 
 def test_sans_compte_pas_de_projection(conn, qui):
     assert projeter(conn, None, date(2026, 9, 1)) is None
+
+
+# --- le reste à vivre du mois ----------------------------------------------------------------------------------------
+
+from pecule import projection
+
+
+def _pr(frontiere, fin_de_mois=84000, debut="2026-03-01"):
+    return {"debut": debut, "frontiere": frontiere, "fin_de_mois": fin_de_mois}
+
+
+def test_reste_a_vivre_au_milieu_du_mois():
+    r = projection.reste_a_vivre(_pr("2026-03-10"), 20000)
+    assert r == {"montant": 64000, "plancher": 20000, "fin_de_mois": 84000, "jours": 21, "par_jour": 3048,
+                 "au": "2026-03-10", "jusqu_au": "2026-03-31"}
+
+
+def test_reste_a_vivre_releve_du_mois_precedent():
+    r = projection.reste_a_vivre(_pr("2026-02-27"), 20000)
+    assert (r["jours"], r["par_jour"]) == (31, 2065)
+
+
+def test_reste_a_vivre_sans_releve():
+    assert projection.reste_a_vivre(_pr(None), 0)["jours"] == 31
+
+
+def test_reste_a_vivre_mois_entierement_releve():
+    r = projection.reste_a_vivre(_pr("2026-03-31"), 0)
+    assert (r["jours"], r["par_jour"], r["montant"]) == (0, None, 84000)
+
+
+def test_reste_a_vivre_negatif():
+    r = projection.reste_a_vivre(_pr("2026-03-10", fin_de_mois=10000), 20000)
+    assert (r["montant"], r["par_jour"]) == (-10000, None)
+
+
+def test_plancher_absent_vaut_zero(conn):
+    assert projection.plancher(conn) == 0
+    conn.execute("INSERT INTO hypotheses (cle, libelle, valeur) VALUES ('solde_plancher', '', NULL)")
+    assert projection.plancher(conn) == 0
+    conn.execute("UPDATE hypotheses SET valeur = -5 WHERE cle = 'solde_plancher'")
+    assert projection.plancher(conn) == 0
+
+
+def test_plancher_lu_en_euros(conn):
+    conn.execute("INSERT INTO hypotheses (cle, libelle, valeur) VALUES ('solde_plancher', '', 150.5)")
+    assert projection.plancher(conn) == 15050
+
+
+def test_projeter_porte_le_reste_a_vivre(conn, qui):
+    conn.execute("INSERT INTO rapprochements (compte, solde_depart) VALUES (?, 80000)", (COMPTE,))
+    _op(conn, "2026-09-03", "Dépense", 40000)
+    p = projeter(conn, COMPTE, date(2026, 9, 12))
+    assert p["reste_a_vivre"]["montant"] == p["fin_de_mois"] and p["reste_a_vivre"]["plancher"] == 0
+    assert p["reste_a_vivre"]["jusqu_au"] == "2026-09-30"

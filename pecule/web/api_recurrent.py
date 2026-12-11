@@ -8,11 +8,22 @@ from typing import Any
 from fastapi import APIRouter, Body, Depends, Query
 from pydantic import BaseModel
 
-from .. import doublons, echelonnes, recurrences, recurrent
+from .. import calendrier, doublons, echelonnes, recurrences, recurrent
 from ..personnes import Personne
 from .securite import conn, personne
 
 routeur = APIRouter(dependencies=[Depends(personne)])
+
+
+@routeur.get("/charges/calendrier")
+def calendrier_du_mois(mois: str | None = None, c: sqlite3.Connection = Depends(conn)) -> dict:
+    """Le calendrier des prélèvements d'un mois (AAAA-MM ; par défaut, le mois du jour)."""
+    aujourd_hui = date.today()
+    if mois is None:
+        return calendrier.mois(c, aujourd_hui.year, aujourd_hui.month, aujourd_hui)
+    if len(mois) != 7 or mois[4] != "-" or not (mois[:4] + mois[5:]).isdigit() or not 1 <= int(mois[5:]) <= 12:
+        raise ValueError("Mois invalide : AAAA-MM.")
+    return calendrier.mois(c, int(mois[:4]), int(mois[5:]), aujourd_hui)
 
 
 @routeur.get("/charges/synthese")

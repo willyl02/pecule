@@ -138,6 +138,62 @@ function carteRapprochement(r, comptes) {
   </form>`;
 }
 
+// ------------------------------------------------------------------ reste à vivre du mois
+// Daté du dernier relevé : jamais un chiffre « en temps réel » (spec lot 6 § 6.1).
+function bandeauReste(pr, plancherLibre = false) {
+  const r = pr?.reste_a_vivre;
+  if (!r) return "";
+  let ligne;
+  if (r.montant < 0) {
+    ligne = `<p class="tb-attention">${icone("warning")}<span>Le mois finirait à <b class="montant">${euros(-r.montant)}</b> sous ce que tu veux garder.</span></p>`;
+  } else if (r.jours === 0) {
+    ligne = `<p class="tb-reste-ligne">Le mois est entièrement relevé : il finit à <b class="montant">${euros(r.fin_de_mois)}</b>.</p>`;
+  } else {
+    ligne = `<p class="tb-reste-ligne">à dépenser d'ici le ${jourLong(r.jusqu_au)}${r.par_jour !== null && r.par_jour !== undefined
+      ? ` · soit <b class="montant">${euros(r.par_jour)}</b> par jour` : ""}</p>`;
+  }
+  const au = r.au ? `Au relevé du ${jourLong(r.au)}` : "Sans relevé importé";
+  const garde = r.plancher ? `en gardant <b class="montant">${euros(r.plancher)}</b> sur le compte` : "sans rien garder de côté";
+  return `<section class="card tb-reste${r.montant < 0 ? " tb-reste-negatif" : ""}" id="tb-reste" aria-label="Reste à vivre ce mois-ci">
+      <h2>Reste à vivre ce mois-ci</h2>
+      <b class="tb-reste-montant montant">${euros(r.montant)}</b>
+      ${ligne}
+      <p class="tb-reste-note">${au}, une fois passés les charges, les revenus et les cartes attendus, ${garde}.
+        <button type="button" class="btn-lien" data-action="plancher">Modifier</button></p>
+      ${plancherLibre ? `<form class="tb-plancher" id="tb-plancher">
+        <label class="field"><span>Solde à garder en fin de mois (€)</span><input type="text" name="valeur" inputmode="decimal"
+          autocomplete="off" value="${pourChamp(r.plancher)}"></label>
+        <div class="inline-actions"><button class="btn btn-primary" type="submit">Enregistrer</button>
+          <button class="btn btn-ghost" type="button" data-action="annuler">Annuler</button></div></form>` : ""}
+    </section>`;
+}
+
+function brancherReste(conteneur, pr, recharger) {
+  const zone = conteneur.querySelector("#tb-reste");
+  if (!zone) return;
+  const dessiner = (ouvert) => {
+    zone.outerHTML = bandeauReste(pr, ouvert);
+    brancherReste(conteneur, pr, recharger);
+    if (ouvert) conteneur.querySelector("#tb-plancher [name=valeur]").focus();
+  };
+  zone.querySelector("[data-action=plancher]").addEventListener("click", () => dessiner(true));
+  const f = zone.querySelector("#tb-plancher");
+  if (!f) return;
+  f.querySelector("[data-action=annuler]").addEventListener("click", () => dessiner(false));
+  f.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const centimes = versCentimes(f.elements.valeur.value);
+    if (Number.isNaN(centimes) || (centimes ?? 0) < 0) { api.toast("Montant illisible : écris par exemple 200.", "erreur"); return; }
+    try {
+      const existante = (await api.get("/api/hypotheses")).find((h) => h.cle === "solde_plancher");
+      await api.post("/api/hypotheses", { cle: "solde_plancher", libelle: "Solde à garder en fin de mois (€)",
+        valeur: (centimes ?? 0) / 100, commentaire: existante?.commentaire || "" });
+      api.toast("Solde à garder enregistré.", "ok");
+      await recharger();
+    } catch (err) { api.toast(err.message, "erreur"); }
+  });
+}
+
 // ------------------------------------------------------------------ projection
 function carteProjection(pr) {
   if (!pr) return '<p class="tb-vide">Aucun compte à suivre : ajoute un compte dans Réglages → Référentiels.</p>';
@@ -215,6 +271,7 @@ export async function afficher(conteneur, parametres) {
 
   conteneur.innerHTML = `<div class="head"><div><h1>Tableau de bord</h1>
       <div class="head-sub">L'année ${annee} en vision budget${d.compte ? ` ; le solde du compte suit <b>${echapper(d.compte)}</b>` : ""}.</div></div></div>
+    ${bandeauReste(d.projection)}
     <section class="tb-tuiles" aria-label="Indicateurs de l'année">${tuiles(ind)}</section>
     ${lire(`<p>Les revenus et les dépenses sont ceux des opérations comptées dans le budget, à leur date d'achat. Les
       <b>charges fixes</b> sont le coût annuel des charges récurrentes ; le <b>reste à vivre</b> divise toujours par
@@ -245,11 +302,15 @@ export async function afficher(conteneur, parametres) {
       ${lire(`<p>Jour par jour, le solde du compte suivi jusqu'à la fin du mois en cours. Il est <b>réel</b> jusqu'à la
         dernière date du journal, pas jusqu'à aujourd'hui : un prélèvement déjà passé mais pas encore importé reste
         projeté. Au-delà, on ajoute les revenus récurrents attendus, les charges cochées Projection et les débits
-        différés des cartes. Le <b>point bas</b> est le moment le plus serré du mois.</p>`)}</section>`;
+        différés des cartes. Le <b>point bas</b> est le moment le plus serré du mois.</p>
+        <p>Le <b>reste à vivre ce mois-ci</b>, en tête de page, en découle : le solde en fin de mois moins le solde que tu
+        veux garder sur le compte (« Modifier » dans le bandeau, ou Réglages → Hypothèses), et par jour d'ici la fin du
+        mois. Comme la projection, il est daté du dernier relevé importé.</p>`)}</section>`;
 
   graphiquesMois(d.douze_mois, ind);
   graphiqueProjection(d.projection);
   brancherRapprochement(conteneur, d.comptes, () => afficher(conteneur, parametres));
+  brancherReste(conteneur, d.projection, () => afficher(conteneur, parametres));
 }
 
 function brancherRapprochement(conteneur, comptes, recharger) {

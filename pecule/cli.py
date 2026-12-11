@@ -6,7 +6,7 @@
   --no-browser     ne pas ouvrir l'interface au démarrage
   --at-login       lancé à l'ouverture de session Windows (sans ouvrir l'interface)
   --after-update   relancé par l'installateur après une mise à jour
-  --mcp            le connecteur Claude, en lecture seule (lancé par Claude Desktop lui-même)
+  --mcp            le connecteur Claude : lecture seule, sauf l'analyse du bilan du mois (lancé par Claude Desktop)
   --retirer-claude retire Pécule de Claude Desktop (lancé par la désinstallation)
 """
 from __future__ import annotations

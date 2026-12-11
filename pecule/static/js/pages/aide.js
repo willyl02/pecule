@@ -178,12 +178,41 @@ const GUIDE = [
     <p>Trois contrôles refont chaque avis à partir de ses lignes : le revenu fiscal de référence, le barème jusqu'à
     l'impôt net, le prélèvement à la source jusqu'au solde. Ils tolèrent <b>un euro</b> d'écart (les arrondis de
     l'administration). Le bandeau en tête dit si tout est OK ; sinon, un montant est mal saisi ou de signe inversé.</p>`],
+  ["gauge", "Le reste à vivre du mois",
+   `<p>En tête du <a href="#/tableau-de-bord">Tableau de bord</a>, « Reste à vivre ce mois-ci » dit combien vous pouvez
+    encore dépenser librement d'ici la fin du mois, et par jour. C'est le solde projeté du compte au dernier jour du
+    mois (une fois passés les charges, les revenus et les débits des cartes attendus), moins le <b>solde à garder</b>
+    sur le compte : « Modifier » dans le bandeau le règle (ou ${reglage("hypotheses", "Hypothèses")}) ; sans réglage, il
+    vaut 0.</p>
+    <p>Il est <b>daté du dernier relevé importé</b>, pas d'aujourd'hui : un achat pas encore importé n'y est pas. Un mois
+    entièrement relevé dit simplement où il finit ; un reste négatif dit de combien le mois finirait sous ce que tu veux
+    garder. La tuile « Reste à vivre moyen / mois », elle, est une moyenne de l'année.</p>`],
+  ["calendar", "Le calendrier des prélèvements",
+   `<p>Dans <a href="#/charges">Charges</a>, « Le calendrier du mois » place chaque échéance sur son jour : charges
+    cochées « Projection » qui ont un jour, échéances des paiements échelonnés, revenus attendus et débits différés des
+    cartes. Les flèches changent de mois. Le fond d'une case fonce avec ce qui sort ce jour-là ; les jours déjà relevés
+    sont atténués et, pour le mois en cours, le <b>point bas</b> de la projection est marqué. Touche un jour pour voir
+    toutes ses échéances. Une charge sans jour est listée sous le calendrier : donne-lui un jour pour la placer.</p>`],
+  ["piggy", "Le patrimoine",
+   `<p>En tête d'<a href="#/epargne">Épargne</a>, le patrimoine du foyer à chaque fin de mois depuis le début du
+    journal : les comptes courants, les livrets, et les <b>biens</b> et <b>dettes</b> que tu saisis (la maison estimée,
+    une voiture, le capital restant dû d'un prêt…). « Ajouter un bien ou une dette », puis « Nouvelle valeur » quand
+    elle change : entre deux valeurs, Pécule trace une ligne droite. Net = comptes + livrets + biens − dettes ; les
+    cartes à débit différé n'y comptent pas.</p>`],
+  ["calendar", "Le bilan du mois et l'analyse de Claude",
+   `<p>La page <a href="#/bilan">Bilan</a> fait le point sur un mois (par défaut le dernier mois complet) : revenus,
+    dépenses, solde et taux d'épargne face à « d'habitude » (la moyenne des douze mois d'avant), ce qui a bougé,
+    besoins / envies / épargne, les plus grosses dépenses et le patrimoine.</p>
+    <p>En tête, <b>l'analyse écrite par Claude</b>, pour vous deux. Pour la demander, dans Claude Desktop : bouton
+    <b>+</b> → <b>Pécule</b> → <b>Bilan du mois</b> (ou « Fais le bilan de novembre avec Pécule et enregistre-le »).
+    Claude lit le bilan, écrit son analyse et la range dans Pécule : c'est <b>la seule chose qu'il peut écrire</b>.
+    « Supprimer l'analyse » l'efface ; il peut en écrire une nouvelle.</p>`],
   ["chat", "Poser tes questions à Claude",
    `<p>Relié à <b>Claude Desktop</b>, installé sur ce PC, Pécule répond aux questions que tu poses à Claude : « combien
     avons-nous dépensé en courses ce trimestre ? », « quels postes ont le plus augmenté ? ». Pour le relier :
     ${reglage("claude", "Claude")} → « Relier à Claude Desktop » (Claude Desktop doit être fermé pendant l'opération :
     Pécule propose de le fermer), puis rouvre Claude Desktop.</p>
-    <p>Claude ne peut <b>rien modifier</b> dans Pécule. Mais <b>ce qu'il lit pour répondre part dans la conversation</b>
+    <p>Claude ne peut <b>rien modifier</b> dans Pécule, <b>sauf écrire l'analyse du bilan du mois</b> (page Bilan). Mais <b>ce qu'il lit pour répondre part dans la conversation</b>
     avec Claude : il ne lit que ce que la question demande. Pour arrêter, « Retirer » dans la même rubrique ; désinstaller
     Pécule le retire aussi.</p>`],
   ["archive", "Sauvegarder et restaurer",
@@ -233,7 +262,9 @@ export async function afficher(conteneur) {
       la reprise du classeur, les sauvegardes, le tableau de bord, la prévision, les charges, les revenus, les paiements
       échelonnés, les pages pour comprendre (analyse, tendances, explorateur, budget, graphiques), les cartes et PayPal,
       la surveillance et l'épargne, et la maison : l'eau, l'électricité et la fiscalité (taxe foncière, fiscalité locale,
-      impôt sur le revenu), avec Claude en lecture seule. Voici les gestes, pas à pas.</div></div></div>
+      impôt sur le revenu), et pour voir clair : le reste à vivre du mois, le calendrier des prélèvements, le patrimoine
+      et le bilan du mois, avec Claude qui lit tout sans rien modifier, sauf écrire l'analyse du bilan du mois. Voici les
+      gestes, pas à pas.</div></div></div>
     <div class="aide">
       <div class="cards aide-guide">${GUIDE.map(([ic, titre, texte], i) => `<details class="card"${i === 0 ? " open" : ""}>
         <summary>${icone(ic)}<b>${titre}</b></summary><div class="aide-texte">${texte}</div></details>`).join("")}</div>

@@ -196,3 +196,12 @@ def test_reprise_remplace_les_factures_saisies(conn, classeur, qui):
     assert compter(conn, "factures") == total + 1
     remplacer_tout(conn, qui, lire(classeur))
     assert compter(conn, "factures") == total
+
+
+def test_reprise_garde_le_solde_a_garder(conn, classeur, qui):
+    remplacer_tout(conn, qui, lire(classeur))
+    conn.execute("INSERT INTO hypotheses (cle, libelle, valeur, commentaire) VALUES ('solde_plancher',"
+                 " 'Solde à garder en fin de mois (€)', 200, 'note')")
+    remplacer_tout(conn, qui, lire(classeur))
+    ligne = conn.execute("SELECT libelle, valeur, commentaire FROM hypotheses WHERE cle = 'solde_plancher'").fetchone()
+    assert tuple(ligne) == ("Solde à garder en fin de mois (€)", 200, "note")

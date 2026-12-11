@@ -2,7 +2,8 @@
 
     python mcp_check.py <python de Pécule>
 
-Sort en erreur si le serveur ne répond pas, si un outil n'est pas en lecture seule ou si « statut » échoue.
+Sort en erreur si le serveur ne répond pas, si un outil autre que l'analyse du mois n'est pas en lecture seule (ou si
+elle l'est) ou si « statut » échoue.
 """
 from __future__ import annotations
 
@@ -14,7 +15,8 @@ import sys
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-OUTILS_ATTENDUS = 21
+OUTILS_ATTENDUS = 24
+ECRITURES = {"enregistrer_analyse"}    # la seule écriture du connecteur : l'analyse du bilan du mois
 
 
 async def _verifier(python: str, env: dict) -> dict:
@@ -24,9 +26,12 @@ async def _verifier(python: str, env: dict) -> dict:
         outils = (await session.list_tools()).tools
         statut = await session.call_tool("statut", {})
     erreur = getattr(statut, "is_error", getattr(statut, "isError", False))   # selon la version du SDK MCP
-    lecture_seule = all(o.annotations is not None and getattr(o.annotations, "read_only_hint",
-                        getattr(o.annotations, "readOnlyHint", None)) is True for o in outils)
+    def seule(o) -> bool | None:
+        return None if o.annotations is None else getattr(o.annotations, "read_only_hint",
+                                                          getattr(o.annotations, "readOnlyHint", None))
+    lecture_seule = all(seule(o) is (o.name not in ECRITURES) for o in outils)
     return {"outils": len(outils), "lecture_seule": lecture_seule,
+            "ecritures": sorted(o.name for o in outils if seule(o) is not True),
             "statut": {"erreur": "statut a échoué"} if erreur else json.loads(statut.content[0].text)}
 
 
@@ -40,4 +45,5 @@ if __name__ == "__main__":
     if r["outils"] < OUTILS_ATTENDUS or not r["lecture_seule"] or "erreur" in r["statut"]:
         print(f"Réponse inattendue : {r}")
         sys.exit(1)
-    print(f"connecteur Claude : {r['outils']} outils en lecture seule, « statut » répond")
+    print(f"connecteur Claude : {r['outils']} outils, tous en lecture seule sauf l'analyse du mois ;"
+          " « statut » répond")

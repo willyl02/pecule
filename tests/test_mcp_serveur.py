@@ -13,7 +13,9 @@ from pecule import db, mcp_serveur, referentiels
 
 OUTILS = {"statut", "operations", "resume_periode", "tableau_de_bord", "prevision", "charges", "revenus", "echelonnes",
           "analyse", "detail_categorie", "tendances", "explorer", "budget", "categories", "cartes", "paypal",
-          "surveillance", "epargne", "eau", "electricite", "fiscalite"}
+          "surveillance", "epargne", "eau", "electricite", "fiscalite", "bilan_du_mois", "patrimoine",
+          "enregistrer_analyse"}
+ECRITURES = {"enregistrer_analyse"}
 RACINE = Path(__file__).resolve().parents[1]
 
 
@@ -57,12 +59,14 @@ def base(tmp_path):
     return chemin
 
 
-def test_outils_tous_en_lecture_seule(base):
+def test_outils_en_lecture_seule_sauf_l_analyse(base):
     outils = _async(mcp_serveur.creer(base).list_tools())
-    assert {o.name for o in outils} == OUTILS
+    assert {o.name for o in outils} == OUTILS and len(OUTILS) == 24
     for o in outils:
-        assert o.annotations.read_only_hint is True and o.annotations.open_world_hint is False, o.name
-        assert o.description, o.name
+        assert o.annotations.read_only_hint is (o.name not in ECRITURES), o.name
+        assert o.annotations.open_world_hint is False and o.description, o.name
+    ecriture = next(o for o in outils if o.name == "enregistrer_analyse")
+    assert ecriture.annotations.destructive_hint is False and ecriture.annotations.idempotent_hint is True
 
 
 def test_operations_filtrees(base):
@@ -117,9 +121,9 @@ def test_chaque_outil_repond_sur_la_demo(tmp_path, monkeypatch):
         "tendances": {"annee": 2026}, "explorer": {"annee": 2026, "periode": "1er trimestre", "categorie": "Courses"},
         "budget": {"annee": 2026}, "categories": {}, "cartes": {"annee": 2026},
         "paypal": {"annee": 2026, "nature": "Achat"}, "surveillance": {}, "epargne": {"annee": 2026},
-        "eau": {}, "electricite": {}, "fiscalite": {"onglet": "impot"},
+        "eau": {}, "electricite": {}, "fiscalite": {"onglet": "impot"}, "bilan_du_mois": {}, "patrimoine": {},
     }
-    assert set(appels) == OUTILS
+    assert set(appels) == OUTILS - ECRITURES
     for nom, arguments in appels.items():
         r = _appeler(serveur, nom, **arguments)
         assert r["montants"] == "centimes" and "erreur" not in r, nom
@@ -188,5 +192,67 @@ def _mcp_check():
 def test_serveur_mcp_par_stdio(base):
     env = {**os.environ, "PECULE_DATA": str(base.parent), "PECULE_DEMO": "", "PYTHONUTF8": "1"}
     r = _executer(_mcp_check().verifier, sys.executable, env)
-    assert r["outils"] == len(OUTILS) and r["lecture_seule"] is True
+    assert r["outils"] == len(OUTILS) and r["lecture_seule"] is True and r["ecritures"] == sorted(ECRITURES)
     assert r["statut"]["operations"] == 5
+
+
+# --- lot 6 : le bilan du mois, le patrimoine et la seule écriture -------------------------------------------------
+
+def test_bilan_par_claude(base):
+    serveur = mcp_serveur.creer(base)
+    r = _appeler(serveur, "bilan_du_mois")
+    assert r["montants"] == "centimes" and r["mois"] == "2026-01"     # dernier relevé le 5 février : janvier complet
+    assert {"chiffres", "habitude", "ecarts", "natures", "plus_grosses", "analyse"} <= set(r)
+    assert _appeler(serveur, "bilan_du_mois", mois="2026-02")["chiffres"]["depenses"] == 10000
+    assert "erreur" in _appeler(serveur, "bilan_du_mois", mois="2026-13")
+
+
+def test_patrimoine_par_claude(base):
+    r = _appeler(mcp_serveur.creer(base), "patrimoine")
+    assert [m["mois"] for m in r["mois"]] == ["2026-01", "2026-02"] and r["elements"] == []
+
+
+def test_enregistrer_analyse_par_claude(base):
+    serveur = mcp_serveur.creer(base)
+    r = _appeler(serveur, "enregistrer_analyse", mois="2026-01", texte="Un mois calme.\n\n- Une piste")
+    assert r == {"ok": True, "mois": "2026-01", "caracteres": len("Un mois calme.\n\n- Une piste")}
+    assert _appeler(serveur, "bilan_du_mois", mois="2026-01")["analyse"]["texte"] == "Un mois calme.\n\n- Une piste"
+    conn = db.connecter(base)
+    quoi, qui = conn.execute("SELECT quoi, personne_id FROM actions ORDER BY id DESC LIMIT 1").fetchone()
+    conn.close()
+    assert (quoi, qui) == ("analyse du mois écrite par Claude", None)
+
+
+def test_analyse_base_absente(tmp_path):
+    chemin = tmp_path / "rien" / "pecule.db"
+    r = _appeler(mcp_serveur.creer(chemin), "enregistrer_analyse", mois="2026-01", texte="X")
+    assert r == {"erreur": mcp_serveur.BASE_ABSENTE} and not chemin.parent.exists()
+
+
+def test_analyse_base_non_migree(base):
+    conn = db.connecter(base)
+    conn.execute("DROP TABLE analyses")
+    conn.close()
+    r = _appeler(mcp_serveur.creer(base), "enregistrer_analyse", mois="2026-01", texte="X")
+    assert r == {"erreur": "Ouvre Pécule une fois après sa mise à jour, puis recommence."}
+
+
+@pytest.mark.parametrize("mois, texte", [("2026-01", "   "), ("2026-01", "x" * 4001), ("2026-13", "X"),
+                                         ("2026-07", "X")])
+def test_analyse_refusee(base, mois, texte):
+    r = _appeler(mcp_serveur.creer(base), "enregistrer_analyse", mois=mois, texte=texte)
+    assert set(r) == {"erreur"}
+    conn = db.connecter(base)
+    assert conn.execute("SELECT count(*) FROM analyses").fetchone()[0] == 0
+    conn.close()
+
+
+def test_commande_bilan_du_mois(base):
+    serveur = mcp_serveur.creer(base)
+    [commande] = [p for p in _async(serveur.list_prompts()) if p.name == "bilan_du_mois"]
+    assert commande.title == "Bilan du mois"
+    r = _async(serveur.get_prompt("bilan_du_mois", {"mois": "2026-11"}))
+    texte = r.messages[0].content.text
+    assert "2026-11" in texte and "enregistrer_analyse" in texte and "bilan_du_mois" in texte
+    sans = _async(serveur.get_prompt("bilan_du_mois", {}))
+    assert "dernier mois complet" in sans.messages[0].content.text

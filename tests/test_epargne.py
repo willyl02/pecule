@@ -448,3 +448,39 @@ def test_tableau_livret_versements_prevus(base, poche):
     assert (t["rythme_mensuel"], t["versement_mensuel"]) == (167, 1000)
     t = epargne.tableau_livret(base, livret, 2026, aujourdhui=date(2026, 12, 31))
     assert t["versements_prevus"][0]["prochaine"] == "2027-01-30"
+
+
+# --- le solde d'un livret à un jour (patrimoine) ---------------------------------------------------------------------
+
+def test_solde_livret_au_en_cours_d_annee(base):
+    from datetime import date
+    l = _livret(base)
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=100000, solde_releve=None)
+    _mouvement(base, "2026-02-01", "Dépense", 40000)
+    _mouvement(base, "2026-09-01", "Revenu", 10000)
+    livret = epargne.lister_livrets(base)[0]
+    assert epargne.solde_livret_au(base, livret, date(2026, 1, 31), 0.03) == 100000
+    assert epargne.solde_livret_au(base, livret, date(2026, 2, 1), 0.03) == 140000
+    assert epargne.solde_livret_au(base, livret, date(2026, 9, 30), 0.03) == 130000
+    assert epargne.solde_livret_au(base, livret, date(2026, 12, 31), 0.03) == 133450   # avec les intérêts
+
+
+def test_solde_livret_au_31_decembre_releve(base):
+    from datetime import date
+    l = _livret(base)
+    epargne.regler_soldes(base, None, l, 2026, solde_debut=100000, solde_releve=135000)
+    assert epargne.solde_livret_au(base, epargne.lister_livrets(base)[0], date(2026, 12, 31), 0.03) == 135000
+
+
+def test_livret_reporte(base):
+    from datetime import date
+    l = _livret(base)
+    epargne.regler_soldes(base, None, l, 2025, solde_debut=100000, solde_releve=None)
+    assert epargne.solde_livret_au(base, epargne.lister_livrets(base)[0], date(2026, 6, 30), 0.03) == 103000
+
+
+def test_taux_effectif(base):
+    _livret(base)
+    _livret(base, "Personne B", "Livret B", taux=0.05)
+    a, b = epargne.lister_livrets(base)
+    assert (epargne.taux_effectif(base, a), epargne.taux_effectif(base, b)) == (0.03, 0.05)

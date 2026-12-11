@@ -1,5 +1,21 @@
 # Historique des versions
 
+## 0.6.0 — 2026-12-11
+
+Lot 6 « Voir clair ».
+
+- Tableau de bord : « Reste à vivre ce mois-ci », en tête : ce qu'on peut encore dépenser d'ici la fin du mois, et
+  par jour, en gardant le solde voulu sur le compte (réglable sur place) ; daté du dernier relevé.
+- Charges : le calendrier du mois, jour par jour (charges, échelonnés, revenus, débits des cartes), le fond qui fonce
+  avec les sorties, le point bas du mois en cours, le détail d'un jour ; en liste sur téléphone.
+- Tendances : la règle 50/30/20 mois par mois.
+- Épargne : le patrimoine mois par mois (comptes, livrets, biens et dettes saisis), ses tuiles et son graphique.
+- Bilan du mois, nouvelle page de « Comprendre » : les chiffres face à « d'habitude », ce qui a bougé, besoins /
+  envies / épargne, les plus grosses dépenses, le patrimoine, et en tête l'analyse écrite par Claude.
+- Claude : 24 outils (bilan_du_mois, patrimoine, et enregistrer_analyse, sa seule écriture : le texte de l'analyse
+  du mois) et une commande « Bilan du mois ».
+- L'Aide décrit le tout.
+
 ## 0.5.5 — 2026-12-07
 
 - Une charge peut alimenter un livret (« Livret alimenté » dans son formulaire) : l'argent de poche viré chaque mois

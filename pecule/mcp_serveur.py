@@ -1,9 +1,9 @@
-"""Le connecteur Claude : un serveur MCP en lecture seule sur la base de Pécule.
+"""Le connecteur Claude : un serveur MCP sur la base de Pécule, en lecture seule à une exception près.
 
 Claude Desktop lance « pecule --mcp » et dialogue avec lui par l'entrée et la sortie standard (rien d'autre ne doit
-y être écrit). Chaque outil ouvre une connexion de lecture (toute écriture y est refusée), calcule avec les mêmes
-fonctions que les pages de Pécule, ferme la connexion et rend un dictionnaire JSON. Les montants sont en centimes.
-Les factures (eau, électricité) et les impôts viendront avec leurs lots.
+y être écrit). Chaque outil de lecture ouvre une connexion de lecture (toute écriture y est refusée), calcule avec les
+mêmes fonctions que les pages de Pécule, ferme la connexion et rend un dictionnaire JSON. Les montants sont en
+centimes. La seule écriture est `enregistrer_analyse` : le texte de l'analyse du bilan d'un mois, rien d'autre.
 """
 from __future__ import annotations
 
@@ -16,8 +16,9 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from . import (__version__, analyse, budget, cartes, compteurs, db, echelonnes, epargne, explorateur, fiscalite,
-               impot, journal, paypal, prevision, recurrent, referentiels, surveillance, tableau_de_bord, tendances)
+from . import (__version__, analyse, bilan, budget, cartes, compteurs, db, echelonnes, epargne, explorateur, fiscalite,
+               impot, journal, patrimoine, paypal, prevision, recurrent, referentiels, surveillance, tableau_de_bord,
+               tendances)
 from .projection import projeter
 
 INSTRUCTIONS = """\
@@ -27,7 +28,9 @@ compteurs d'eau et d'électricité et la fiscalité (taxe foncière, fiscalité 
 sont dans une base SQLite sur le PC du foyer.
 
 Repères :
-- Lecture seule : tu peux tout lire, rien modifier. Pour changer quelque chose, l'utilisateur passe par Pécule.
+- Lecture seule, avec une exception : enregistrer_analyse, qui range dans Pécule ton analyse du bilan d'un mois ; ne
+  l'appelle que si on te demande le bilan du mois ou d'enregistrer une analyse. Pour tout le reste, l'utilisateur
+  passe par Pécule.
 - Montants en centimes, entiers et positifs : 123456 veut dire 1 234,56 €. Le type (« Dépense » ou « Revenu »)
   donne le sens. Écris les montants en euros dans tes réponses.
 - Dates au format AAAA-MM-JJ ; du et au sont inclus.
@@ -45,10 +48,30 @@ Repères :
   est saisi, sinon projetée. Montants en centimes, ici signés : une régularisation, un écart, un solde peuvent être
   négatifs ; les lignes d'un avis d'impôt sont signées comme sur l'avis (un crédit est négatif). Un contrôle de
   l'impôt tolère 1 € d'écart.
+- bilan_du_mois : le bilan d'un mois (par défaut le dernier mois complet) — revenus, dépenses, solde et taux
+  d'épargne face à « d'habitude » (moyenne des douze mois d'avant), ce qui a bougé par sous-catégorie, besoin / envie /
+  épargne, les plus grosses dépenses, le patrimoine et l'analyse déjà rangée. patrimoine : comptes, livrets, biens et
+  dettes, un point par fin de mois. Le reste à vivre du mois est dans tableau_de_bord (projection → reste_a_vivre) :
+  ce qu'on peut encore dépenser d'ici la fin du mois en gardant le solde voulu, daté du dernier relevé.
 """
 
 BASE_ABSENTE = "Pécule n'a pas encore de base : ouvre Pécule une première fois."
 LECTURE = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
+ECRITURE_ANALYSE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True,
+                                   openWorldHint=False)
+BASE_NON_MIGREE = "Ouvre Pécule une fois après sa mise à jour, puis recommence."
+COMMANDE_BILAN = """\
+Fais le bilan du mois de Pécule ({quel}).
+
+1. Appelle l'outil bilan_du_mois{argument} et lis-le en entier ; si une hausse ou une baisse t'interroge, regarde
+   les opérations du mois concernées (outil operations).
+2. Écris en français, pour le foyer (« vous »), une analyse de 150 à 300 mots : ce qui va bien, ce qui a bougé et
+   pourquoi, puis une ou deux pistes concrètes. Sans jugement, montants en euros. Texte simple : des paragraphes
+   séparés par une ligne vide, et si besoin une liste dont chaque ligne commence par « - ». Pas de titre, pas de
+   tableau, pas de mise en forme.
+3. Enregistre-la avec l'outil enregistrer_analyse (le mois AAAA-MM du bilan, ton texte), puis dis-le : elle
+   s'affiche en tête de la page Bilan de Pécule, pour les deux personnes du foyer.
+"""
 
 
 def _resume(conn: sqlite3.Connection, du: str, au: str) -> dict:
@@ -258,5 +281,55 @@ def creer(chemin: Path) -> MCPServer:
         if calcul is None:
             return {"erreur": "onglet : taxe_fonciere, locale ou impot"}
         return lire(calcul)
+
+    def bilan_ou_erreur(c: sqlite3.Connection, mois: str | None) -> dict:
+        mois = mois or bilan.mois_par_defaut(c)
+        if mois is None:
+            return {"erreur": "Aucune opération dans Pécule : rien à faire le bilan."}
+        try:
+            return bilan.calculer(c, mois)
+        except ValueError as e:
+            return {"erreur": str(e)}
+
+    @serveur.tool(name="bilan_du_mois", annotations=LECTURE)
+    def lire_bilan_du_mois(mois: str | None = None) -> dict[str, Any]:
+        """Le bilan d'un mois (AAAA-MM ; sans mois, le dernier mois complet) : revenus, dépenses, solde et taux
+        d'épargne face à « d'habitude » (moyenne des douze mois d'avant), les hausses et baisses de dépense par
+        sous-catégorie, besoin / envie / épargne face à la cible, les cinq plus grosses dépenses, le patrimoine en fin
+        de mois et l'analyse déjà enregistrée (ou rien). Vision budget."""
+        return lire(lambda c: bilan_ou_erreur(c, mois))
+
+    @serveur.tool(name="patrimoine", annotations=LECTURE)
+    def lire_patrimoine() -> dict[str, Any]:
+        """Le patrimoine mois par mois : comptes courants, livrets, biens et dettes (saisis dans Pécule), et le net
+        (comptes + livrets + biens − dettes) ; l'évolution sur un an et la liste des biens et dettes."""
+        return lire(patrimoine.calculer)
+
+    @serveur.tool(name="enregistrer_analyse", annotations=ECRITURE_ANALYSE)
+    def ecrire_analyse(mois: str, texte: str) -> dict[str, Any]:
+        """La seule écriture permise : range dans Pécule ton analyse du bilan d'un mois (AAAA-MM), qui remplace la
+        précédente et s'affiche en tête de la page Bilan. Texte simple en français, 4 000 caractères au plus. Ne
+        l'appelle que si on te demande le bilan du mois ou d'enregistrer une analyse."""
+        if not Path(chemin).is_file():
+            return {"erreur": BASE_ABSENTE}
+        conn = db.connecter(chemin)
+        try:
+            if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'analyses'").fetchone():
+                return {"erreur": BASE_NON_MIGREE}
+            caracteres = bilan.enregistrer_analyse(conn, mois, texte)
+        except ValueError as e:
+            return {"erreur": str(e)}
+        finally:
+            conn.close()
+        return {"ok": True, "mois": mois, "caracteres": caracteres}
+
+    @serveur.prompt(name="bilan_du_mois", title="Bilan du mois",
+                    description="Claude lit le bilan d'un mois, écrit une analyse pour le foyer et la range dans "
+                                "Pécule.")
+    def commande_bilan_du_mois(mois: str | None = None) -> str:
+        """mois : AAAA-MM, facultatif (par défaut le dernier mois complet)."""
+        if mois:
+            return COMMANDE_BILAN.format(quel=f"mois {mois}", argument=f" avec mois = « {mois} »")
+        return COMMANDE_BILAN.format(quel="le dernier mois complet", argument=" sans mois")
 
     return serveur

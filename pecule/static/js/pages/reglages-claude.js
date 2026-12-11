@@ -1,5 +1,5 @@
 // Réglages → Claude : relier Pécule à Claude Desktop (ou l'en retirer). Claude lit alors les données de Pécule,
-// sans rien pouvoir modifier. Depuis le PC seulement (Claude Desktop y est installé), jamais en démonstration.
+// sans rien pouvoir modifier, sauf écrire l'analyse du bilan du mois. Depuis le PC seulement (Claude Desktop y est installé), jamais en démonstration.
 import * as api from "../api.js";
 import { echapper } from "../format.js";
 import { icone } from "../icones.js";
@@ -50,7 +50,8 @@ async function claude(boite, parametres) {
     ? ligne(true, "Pécule est relié", "Claude Desktop lance le connecteur de Pécule à son ouverture.")
     : ligne(false, "Pécule n'est pas encore relié");
   boite.innerHTML = `<p class="st-intro">Relié à Claude Desktop, Pécule répond aux questions que tu poses à Claude sur vos
-      finances&nbsp;: il lit le journal, la prévision et les analyses, <b>sans rien pouvoir modifier</b>.</p>
+      finances&nbsp;: il lit le journal, la prévision et les analyses, <b>sans rien pouvoir modifier, sauf écrire l'analyse
+      du bilan du mois</b> (page Bilan).</p>
     <section class="card tel-carte${etat.relie ? " tel-ouvert" : ""}" id="cl-etat">
       <h3>${icone("chat")}Claude Desktop</h3>
       <ul class="tel-etapes">${installe}${relie}</ul>

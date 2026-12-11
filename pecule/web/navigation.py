@@ -1,7 +1,7 @@
 """Le bandeau latéral : groupes et pages, avec le lot qui livre chaque page (spec § 8 et § 15)."""
 from __future__ import annotations
 
-LOT_LIVRE = 5
+LOT_LIVRE = 6
 
 
 def _p(id: str, titre: str, lot: int, icone: str) -> dict:
@@ -17,7 +17,8 @@ MENU: list[dict] = [
     {"groupe": "Récurrent", "pages": [_p("charges", "Charges", 2, "repeat"),
                                        _p("revenus", "Revenus", 2, "income"),
                                        _p("echelonnes", "Échelonnés", 2, "split")]},
-    {"groupe": "Comprendre", "pages": [_p("analyse", "Analyse", 3, "chart"),
+    {"groupe": "Comprendre", "pages": [_p("bilan", "Bilan", 6, "calendar"),
+                                        _p("analyse", "Analyse", 3, "chart"),
                                         _p("tendances", "Tendances", 3, "wave"),
                                         _p("explorateur", "Explorateur", 3, "search"),
                                         _p("budget", "Budget", 3, "pie"),
