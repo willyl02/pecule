@@ -8,7 +8,8 @@ from datetime import date
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from .. import epargne
+from .. import epargne, patrimoine
+from ..db import transaction
 from ..personnes import Personne
 from .securite import conn, personne
 
@@ -90,3 +91,57 @@ def lister_livrets(c: sqlite3.Connection = Depends(conn)) -> list[dict]:
 @routeur.get("/livrets/{id}/tableau")
 def tableau_livret(id: int, annee: int, versement: int | None = None, c: sqlite3.Connection = Depends(conn)) -> dict:
     return epargne.tableau_livret(c, id, annee, aujourdhui=date.today(), versement_mensuel=versement)
+
+
+
+# --- le patrimoine (spec lot 6 § 6.4) ------------------------------------------------------------------------------
+
+class Element(BaseModel):
+    nom: str
+    genre: str
+    date: str | None = None      # à la création : la première valeur, facultative
+    valeur: int | None = None
+
+
+class Valeur(BaseModel):
+    valeur: int
+
+
+@routeur.get("/patrimoine")
+def lire_patrimoine(c: sqlite3.Connection = Depends(conn)) -> dict:
+    return patrimoine.calculer(c)
+
+
+@routeur.post("/patrimoine/elements")
+def creer_element(corps: Element, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    with transaction(c):     # l'élément et sa première valeur, ou rien
+        id = patrimoine.enregistrer_element(c, qui.id, id=None, nom=corps.nom, genre=corps.genre)
+        if corps.valeur is not None or corps.date:
+            patrimoine.enregistrer_valeur(c, qui.id, id, date=corps.date or "", valeur=corps.valeur)
+    return {"id": id}
+
+
+@routeur.put("/patrimoine/elements/{id}")
+def modifier_element(id: int, corps: Element, c: sqlite3.Connection = Depends(conn),
+                     qui: Personne = Depends(personne)) -> dict:
+    return {"id": patrimoine.enregistrer_element(c, qui.id, id=id, nom=corps.nom, genre=corps.genre)}
+
+
+@routeur.delete("/patrimoine/elements/{id}")
+def supprimer_element(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    patrimoine.supprimer_element(c, qui.id, id)
+    return {"ok": True}
+
+
+@routeur.put("/patrimoine/elements/{id}/valeurs/{date}")
+def regler_valeur(id: int, date: str, corps: Valeur, c: sqlite3.Connection = Depends(conn),
+                  qui: Personne = Depends(personne)) -> dict:
+    patrimoine.enregistrer_valeur(c, qui.id, id, date=date, valeur=corps.valeur)
+    return {"ok": True}
+
+
+@routeur.delete("/patrimoine/elements/{id}/valeurs/{date}")
+def supprimer_valeur(id: int, date: str, c: sqlite3.Connection = Depends(conn),
+                     qui: Personne = Depends(personne)) -> dict:
+    patrimoine.supprimer_valeur(c, qui.id, id, date)
+    return {"ok": True}
