@@ -66,3 +66,19 @@ def test_vue_d_origine_inchangee(ouvrir):
         assert page.locator(el).count() == 1, el
     capturer("tableau-de-bord-cartes")
     assert not erreurs
+
+
+def test_cartes_graphiques_et_budget_enregistrees(ouvrir):
+    from outils import dessine
+    page, erreurs, _ = ouvrir("graphiques", "section[data-carte='rythme'] #gr-rythme canvas")
+    ids = page.eval_on_selector_all("#gr-cartes > [data-carte]", "l => l.map((x) => x.dataset.carte)")
+    assert ids == ["rythme", "revenus-au-solde", "postes-lourds", "socle-categorie", "fixe-variable", "depenses-identifiees"]
+    for el in ("#gr-rythme", "#gr-solde", "#gr-cascade", "#gr-postes", "#gr-socle", "#gr-fixe", "#gr-identifiees"):
+        attendre(lambda el=el: dessine(page, el))
+    assert page.locator(".carte-origine").count() == 0
+    page.goto(page.url.split("#")[0] + "#/budget")
+    page.wait_for_selector("section[data-carte='schema-flux']")
+    attendre(lambda: dessine(page, "#bu-sankey"))
+    assert page.locator("#bu-tuiles").count() == 1 and page.locator("#bu-table").count() == 1
+    assert page.locator(".carte-origine").count() == 0
+    assert not erreurs
