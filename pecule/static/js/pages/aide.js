@@ -59,16 +59,46 @@ const GUIDE = [
     <p><b>Projection du mois</b> : le solde du compte suivi jusqu'à la fin du mois, avec les charges et les revenus encore à
     venir. Pécule signale le point bas et un éventuel découvert ; une charge sans jour n'y figure pas.</p>`],
   ["palette", "Composer ton Tableau de bord",
-   `<p>« <b>Modifier la vue</b> », en haut du <a href="#/tableau-de-bord">Tableau de bord</a>, le compose à ta façon :
-    « Ajouter une carte » propose les cartes du Tableau de bord et des copies de cartes d'autres pages (le rythme de
-    l'année, le calendrier du mois, l'analyse de Claude, le schéma des flux…) ; sur chaque carte, monter, descendre ou
-    retirer. Chaque changement est gardé aussitôt ; « Terminer » sort du mode modification et « Revenir à la vue
-    d'origine » remet le Tableau de bord d'avant.</p>
+   `<p>« <b>Modifier la vue</b> », en haut du <a href="#/tableau-de-bord">Tableau de bord</a>, le compose à ta façon.
+    « <b>Ajouter une tuile</b> » propose les cartes du Tableau de bord, des copies de cartes d'autres pages (le rythme
+    de l'année, le calendrier du mois, l'analyse de Claude, le schéma des flux…) et les tuiles libres ; une même carte
+    peut être posée deux fois.</p>
+    <p>Chaque tuile a sa barre d'outils : ← et → la déplacent (sur ordinateur, tu peux aussi la prendre et la glisser
+    avant ou après une autre) ; − et + règlent sa <b>largeur</b> (25, 33, 50, 66, 75 ou 100 % de la ligne) et sa
+    <b>hauteur</b> (« Auto » : la hauteur de son contenu ; de 1 à 8 rangées : le contenu défile dans la tuile) ; la
+    <b>roue crantée</b> ouvre ses réglages : un titre à toi et, pour « Indicateurs de l'année », les chiffres affichés
+    et leur ordre ; la corbeille la retire. Chaque changement est gardé aussitôt ; « Terminer » sort du mode
+    modification et « Revenir à la vue d'origine » remet le Tableau de bord d'avant.</p>
     <p>Une copie reste aussi dans sa page : c'est la même carte, avec les mêmes chiffres, qui suit l'année choisie ;
-    « Ouvrir dans … » mène à sa page. Chacun de vous deux a sa propre vue.</p>
-    <p>Dans ${reglage("affichage", "Affichage")}, choisis aussi ta <b>palette</b> de couleurs (Pécule, Océan, Forêt,
-    Crépuscule, Contraste élevé) et ta <b>couleur d'accentuation</b>. Chaque palette est vérifiée en clair et en
-    sombre, daltonisme compris ; les couleurs qui signalent une alerte ne changent pas.</p>`],
+    « Ouvrir dans … » mène à sa page. Chacun de vous deux a sa propre vue. Sur téléphone, les tuiles prennent toute la
+    largeur.</p>
+    <p>Dans ${reglage("affichage", "Affichage")}, choisis aussi ta <b>palette</b> de couleurs des graphiques (Pécule,
+    Océan, Forêt, Crépuscule, Contraste élevé). Chaque palette est vérifiée en clair et en sombre, daltonisme compris ;
+    les couleurs qui signalent une alerte ne changent pas.</p>`],
+  ["chart", "Les tuiles Courbe et Chiffre",
+   `<p>Deux tuiles libres, à ajouter depuis « Ajouter une tuile » ; leur roue crantée s'ouvre aussitôt pour choisir ce
+    qu'elles suivent : les revenus, les dépenses, le solde ou l'épargne versée, une catégorie, une sous-catégorie, une
+    charge, le solde d'un livret, ou « <b>Libellé contenant…</b> » : les opérations dont le libellé contient un texte
+    (une enseigne, un mot), sans tenir compte des accents ni des majuscules.</p>
+    <p><b>Courbe ou barres</b> suit jusqu'à 5 éléments, mois par mois, trimestre par trimestre ou année par année, sur
+    l'année affichée ou les 6, 12, 24, 36 derniers mois, ou depuis le début ; en courbe, en barres ou en aire.
+    « Voir les chiffres » donne le tableau. <b>Chiffre</b> donne un total sur le mois en cours, le mois dernier, l'année
+    ou les 12 derniers mois, comparé à la même période un an plus tôt (en hausse, en baisse, ou « pas de comparaison »
+    quand il n'y a rien à comparer) ; pour un livret, c'est son solde.</p>
+    <p>Les sommes suivent la vision budget, comme le reste du Tableau de bord. Si une catégorie a été renommée ou un
+    livret supprimé, la tuile dit « Élément introuvable » et propose de la régler ; les autres éléments restent
+    dessinés.</p>`],
+  ["contrast", "Changer l'apparence",
+   `<p>Dans ${reglage("affichage", "Affichage")}, « Apparence » choisit un style pour le thème clair (Pécule, Sable, Ciel,
+    Contraste) et un autre pour le thème sombre (Pécule, Ardoise, Encre, Braise). Le style du thème qui n'est pas
+    affiché se voit dans son aperçu ; choisis « Clair » ou « Sombre » au-dessus pour le voir en grand.</p>
+    <p>« <b>Personnalisé</b> » te laisse choisir quatre couleurs : le fond de la page, les cartes, le texte et l'accent.
+    Pécule vérifie le <b>contraste</b> avant d'enregistrer : le texte doit rester lisible sur les cartes et sur le fond,
+    l'accent, les revenus, les dépenses et les alertes doivent ressortir, et les couleurs des graphiques (ta palette)
+    rester aussi visibles que sur le style Pécule. Tant qu'un point ne va pas, il est écrit et le bouton reste
+    grisé.</p>
+    <p>Le style choisi remplace l'ancienne couleur d'accentuation ; chacun de vous deux a le sien, sur tous ses
+    appareils.</p>`],
   ["chart", "La prévision",
    `<p>Les douze mois de l'année, poste par poste. Chaque mois a un mode : <b>Auto</b> (le réel pour les mois terminés,
     la simulation ensuite), <b>Réel</b> ou <b>Simulation</b>. En simulation, clique une case pour saisir un montant

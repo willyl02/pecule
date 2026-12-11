@@ -1,5 +1,24 @@
 # Historique des versions
 
+## 0.9.0 — 2026-12-11
+
+Lot 9 « Mes tuiles ».
+
+- Tableau de bord : en « Modifier la vue », chaque tuile a sa barre d'outils : la déplacer (← →, ou en la glissant
+  sur ordinateur), choisir sa largeur (25, 33, 50, 66, 75 ou 100 %) et sa hauteur (automatique, ou de 1 à 8 rangées ;
+  le contenu défile), la régler avec la roue crantée, la retirer. Une même carte peut être posée plusieurs fois.
+- La roue crantée donne un titre à la tuile ; pour « Indicateurs de l'année », elle choisit aussi les chiffres
+  affichés et leur ordre.
+- Deux tuiles libres : « Courbe ou barres » suit de 1 à 5 éléments période par période (une catégorie, une
+  sous-catégorie, une charge, les opérations dont le libellé contient un texte, le solde d'un livret, ou les revenus,
+  les dépenses, le solde, l'épargne versée) ; « Chiffre » donne un total sur le mois, le mois dernier, l'année ou
+  12 mois, comparé à la même période un an plus tôt. Un élément disparu est signalé, les autres restent dessinés.
+- Réglages → Affichage → Apparence : un style pour le thème clair (Pécule, Sable, Ciel, Contraste) et un pour le
+  sombre (Pécule, Ardoise, Encre, Braise), ou un style personnalisé à quatre couleurs, vérifié pour rester lisible
+  (texte, accent, revenus et dépenses, couleurs des graphiques). Il remplace la couleur d'accentuation du lot 7,
+  gardée tant qu'aucun style n'est choisi. Le style choisi s'affiche dès l'ouverture, sans éclair.
+- Une vue enregistrée avec la 0.8 est reprise telle quelle.
+
 ## 0.8.0 — 2026-12-11
 
 Lot 8 « Lire les PDF ».
