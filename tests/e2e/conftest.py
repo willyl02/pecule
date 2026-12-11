@@ -44,6 +44,36 @@ def sans_github(monkeypatch):
     monkeypatch.setattr(updates, "ALERTE", updates.Alerte(source=lambda canal: {"retard": False}))
 
 
+class FauxClaude:
+    """Répond sans réseau, comme l'API de Claude (une vraie BetaMessage) : « reponses » se règle par test."""
+
+    def __init__(self):
+        self.beta = self.messages = self
+        self.reponses = []
+        self.requetes = []
+
+    def create(self, **kw):
+        from anthropic.types.beta import BetaMessage
+        self.requetes.append(kw)
+        r = self.reponses.pop(0) if self.reponses else "Vous avez épargné **1 234 €** cette année.\n\n- Livret A\n- PEL"
+        if isinstance(r, Exception):
+            raise r
+        return BetaMessage.model_validate({
+            "id": "msg_1", "type": "message", "role": "assistant", "model": kw["model"],
+            "content": [{"type": "text", "text": r}], "stop_reason": "end_turn", "stop_sequence": None,
+            "usage": {"input_tokens": 1, "output_tokens": 1}})
+
+
+@pytest.fixture(autouse=True)
+def faux_claude(monkeypatch):
+    """Aucune question ne part chez Anthropic pendant les tests."""
+    from pecule import assistant
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    faux = FauxClaude()
+    monkeypatch.setattr(assistant, "fabrique_client", lambda cle: faux)
+    return faux
+
+
 @pytest.fixture
 def appli(tmp_path, monkeypatch):
     """L'adresse de Pécule, sur une base vide ; rien n'est écrit hors de tmp_path (sauvegardes comprises)."""

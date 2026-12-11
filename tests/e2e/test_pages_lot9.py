@@ -194,7 +194,7 @@ def test_barre_d_outils(ouvrir):
     attendre(lambda: page.inner_text(f"{tuile} [data-valeur='hauteur']").endswith(str(round(h1 * 10 - 1) / 10).replace(".", ",").removesuffix(",0")))
     projection = next(t for t in _vue_api(page) if t["type"] == "projection")
     assert projection["w"] == 8
-    assert page.locator("#tb-compte").inner_text() == "8 tuiles"
+    assert page.locator("#tb-compte").inner_text() == "9 tuiles"   # 0.9.3 : la messagerie Claude en tête
     capturer("tableau-de-bord-edition")
     page.click(f"{tuile} [data-outil='retirer']")
     attendre(lambda: "projection" not in _tuiles(page))

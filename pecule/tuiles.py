@@ -62,6 +62,7 @@ TYPES: dict[str, dict] = {
                                       ("annee", "Cette année"), ("12", "Les 12 derniers mois")], "mois"),
     ]},
 }
+TYPES["assistant"] = {"page": None, "libelle": "Demander à Claude", "largeur": 12, "hauteur": 0, "reglages": []}
 TYPES["indicateurs"]["reglages"] = [
     {"cle": "chiffres", "genre": "chiffres", "libelle": "Chiffres affichés", "defaut": list(CHIFFRES)}]
 
@@ -207,8 +208,13 @@ def _depuis_cartes(cartes: list[str]) -> dict:
         for i, c in enumerate(cartes, start=1)]}
 
 
+ASSISTANT = {"id": "00000000", "type": "assistant", "w": 12, "h": 0, "titre": "", "reglages": {}}
+
+
 def origine() -> dict:
-    return _depuis_cartes(list(vues.VUE_ORIGINE))
+    """La vue d'origine : la messagerie Claude en tête (0.9.3), puis les cartes de la vue du lot 7."""
+    vue = _depuis_cartes(list(vues.VUE_ORIGINE))
+    return {**vue, "tuiles": [copy.deepcopy(ASSISTANT), *vue["tuiles"]]}
 
 
 def depuis_liste(liste: list) -> dict:

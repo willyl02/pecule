@@ -10,10 +10,11 @@ from pecule import tuiles, vues
 def test_origine():
     o = tuiles.origine()
     assert o["version"] == 2
-    assert [t["type"] for t in o["tuiles"]] == list(vues.VUE_ORIGINE)
-    assert [t["w"] for t in o["tuiles"]] == [12, 12, 8, 4, 4, 4, 4, 12]
+    assert [t["type"] for t in o["tuiles"]] == ["assistant", *vues.VUE_ORIGINE]   # Claude en tête
+    assert [t["w"] for t in o["tuiles"]] == [12, 12, 12, 8, 4, 4, 4, 4, 12]
     assert all(t["h"] == 0 and t["titre"] == "" for t in o["tuiles"])
-    assert len({t["id"] for t in o["tuiles"]}) == 8
+    assert len({t["id"] for t in o["tuiles"]}) == 9 and o["tuiles"][0]["id"] == "00000000"
+    assert o["tuiles"][0]["reglages"] == {}
     assert next(t for t in o["tuiles"] if t["type"] == "indicateurs")["reglages"] == {"chiffres": list(tuiles.CHIFFRES)}
 
 
@@ -135,7 +136,10 @@ def test_valider_forme_et_limites():
 
 def test_catalogue():
     c = tuiles.catalogue()
-    assert [x["type"] for x in c] == [*vues.CARTES, "courbe", "chiffre"]
+    assert [x["type"] for x in c] == [*vues.CARTES, "courbe", "chiffre", "assistant"]
+    claude = c[-1]
+    assert (claude["libelle"], claude["largeur"], claude["hauteur"], claude["page"], claude["reglages"]) == (
+        "Demander à Claude", 12, 0, None, [])
     courbe = next(x for x in c if x["type"] == "courbe")
     assert (courbe["libelle"], courbe["largeur"], courbe["hauteur"], courbe["page"]) == ("Courbe ou barres", 6, 3, None)
     assert [r["cle"] for r in courbe["reglages"]] == ["elements", "style", "regroupement", "periode"]

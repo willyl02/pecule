@@ -447,6 +447,8 @@ class Bureau:
         LOG.info("Pécule %s prêt sur %s", __version__, self.url())
         self.sauvegarde = SauvegardeQuotidienne(config.chemin_base(), self.notifier)
         self.sauvegarde.demarrer()
+        from . import assistant
+        assistant.PLANIFICATEUR.demarrer(config.chemin_base())   # l'analyse du bilan faite toute seule, si réglée
         self.pret.set()
         if self.ouvrir:
             self.ouvrir_interface()

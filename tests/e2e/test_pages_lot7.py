@@ -43,7 +43,7 @@ def test_reglages_affichage_telephone(ouvrir):
 
 # --- le Tableau de bord en cartes -------------------------------------------------------------------------------------
 
-ORIGINE = ["reste-a-vivre", "indicateurs", "douze-mois", "rapprochement", "flux-compte", "excedent", "socle-charges",
+ORIGINE = ["assistant", "reste-a-vivre", "indicateurs", "douze-mois", "rapprochement", "flux-compte", "excedent", "socle-charges",
            "projection"]
 
 
@@ -149,12 +149,12 @@ def test_ajouter_les_cartes_preferees(ouvrir):
 def test_monter_descendre_retirer(ouvrir):
     page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
     page.click("#tb-modifier")
-    assert page.is_disabled("#tb-cartes > [data-carte='reste-a-vivre'] [data-outil='avant']")
+    assert page.is_disabled("#tb-cartes > [data-carte='assistant'] [data-outil='avant']")
     assert page.is_disabled("#tb-cartes > [data-carte='projection'] [data-outil='apres']")
     page.click("#tb-cartes > [data-carte='indicateurs'] [data-outil='avant']")
-    attendre(lambda: _vue(page)[:2] == ["indicateurs", "reste-a-vivre"])
+    attendre(lambda: _vue(page)[1:3] == ["indicateurs", "reste-a-vivre"])
     page.click("#tb-cartes > [data-carte='indicateurs'] [data-outil='apres']")
-    attendre(lambda: _vue(page)[:2] == ["reste-a-vivre", "indicateurs"])
+    attendre(lambda: _vue(page)[1:3] == ["reste-a-vivre", "indicateurs"])
     page.click("#tb-cartes > [data-carte='rapprochement'] [data-outil='retirer']")
     attendre(lambda: "rapprochement" not in _vue(page))
     vue = page.evaluate("async () => (await (await fetch('/api/tableau-de-bord/cartes')).json()).vue")
@@ -251,7 +251,7 @@ def test_vue_avec_carte_disparue(ouvrir):
 
 def test_vue_composee_au_telephone(ouvrir):
     page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
-    _definir_vue(page, ORIGINE + ["rythme", "calendrier", "schema-flux"])
+    _definir_vue(page, ORIGINE[1:] + ["rythme", "calendrier", "schema-flux"])   # ancienne forme : sans la messagerie
     page.set_viewport_size({"width": 375, "height": 800})
     page.reload()
     page.wait_for_selector("#tb-cartes [data-carte='schema-flux'] #bu-sankey")

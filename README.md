@@ -18,6 +18,13 @@ l'historique dans `CHANGELOG.md`.
 
 ## Poser tes questions à Claude
 
+En tête du Tableau de bord, la tuile **Demander à Claude** est une messagerie : Claude répond aux questions sur
+l'épargne, les revenus, les dépenses, les imports… en lisant Pécule avec les mêmes outils que ci-dessous. Elle
+demande une clé d'API Claude (**Réglages → Claude → Claude dans Pécule**, depuis le PC), rangée dans le dossier de
+données (`claude-api.json`), hors de la base et des sauvegardes ; à défaut, Pécule lit `ANTHROPIC_API_KEY`. Le modèle
+(Opus 5.5 par défaut, Sonnet 5.5, Haiku 5.5, Fable 5.2) et la fréquence de l'analyse du bilan (jamais, après l'import
+d'un mois complet, ou chaque mois à partir d'un jour) se règlent au même endroit.
+
 Pécule peut se relier à **Claude Desktop**, installé sur le même PC : **Réglages → Claude → Relier à Claude
 Desktop**. Claude lit alors le journal, la prévision, les analyses, les cartes, la surveillance, l'épargne, l'eau,
 l'électricité, la fiscalité, le bilan du mois et le patrimoine (24 outils) pour

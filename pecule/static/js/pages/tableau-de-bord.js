@@ -17,6 +17,7 @@ import "../cartes/bilan.js";
 import "../cartes/epargne.js";
 import "../cartes/prevision.js";
 import "../cartes/libres.js";
+import "../cartes/assistant.js";
 import { importer } from "./importer.js";
 
 export const LARGEURS = [3, 4, 6, 8, 9, 12];

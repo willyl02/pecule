@@ -81,6 +81,8 @@ def serveur(*, port: int) -> int:
     app = create_app()
     sauvegarde = desktop.SauvegardeQuotidienne(config.chemin_base(), lambda m: logging.warning(m))
     sauvegarde.demarrer()
+    from . import assistant
+    assistant.PLANIFICATEUR.demarrer(config.chemin_base())   # l'analyse du bilan faite toute seule, si réglée
     print(f"Pécule {__version__}{' (démo)' if config.est_demo() else ''} : {desktop.url_pour(port)}")
     try:
         uvicorn.run(app, host=config.HOTE, port=port, log_level="warning", proxy_headers=False)

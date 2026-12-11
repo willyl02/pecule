@@ -268,6 +268,11 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     assert "part dans la conversation" in claude.evaluate("(d) => d.textContent")
     assert "sauf écrire l'analyse du bilan du mois" in claude.evaluate("(d) => d.textContent")
     assert "Bilan du mois" in texte("Le bilan du mois et l'analyse de Claude")
+    assert all(m in " ".join(texte("Le bilan du mois et l'analyse de Claude").split())
+               for m in ("Faire l'analyse maintenant", "Dès qu'un mois complet est importé", "Chaque mois"))
+    messagerie = " ".join(texte("Poser tes questions à Claude").split())
+    assert all(m in messagerie for m in ("Demander à Claude", "clé d'API", "console.anthropic.com", "Opus", "Haiku",
+                                         "Nouvelle conversation", "hors de la base"))
     assert "solde à garder" in texte("Le reste à vivre du mois")
     assert titres.index("Le tableau de bord") < titres.index("Composer ton Tableau de bord")
     composer = texte("Composer ton Tableau de bord")

@@ -6,6 +6,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, File, UploadFile
 from starlette.concurrency import run_in_threadpool
 
+from .. import assistant
 from ..imports import pipeline
 from ..personnes import Personne
 from .securite import conn, personne
@@ -27,7 +28,9 @@ async def apercu(fichiers: list[UploadFile] = File(...), c: sqlite3.Connection =
 
 @routeur.post("/imports/{apercu_id}/executer")
 def executer(apercu_id: str, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
-    return pipeline.executer(c, qui.id, apercu_id)
+    resultat = pipeline.executer(c, qui.id, apercu_id)
+    assistant.PLANIFICATEUR.reveiller()   # un mois complet de plus : l'analyse programmée regarde tout de suite
+    return resultat
 
 
 @routeur.get("/imports")

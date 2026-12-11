@@ -34,6 +34,7 @@ from . import (
     api_tuiles,
     securite,
 )
+from . import api_assistant
 from .navigation import menu_pour_api
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
@@ -78,6 +79,7 @@ def create_app(chemin_base: Path | None = None) -> FastAPI:
     app.include_router(api_maison.routeur, prefix="/api")
     app.include_router(api_fiscalite.routeur, prefix="/api")
     app.include_router(api_claude.routeur, prefix="/api")
+    app.include_router(api_assistant.routeur, prefix="/api")
     app.include_router(api_imports.routeur, prefix="/api")
     app.include_router(api_documents.routeur, prefix="/api")
     api_sauvegardes.installer(app)

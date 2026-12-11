@@ -10,7 +10,7 @@ TABLES = {"personnes", "identites", "preferences", "meta", "comptes", "categorie
           "actions", "charges", "revenus", "echelonnes", "prevision_modes", "prevision_reglages",
           "prevision_saisies", "rapprochements", "budget_blocs", "livrets", "livrets_soldes",
           "compteurs", "factures", "taxe_fonciere", "dechets", "impot_revenu", "livrets_soldes_dates",
-          "patrimoine_elements", "patrimoine_valeurs", "analyses"}
+          "patrimoine_elements", "patrimoine_valeurs", "analyses", "assistant_messages"}
 
 
 def _tables(conn):
@@ -25,7 +25,7 @@ def _operation(conn, montant):
 
 def test_migrer_cree_les_tables(conn):
     assert _tables(conn) == TABLES
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 12
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 13
 
 
 def test_migration_0003_cree_les_blocs_du_budget(conn):
@@ -51,7 +51,7 @@ def test_migration_0002_cree_les_tables(conn):
 
 def test_migrer_est_idempotent(conn):
     _operation(conn, 100)
-    assert db.migrer(conn) == 12
+    assert db.migrer(conn) == 13
     assert _tables(conn) == TABLES
     assert conn.execute("SELECT count(*) FROM operations").fetchone()[0] == 1
 
@@ -173,3 +173,42 @@ def test_chemin_avec_espace_et_accent(tmp_path):
     lecture = db.connecter_lecture(chemin)
     assert lecture.execute("SELECT count(*) FROM operations").fetchone()[0] == 1
     lecture.close()
+
+
+def _jusqua(conn, version):
+    """Une base arrêtée à une migration donnée (pour tester la suivante sur des données existantes)."""
+    for numero, fichier in db._migrations():
+        if numero > version:
+            break
+        conn.executescript(f"BEGIN;\n{fichier.read_text(encoding='utf-8')}\n;PRAGMA user_version = {numero};\nCOMMIT;")
+
+
+def test_migration_0013_met_claude_en_tete_des_vues_enregistrees(tmp_path):
+    import json
+    conn = db.connecter(tmp_path / "b.db")
+    _jusqua(conn, 12)
+    for nom in ("A", "B", "C", "D", "E", "F"):
+        conn.execute("INSERT INTO personnes (nom) VALUES (?)", (nom,))
+    tuile = lambda i, t="indicateurs": {"id": f"{i:08x}", "type": t, "w": 12, "h": 0, "titre": "", "reglages": {}}
+    vues = {
+        1: json.dumps({"version": 2, "tuiles": [tuile(5), tuile(6, "projection")]}),
+        2: json.dumps({"version": 2, "tuiles": [tuile(7), tuile(9, "assistant")]}),   # déjà là : rien ne change
+        3: "pas du json",
+        4: json.dumps(["rythme", "douze-mois"]),   # ancienne forme : lue plus tard telle quelle
+        5: json.dumps({"version": 2, "tuiles": [tuile(i) for i in range(1, 31)]}),   # pleine : rien ne change
+        6: json.dumps({"version": 2, "tuiles": []}),
+    }
+    for qui, valeur in vues.items():
+        conn.execute("INSERT INTO preferences (personne_id, cle, valeur) VALUES (?, 'tableau_de_bord', ?)", (qui, valeur))
+    conn.execute("INSERT INTO preferences (personne_id, cle, valeur) VALUES (1, 'theme', 'sombre')")
+    assert db.migrer(conn) == 13
+    lu = {r[0]: r[1] for r in conn.execute("SELECT personne_id, valeur FROM preferences WHERE cle = 'tableau_de_bord'")}
+    premiere = json.loads(lu[1])
+    assert [t["type"] for t in premiere["tuiles"]] == ["assistant", "indicateurs", "projection"]
+    assert premiere["tuiles"][0] == {"id": "00000000", "type": "assistant", "w": 12, "h": 0, "titre": "", "reglages": {}}
+    assert premiere["tuiles"][1] == tuile(5)
+    for qui in (2, 3, 4, 5):
+        assert lu[qui] == vues[qui]
+    assert [t["type"] for t in json.loads(lu[6])["tuiles"]] == ["assistant"]
+    assert conn.execute("SELECT valeur FROM preferences WHERE cle = 'theme'").fetchone()[0] == "sombre"
+    conn.close()

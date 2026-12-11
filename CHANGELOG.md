@@ -1,5 +1,17 @@
 # Historique des versions
 
+## 0.9.3 — 2026-12-11
+
+- Tableau de bord : la tuile « Demander à Claude », en tête, est une messagerie comme celle du coach de Foulée.
+  Pose tes questions sur votre épargne, vos revenus, vos dépenses, vos imports… : Claude va chercher les chiffres dans
+  Pécule (les mêmes outils que Claude Desktop, en lecture seule) et répond. Chaque personne a sa conversation ;
+  « Nouvelle conversation » l'efface. Le modèle utilisé s'affiche en tête de la tuile.
+- Réglages → Claude → « Claude dans Pécule » : la clé d'API Claude (depuis le PC ; rangée hors de la base, elle ne
+  part pas dans les sauvegardes, et l'écran n'en montre que la fin), le modèle (Opus 5.5 par défaut, Sonnet 5.5,
+  Haiku 5.5 ou Fable 5.2, avec leur prix) et la fréquence de l'analyse du bilan : jamais d'elle-même, dès qu'un mois
+  complet est importé, ou chaque mois à partir du jour choisi. « Faire l'analyse maintenant » la demande tout de suite.
+- Les Tableaux de bord déjà composés reçoivent la tuile en tête ; « Retirer » dans « Modifier la vue » l'enlève.
+
 ## 0.9.2 — 2026-12-11
 
 - « Une nouvelle version est disponible ! » en haut à droite, comme dans Foulée, dès qu'une version plus récente

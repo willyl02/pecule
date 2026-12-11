@@ -263,9 +263,21 @@ const GUIDE = [
     <p>En tête, <b>l'analyse écrite par Claude</b>, pour vous deux. Pour la demander, dans Claude Desktop : bouton
     <b>+</b> → <b>Pécule</b> → <b>Bilan du mois</b> (ou « Fais le bilan de novembre avec Pécule et enregistre-le »).
     Claude lit le bilan, écrit son analyse et la range dans Pécule : c'est <b>la seule chose qu'il peut écrire</b>.
-    « Supprimer l'analyse » l'efface ; il peut en écrire une nouvelle.</p>`],
+    « Supprimer l'analyse » l'efface ; il peut en écrire une nouvelle.</p>
+    <p>Sans Claude Desktop, avec une clé d'API (rubrique suivante) : ${reglage("claude", "Claude")} →
+    <b>Faire l'analyse maintenant</b>, ou laisse Pécule la faire tout seul : « Jamais d'elle-même », « Dès qu'un mois
+    complet est importé », ou « Chaque mois, à partir du jour choisi » (pour le dernier mois complet sans analyse ; après
+    un échec, Pécule réessaie quelques heures plus tard).</p>`],
   ["chat", "Poser tes questions à Claude",
-   `<p>Relié à <b>Claude Desktop</b>, installé sur ce PC, Pécule répond aux questions que tu poses à Claude : « combien
+   `<p>La tuile <b>Demander à Claude</b>, en tête du Tableau de bord, est une messagerie : pose ta question (« combien
+    avons-nous épargné cette année ? », « le dernier import est-il complet ? »), Claude va chercher les chiffres dans
+    Pécule et te répond. Chaque personne a sa conversation ; <b>Nouvelle conversation</b> l'efface. Il faut une <b>clé
+    d'API</b> Claude (console.anthropic.com → API Keys ; l'usage est facturé par Anthropic, à part d'un abonnement),
+    à coller depuis le PC dans ${reglage("claude", "Claude")} → « Claude dans Pécule ». Elle est rangée sur ce PC,
+    <b>hors de la base</b> : elle ne part pas dans les sauvegardes. Au même endroit, choisis le <b>modèle</b> (affiché en
+    tête de la tuile) : Opus 5.5 par défaut, Sonnet 5.5 plus rapide, Haiku 5.5 le moins cher, Fable 5.2 le plus
+    puissant.</p>
+    <p>Relié à <b>Claude Desktop</b>, installé sur ce PC, Pécule répond aux questions que tu poses à Claude : « combien
     avons-nous dépensé en courses ce trimestre ? », « quels postes ont le plus augmenté ? ». Pour le relier :
     ${reglage("claude", "Claude")} → « Relier à Claude Desktop » (Claude Desktop doit être fermé pendant l'opération :
     Pécule propose de le fermer), puis rouvre Claude Desktop.</p>
@@ -295,7 +307,7 @@ const QUESTIONS = [
   ["Quand quitter le classeur ?",
    "Quand Réglages → Reprise du classeur → « Comparer avec le classeur » est tout vert. La comparaison couvre les cinq lots : le journal, la prévision et les analyses, les cartes et l'épargne, l'eau, l'électricité, la taxe foncière, la fiscalité locale et l'impôt. Reprends une dernière fois le classeur, compare, puis ne saisis plus que dans Pécule."],
   ["Où sont mes données ?",
-   "Sur ce PC seulement, dans le dossier de Pécule de ta session Windows (%LOCALAPPDATA%\\Pecule), et dans tes sauvegardes. Rien ne part sur internet : les téléphones passent par Tailscale, le réseau privé du foyer. Seule la recherche de mise à jour interroge GitHub, avec le numéro de version. Si tu as relié Claude Desktop, ce que Claude lit pour te répondre part dans votre conversation."],
+   "Sur ce PC seulement, dans le dossier de Pécule de ta session Windows (%LOCALAPPDATA%\\Pecule), et dans tes sauvegardes. Rien ne part sur internet : les téléphones passent par Tailscale, le réseau privé du foyer. Seule la recherche de mise à jour interroge GitHub, avec le numéro de version. Si tu as relié Claude Desktop ou ajouté une clé d'API, ce que Claude lit pour te répondre part dans votre conversation."],
   ["Je cherche une page, une charge ou une opération",
    "Appuie sur Ctrl + K (ou ⌘ + K sur un Mac), tape quelques lettres, puis Entrée. La recherche trouve les pages, les charges et les revenus par leur libellé, et les opérations du journal."],
   ["Pécule ne répond plus sur mon téléphone",
