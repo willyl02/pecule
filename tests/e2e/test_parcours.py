@@ -217,6 +217,15 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     assert page.locator("#ir-historique tbody tr").count() == len(foyer.maison["impot"])
     assert "Tous les contrôles sont OK" in page.inner_text("#ir-bandeau")
 
+    # 7 quinquies. Voir clair (lot 6) : le reste à vivre, le calendrier, le patrimoine, le bilan du mois
+    for chemin, pret in (("tableau-de-bord", "#tb-reste"), ("charges", "#rc-calendrier .rc-cal-grille"),
+                         ("epargne", "#ep-patrimoine #pa-tuiles"), ("bilan", "#bi-tuiles")):
+        page.goto(f"{appli}/#/{chemin}")
+        page.wait_for_selector(pret)
+        capturer(f"voir-clair-{chemin}")
+    assert "Reste à vivre ce mois-ci" in page.evaluate("fetch('/api/tableau-de-bord?annee=2026').then((r) => r.json())"
+                                                       ".then((d) => d.projection ? 'Reste à vivre ce mois-ci' : '')")
+
     # 8. L'Aide : les gestes de tous les lots, plus rien « à venir »
     page.goto(f"{appli}/#/aide")
     page.wait_for_selector(".aide-guide details")
@@ -229,9 +238,11 @@ def test_parcours_complet(navigateur, appli, tmp_path):
                   "L'analyse", "Les tendances", "L'explorateur", "Le budget", "Les graphiques",
                   "Les cartes à débit différé", "Le relevé PayPal", "La surveillance", "L'épargne",
                   "Eau et électricité", "La taxe foncière et la fiscalité locale", "L'impôt sur le revenu",
-                  "Poser tes questions à Claude"):
+                  "Le reste à vivre du mois", "Le calendrier des prélèvements", "Le patrimoine",
+                  "Le bilan du mois et l'analyse de Claude", "Poser tes questions à Claude"):
         assert titre in titres, titre
     assert titres.index("L'impôt sur le revenu") < titres.index("Poser tes questions à Claude")
+    assert titres.index("Le bilan du mois et l'analyse de Claude") < titres.index("Poser tes questions à Claude")
     assert page.locator(".aide-avenir").count() == 0 and "Lot 5" not in page.inner_text(".aide")
     def texte(titre):
         fiche = page.locator(".aide-guide details").filter(has=page.locator("summary", has_text=titre))
@@ -240,6 +251,9 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     assert "Hypothèses" in texte("L'épargne") and "reporté" in texte("L'épargne")
     claude = page.locator(".aide-guide details", has_text="Poser tes questions à Claude")
     assert "part dans la conversation" in claude.evaluate("(d) => d.textContent")
+    assert "sauf écrire l'analyse du bilan du mois" in claude.evaluate("(d) => d.textContent")
+    assert "Bilan du mois" in texte("Le bilan du mois et l'analyse de Claude")
+    assert "solde à garder" in texte("Le reste à vivre du mois")
     assert "index" in texte("Eau et électricité") and "exceptionnelle" in texte("Eau et électricité")
     assert "levées" in texte("La taxe foncière et la fiscalité locale")
     assert "un euro" in texte("L'impôt sur le revenu")

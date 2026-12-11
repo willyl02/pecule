@@ -125,7 +125,7 @@ def test_sans_compte_pas_de_projection(conn, qui):
 
 # --- le reste à vivre du mois ----------------------------------------------------------------------------------------
 
-from pecule import projection  # noqa: E402
+from pecule import projection
 
 
 def _pr(frontiere, fin_de_mois=84000, debut="2026-03-01"):

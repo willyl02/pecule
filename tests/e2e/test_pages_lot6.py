@@ -24,7 +24,7 @@ def test_reste_a_vivre_s_affiche(ouvrir):
     texte = page.inner_text("#tb-reste")
     assert "Reste à vivre ce mois-ci" in texte
     assert re.search(_euros(r["montant"]), texte)
-    jour, mois = int(r["jusqu_au"][8:10]), r["jusqu_au"][5:7]
+    jour = int(r["jusqu_au"][8:10])
     assert f"d'ici le {jour} " in texte or "entièrement relevé" in texte or "sous ce que tu veux garder" in texte
     # le bandeau vient avant les tuiles de l'année
     assert page.evaluate("document.querySelector('#tb-reste').compareDocumentPosition("

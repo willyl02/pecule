@@ -8,6 +8,7 @@ import calendar
 import sqlite3
 from datetime import date
 from decimal import Decimal
+from itertools import pairwise
 
 from . import actions, epargne
 from .argent import arrondir
@@ -104,7 +105,7 @@ def valeur_au(points: list[tuple[date, int]], jour: date) -> int | None:
     deux points (au jour près, arrondie au centime)."""
     if not points or jour < points[0][0]:
         return None
-    for (d0, v0), (d1, v1) in zip(points, points[1:]):
+    for (d0, v0), (d1, v1) in pairwise(points):
         if d0 <= jour < d1:
             return arrondir(Decimal(v0) + Decimal(v1 - v0) * (jour - d0).days / (d1 - d0).days)
     return points[-1][1]
