@@ -15,6 +15,7 @@ import "../cartes/tendances.js";
 import "../cartes/bilan.js";
 import "../cartes/epargne.js";
 import "../cartes/prevision.js";
+import "../cartes/libres.js";
 
 export const LARGEURS = [3, 4, 6, 8, 9, 12];
 export const HAUTEUR_MAX = 8;

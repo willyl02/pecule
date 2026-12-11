@@ -1235,6 +1235,35 @@ body.installation .main { border-left: 0; }
 .tb-chiffres li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; }
 .tb-chiffres label { display: flex; align-items: center; gap: 8px; }
 .tb-chiffre-ordre .btn { min-height: 28px; min-width: 32px; padding: 2px 6px; }
+/* Lot 9 : les tuiles libres (Courbe ou barres, Chiffre) et le choix d'un élément */
+.tl-graphique { height: 240px; }
+.tl-legende { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 0 0 6px; padding: 0; font-size: 13px; color: var(--ink-2); }
+.tl-legende li { display: inline-flex; align-items: center; gap: 6px; }
+.tl-pastille { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.tl-chiffres { margin-top: 8px; font-size: 13.5px; }
+.tl-chiffres summary { cursor: pointer; color: var(--ink-2); }
+.tl-chiffre { display: grid; gap: 4px; }
+.tl-valeur { font-size: 26px; font-weight: 650; line-height: 1.15; }
+.tl-ecart { font-size: 13.5px; color: var(--ink-2); }
+.tl-periode, .tl-avant { font-size: 12.5px; color: var(--muted); }
+.tl-introuvable { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tl-choix { display: grid; gap: 10px; }
+.tl-choix h2 { margin: 0; }
+.tl-choix input[type=search], .tl-texte-ligne input { width: 100%; }
+.tl-groupe h3 { margin: 0 0 6px; font-size: 14px; color: var(--ink-2); }
+.tl-choix-liste { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-choix-liste .btn { max-width: 100%; white-space: normal; text-align: left; }
+.tl-texte-ligne { display: flex; gap: 6px; flex-wrap: wrap; }
+.tl-texte-ligne input { flex: 1 1 160px; min-width: 0; }
+.tl-elements { border: 1px solid var(--hair); border-radius: 10px; padding: 8px 10px; margin: 0; display: grid; gap: 6px; }
+.tl-elements legend { font-size: 13.5px; color: var(--ink-2); padding: 0 4px; }
+.tl-elements ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.tl-elements li { display: flex; align-items: center; gap: 8px; }
+.tl-elements .tl-nom { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tl-elements > .btn { justify-self: start; }
+.tl-element { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tl-element .champ-titre { font-size: 13.5px; color: var(--ink-2); }
+.tl-element .tl-nom { font-weight: 600; overflow-wrap: anywhere; }
 .tb-catalogue section { margin-bottom: 14px; }
 .tb-catalogue h3 { margin: 0 0 6px; font-size: 14px; color: var(--ink-2); }
 .tb-catalogue-liste { display: flex; flex-wrap: wrap; gap: 6px; }

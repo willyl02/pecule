@@ -281,7 +281,7 @@ def test_meme_carte_deux_fois(ouvrir):
     attendre(lambda: page.locator("#tb-cartes > [data-carte='rythme'] canvas").count() >= 2)
     page.click(f"#tb-cartes > [data-tuile='{ids[1]}'] [data-outil='largeur-']")
     attendre(lambda: [t["w"] for t in _vue_api(page)] == [12, 9])
-    assert dessine(page, f"#tb-cartes > [data-tuile='{ids[0]}'] #gr-rythme")
+    attendre(lambda: dessine(page, f"#tb-cartes > [data-tuile='{ids[0]}'] #gr-rythme"))
     assert not erreurs
 
 
@@ -303,4 +303,166 @@ def test_edition_au_telephone(ouvrir):
     page.click("#tb-reglage [data-action='annuler']")
     page.click("#tb-cartes > [data-carte='indicateurs'] [data-outil='largeur-']")
     attendre(lambda: page.inner_text("#tb-cartes > [data-carte='indicateurs'] [data-valeur='largeur']").endswith("75 %"))
+    assert not erreurs
+
+
+# --- les tuiles libres ------------------------------------------------------------------------------------------------
+
+def _elements(page):
+    return page.evaluate("async () => (await (await fetch('/api/tuiles/elements')).json())")
+
+
+def _ouvrir_ajout(page, type_):
+    page.click("#tb-modifier")
+    page.click("#tb-ajouter")
+    page.wait_for_selector("#tb-catalogue[open]")
+    assert "Tuiles libres" in page.inner_text("#tb-catalogue")
+    page.click(f"#tb-catalogue .tb-libres [data-ajouter='{type_}']")
+    page.wait_for_selector("#tb-reglage[open]")
+
+
+def _choisir(page, cle):
+    page.click("#tb-reglage [data-ajouter-element]")
+    page.wait_for_selector("#tb-element[open]")
+    page.click(f'#tb-element [data-cle="{cle}"]')
+    page.wait_for_selector("#tb-element", state="detached")
+    attendre(lambda: page.locator(f'#tb-reglage [data-cle="{cle}"]').count() == 1)
+
+
+def _post(page, url, corps):
+    return page.evaluate("""([u, c]) => import('/static/js/api.js').then((m) => m.post(u, c))""", [url, corps])
+
+
+def test_ajouter_une_courbe(ouvrir):
+    from outils import series
+    page, erreurs, capturer = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    d = _elements(page)
+    sous = next(s for s in d["sous_categories"] if s["categorie"] != d["categories"][0]["nom"])
+    categorie = d["categories"][0]["nom"]
+    _ouvrir_ajout(page, "courbe")
+    _choisir(page, f"categorie:{categorie}")
+    _choisir(page, f"sous_categorie:{sous['categorie']} › {sous['nom']}")
+    page.select_option("#tb-reglage select[name=style]", "barres")
+    page.click("#tb-reglage button[type=submit]")
+    selecteur = "#tb-cartes > [data-carte='courbe'] .tl-graphique"
+    page.wait_for_selector(f"{selecteur} canvas")
+    lues = series(page, selecteur)
+    assert [(s["nom"], s["type"], s["valeurs"]) for s in lues] == [
+        (categorie, "bar", 12), (f"{sous['categorie']} › {sous['nom']}", "bar", 12)]
+    assert page.locator("#tb-cartes > [data-carte='courbe'] .tl-legende li").count() == 2
+    assert page.inner_text("#tb-cartes > [data-carte='courbe'] h2") == f"{categorie} et {sous['categorie']} › {sous['nom']}"
+    tuile = next(t for t in _vue_api(page) if t["type"] == "courbe")
+    attendu = _post(page, "/api/tuiles/serie", {"elements": tuile["reglages"]["elements"], "regroupement": "mois",
+                                                "periode": "annee", "annee": 2026})
+    donnees = page.evaluate(f"""() => echarts.getInstanceByDom(document.querySelector("{selecteur}")).getOption()
+        .series.map((s) => s.data)""")
+    assert donnees == [s["valeurs"] for s in attendu["series"]]
+    page.click("#tb-terminer")
+    page.wait_for_selector(f"{selecteur} canvas")
+    capturer("tableau-de-bord-courbe")
+    assert not erreurs
+
+
+def test_courbe_libelle_contenant(ouvrir):
+    page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    _ouvrir_ajout(page, "courbe")
+    page.click("#tb-reglage [data-ajouter-element]")
+    page.wait_for_selector("#tb-element[open]")
+    page.fill("#tb-element input[name=texte]", "x")
+    page.click("#tb-element [data-action=texte]")
+    assert "au moins 2 caractères" in page.inner_text("#tb-element .tl-texte .msg")
+    page.fill("#tb-element input[name=texte]", "  Carte   Exemple ")
+    page.click("#tb-element [data-action=texte]")
+    page.wait_for_selector("#tb-element", state="detached")
+    page.click("#tb-reglage button[type=submit]")
+    page.wait_for_selector("#tb-cartes > [data-carte='courbe'] .tl-graphique canvas")
+    tuile = next(t for t in _vue_api(page) if t["type"] == "courbe")
+    assert tuile["reglages"]["elements"] == [{"genre": "libelle", "texte": "Carte Exemple"}]
+    assert page.inner_text("#tb-cartes > [data-carte='courbe'] h2") == "« Carte Exemple »"
+    assert not erreurs
+
+
+def test_ajout_annule(ouvrir):
+    page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    avant = _vue_api(page)
+    _ouvrir_ajout(page, "courbe")
+    _choisir(page, "ensemble:depenses")
+    page.click("#tb-reglage [data-action='annuler']")
+    page.wait_for_timeout(300)
+    assert _vue_api(page) == avant
+    assert "courbe" not in _tuiles(page)
+    # sans élément, le serveur refuse : le dialogue le dit et reste ouvert
+    page.click("#tb-ajouter")
+    page.wait_for_selector("#tb-catalogue[open]")
+    page.click("#tb-catalogue .tb-libres [data-ajouter='courbe']")
+    page.wait_for_selector("#tb-reglage[open]")
+    page.click("#tb-reglage button[type=submit]")
+    page.wait_for_selector("#tb-reglage .msg:not([hidden])")
+    assert "Courbe ou barres : de 1 à 5 éléments." in page.inner_text("#tb-reglage .msg")
+    assert _vue_api(page) == avant
+    erreurs.clear()     # le refus (400) est noté dans la console
+
+
+def test_ajouter_un_chiffre(ouvrir):
+    page, erreurs, capturer = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    _ouvrir_ajout(page, "chiffre")
+    _choisir(page, "ensemble:depenses")
+    page.select_option("#tb-reglage select[name=periode]", "annee")
+    page.click("#tb-reglage button[type=submit]")
+    page.wait_for_selector("#tb-cartes > [data-carte='chiffre'] .tl-valeur")
+    attendu = _post(page, "/api/tuiles/chiffre", {"element": {"genre": "ensemble", "nom": "depenses"}, "periode": "annee"})
+    euros = page.evaluate("(v) => import('/static/js/format.js').then((m) => m.euros(v))", attendu["valeur"])
+    assert page.inner_text("#tb-cartes > [data-carte='chiffre'] .tl-valeur") == euros
+    ecart = page.inner_text("#tb-cartes > [data-carte='chiffre'] .tl-ecart")
+    if attendu["evolution"] is None:
+        assert ecart == "pas de comparaison"
+    else:
+        assert ("en hausse" in ecart) == (attendu["evolution"] > 0) and "sur un an" in ecart
+    assert page.inner_text("#tb-cartes > [data-carte='chiffre'] h2") == "Dépenses"
+    assert page.inner_text("#tb-cartes > [data-carte='chiffre'] .tl-periode").startswith("du 1er janvier au ")
+    tuile = next(t for t in _vue_api(page) if t["type"] == "chiffre")
+    assert (tuile["w"], tuile["h"]) == (3, 0)
+    page.click("#tb-terminer")
+    page.wait_for_selector("#tb-cartes > [data-carte='chiffre'] .tl-valeur")
+    capturer("tableau-de-bord-chiffre")
+    assert not erreurs
+
+
+def test_tuile_element_introuvable(ouvrir):
+    from outils import series
+    page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    presente = _elements(page)["categories"][0]["nom"]
+    _definir(page, {"version": 2, "tuiles": [{"type": "courbe", "w": 6, "h": 3, "reglages": {"elements": [
+        {"genre": "categorie", "nom": "Disparue Exemple"}, {"genre": "categorie", "nom": presente}]}}]})
+    page.reload()
+    tuile = "#tb-cartes > [data-carte='courbe']"
+    page.wait_for_selector(f"{tuile} .tl-introuvable")
+    assert "Élément introuvable : Disparue Exemple" in page.inner_text(f"{tuile} .tl-introuvable")
+    page.wait_for_selector(f"{tuile} .tl-graphique canvas")
+    assert [s["nom"] for s in series(page, f"{tuile} .tl-graphique")] == [presente]
+    # la couleur suit l'élément : la présente garde la deuxième teinte
+    assert page.evaluate(f"""() => echarts.getInstanceByDom(document.querySelector("{tuile} .tl-graphique"))
+        .getOption().series[0].itemStyle.color""") == _var(page, "--serie-2")
+    page.click(f"{tuile} .tl-introuvable [data-regler]")
+    page.wait_for_selector("#tb-reglage[open]")
+    attendre(lambda: page.locator("#tb-reglage .tl-elements li").count() == 2)
+    assert not erreurs
+
+
+def test_reglage_tuile_libre_telephone(ouvrir):
+    page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    page.set_viewport_size({"width": 375, "height": 800})
+    _ouvrir_ajout(page, "chiffre")
+    page.click("#tb-reglage [data-ajouter-element]")
+    page.wait_for_selector("#tb-element[open]")
+    page.fill("#tb-element input[type=search]", "depens")
+    boite = page.locator("#tb-element").bounding_box()
+    assert boite["x"] >= 0 and boite["x"] + boite["width"] <= 375
+    assert page.locator('#tb-element [data-cle="ensemble:revenus"]').is_hidden()
+    page.click('#tb-element [data-cle="ensemble:depenses"]')
+    page.wait_for_selector("#tb-element", state="detached")
+    page.click("#tb-reglage button[type=submit]")
+    page.wait_for_selector("#tb-cartes > [data-carte='chiffre'] .tl-valeur")
+    page.wait_for_timeout(300)
+    assert page.evaluate("document.documentElement.scrollWidth") <= 375
     assert not erreurs
