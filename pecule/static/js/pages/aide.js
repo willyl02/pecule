@@ -189,6 +189,18 @@ const GUIDE = [
     <p>Trois contrôles refont chaque avis à partir de ses lignes : le revenu fiscal de référence, le barème jusqu'à
     l'impôt net, le prélèvement à la source jusqu'au solde. Ils tolèrent <b>un euro</b> d'écart (les arrondis de
     l'administration). Le bandeau en tête dit si tout est OK ; sinon, un montant est mal saisi ou de signe inversé.</p>`],
+  ["upload", "Lire une facture ou un avis en PDF",
+   `<p>« <b>Lire un PDF</b> », en haut des pages <a href="#/eau">Eau</a>, <a href="#/electricite">Électricité</a> et
+    <a href="#/fiscalite">Fiscalité</a> (ou en déposant le PDF dans <a href="#/importer">Importer</a>), lit une facture
+    d'eau ou d'électricité, un avis de taxe foncière, un avis d'impôt sur le revenu ou l'échéancier du service déchets.</p>
+    <p>L'aperçu dit ce qui a été reconnu (« Facture d'eau du … ») ou pourquoi Pécule ne peut rien en faire : document
+    inconnu, PDF sans texte (une image scannée), PDF protégé par un mot de passe, avoir sans relevé de compteur.
+    « <b>Vérifier et enregistrer</b> » ouvre le formulaire habituel de la page, pré-rempli : chaque champ lu est marqué
+    « lu dans le PDF », ceux qui manquent « à saisir », et les contrôles (un total qui ne tombe pas juste) s'affichent en
+    tête. Rien n'est enregistré avant « Enregistrer » ; un document déjà saisi s'ouvre en modification.</p>
+    <p>Le PDF est lu en mémoire et n'est <b>jamais</b> gardé, ni sur le PC ni dans la sauvegarde. Un nouveau fournisseur
+    ou une nouvelle mise en page n'est pas reconnu : envoie un exemple (montants masqués si tu veux) pour qu'un lecteur
+    soit ajouté ; d'ici là, saisis-le à la main.</p>`],
   ["gauge", "Le reste à vivre du mois",
    `<p>En tête du <a href="#/tableau-de-bord">Tableau de bord</a>, « Reste à vivre ce mois-ci » dit combien vous pouvez
     encore dépenser librement d'ici la fin du mois, et par jour. C'est le solde projeté du compte au dernier jour du

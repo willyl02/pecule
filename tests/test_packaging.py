@@ -1,5 +1,7 @@
 """L'installateur et le programme doivent rester d'accord : options de lancement, nom du fichier, encodage."""
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 from pecule import cli, updates
@@ -47,3 +49,14 @@ def test_fumee_verifie_le_connecteur():
     fumee = (RACINE / "packaging" / "smoke-test.ps1").read_text(encoding="utf-8-sig")
     assert re.search(r"& \$Python .*mcp_check\.py.* \$Python", fumee)
     assert "$LASTEXITCODE -ne 0" in fumee[fumee.index("mcp_check.py"):]
+
+
+def test_smoke_lit_un_pdf():
+    """L'essai Windows lit un PDF avec le Python installé ; le script de contrôle marche ici aussi."""
+    fumee = (RACINE / "packaging" / "smoke-test.ps1").read_text(encoding="utf-8-sig")
+    assert re.search(r"& \$Python .*pdf_check\.py", fumee)
+    assert "$LASTEXITCODE -ne 0" in fumee[fumee.index("pdf_check.py"):]
+    r = subprocess.run([sys.executable, str(RACINE / "packaging" / "pdf_check.py")], capture_output=True, text=True,
+                       cwd=RACINE, check=False)
+    assert r.returncode == 0, r.stderr
+    assert "lit le texte" in r.stdout

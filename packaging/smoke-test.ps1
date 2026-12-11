@@ -111,6 +111,11 @@ $mcp = & $Python (Join-Path $PSScriptRoot "mcp_check.py") $Python 2>&1
 if ($LASTEXITCODE -ne 0) { Write-Host ($mcp | Out-String); Fail "connecteur Claude" }
 Ok ($mcp | Select-Object -Last 1)
 
+Step "Lecture des PDF : le Python installé lit un PDF"
+$pdf = & $Python (Join-Path $PSScriptRoot "pdf_check.py") 2>&1
+if ($LASTEXITCODE -ne 0) { Write-Host ($pdf | Out-String); Fail "lecture des PDF" }
+Ok ($pdf | Select-Object -Last 1)
+
 Step "Mise à jour par-dessus l'application ouverte"
 Install "installation-2"
 $second = Wait-App $first.pid

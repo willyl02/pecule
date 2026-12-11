@@ -1,5 +1,18 @@
 # Historique des versions
 
+## 0.8.0 — 2026-12-11
+
+Lot 8 « Lire les PDF ».
+
+- « Lire un PDF » dans Eau, Électricité et chaque onglet de Fiscalité, et dans la zone de dépôt d'Importer : Pécule
+  lit une facture d'eau ou d'électricité, un avis de taxe foncière, un avis d'impôt sur le revenu ou l'échéancier du
+  service déchets, et pré-remplit le formulaire de la bonne page (chaque champ lu marqué, ceux qui manquent signalés,
+  les contrôles en tête). Rien n'est enregistré avant « Enregistrer » ; l'action notée dit « lue dans un PDF ».
+- Un document déjà saisi (même facture, ou même année) s'ouvre en modification ; un document inconnu, un PDF sans
+  texte, protégé ou de plus de 10 Mo est signalé, une facture d'avoir n'a rien à enregistrer.
+- Le PDF est lu en mémoire et n'est jamais gardé.
+- L'Aide décrit le tout ; l'installateur vérifie que la lecture des PDF marche.
+
 ## 0.7.0 — 2026-12-11
 
 Lot 7 « À ma façon ».
