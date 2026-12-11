@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from .. import actions, classement, sauvegardes
+from .. import actions, classement, projection, sauvegardes
 from ..classement import A_CLASSER, Classeur, non_classee
 from ..db import transaction
 from .classeur import DonneesClasseur, lire
@@ -25,6 +25,7 @@ _APERCUS: dict[str, tuple[float, DonneesClasseur, bytes]] = {}  # id → (expire
 ENTITES = ("categories", "sous_categories", "comptes", "periodicites", "regles", "correspondances", "hypotheses",
            "operations", "imports", "paypal", "charges", "revenus", "echelonnes", "saisies_prevision",
            "blocs_budget", "livrets", "factures", "taxe_fonciere", "dechets", "impot_revenu")
+HYPOTHESES_DE_PECULE = (projection.HYPOTHESE_PLANCHER,)
 TABLES_REMPLACEES = ("operations", "paypal", "imports", "regles", "correspondances", "sous_categories", "categories",
                      "comptes", "periodicites", "hypotheses", "charges", "revenus", "echelonnes", "prevision_modes",
                      "prevision_reglages", "prevision_saisies", "rapprochements", "budget_blocs",
@@ -107,6 +108,10 @@ def _classee_main(classeur: Classeur, op: dict) -> int:
 
 
 def _ecrire(conn: sqlite3.Connection, d: DonneesClasseur, quand: str) -> None:
+    # les hypothèses propres à Pécule (le classeur ne les connaît pas) survivent au remplacement
+    gardees = [dict(r) for r in conn.execute(
+        f"SELECT cle, libelle, valeur, commentaire FROM hypotheses WHERE cle IN"
+        f" ({', '.join('?' * len(HYPOTHESES_DE_PECULE))})", HYPOTHESES_DE_PECULE)]
     for table in TABLES_REMPLACEES:
         conn.execute(f"DELETE FROM {table}")
     ids = {}
@@ -132,6 +137,8 @@ def _ecrire(conn: sqlite3.Connection, d: DonneesClasseur, quand: str) -> None:
                      d.correspondances)
     conn.executemany("INSERT INTO hypotheses (cle, libelle, valeur, commentaire) VALUES (:cle, :libelle, :valeur,"
                      " :commentaire)", d.hypotheses)
+    conn.executemany("INSERT OR IGNORE INTO hypotheses (cle, libelle, valeur, commentaire) VALUES (:cle, :libelle,"
+                     " :valeur, :commentaire)", gardees)
     conn.executemany("INSERT INTO imports (date_import, source, debut, fin, lignes, montant, fichier, remarque)"
                      " VALUES (:date_import, :source, :debut, :fin, :lignes, :montant, :fichier, :remarque)", d.imports)
     classeur = Classeur(d.regles, d.correspondances)

@@ -8,11 +8,38 @@ import calendar
 import sqlite3
 from datetime import date
 
+from .argent import diviser, en_centimes
 from .echeancier import du_au_mois
 from .journal import derniere_date
 from .tableau_de_bord import solde_au
 
 _ORDRE_GENRE = {"revenu": 0, "charge": 1, "debit_differe": 2}
+# Le solde à garder en fin de mois (hypothèse en euros) : le reste à vivre est ce qui reste au-dessus.
+HYPOTHESE_PLANCHER = "solde_plancher"
+LIBELLE_PLANCHER = "Solde à garder en fin de mois (€)"
+
+
+def plancher(conn: sqlite3.Connection) -> int:
+    """Le solde à garder en centimes ; absent, vide ou négatif : 0."""
+    ligne = conn.execute("SELECT valeur FROM hypotheses WHERE cle = ?", (HYPOTHESE_PLANCHER,)).fetchone()
+    valeur = en_centimes(ligne["valeur"]) if ligne and ligne["valeur"] is not None else None
+    return max(valeur or 0, 0)
+
+
+def reste_a_vivre(pr: dict, plancher: int) -> dict:
+    """Ce qu'on peut encore dépenser d'ici la fin du mois : le solde projeté au dernier jour moins le solde à garder,
+    et par jour sur les jours non encore relevés (du lendemain de la frontière à la fin du mois)."""
+    debut = date.fromisoformat(pr["debut"])
+    fin = date(debut.year, debut.month, calendar.monthrange(debut.year, debut.month)[1])
+    frontiere = date.fromisoformat(pr["frontiere"]) if pr["frontiere"] else None
+    if frontiere is None or frontiere < debut:
+        jours = fin.day
+    else:
+        jours = max((fin - frontiere).days, 0)
+    montant = pr["fin_de_mois"] - plancher
+    return {"montant": montant, "plancher": plancher, "fin_de_mois": pr["fin_de_mois"], "jours": jours,
+            "par_jour": diviser(montant, jours) if montant > 0 and jours > 0 else None, "au": pr["frontiere"],
+            "jusqu_au": fin.isoformat()}
 
 
 def projeter(conn: sqlite3.Connection, compte: str | None, aujourd_hui: date) -> dict | None:
@@ -73,8 +100,10 @@ def projeter(conn: sqlite3.Connection, compte: str | None, aujourd_hui: date) ->
     bas = min(jours, key=lambda j: j["solde"])    # min garde le premier jour atteint
     decouvert = conn.execute("SELECT decouvert FROM comptes WHERE nom = ?", (compte,)).fetchone()
     a_venir.sort(key=lambda a: (a["date"], _ORDRE_GENRE[a["genre"]], a["libelle"]))
-    return {"compte": compte, "debut": debut.isoformat(), "solde_debut": solde_debut, "frontiere": frontiere,
+    resultat = {"compte": compte, "debut": debut.isoformat(), "solde_debut": solde_debut, "frontiere": frontiere,
             "jours": jours, "enregistre": somme("enregistre"), "revenus_a_venir": somme("revenus_prevus"),
             "charges_a_venir": somme("charges_prevues"), "debits_a_venir": somme("debits_differes"),
             "fin_de_mois": solde, "point_bas": bas["solde"], "point_bas_le": bas["date"],
             "decouvert": decouvert[0] if decouvert else 0, "a_venir": a_venir, "sans_jour": sans_jour}
+    resultat["reste_a_vivre"] = reste_a_vivre(resultat, plancher(conn))
+    return resultat
