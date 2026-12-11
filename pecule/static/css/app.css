@@ -1149,6 +1149,33 @@ body.installation .main { border-left: 0; }
 .st-nuancier span { width: 12px; height: 16px; border-radius: 3px; }
 .st-accents .st-nuancier span { width: 16px; border-radius: 50%; height: 16px; }
 
+/* Lot 9 : l'Apparence, un style par thème (aperçu : le fond, une carte, deux traits de texte, un trait d'accent) */
+.st-sous-titre { margin: 14px 0 8px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.st-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.st-styles button { display: grid; gap: 4px; padding: 8px; border: 1px solid var(--hair); border-radius: 10px; text-align: left;
+  background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; min-width: 0; }
+.st-styles button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.st-styles button[aria-pressed="true"] .st-style-nom::after { content: " ✓"; }
+.st-style-nom { font-weight: 600; font-size: 14px; }
+.st-style-indice { font-size: 12.5px; color: var(--ink-2); line-height: 1.35; }
+.st-apercu { display: block; padding: 8px; border-radius: 7px; background: var(--ap-page); border: 1px solid var(--hair); }
+.st-apercu-carte { display: grid; gap: 5px; padding: 8px; border-radius: 5px; background: var(--ap-surface);
+  border: 1px solid var(--ap-hair); }
+.st-apercu i { display: block; height: 5px; border-radius: 3px; }
+.st-apercu-texte { background: var(--ap-ink); width: 80%; }
+.st-apercu-court { background: var(--ap-ink-2); width: 55%; }
+.st-apercu-accent { background: var(--ap-accent); width: 35%; height: 7px !important; }
+.st-perso { margin-top: 10px; padding: 12px; border: 1px solid var(--hair); border-radius: 10px; background: var(--surface-2);
+  display: grid; gap: 10px; max-width: 520px; }
+.st-perso-couleurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.st-perso-couleurs label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.st-perso-couleurs input[type=color] { width: 100%; height: 36px; padding: 2px; border: 1px solid var(--hair);
+  border-radius: 8px; background: var(--surface); }
+.st-problemes { margin: 0; padding-left: 18px; color: var(--bad); font-size: 13.5px; }
+.st-problemes:empty { display: none; }
+.st-problemes li::marker { content: "⚠ "; }
+.st-perso-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
 /* Lot 7 : les cartes, dans leur page ou composées sur le Tableau de bord */
 .carte-grille { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
 .carte-grille > .carte-pleine { grid-column: span 6; }

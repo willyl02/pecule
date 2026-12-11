@@ -22,6 +22,12 @@
       if (palette) document.documentElement.dataset.palette = palette;
       const accent = localStorage.getItem("pecule-accent");
       if (accent) document.documentElement.dataset.accent = accent;
+      const jetons = JSON.parse(localStorage.getItem("pecule-apparence-jetons") || "null");
+      if (jetons) {   // le style choisi (Apparence), posé avant le premier dessin ; apparence.js le tient à jour
+        const sombre = t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        for (const [nom, valeur] of Object.entries(jetons[sombre ? "sombre" : "clair"] || {}))
+          document.documentElement.style.setProperty(nom, valeur);
+      }
     } catch (e) { /* stockage indisponible : thème du système */ }
   </script>
 </head>
