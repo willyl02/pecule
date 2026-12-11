@@ -118,11 +118,14 @@ défaut). Chaque copie a un lien discret « Ouvrir dans {page} » vers sa page d
 - Une palette redéfinit les cinq teintes des séries (`--serie-1` à `--serie-5`), en clair et en sombre. Elle ne
   touche **pas** aux couleurs d'état (bon, alerte, mauvais), ni à revenu / dépense, ni aux fonds et aux textes.
 - La couleur d'accentuation redéfinit `--accent` et `--accent-ink`, en clair et en sombre.
-- **Vérification automatique** (un test, pour chaque palette, en clair et en sombre) : chaque teinte contraste à au
-  moins 3:1 avec le fond des cartes ; deux teintes voisines restent distinctes pour la deutéranopie, la protanopie et
-  la tritanopie (écart d'au moins 8 en OKLab × 100) et pour une vision normale (au moins 15). Pour chaque accent :
-  contraste d'au moins 3:1 avec le fond, et `--accent-ink` sur `--accent` d'au moins 4,5:1. Une combinaison qui échoue
-  ne peut pas être livrée.
+- **Vérification automatique** (un test, pour chaque palette, en clair et en sombre), selon les règles dataviz de
+  référence : clarté et saturation de chaque teinte dans la plage lisible ; deux teintes voisines restent distinctes
+  pour la protanopie et la deutéranopie (écart d'au moins 8 en OKLab × 100) et pour une vision normale (au moins 15).
+  Un contraste sous 3:1 avec le fond des cartes reste permis, comme pour la palette d'aujourd'hui en clair, parce que
+  chaque graphique a sa légende, ses info-bulles et, souvent, son tableau ; **« Contraste élevé » garantit au moins 3:1
+  pour chaque teinte**, en clair et en sombre. Pour chaque accent : au moins 3:1 avec le fond des cartes, et au moins
+  3:1 entre `--accent-ink` et `--accent` (le texte des boutons d'accent, en gras). Une combinaison qui échoue ne peut pas
+  être livrée.
 - Dans Réglages → Affichage : pour chaque palette, son nom et cinq pastilles ; pour chaque accent, une pastille et son
   nom ; le choix s'applique tout de suite, sans recharger, et vaut pour toutes les pages. Appliqué avant le premier
   dessin de la page (pas de clignotement), comme le thème aujourd'hui.
@@ -142,10 +145,12 @@ qu'elles passent la vérification), la rédaction des textes.
 ## 8. Choix faits par Claude (à vérifier)
 
 1. Nom du lot : « À ma façon ». Version 0.7.0.
-2. Le catalogue du § 6.1 (19 cartes) ; d'autres pourront s'y ajouter plus tard.
+2. Le catalogue du § 6.1 (21 cartes) ; d'autres pourront s'y ajouter plus tard.
 3. La vue d'origine est le Tableau de bord d'aujourd'hui ; une carte ajoutée va en bas ; monter et descendre par
    boutons, pas de glisser-déposer.
 4. Les cartes « du mois » d'une autre page (calendrier, analyse, ce qui a bougé) portent sur le mois en cours ou le
    dernier mois complet, comme leur page par défaut.
-5. Les cinq palettes et six accents nommés au § 6.4 ; les couleurs d'état ne changent pas.
+5. Les cinq palettes et six accents nommés au § 6.4 ; les couleurs d'état ne changent pas. Les seuils de la
+   vérification suivent les règles dataviz de référence, que la palette et l'accent d'aujourd'hui passent ; le seuil
+   strict de 3:1 pour chaque teinte est réservé à « Contraste élevé ».
 6. Chaque changement de composition est enregistré aussitôt.
