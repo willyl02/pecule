@@ -149,6 +149,7 @@ def test_palette_par_personne(client, deux_personnes):
 
 def test_vue_par_personne(client, deux_personnes):
     import json
+
     from pecule import tuiles
     vue = {"version": 2, "tuiles": [{"id": "a1b2c3d4", "type": "rythme", "w": 6, "h": 2, "titre": "Mon rythme"},
                                     {"id": "a1b2c3d5", "type": "reste-a-vivre", "w": 12, "h": 0}]}
@@ -181,7 +182,6 @@ def test_vue_refusee_400(client, deux_personnes):
 
 
 def test_vue_effacee(client, deux_personnes):
-    from pecule import vues
     client.post("/api/preferences", json={"cle": "tableau_de_bord", "valeur": '["rythme"]'}, headers=ECRIRE)
     assert client.post("/api/preferences", json={"cle": "tableau_de_bord", "valeur": None}, headers=ECRIRE).status_code == 200
     from pecule import tuiles

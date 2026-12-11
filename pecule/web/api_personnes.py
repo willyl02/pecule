@@ -8,7 +8,17 @@ from datetime import date
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from .. import __version__, actions, apparence, config, journal, palettes, personnes, tuiles, vues
+from .. import (
+    __version__,
+    actions,
+    apparence,
+    config,
+    journal,
+    palettes,
+    personnes,
+    tuiles,
+    vues,
+)
 from ..personnes import Personne
 from .navigation import PAGES
 from .securite import conn, personne, personne_ou_installation
