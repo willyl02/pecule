@@ -123,15 +123,16 @@ def check(canal: str) -> dict:
         return {"installee": installee, "disponible": None, "retard": False, "canal": canal, "nouveautes": [],
                 "message": "Aucune version publiée sur ce canal pour l'instant."}
     retard = meilleure["cle"] > lire_version(installee)
+    est_beta = bool(meilleure["publication"].get("prerelease"))
     if retard:
-        beta = " (bêta)" if meilleure["publication"].get("prerelease") else ""
+        beta = " (bêta)" if est_beta else ""
         message = f"Version {meilleure['version']}{beta} disponible."
     elif meilleure["cle"] < lire_version(installee) and canal == "stable":
         message = (f"Tu utilises une bêta ({installee}) : tu repasseras sur le canal stable dès qu'une version "
                    f"stable plus récente sortira (dernière : {meilleure['version']}).")
     else:
         message = f"Pécule est à jour (version {installee})."
-    return {"installee": installee, "disponible": meilleure["version"], "retard": retard, "canal": canal,
+    return {"installee": installee, "disponible": meilleure["version"], "retard": retard, "canal": canal, "beta": est_beta,
             "nouveautes": _nouveautes(meilleure["publication"].get("body")) if retard else [],
             "publiee_le": (meilleure["publication"].get("published_at") or "")[:10], "message": message,
             "_meilleure": meilleure}
@@ -213,6 +214,47 @@ def _sortir_bientot(delai: float = 2.0) -> None:
 
 
 # ------------------------------------------------------- travail en cours
+class Alerte:
+    """L'alerte « Une nouvelle version est disponible ! » : la dernière vérification de chaque canal, gardée 3 heures
+    (30 minutes après un échec) pour ne pas interroger GitHub à chaque page ; une vérification depuis les Réglages
+    la remplace aussitôt."""
+
+    DUREE, APRES_ECHEC = 3 * 3600, 30 * 60
+
+    def __init__(self, horloge: Callable[[], float] = time.time, source: Callable[[str], dict] | None = None) -> None:
+        self._horloge = horloge
+        self._source = source   # par défaut, check (lu à l'appel)
+        self._verrou = threading.Lock()
+        self._cache: dict[str, tuple[float, dict | None]] = {}
+
+    @staticmethod
+    def _propre(info: dict) -> dict:
+        return {k: v for k, v in info.items() if k not in ("_meilleure", "message")}
+
+    def noter(self, canal: str, info: dict) -> None:
+        with self._verrou:
+            self._cache[canal] = (self._horloge() + self.DUREE, self._propre(info))
+
+    def lire(self, canal: str) -> dict | None:
+        """La dernière vérification du canal (GitHub est redemandé si elle a expiré) ; None si GitHub ne répond pas."""
+        with self._verrou:
+            garde = self._cache.get(canal)
+        if garde and garde[0] > self._horloge():
+            return dict(garde[1]) if garde[1] else None
+        try:
+            info = (self._source or check)(canal)
+        except Exception as exc:   # hors ligne, GitHub limité… : l'alerte attendra la prochaine fois
+            LOG.info("Alerte de mise à jour : %s", exc)
+            with self._verrou:
+                self._cache[canal] = (self._horloge() + self.APRES_ECHEC, None)
+            return None
+        self.noter(canal, info)
+        return self._propre(info)
+
+
+ALERTE = Alerte()
+
+
 class Travail:
     """Vérification ou installation lancée depuis les Réglages, suivie par sondage."""
 
@@ -240,6 +282,7 @@ class Travail:
         try:
             self._regler("en_cours", "Recherche d'une nouvelle version sur GitHub…", canal=canal)
             info = check(canal)
+            ALERTE.noter(canal, info)
             meilleure = info.pop("_meilleure", None)
             message = info.pop("message")
             if action == "verifier" or not info["retard"] or meilleure is None:

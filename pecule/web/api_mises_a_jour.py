@@ -40,6 +40,18 @@ def etat(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
     return _etat(c, request)
 
 
+@routeur.get("/mises-a-jour/alerte")
+def alerte(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
+    """« Une nouvelle version est disponible ! » : la version, ses nouveautés, et si elle s'installe d'ici."""
+    info = updates.ALERTE.lire(_canal(c))
+    if not info or not info.get("retard"):
+        return {"nouvelle": False}
+    mode = updates.mode()
+    return {"nouvelle": True, "version": info["disponible"], "installee": __version__, "beta": bool(info.get("beta")),
+            "publiee_le": info.get("publiee_le") or "", "nouveautes": info.get("nouveautes") or [], "mode": mode,
+            "peut_installer": mode == "exe" and bool(request.state.local)}
+
+
 @routeur.put("/mises-a-jour")
 def regler(corps: Canal, request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
     if corps.canal not in updates.CANAUX:

@@ -235,6 +235,7 @@ def test_glisser_deposer(ouvrir):
 
 def test_titre_et_chiffres_des_indicateurs(ouvrir):
     page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    page.wait_for_selector("#tb-cartes > [data-carte='douze-mois'] #tb-mois")
     avant = page.inner_text("#tb-cartes > [data-carte='douze-mois']")
     page.click("#tb-modifier")
     page.click("#tb-cartes > [data-carte='indicateurs'] [data-outil='regler']")

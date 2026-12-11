@@ -4,6 +4,7 @@ import * as api from "./api.js";
 import { echapper, dateCourte, euros, plier, reglerCentimes } from "./format.js";
 import { icone, logo } from "./icones.js";
 import { appliquerApparence, peindreApparence } from "./apparence.js";
+import { demarrerAlerte } from "./mise-a-jour.js";
 
 const etat = { moi: null, menu: [], pages: {}, passage: 0, livrets: [] };
 // Les pages hors du menu, ouvertes depuis une page parente : le tableau de bord d'un livret (#/livret?id=…).
@@ -114,6 +115,7 @@ function installerChrome() {
   $("#annee").addEventListener("change", (e) => { stocker("pecule-annee", e.target.value); router(); });
   peindreNav();
   peindreBarre();
+  demarrerAlerte($("#mj-alerte"));   // « Une nouvelle version est disponible ! »
 }
 
 function annee() {

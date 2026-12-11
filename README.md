@@ -34,7 +34,8 @@ Le programme va dans `%LOCALAPPDATA%\Programs\Pecule`, tes données dans `%LOCAL
 ou une désinstallation ne touche jamais aux données.
 
 Ensuite, Pécule se met à jour depuis **Réglages → Mises à jour** (canal stable ou bêta) : il vérifie l'empreinte
-SHA-256 de l'installateur, fait une sauvegarde, s'installe et se relance tout seul.
+SHA-256 de l'installateur, fait une sauvegarde, s'installe et se relance tout seul. Quand une version sort,
+« Une nouvelle version est disponible ! » s'affiche en haut à droite : un clic montre les nouveautés et l'installe.
 
 ## Développer
 

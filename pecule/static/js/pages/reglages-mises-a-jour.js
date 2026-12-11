@@ -3,6 +3,7 @@
 import * as api from "../api.js";
 import { echapper } from "../format.js";
 import { icone } from "../icones.js";
+import { attendreLeRetour, rafraichirAlerte } from "../mise-a-jour.js";
 
 export const SECTION_MISES_A_JOUR = {
   id: "mises-a-jour", titre: "Mises à jour", resume: "Version installée, canal stable ou bêta", icone: "download",
@@ -40,19 +41,6 @@ function resultat(etat) {
       <p>${icone(t.retard ? "download" : "check")}<span>${echapper(t.message)}</span></p>${nouveautes}${installer}</div>`;
 }
 
-async function attendreLeRetour(boite) {
-  // Pécule se ferme puis se relance : on attend qu'il réponde à nouveau, puis on recharge la page.
-  await attendre(4000);
-  const limite = Date.now() + 3 * 60 * 1000;
-  while (Date.now() < limite && boite.isConnected) {
-    try {
-      await api.get("/api/moi");
-      window.location.reload();
-      return;
-    } catch { await attendre(2000); }
-  }
-}
-
 async function misesAJour(boite, parametres) {
   let etat;
   try {
@@ -83,6 +71,7 @@ async function misesAJour(boite, parametres) {
       await api.put("/api/mises-a-jour", { canal: r.value });
       api.toast(r.value === "beta" ? "Canal bêta choisi." : "Canal stable choisi.", "ok");
     } catch (e) { api.toast(e.message, "erreur"); }
+    rafraichirAlerte();
     await misesAJour(boite, parametres);
   }));
   const lancer = async (action) => {
@@ -97,8 +86,9 @@ async function misesAJour(boite, parametres) {
     lancer("installer");
   });
 
+  if (etat.travail?.statut === "verifie") rafraichirAlerte();   // l'alerte du bandeau suit la vérification
   if (etat.travail?.statut === "termine") {
-    attendreLeRetour(boite);
+    attendreLeRetour(() => boite.isConnected);
   } else if (enCours) {
     await attendre(SONDAGE);
     if (boite.isConnected) await misesAJour(boite, parametres);

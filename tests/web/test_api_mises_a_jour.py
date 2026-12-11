@@ -96,3 +96,49 @@ def test_quitter_marche_aussi_en_installation(client):
 
 def test_quitter_sans_application_de_bureau(client, deux_personnes):
     assert client.post("/api/app/quitter", headers=ECRIRE).status_code == 409
+
+
+def _alerte_neuve(monkeypatch, check):
+    monkeypatch.setattr(updates, "check", check)
+    monkeypatch.setattr(updates, "ALERTE", updates.Alerte())
+
+
+def _dispo(canal):
+    return {"installee": __version__, "disponible": "9.0.0", "retard": True, "canal": canal, "beta": canal == "beta",
+            "nouveautes": ["Une nouveauté"], "publiee_le": "2026-12-01", "message": "Version 9.0.0 disponible.",
+            "_meilleure": {}}
+
+
+def test_alerte_nouvelle_version(client, deux_personnes, monkeypatch):
+    _alerte_neuve(monkeypatch, _dispo)
+    assert client.get("/api/mises-a-jour/alerte").json() == {
+        "nouvelle": True, "version": "9.0.0", "installee": __version__, "beta": False, "publiee_le": "2026-12-01",
+        "nouveautes": ["Une nouveauté"], "mode": "dev", "peut_installer": False}
+    monkeypatch.setattr(updates, "mode", lambda: "exe")
+    assert client.get("/api/mises-a-jour/alerte").json()["peut_installer"] is True
+    # depuis le téléphone : on voit l'alerte, mais l'installation se fait sur le PC
+    assert client.get("/api/mises-a-jour/alerte", headers=DE_B).json()["peut_installer"] is False
+
+
+def test_alerte_suit_le_canal(client, deux_personnes, monkeypatch):
+    _alerte_neuve(monkeypatch, _dispo)
+    client.put("/api/mises-a-jour", json={"canal": "beta"}, headers=ECRIRE)
+    assert client.get("/api/mises-a-jour/alerte").json()["beta"] is True
+
+
+@pytest.mark.parametrize("check", [
+    lambda canal: {**_dispo(canal), "retard": False, "message": "Pécule est à jour."},
+    lambda canal: (_ for _ in ()).throw(updates.ErreurMiseAJour("GitHub injoignable")),
+])
+def test_alerte_rien_de_nouveau(client, deux_personnes, monkeypatch, check):
+    _alerte_neuve(monkeypatch, check)
+    assert client.get("/api/mises-a-jour/alerte").json() == {"nouvelle": False}
+
+
+def test_verifier_met_l_alerte_a_jour(client, deux_personnes, monkeypatch):
+    _alerte_neuve(monkeypatch, lambda canal: {**_dispo(canal), "retard": False, "message": "à jour"})
+    assert client.get("/api/mises-a-jour/alerte").json() == {"nouvelle": False}
+    monkeypatch.setattr(updates, "check", _dispo)
+    client.post("/api/mises-a-jour", json={"action": "verifier"}, headers=ECRIRE)
+    _attendre(client, "verifie")
+    assert client.get("/api/mises-a-jour/alerte").json()["nouvelle"] is True

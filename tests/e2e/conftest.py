@@ -36,6 +36,14 @@ def navigateur():
         lance.close()
 
 
+@pytest.fixture(autouse=True)
+def sans_github(monkeypatch):
+    """L'alerte de mise à jour ne demande rien à GitHub pendant les tests : Pécule est à jour, sauf si un test dit
+    autre chose (updates.ALERTE remplacée)."""
+    from pecule import updates
+    monkeypatch.setattr(updates, "ALERTE", updates.Alerte(source=lambda canal: {"retard": False}))
+
+
 @pytest.fixture
 def appli(tmp_path, monkeypatch):
     """L'adresse de Pécule, sur une base vide ; rien n'est écrit hors de tmp_path (sauvegardes comprises)."""

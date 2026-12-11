@@ -1,5 +1,14 @@
 # Historique des versions
 
+## 0.9.2 — 2026-12-11
+
+- « Une nouvelle version est disponible ! » en haut à droite, comme dans Foulée, dès qu'une version plus récente
+  sort sur le canal choisi (stable ou bêta). Pécule ne demande à GitHub que toutes les 3 heures (30 minutes après un
+  échec) ; « Vérifier maintenant » dans les Réglages met l'alerte à jour aussitôt.
+- Un clic ouvre une fenêtre : la version, sa date, ses nouveautés, et « Installer maintenant » sur le PC où Pécule est
+  installé (après confirmation, avec la progression ; Échap ne ferme pas la fenêtre pendant l'installation), ou
+  « Voir dans les Réglages ». Depuis le téléphone, la fenêtre dit d'installer depuis le PC.
+
 ## 0.9.1 — 2026-12-11
 
 - Tableau de bord : la hauteur d'une tuile se règle au dixième de rangée (de 0,5 à 8, ou « Auto ») ; depuis

@@ -118,3 +118,68 @@ def test_mode(monkeypatch, tmp_path):
     assert config.est_installe() is True
     monkeypatch.setattr(updates.sys, "platform", "win32")
     assert updates.mode() == "exe"
+
+
+# --- l'alerte « Une nouvelle version est disponible ! » ----------------------------------------------------------------
+
+class _Horloge:
+    def __init__(self):
+        self.t = 1_000_000.0
+
+    def __call__(self):
+        return self.t
+
+
+def test_alerte_garde_la_verification_3_heures(monkeypatch):
+    vus = []
+
+    def check(canal):
+        vus.append(canal)
+        return {"installee": "0.1.0", "disponible": "0.2.0", "retard": True, "canal": canal, "beta": False,
+                "nouveautes": ["Nouveauté"], "publiee_le": "2026-12-01", "message": "Version 0.2.0 disponible.",
+                "_meilleure": {"secret": 1}}
+
+    monkeypatch.setattr(updates, "check", check)
+    horloge = _Horloge()
+    alerte = updates.Alerte(horloge)
+    info = alerte.lire("stable")
+    assert info["disponible"] == "0.2.0" and "_meilleure" not in info
+    horloge.t += 3 * 3600 - 1
+    assert alerte.lire("stable")["disponible"] == "0.2.0" and vus == ["stable"]
+    alerte.lire("beta")
+    assert vus == ["stable", "beta"]              # un cache par canal
+    horloge.t += 2
+    alerte.lire("stable")
+    assert vus == ["stable", "beta", "stable"]    # 3 heures passées : GitHub est redemandé
+
+
+def test_alerte_github_injoignable_reessaie_apres_30_minutes(monkeypatch):
+    vus = []
+
+    def check(canal):
+        vus.append(canal)
+        raise updates.ErreurMiseAJour("GitHub injoignable")
+
+    monkeypatch.setattr(updates, "check", check)
+    horloge = _Horloge()
+    alerte = updates.Alerte(horloge)
+    assert alerte.lire("stable") is None
+    horloge.t += 30 * 60 - 1
+    assert alerte.lire("stable") is None and len(vus) == 1
+    horloge.t += 2
+    alerte.lire("stable")
+    assert len(vus) == 2
+
+
+def test_alerte_suit_la_verification_des_reglages(monkeypatch):
+    monkeypatch.setattr(updates, "check", lambda canal: pytest.fail("GitHub ne doit pas être redemandé"))
+    alerte = updates.Alerte(_Horloge())
+    alerte.noter("stable", {"disponible": "0.3.0", "retard": True, "message": "x", "_meilleure": {}})
+    assert alerte.lire("stable") == {"disponible": "0.3.0", "retard": True}
+
+
+def test_check_dit_si_c_est_une_beta(monkeypatch):
+    monkeypatch.setattr(updates, "publications", lambda: [_publication("v0.2.0b1", beta=True), _publication("v0.1.0")])
+    monkeypatch.setattr(updates, "__version__", "0.0.9")
+    assert updates.check("beta")["beta"] is True
+    assert updates.check("stable")["beta"] is False

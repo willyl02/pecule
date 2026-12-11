@@ -284,7 +284,11 @@ const GUIDE = [
   ["download", "Mettre à jour Pécule",
    `<p>${reglage("mises-a-jour", "Mises à jour")} : « Vérifier maintenant », puis « Installer » sur le PC. Pécule vérifie
     l'empreinte du fichier téléchargé, fait une sauvegarde, s'installe et se relance tout seul. Le canal bêta donne les
-    nouveautés plus tôt.</p>`],
+    nouveautés plus tôt.</p>
+    <p>Pas besoin d'y penser : quand une version plus récente sort sur ton canal, « Une nouvelle version est
+    disponible ! » s'affiche en haut à droite (Pécule regarde sur GitHub toutes les 3 heures). Clique dessus : la
+    fenêtre montre la version et ses nouveautés, et « Installer maintenant » lance la mise à jour sur le PC, après ta
+    confirmation. Rien ne s'installe sans ton accord.</p>`],
 ];
 
 const QUESTIONS = [
