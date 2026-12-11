@@ -810,7 +810,7 @@ body.installation .main { border-left: 0; }
 
 /* ===================================================== Tendances */
 .td-tuiles .tb-valeur { font-size: 21px; }
-.td-graphique { height: 280px; }
+.td-graphique { height: 280px; min-width: 0; overflow: hidden; }
 .td-g-regle { height: 110px; }
 .td-table { font-size: 13.5px; }
 .td-table th, .td-table td { padding: 5px 8px; }
@@ -1062,7 +1062,7 @@ body.installation .main { border-left: 0; }
 .lv-simulation .field, .lv-simulation .inline-actions { margin: 0; }
 .lv-simulation input { width: 130px; }
 .lv-rythme { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
-.lv-graphique { height: 260px; margin-bottom: 12px; }
+.lv-graphique { height: 260px; margin-bottom: 12px; min-width: 0; overflow: hidden; }
 .lv-plafonne svg { width: 13px; height: 13px; margin-right: 4px; color: var(--warn); vertical-align: -2px; }
 .lv-mouvements { list-style: none; margin: 0; padding: 0; }
 .lv-mouvements li { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--hair); }
