@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from .. import personnes, vues
+from .. import personnes, tuiles, vues
 from .. import tableau_de_bord as T
 from ..personnes import Personne
 from ..projection import projeter
@@ -32,9 +32,9 @@ def tableau_de_bord(annee: int, c: sqlite3.Connection = Depends(conn)) -> dict:
 
 @routeur.get("/tableau-de-bord/cartes")
 def cartes(c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
-    """Le catalogue des cartes, la vue d'origine et la vue de la personne."""
-    return {"cartes": [{"id": i, "page": p} for i, p in vues.CARTES.items()], "origine": list(vues.VUE_ORIGINE),
-            "vue": vues.lire(personnes.preference(c, qui.id, vues.PREFERENCE))}
+    """Les types de tuile, la vue d'origine et la composition de la personne."""
+    return {"types": tuiles.catalogue(), "origine": tuiles.origine(),
+            "vue": tuiles.lire(personnes.preference(c, qui.id, vues.PREFERENCE))}
 
 
 @routeur.get("/rapprochement")

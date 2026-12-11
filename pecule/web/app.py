@@ -31,6 +31,7 @@ from . import (
     api_surveillance,
     api_tableau_de_bord,
     api_telephone,
+    api_tuiles,
     securite,
 )
 from .navigation import menu_pour_api
@@ -67,6 +68,7 @@ def create_app(chemin_base: Path | None = None) -> FastAPI:
     app.include_router(api_journal.routeur, prefix="/api")
     app.include_router(api_recurrent.routeur, prefix="/api")
     app.include_router(api_tableau_de_bord.routeur, prefix="/api")
+    app.include_router(api_tuiles.routeur, prefix="/api")
     app.include_router(api_prevision.routeur, prefix="/api")
     app.include_router(api_comprendre.routeur, prefix="/api")
     app.include_router(api_cartes.routeur, prefix="/api")

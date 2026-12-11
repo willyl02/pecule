@@ -253,7 +253,8 @@ def test_parcours_complet(navigateur, appli, tmp_path):
                   "Eau et électricité", "La taxe foncière et la fiscalité locale", "L'impôt sur le revenu",
                   "Le reste à vivre du mois", "Le calendrier des prélèvements", "Le patrimoine",
                   "Le bilan du mois et l'analyse de Claude", "Composer ton Tableau de bord",
-                  "Lire une facture ou un avis en PDF", "Poser tes questions à Claude"):
+                  "Lire une facture ou un avis en PDF", "Poser tes questions à Claude",
+                  "Les tuiles Courbe et Chiffre", "Changer l'apparence"):
         assert titre in titres, titre
     assert titres.index("L'impôt sur le revenu") < titres.index("Poser tes questions à Claude")
     assert titres.index("Le bilan du mois et l'analyse de Claude") < titres.index("Poser tes questions à Claude")
@@ -269,7 +270,14 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     assert "Bilan du mois" in texte("Le bilan du mois et l'analyse de Claude")
     assert "solde à garder" in texte("Le reste à vivre du mois")
     assert titres.index("Le tableau de bord") < titres.index("Composer ton Tableau de bord")
-    assert "Modifier la vue" in texte("Composer ton Tableau de bord") and "palette" in texte("Composer ton Tableau de bord")
+    composer = texte("Composer ton Tableau de bord")
+    assert all(m in composer for m in ("Modifier la vue", "Ajouter une tuile", "roue crantée", "largeur", "hauteur",
+                                       "glisse"))
+    assert titres.index("Composer ton Tableau de bord") < titres.index("Les tuiles Courbe et Chiffre")
+    libres = texte("Les tuiles Courbe et Chiffre")
+    assert all(m in libres for m in ("Libellé contenant", "sous-catégorie", "livret", "un an plus tôt", "introuvable"))
+    apparence = texte("Changer l'apparence")
+    assert all(m in apparence for m in ("Personnalisé", "Sable", "Ardoise", "palette", "contraste"))
     assert "index" in texte("Eau et électricité") and "exceptionnelle" in texte("Eau et électricité")
     assert "levées" in texte("La taxe foncière et la fiscalité locale")
     pdf = texte("Lire une facture ou un avis en PDF")

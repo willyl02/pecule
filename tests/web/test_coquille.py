@@ -149,25 +149,79 @@ def test_palette_par_personne(client, deux_personnes):
 
 def test_vue_par_personne(client, deux_personnes):
     import json
-    from pecule import vues
-    vue = ["rythme", "reste-a-vivre"]
+
+    from pecule import tuiles
+    vue = {"version": 2, "tuiles": [{"id": "a1b2c3d4", "type": "rythme", "w": 6, "h": 2, "titre": "Mon rythme"},
+                                    {"id": "a1b2c3d5", "type": "reste-a-vivre", "w": 12, "h": 0}]}
     r = client.post("/api/preferences", json={"cle": "tableau_de_bord", "valeur": json.dumps(vue)}, headers=ECRIRE)
     assert r.status_code == 200
     cartes = client.get("/api/tableau-de-bord/cartes").json()
-    assert cartes["vue"] == vue and cartes["origine"] == list(vues.VUE_ORIGINE)
-    assert {"id": "calendrier", "page": "charges"} in cartes["cartes"] and len(cartes["cartes"]) == 21
+    assert [(t["id"], t["type"], t["w"], t["h"], t["titre"]) for t in cartes["vue"]["tuiles"]] == [
+        ("a1b2c3d4", "rythme", 6, 2, "Mon rythme"), ("a1b2c3d5", "reste-a-vivre", 12, 0, "")]
+    assert cartes["origine"] == tuiles.origine() and cartes["types"] == tuiles.catalogue()
     b = {"Tailscale-User-Login": "b@exemple.fr"}
-    assert client.get("/api/tableau-de-bord/cartes", headers=b).json()["vue"] == list(vues.VUE_ORIGINE)
+    assert client.get("/api/tableau-de-bord/cartes", headers=b).json()["vue"] == tuiles.origine()
+
+
+def test_vue_ancienne_forme_acceptee(client, deux_personnes):
+    r = client.post("/api/preferences", json={"cle": "tableau_de_bord", "valeur": '["rythme","rythme"]'}, headers=ECRIRE)
+    assert r.status_code == 200
+    vue = client.get("/api/tableau-de-bord/cartes").json()["vue"]
+    assert [t["type"] for t in vue["tuiles"]] == ["rythme", "rythme"]
 
 
 def test_vue_refusee_400(client, deux_personnes):
-    for valeur in ('["inconnue"]', '["rythme","rythme"]', "pas du json", '"rythme"'):
+    for valeur in ('["inconnue"]', "pas du json", '"rythme"',
+                   '{"version":2,"tuiles":[{"type":"rythme","w":5,"h":0}]}'):
         r = client.post("/api/preferences", json={"cle": "tableau_de_bord", "valeur": valeur}, headers=ECRIRE)
         assert r.status_code == 400, valeur
+    r = client.post("/api/preferences", json={"cle": "tableau_de_bord",
+                                              "valeur": '{"version":2,"tuiles":[{"type":"rythme","w":5,"h":0}]}'},
+                    headers=ECRIRE)
+    assert "Largeur refusée : 5" in r.text
 
 
 def test_vue_effacee(client, deux_personnes):
-    from pecule import vues
     client.post("/api/preferences", json={"cle": "tableau_de_bord", "valeur": '["rythme"]'}, headers=ECRIRE)
     assert client.post("/api/preferences", json={"cle": "tableau_de_bord", "valeur": None}, headers=ECRIRE).status_code == 200
-    assert client.get("/api/tableau-de-bord/cartes").json()["vue"] == list(vues.VUE_ORIGINE)
+    from pecule import tuiles
+    assert client.get("/api/tableau-de-bord/cartes").json()["vue"] == tuiles.origine()
+
+
+def test_styles_dans_moi(client, deux_personnes):
+    from pecule import apparence
+    assert client.get("/api/moi").json()["styles"] == apparence.catalogue()
+
+
+def test_apparence_enregistree(client, deux_personnes):
+    import json
+    valeur = {"clair": "sable", "sombre": "perso",
+              "perso_sombre": {"page": "#101418", "surface": "#1A1F26", "ink": "#EEF0F2", "accent": "#5B9BF0"}}
+    r = client.post("/api/preferences", json={"cle": "apparence", "valeur": json.dumps(valeur)}, headers=ECRIRE)
+    assert r.status_code == 200, r.text
+    lue = json.loads(client.get("/api/moi").json()["preferences"]["apparence"])
+    assert lue["clair"] == "sable" and lue["perso_sombre"]["surface"] == "#1a1f26"
+    assert client.post("/api/preferences", json={"cle": "apparence", "valeur": None}, headers=ECRIRE).status_code == 200
+    assert "apparence" not in client.get("/api/moi").json()["preferences"]
+
+
+def test_apparence_illisible_refusee(client, deux_personnes):
+    import json
+    valeur = {"clair": "perso", "perso_clair": {"page": "#ffffff", "surface": "#ffffff", "ink": "#dddddd",
+                                                "accent": "#b8860b"}}
+    r = client.post("/api/preferences", json={"cle": "apparence", "valeur": json.dumps(valeur)}, headers=ECRIRE)
+    assert r.status_code == 400 and "Le texte est trop pâle sur les cartes" in r.text
+    r = client.post("/api/preferences", json={"cle": "apparence", "valeur": "pas du json"}, headers=ECRIRE)
+    assert r.status_code == 400
+
+
+def test_verifier(client, deux_personnes):
+    base = {"page": "#f4f3ef", "surface": "#fdfcfa", "ink": "#1d1b16", "accent": "#b8860b"}
+    r = client.post("/api/apparence/verifier", json={"base": base, "mode": "clair"}, headers=ECRIRE)
+    assert r.status_code == 200 and r.json()["problemes"] == []
+    assert r.json()["jetons"]["--surface"] == "#fdfcfa"
+    pale = {**base, "ink": "#eeeeee"}
+    r = client.post("/api/apparence/verifier", json={"base": pale, "mode": "clair"}, headers=ECRIRE)
+    assert r.json()["problemes"][0].startswith("Le texte est trop pâle sur les cartes")
+    r = client.post("/api/apparence/verifier", json={"base": {**base, "ink": "rouge"}, "mode": "clair"}, headers=ECRIRE)
+    assert r.status_code == 400

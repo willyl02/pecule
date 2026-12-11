@@ -3,6 +3,7 @@
 import * as api from "./api.js";
 import { echapper, dateCourte, euros, plier, reglerCentimes } from "./format.js";
 import { icone, logo } from "./icones.js";
+import { appliquerApparence, peindreApparence } from "./apparence.js";
 
 const etat = { moi: null, menu: [], pages: {}, passage: 0, livrets: [] };
 // Les pages hors du menu, ouvertes depuis une page parente : le tableau de bord d'un livret (#/livret?id=…).
@@ -37,12 +38,15 @@ async function demarrer() {
   if (etat.moi.installation) { afficherInstallation(); return; }
   installerChrome();
   window.addEventListener("hashchange", router);
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (choixTheme() === "auto") router(); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (choixTheme() === "auto") { peindreApparence(); router(); }
+  });
   router();
 }
 
-/** Préférences de la personne : thème, densité, centimes, palette et accent (la page d'ouverture est lue par le
- * routeur). La palette « pecule » et l'accent « or » sont ceux d'app.css : pas d'attribut. */
+/** Préférences de la personne : thème, densité, centimes, palette, apparence (la page d'ouverture est lue par le
+ * routeur). La palette « pecule » et l'accent « or » sont ceux d'app.css : pas d'attribut. L'accent du lot 7 ne vaut
+ * plus que tant qu'aucun style n'est choisi (préférence `apparence` absente). */
 function appliquerPreferences(prefs = {}) {
   const theme = prefs.theme || "auto";
   stocker("pecule-theme", theme === "auto" ? null : (theme === "sombre" ? "dark" : "light"));
@@ -51,11 +55,15 @@ function appliquerPreferences(prefs = {}) {
   stocker("pecule-densite", compacte ? "compacte" : null);
   if (compacte) document.documentElement.dataset.densite = "compacte"; else delete document.documentElement.dataset.densite;
   reglerCentimes(prefs.centimes !== "non");
+  let apparence = null;
+  try { apparence = prefs.apparence ? JSON.parse(prefs.apparence) : null; } catch (e) { apparence = null; }
   for (const [cle, defaut] of [["palette", "pecule"], ["accent", "or"]]) {
-    const valeur = prefs[cle] && prefs[cle] !== defaut ? prefs[cle] : null;
+    const ignore = cle === "accent" && apparence;
+    const valeur = prefs[cle] && prefs[cle] !== defaut && !ignore ? prefs[cle] : null;
     stocker(`pecule-${cle}`, valeur);
     if (valeur) document.documentElement.dataset[cle] = valeur; else delete document.documentElement.dataset[cle];
   }
+  appliquerApparence(apparence, etat.moi?.styles);
 }
 
 async function rafraichirMoi() {
@@ -76,7 +84,9 @@ function peindreTheme() {
   const choix = choixTheme();
   if (choix === "auto") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = choix === "sombre" ? "dark" : "light";
+  peindreApparence();
   const bouton = $("#theme-btn");
+  if (!bouton) return;
   bouton.innerHTML = icone("contrast");
   bouton.title = LIBELLE_THEME[choix];
   bouton.setAttribute("aria-label", LIBELLE_THEME[choix]);

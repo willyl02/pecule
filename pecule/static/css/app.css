@@ -1149,6 +1149,33 @@ body.installation .main { border-left: 0; }
 .st-nuancier span { width: 12px; height: 16px; border-radius: 3px; }
 .st-accents .st-nuancier span { width: 16px; border-radius: 50%; height: 16px; }
 
+/* Lot 9 : l'Apparence, un style par thème (aperçu : le fond, une carte, deux traits de texte, un trait d'accent) */
+.st-sous-titre { margin: 14px 0 8px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.st-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.st-styles button { display: grid; gap: 4px; padding: 8px; border: 1px solid var(--hair); border-radius: 10px; text-align: left;
+  background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; min-width: 0; }
+.st-styles button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.st-styles button[aria-pressed="true"] .st-style-nom::after { content: " ✓"; }
+.st-style-nom { font-weight: 600; font-size: 14px; }
+.st-style-indice { font-size: 12.5px; color: var(--ink-2); line-height: 1.35; }
+.st-apercu { display: block; padding: 8px; border-radius: 7px; background: var(--ap-page); border: 1px solid var(--hair); }
+.st-apercu-carte { display: grid; gap: 5px; padding: 8px; border-radius: 5px; background: var(--ap-surface);
+  border: 1px solid var(--ap-hair); }
+.st-apercu i { display: block; height: 5px; border-radius: 3px; }
+.st-apercu-texte { background: var(--ap-ink); width: 80%; }
+.st-apercu-court { background: var(--ap-ink-2); width: 55%; }
+.st-apercu-accent { background: var(--ap-accent); width: 35%; height: 7px !important; }
+.st-perso { margin-top: 10px; padding: 12px; border: 1px solid var(--hair); border-radius: 10px; background: var(--surface-2);
+  display: grid; gap: 10px; max-width: 520px; }
+.st-perso-couleurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.st-perso-couleurs label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.st-perso-couleurs input[type=color] { width: 100%; height: 36px; padding: 2px; border: 1px solid var(--hair);
+  border-radius: 8px; background: var(--surface); }
+.st-problemes { margin: 0; padding-left: 18px; color: var(--bad); font-size: 13.5px; }
+.st-problemes:empty { display: none; }
+.st-problemes li::marker { content: "⚠ "; }
+.st-perso-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
 /* Lot 7 : les cartes, dans leur page ou composées sur le Tableau de bord */
 .carte-grille { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
 .carte-grille > .carte-pleine { grid-column: span 6; }
@@ -1168,13 +1195,75 @@ body.installation .main { border-left: 0; }
   .carte-grille > [data-carte] { grid-column: auto; }
 }
 
-/* Lot 7 : « Modifier la vue » */
+/* Lot 7 : « Modifier la vue » ; lot 9 : les tuiles (largeur en douzièmes, hauteur en rangées de 120 px) */
 .tb-outils { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .tb-compte { color: var(--muted); font-size: 13px; }
-.tb-edition .carte-cadre { outline: 1px dashed var(--accent); outline-offset: 3px; border-radius: 12px; }
-.carte-outils { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-bottom: 8px; }
-.carte-outils .btn { min-height: 0; padding: 4px 10px; font-size: 13px; }
-.carte-outils svg { width: 15px; height: 15px; }
+.tuile-grille { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: auto; gap: var(--gap);
+  align-items: start; }
+.tuile { grid-column: span var(--w, 12); min-width: 0; position: relative; }
+.tuile-fixe { height: calc(var(--h) * 120px + (var(--h) - 1) * var(--gap)); overflow: auto; }
+.tuile-fixe > .carte-cadre.card { min-height: 100%; }
+.tuile-titre { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+.carte-nue > .tuile-titre { padding: 0 2px; }
+@media (min-width: 701px) and (max-width: 1100px) {
+  .tuile { grid-column: span 12; }
+  .tuile[data-w="3"], .tuile[data-w="4"], .tuile[data-w="6"] { grid-column: span 6; }
+}
+@media (max-width: 700px) {
+  .tuile { grid-column: span 12; }
+}
+.tb-edition .tuile { outline: 1px dashed var(--accent); outline-offset: 3px; border-radius: 12px; }
+.tb-edition .tuile[draggable="true"] { cursor: grab; }
+.tuile-tenue { opacity: 0.45; }
+.tuile-avant { box-shadow: -4px 0 0 0 var(--accent); }
+.tuile-apres { box-shadow: 4px 0 0 0 var(--accent); }
+.tuile-outils { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+  padding: 4px 6px; margin-bottom: 8px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--hair); }
+.tuile-groupe { display: inline-flex; align-items: center; gap: 2px; }
+.tuile-groupe:last-child { margin-left: auto; }
+.tuile-outils .btn { min-height: 30px; min-width: 30px; padding: 2px 8px; font-size: 14px; justify-content: center; }
+.tuile-outils .btn:disabled { opacity: 0.35; cursor: default; }
+.tuile-outils svg { width: 15px; height: 15px; }
+.tuile-valeur { min-width: 58px; text-align: center; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tb-reglage-form { display: grid; gap: 12px; }
+.tb-reglage-form h2 { margin: 0; }
+.tb-reglage-form .champ { display: grid; gap: 4px; font-size: 13.5px; color: var(--ink-2); }
+.tb-reglage-form input[name=titre], .tb-reglage-form select { width: 100%; }
+.tb-chiffres { border: 1px solid var(--hair); border-radius: 10px; padding: 8px 10px; margin: 0; }
+.tb-chiffres legend { font-size: 13.5px; color: var(--ink-2); padding: 0 4px; }
+.tb-chiffres ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.tb-chiffres li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.tb-chiffres label { display: flex; align-items: center; gap: 8px; }
+.tb-chiffre-ordre .btn { min-height: 28px; min-width: 32px; padding: 2px 6px; }
+/* Lot 9 : les tuiles libres (Courbe ou barres, Chiffre) et le choix d'un élément */
+.tl-graphique { height: 240px; }
+.tl-legende { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 0 0 6px; padding: 0; font-size: 13px; color: var(--ink-2); }
+.tl-legende li { display: inline-flex; align-items: center; gap: 6px; }
+.tl-pastille { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.tl-chiffres { margin-top: 8px; font-size: 13.5px; }
+.tl-chiffres summary { cursor: pointer; color: var(--ink-2); }
+.tl-chiffre { display: grid; gap: 4px; }
+.tl-valeur { font-size: 26px; font-weight: 650; line-height: 1.15; }
+.tl-ecart { font-size: 13.5px; color: var(--ink-2); }
+.tl-periode, .tl-avant { font-size: 12.5px; color: var(--muted); }
+.tl-introuvable { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tl-choix { display: grid; gap: 10px; }
+.tl-choix h2 { margin: 0; }
+.tl-choix input[type=search], .tl-texte-ligne input { width: 100%; }
+.tl-groupe h3 { margin: 0 0 6px; font-size: 14px; color: var(--ink-2); }
+.tl-choix-liste { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-choix-liste .btn { max-width: 100%; white-space: normal; text-align: left; }
+.tl-texte-ligne { display: flex; gap: 6px; flex-wrap: wrap; }
+.tl-texte-ligne input { flex: 1 1 160px; min-width: 0; }
+.tl-elements { border: 1px solid var(--hair); border-radius: 10px; padding: 8px 10px; margin: 0; display: grid; gap: 6px; }
+.tl-elements legend { font-size: 13.5px; color: var(--ink-2); padding: 0 4px; }
+.tl-elements ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.tl-elements li { display: flex; align-items: center; gap: 8px; }
+.tl-elements .tl-nom { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tl-elements > .btn { justify-self: start; }
+.tl-element { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tl-element .champ-titre { font-size: 13.5px; color: var(--ink-2); }
+.tl-element .tl-nom { font-weight: 600; overflow-wrap: anywhere; }
 .tb-catalogue section { margin-bottom: 14px; }
 .tb-catalogue h3 { margin: 0 0 6px; font-size: 14px; color: var(--ink-2); }
 .tb-catalogue-liste { display: flex; flex-wrap: wrap; gap: 6px; }

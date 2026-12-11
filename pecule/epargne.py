@@ -153,13 +153,18 @@ def _date(texte: str) -> date:
     return date.fromisoformat(texte)
 
 
-def mouvements_epargne(conn: sqlite3.Connection, annee: int) -> int:
-    """Dépenses moins revenus de l'année des catégories de nature Épargne (sans filtre budget) : le « versé à
-    l'épargne » du tableau de bord."""
+def mouvements_epargne_entre(conn: sqlite3.Connection, du: str, avant: str) -> int:
+    """Dépenses moins revenus des catégories de nature Épargne, du jour `du` inclus au jour `avant` exclu (sans filtre
+    budget)."""
     return conn.execute(
         "SELECT coalesce(sum(CASE o.type WHEN 'Dépense' THEN o.montant ELSE -o.montant END), 0) FROM operations o"
         " JOIN categories c ON c.nom = o.categorie WHERE c.nature = 'Épargne' AND o.date >= ? AND o.date < ?",
-        (f"{annee}-01-01", f"{annee + 1}-01-01")).fetchone()[0]
+        (du, avant)).fetchone()[0]
+
+
+def mouvements_epargne(conn: sqlite3.Connection, annee: int) -> int:
+    """Le « versé à l'épargne » du tableau de bord : les mouvements d'épargne de l'année."""
+    return mouvements_epargne_entre(conn, f"{annee}-01-01", f"{annee + 1}-01-01")
 
 
 def _taux(conn: sqlite3.Connection) -> float | None:
@@ -232,6 +237,11 @@ def _ancre(conn: sqlite3.Connection, livret: dict, annee: int) -> tuple[int, int
     if saisi is not None:
         return saisi["annee"], saisi["solde_debut"], "saisi"
     return None
+
+
+def ancre(conn: sqlite3.Connection, livret: dict, annee: int) -> tuple[int, int, str] | None:
+    """Le solde connu le plus récent jusqu'à `annee` (voir `_ancre`) ; None : aucun solde connu à cette date."""
+    return _ancre(conn, livret, annee)
 
 
 def _debut(conn: sqlite3.Connection, livret: dict, annee: int, taux: float | None) -> tuple[int, str]:

@@ -2,7 +2,7 @@
 // les douze mois et leurs trois graphiques, le rapprochement bancaire et la projection du mois en cours
 // (docs/reference/tableau-de-bord.md). Toutes viennent d'une seule requête, gardée par le contexte.
 import * as api from "../api.js";
-import { enregistrer } from "./index.js";
+import { EDITEURS_REGLAGES, enregistrer } from "./index.js";
 import { MOIS, dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
 import * as G from "../graphiques.js";
 import { icone } from "../icones.js";
@@ -38,8 +38,31 @@ const NOTES = {
   verse_epargne: "virements vers l'épargne cette année",
 };
 
-function tuiles(ind) {
-  return TUILES.map(([cle, titre, format, genre]) => {
+// La roue crantée des Indicateurs : une ligne par chiffre (coché : affiché), dans l'ordre d'affichage, ↑ ↓ pour le changer.
+EDITEURS_REGLAGES.chiffres = (bloc, r, valeur) => {
+  const choisis = Array.isArray(valeur) ? valeur : [];
+  const ordre = [...choisis, ...TUILES.map((t) => t[0]).filter((c) => !choisis.includes(c))];
+  const ligne = (cle) => `<li data-chiffre="${cle}"><label><input type="checkbox" name="chiffre" value="${cle}"${
+    choisis.includes(cle) ? " checked" : ""}> ${echapper(TUILES.find((t) => t[0] === cle)[1])}</label>
+    <span class="tb-chiffre-ordre"><button type="button" class="btn btn-ghost" data-monter aria-label="Monter">↑</button>
+    <button type="button" class="btn btn-ghost" data-descendre aria-label="Descendre">↓</button></span></li>`;
+  bloc.innerHTML = `<fieldset class="tb-chiffres"><legend>${echapper(r.libelle)}</legend><ol>${ordre.map(ligne).join("")}</ol></fieldset>`;
+  const liste = bloc.querySelector("ol");
+  liste.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-monter], [data-descendre]");
+    if (!b) return;
+    const li = b.closest("li");
+    if (b.hasAttribute("data-monter") && li.previousElementSibling) li.previousElementSibling.before(li);
+    if (b.hasAttribute("data-descendre") && li.nextElementSibling) li.nextElementSibling.after(li);
+  });
+  return { valeur: () => [...liste.querySelectorAll("input[name=chiffre]:checked")].map((x) => x.value) };
+};
+
+/** Les chiffres choisis (réglage « chiffres » de la tuile, dans son ordre), tous par défaut. */
+function tuiles(ind, chiffres) {
+  const choisis = Array.isArray(chiffres) && chiffres.length
+    ? chiffres.map((c) => TUILES.find((t) => t[0] === c)).filter(Boolean) : TUILES;
+  return choisis.map(([cle, titre, format, genre]) => {
     const v = ind[cle];
     const classe = genre === "revenu" ? "revenu" : genre === "depense" ? "" : (cle === "solde" ? signeClasse(v) : "");
     return `<div class="tb-tuile" data-indicateur="${cle}">
@@ -320,7 +343,7 @@ enregistrer({
   id: "indicateurs", titre: "Indicateurs de l'année", page: "tableau-de-bord", cadre: false,
   async afficher(corps, ctx) {
     const d = await donnees(ctx);
-    corps.innerHTML = `<section class="tb-tuiles" aria-label="Indicateurs de l'année">${tuiles(d.indicateurs)}</section>
+    corps.innerHTML = `<section class="tb-tuiles" aria-label="Indicateurs de l'année">${tuiles(d.indicateurs, ctx.reglages?.chiffres)}</section>
       ${lire(`<p>Les revenus et les dépenses sont ceux des opérations comptées dans le budget, à leur date d'achat. Les
         <b>charges fixes</b> sont le coût annuel des charges récurrentes ; le <b>reste à vivre</b> divise toujours par
         douze, même en cours d'année.</p>`)}`;

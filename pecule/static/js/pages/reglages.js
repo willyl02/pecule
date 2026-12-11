@@ -3,6 +3,7 @@
 import * as api from "../api.js";
 import { echapper } from "../format.js";
 import { icone } from "../icones.js";
+import { apparence } from "./reglages-apparence.js";
 import { SECTION_CLASSEMENT } from "./reglages-classement.js";
 import { SECTION_CLAUDE } from "./reglages-claude.js";
 import { SECTION_MISES_A_JOUR } from "./reglages-mises-a-jour.js";
@@ -113,10 +114,12 @@ async function affichage(boite, parametres) {
   .map((c) => `<span style="background:${c}"></span>`).join("")}</span>${echapper(x.libelle)}</button>`).join("")}</div>
       <p class="st-intro" style="margin-top:8px">Chaque palette est vérifiée en clair et en sombre : ses couleurs restent distinctes, y compris
         pour un daltonien. « Contraste élevé » ressort le plus sur le fond.</p></section>
-    <section><h3>Couleur d'accentuation</h3>
-      <div class="st-palettes st-accents" id="st-accents" data-cle="accent">${(parametres.moi.accents || []).map((x) => `<button type="button"
-        data-valeur="${x.id}" aria-pressed="${(prefs.accent || "or") === x.id}"><span class="st-nuancier"><span style="background:${
-  prefs.theme === "sombre" ? x.sombre : x.clair}"></span></span>${echapper(x.libelle)}</button>`).join("")}</div></section>
+    <section><h3>Apparence</h3>
+      <p class="st-intro">Un style pour le thème clair, un autre pour le sombre. Le style du thème qui n'est pas affiché se voit
+        dans son aperçu ; choisis « Clair » ou « Sombre » ci-dessus pour le voir en grand.</p>
+      ${["clair", "sombre"].map((mode) => `<h4 class="st-sous-titre">Thème ${mode}</h4>
+      <div class="st-styles" id="st-style-${mode}" data-mode="${mode}"></div>
+      <div class="st-perso" id="st-perso-${mode}" hidden></div>`).join("")}</section>
     <section><h3>Page d'ouverture</h3>
       <select id="page-ouverture">${pagesPretes.map((p) => `<option value="${p.id}" ${prefs.page_ouverture === p.id ? "selected" : ""}>${echapper(p.titre)}</option>`).join("")}</select>
       <p class="st-intro" style="margin-top:8px">Les autres pages s'ajouteront à cette liste au fil des lots.</p></section>`;
@@ -128,6 +131,7 @@ async function affichage(boite, parametres) {
       groupe.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === bouton)));
     } catch (err) { api.toast(err.message, "erreur"); }
   }));
+  apparence(boite, parametres);
   boite.querySelector("#page-ouverture").addEventListener("change", async (e) => {
     try {
       await parametres.app.definirPreference("page_ouverture", e.target.value);
