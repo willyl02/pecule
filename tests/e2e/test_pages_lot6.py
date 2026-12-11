@@ -114,3 +114,60 @@ def test_calendrier_telephone(ouvrir):
     assert page.locator("#rc-calendrier .rc-cal-liste > li").count() == sum(1 for j in m["jours"] if j["echeances"])
     assert page.evaluate("document.documentElement.scrollWidth") <= 375
     assert not erreurs
+
+
+# --- Épargne : le patrimoine ------------------------------------------------------------------------------------------
+
+def test_patrimoine_s_affiche(ouvrir):
+    page, erreurs, capturer = ouvrir("epargne", "#pa-graphique")
+    attendre(lambda: dessine(page, "#pa-graphique"))
+    mois = page.evaluate("echarts.getInstanceByDom(document.querySelector('#pa-graphique')).getOption().xAxis[0].data")
+    assert len(mois) == 11
+    assert [s["nom"] for s in series(page, "#pa-graphique")] == ["Comptes", "Livrets", "Biens", "Dettes", "Net"]
+    assert page.locator("#pa-tuiles .tb-tuile").count() == 4
+    # la première carte de la page
+    assert page.evaluate("document.querySelector('#page section.card').id") == "ep-patrimoine"
+    assert all(n in page.inner_text("#pa-legende") for n in ("Comptes", "Livrets", "Biens", "Dettes", "Net"))
+    capturer("epargne-patrimoine")
+    assert not erreurs
+
+
+def _ajouter(page, nom, genre, jour, valeur):
+    page.click("#pa-ajouter")
+    page.wait_for_selector("#pa-dialogue[open] #pa-form")
+    page.fill("#pa-form [name=nom]", nom)
+    page.select_option("#pa-form [name=genre]", genre)
+    page.fill("#pa-form [name=date]", jour)
+    page.fill("#pa-form [name=valeur]", valeur)
+    page.click("#pa-form button[type=submit]")
+    attendre(lambda: nom in page.inner_text("#pa-elements"))
+
+
+def test_ajouter_un_bien_et_une_dette(ouvrir):
+    page, erreurs, _ = ouvrir("epargne", "#pa-graphique")
+    _ajouter(page, "Maison Exemple", "bien", "2026-01-01", "200 000")
+    _ajouter(page, "Prêt Exemple", "dette", "2026-01-01", "120 000")
+    page.locator("#pa-elements tbody tr", has_text="Prêt Exemple").locator("[data-action=nouvelle-valeur]").click()
+    page.wait_for_selector("#pa-dialogue[open] #pa-form")
+    assert page.locator("#pa-form [name=nom]").count() == 0      # nouvelle valeur : la date et la valeur seulement
+    page.fill("#pa-form [name=date]", "2026-11-30")
+    page.fill("#pa-form [name=valeur]", "115 000")
+    page.click("#pa-form button[type=submit]")
+    attendre(lambda: re.search(r"85\s000,00", page.inner_text("#pa-tuiles")) is not None)
+    assert page.locator("#pa-elements tbody tr").count() == 2
+    assert re.search(r"115\s000,00", page.locator("#pa-elements tbody tr", has_text="Prêt Exemple").inner_text())
+    assert not erreurs
+
+
+def test_supprimer_un_element(ouvrir):
+    page, erreurs, _ = ouvrir("epargne", "#pa-graphique")
+    page.evaluate("""async () => { const r = await fetch('/api/patrimoine/elements', {method: 'POST',
+        headers: {'X-Pecule': '1', 'Content-Type': 'application/json'},
+        body: JSON.stringify({nom: 'Voiture Exemple', genre: 'bien', date: '2026-03-01', valeur: 800000})});
+        if (!r.ok) throw new Error(await r.text()); }""")
+    page.reload()
+    page.wait_for_selector("#pa-elements tbody tr")
+    page.locator("#pa-elements tbody tr", has_text="Voiture Exemple").locator("[data-action=supprimer]").click()
+    attendre(lambda: "Voiture Exemple" not in page.inner_text("#ep-patrimoine"))
+    assert _api(page, "/api/patrimoine")["elements"] == []
+    assert not erreurs

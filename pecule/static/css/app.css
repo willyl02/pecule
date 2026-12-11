@@ -1123,3 +1123,4 @@ body.installation .main { border-left: 0; }
   .rc-cal-grille { display: none; }
   .rc-cal-liste { display: block; }
 }
+.lg-pastille.lg-ligne { width: 14px; height: 2px; border-radius: 1px; }
