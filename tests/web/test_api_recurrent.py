@@ -67,3 +67,21 @@ def test_api_ajouter_et_lister_les_echelonnes(client, deux_personnes):
     assert client.put(f"/api/echelonnes/{i}", json={"marchand": "Autre"}, headers=ECRIRE).status_code == 200
     assert client.delete(f"/api/echelonnes/{i}", headers=ECRIRE).status_code == 200
     assert client.get("/api/echelonnes").json()["plans"] == []
+
+
+def test_calendrier_api(client, deux_personnes, periodicites):
+    client.post("/api/charges", json={"libelle": "Loyer", "categorie": "Logement", "montant": 70000,
+                                      "periodicite": "Mensuel", "jour": 15}, headers=ECRIRE)
+    r = client.get("/api/charges/calendrier", params={"mois": "2026-03"})
+    assert r.status_code == 200
+    m = r.json()
+    assert {"mois", "precedent", "suivant", "premier_jour", "jours", "sorties", "entrees", "plus_charge", "sans_jour",
+            "frontiere", "en_cours"} <= set(m)
+    assert m["mois"] == "2026-03" and m["sorties"] == 70000
+    assert client.get("/api/charges/calendrier").status_code == 200
+
+
+@pytest.mark.parametrize("mois", ["2026-13", "mars", "2026-3"])
+def test_calendrier_mois_invalide_400(client, deux_personnes, mois):
+    r = client.get("/api/charges/calendrier", params={"mois": mois})
+    assert r.status_code == 400 and r.json()["detail"] == "Mois invalide : AAAA-MM."
