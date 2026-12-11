@@ -86,3 +86,85 @@ AVOIR_ELECTRICITE = [
     "  Total  TTC  -50,00  €",
     "  Nous avons le plaisir de vous faire bénéficier d'une prime de 50 EUR TTC sur cette facture.",
 ]
+
+# --- avis de taxe foncière : le tableau n'a pas d'intitulés lisibles, seulement des nombres en colonnes ------------
+AVIS_TAXE_FONCIERE = [
+    "  AVIS_TF_RG",
+    "  DÉPARTEMENT EXEMPLE                                              Somme à payer",
+    "                                                                     1 512,00 €",
+    "                                  Date limite de paiement : 16/10/2026",
+    "Les taxes foncières sont affectées aux collectivités territoriales et l'évolution annuelle de leur montant",
+    "Les progressions de ces taux sont les suivantes pour 2026 :",
+    "- le taux intercommunal passe de 4,10 % à 4,35 %",
+    "  PROP/INDIVIS   PERSONNE A EXEMPLE",
+    "      41,20                4,10        0,512",
+    "      41,20                4,35        0,515      0,402",
+    "       3120                3120         3120       3120",
+    "       1285                 136           16         13      1450",
+    "       1250                 128           16          -",
+    "       1285                 136           16         13      1450",
+    "      +2,70               +6,25            0          -",
+    "  produit de taxe foncière de 52000 €. Pour plus d'informations, consultez la notice.",
+    "                                                     62",
+    "                                                   1512",
+]
+
+# --- avis d'impôt sur le revenu ------------------------------------------------------------------------------------
+AVIS_IMPOT = [
+    "Cet avis est établi suite à votre déclaration de revenus effectuée en 2026.",
+    "                                        Impôt sur les revenus de 2025",
+    "      Déclarant 1 - Nom de naissance : PERSONNE A",
+    "      Déclarant 2 - Nom de naissance : PERSONNE B",
+    "Détail des revenus                     Déclar. 1      Déclar. 2      Total",
+    "Salaires..............................     41250          36840",
+    "Heures supplémentaires et jours RTT",
+    "non exonérés..........................         0              0",
+    "Total des salaires et assimilés            41250          36840",
+    "Déduction 10% ou frais réels..........  -   4125     -     3684",
+    "Salaires, pensions, rentes nets.......     37125          33156          70281",
+    "Revenu brut global....................                                   70281",
+    "Revenu imposable......................                                   70281",
+    "Impôt sur les revenus soumis au barème                               *    6120",
+    "IMPOT NET",
+    "Total de l'impôt sur le revenu net....                                    6120",
+    "CALCUL DU SOLDE DE VOTRE IMPOT POUR 2025 :",
+    "Impôt sur le revenu 2025 dû                                               6120",
+    "Retenue à la source prélevée en 2025 par vos verseurs de revenus :   -    5810",
+    "Avance perçue sur les réductions et crédits d'impôt :                +       0",
+    "Solde d'impôt sur les revenus 2025 :.................                      310",
+    "TOTAL DE VOTRE IMPOSITION NETTE RESTANT A PAYER                            310",
+    "Revenu fiscal de référence                                               74431",
+    "Revenus exonérés                               Déclar. 1      Déclar. 2",
+    "Heures supplémentaires et jours RTT..........  Déclarés   2150   2000",
+    "Heures supplémentaires et jours RTT..........  Nets       2150   2000",
+    "Taux moyen d'imposition...............       8,71%",
+    "Taux marginal d'imposition............      30,00%",
+]
+
+# --- échéancier du service déchets ---------------------------------------------------------------------------------
+ECHEANCIER_DECHETS = [
+    "                      ABONNEMENT DECHETS SERVICE",
+    "                              ÉCHÉANCIER",
+    "   Ville Exemple, le 9 février 2026",
+    "   Détail de votre échéancier pour la période de collecte du 01/01/2026 au 30/12/2026",
+    "DESIGNATION                    Période de service         Prix unitaire   Quantité    Montant",
+    "120_OM (n° puce : 0000X0X000) - Abonnement au service   du 01/01/2026 au 30/12/2026   287,00   -   287,00€",
+    "Régularisation 2025",
+    ("120_OM (n° puce : 0000X0X000) - Levées supp. au delà du forfait de 24   du 02/01/2025 au 30/12/2025   4,50   9,00"
+     "   40,50€"),
+    "                                  Net à payer en 10 échéances   327,50€",
+    "  L'abonnement au service inclut 24 levées par bac par an proratisées sur la période de facturation.",
+    "     Prélèvement automatique                     Echéancier pour l'année 2026",
+    "   Echéance n°1 du 16/02/2026 : 32,75 €",
+    "                       Détail des levées sur l'année 2026",
+    "  Bac 120_OM - n° puce : 0000X0X000 - Nombre de levées : 3",
+    "                       Détail des levées sur l'année 2025",
+    "  Bac 120_OM - n° puce : 0000X0X000 - Nombre de levées : 33",
+]
+
+# --- un document quelconque ----------------------------------------------------------------------------------------
+LETTRE_QUELCONQUE = [
+    "  Association Exemple : lettre aux adhérents",
+    "  Bonjour, voici le programme de la saison : sorties, réunions et assemblée générale.",
+    "  Cotisation annuelle : 27,00 € à régler avant le 1er mars 2026.",
+]
