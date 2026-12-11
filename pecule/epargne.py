@@ -363,3 +363,29 @@ def _versements_prevus(conn: sqlite3.Connection, livret_id: int, aujourdhui: dat
                        "jour": c["jour"], "mensuel": 0 if annuel is None else diviser(annuel, 12),
                        "prochaine": prochaine})
     return prevus
+
+
+def livrets_avec_flux(conn: sqlite3.Connection) -> list[dict]:
+    """Les livrets prêts pour `solde_livret_au` : avec les prélèvements des charges qui les alimentent."""
+    return _avec_charges(conn)
+
+
+def taux_effectif(conn: sqlite3.Connection, livret: dict) -> float | None:
+    """Le taux propre du livret, sinon celui du Livret A des Hypothèses."""
+    return livret["taux"] if livret.get("taux") is not None else _taux(conn)
+
+
+def solde_livret_au(conn: sqlite3.Connection, livret: dict, jour: date, taux: float | None) -> int:
+    """Le solde du livret le soir de `jour` : solde au 1er janvier + versements − retraits jusqu'à `jour` inclus. Le
+    31 décembre : le solde relevé s'il est saisi, sinon le solde de fin d'année, intérêts compris."""
+    debut, _ = _debut(conn, livret, jour.year, taux)
+    if (jour.month, jour.day) == (12, 31):
+        releve = conn.execute("SELECT solde_releve FROM livrets_soldes WHERE livret_id = ? AND annee = ?",
+                              (livret["id"], jour.year)).fetchone()
+        if releve is not None and releve["solde_releve"] is not None:
+            return releve["solde_releve"]
+        versements, retraits = _flux(conn, livret, jour.year)
+        return debut + versements - retraits + _interets(taux, debut, versements - retraits)
+    lendemain = date.fromordinal(jour.toordinal() + 1).isoformat()
+    versements, retraits = _flux_entre(conn, livret, f"{jour.year}-01-01", lendemain)
+    return debut + versements - retraits

@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from .. import actions, classement, projection, sauvegardes
+from .. import actions, classement, patrimoine, projection, sauvegardes
 from ..classement import A_CLASSER, Classeur, non_classee
 from ..db import transaction
 from .classeur import DonneesClasseur, lire
@@ -30,7 +30,10 @@ TABLES_REMPLACEES = ("operations", "paypal", "imports", "regles", "correspondanc
                      "comptes", "periodicites", "hypotheses", "charges", "revenus", "echelonnes", "prevision_modes",
                      "prevision_reglages", "prevision_saisies", "rapprochements", "budget_blocs",
                      "livrets_soldes", "livrets", "factures", "taxe_fonciere", "dechets", "impot_revenu")
-SANS_EFFET = {"reprise du classeur", "réglage des sauvegardes", "accès téléphone"}
+# Ce que la reprise laisse en place ne compte pas comme une modification à perdre : le patrimoine (biens et dettes)
+# et les analyses du mois écrites par Claude.
+SANS_EFFET = {"reprise du classeur", "réglage des sauvegardes", "accès téléphone", *patrimoine.ACTIONS,
+              "analyse du mois écrite par Claude", "analyse du mois supprimée"}
 
 
 @dataclass
