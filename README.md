@@ -5,11 +5,12 @@ les charges, les analyses, l'eau, l'électricité et les impôts. Pécule tourne
 dans sa propre fenêtre et sur ton téléphone par Tailscale. **Tes données restent chez toi** : ce dépôt ne
 contient que le programme.
 
-Livré, les six lots : le socle (journal, import, reprise du classeur, sauvegardes), le tableau de bord, la
+Livré, les sept lots : le socle (journal, import, reprise du classeur, sauvegardes), le tableau de bord, la
 prévision, les charges, les revenus et les paiements échelonnés, les pages pour comprendre (analyse, tendances,
 explorateur, budget, graphiques), les cartes et PayPal, la surveillance, l'épargne, l'eau, l'électricité et la
 fiscalité (taxe foncière, fiscalité locale, impôt sur le revenu), et pour voir clair : le reste à vivre du mois,
-le calendrier des prélèvements, le patrimoine et le bilan du mois avec l'analyse de Claude. La conception est dans `docs/superpowers/specs/`,
+le calendrier des prélèvements, le patrimoine et le bilan du mois avec l'analyse de Claude ; et à ma façon :
+le Tableau de bord composé de ses cartes préférées, les palettes de couleurs. La conception est dans `docs/superpowers/specs/`,
 l'historique dans `CHANGELOG.md`.
 
 ## Poser tes questions à Claude

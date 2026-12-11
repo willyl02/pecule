@@ -1,5 +1,18 @@
 # Historique des versions
 
+## 0.7.0 — 2026-12-11
+
+Lot 7 « À ma façon ».
+
+- Tableau de bord : « Modifier la vue » le compose à partir de 21 cartes, les siennes et des copies de cartes
+  d'autres pages (le rythme de l'année, les 12 postes les plus lourds, le calendrier du mois, l'analyse de Claude, le
+  schéma des flux, le patrimoine…), qui restent dans leur page ; ajouter, monter, descendre, retirer, revenir à la
+  vue d'origine. Une vue par personne, gardée aussitôt.
+- Réglages → Affichage : cinq palettes de couleurs (Pécule, Océan, Forêt, Crépuscule, Contraste élevé) et six
+  couleurs d'accentuation, vérifiées en clair et en sombre (daltonisme compris) ; un choix par personne.
+- Les pages Graphiques, Budget, Charges, Tendances, Bilan, Épargne et Prévision dessinent leurs vues par les mêmes
+  cartes ; la page Budget ne déborde plus sur téléphone pendant un redimensionnement.
+
 ## 0.6.0 — 2026-12-11
 
 Lot 6 « Voir clair ».

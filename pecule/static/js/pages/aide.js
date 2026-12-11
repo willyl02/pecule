@@ -58,6 +58,17 @@ const GUIDE = [
     L'écart doit tomber à zéro ; sinon, « Voir les opérations non pointées » ouvre le journal sur ce qu'il reste à pointer.</p>
     <p><b>Projection du mois</b> : le solde du compte suivi jusqu'à la fin du mois, avec les charges et les revenus encore à
     venir. Pécule signale le point bas et un éventuel découvert ; une charge sans jour n'y figure pas.</p>`],
+  ["palette", "Composer ton Tableau de bord",
+   `<p>« <b>Modifier la vue</b> », en haut du <a href="#/tableau-de-bord">Tableau de bord</a>, le compose à ta façon :
+    « Ajouter une carte » propose les cartes du Tableau de bord et des copies de cartes d'autres pages (le rythme de
+    l'année, le calendrier du mois, l'analyse de Claude, le schéma des flux…) ; sur chaque carte, monter, descendre ou
+    retirer. Chaque changement est gardé aussitôt ; « Terminer » sort du mode modification et « Revenir à la vue
+    d'origine » remet le Tableau de bord d'avant.</p>
+    <p>Une copie reste aussi dans sa page : c'est la même carte, avec les mêmes chiffres, qui suit l'année choisie ;
+    « Ouvrir dans … » mène à sa page. Chacun de vous deux a sa propre vue.</p>
+    <p>Dans ${reglage("affichage", "Affichage")}, choisis aussi ta <b>palette</b> de couleurs (Pécule, Océan, Forêt,
+    Crépuscule, Contraste élevé) et ta <b>couleur d'accentuation</b>. Chaque palette est vérifiée en clair et en
+    sombre, daltonisme compris ; les couleurs qui signalent une alerte ne changent pas.</p>`],
   ["chart", "La prévision",
    `<p>Les douze mois de l'année, poste par poste. Chaque mois a un mode : <b>Auto</b> (le réel pour les mois terminés,
     la simulation ensuite), <b>Réel</b> ou <b>Simulation</b>. En simulation, clique une case pour saisir un montant

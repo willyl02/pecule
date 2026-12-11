@@ -9,8 +9,8 @@ from pydantic import BaseModel
 
 from .. import personnes, vues
 from .. import tableau_de_bord as T
-from ..projection import projeter
 from ..personnes import Personne
+from ..projection import projeter
 from .securite import conn, personne
 
 routeur = APIRouter(dependencies=[Depends(personne)])

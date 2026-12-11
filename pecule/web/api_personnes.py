@@ -1,13 +1,12 @@
 """API : qui suis-je, personnes, préférences, journal des actions."""
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import date
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
-
-import json
 
 from .. import __version__, actions, config, journal, palettes, personnes, vues
 from ..personnes import Personne
