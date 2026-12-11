@@ -171,3 +171,85 @@ def test_supprimer_un_element(ouvrir):
     attendre(lambda: "Voiture Exemple" not in page.inner_text("#ep-patrimoine"))
     assert _api(page, "/api/patrimoine")["elements"] == []
     assert not erreurs
+
+
+# --- Bilan du mois -----------------------------------------------------------------------------------------------------
+
+def _ecrire_analyse(mois, texte):
+    from pecule import bilan, config, db
+    conn = db.connecter(config.chemin_base())
+    try:
+        bilan.enregistrer_analyse(conn, mois, texte)
+    finally:
+        conn.close()
+
+
+def test_bilan_s_affiche(ouvrir):
+    page, erreurs, capturer = ouvrir("bilan", "#bi-tuiles")
+    b = _api(page, "/api/bilan")
+    assert b["mois"] == "2026-11" and "novembre 2026" in page.inner_text(".head")
+    tuiles = page.inner_text("#bi-tuiles")
+    for cle in ("revenus", "depenses"):
+        assert re.search(_euros(b["chiffres"][cle]), tuiles)
+    assert "d'habitude" in tuiles
+    assert "Bilan du mois" in page.inner_text("#bi-analyse")       # sans analyse : comment la demander
+    for carte in ("#bi-ecarts", "#bi-g-natures", "#bi-grosses", "#bi-patrimoine"):
+        assert page.locator(carte).count() == 1, carte
+    assert page.locator("#bi-grosses tbody tr").count() == len(b["plus_grosses"])
+    attendre(lambda: dessine(page, "#bi-g-natures"))
+    capturer("bilan")
+    assert not erreurs
+
+
+def test_bilan_autre_mois(ouvrir):
+    page, erreurs, _ = ouvrir("bilan", "#bi-tuiles")
+    page.click(".bi-page [data-mois='2026-10']")
+    attendre(lambda: "octobre 2026" in page.inner_text(".head"))
+    assert "mois=2026-10" in page.url
+    page.select_option("#bi-mois", "2026-09")
+    attendre(lambda: "septembre 2026" in page.inner_text(".head"))
+    assert not erreurs
+
+
+def test_bilan_avec_analyse(ouvrir):
+    page, erreurs, _ = ouvrir("bilan", "#bi-tuiles")
+    _ecrire_analyse("2026-11", "Un mois calme.\n\nDeux pistes :\n- garder le cap\n- revoir les sorties")
+    page.reload()
+    page.wait_for_selector("#bi-analyse")
+    assert page.locator("#bi-analyse .bi-texte p").count() == 2
+    assert [x.strip() for x in page.locator("#bi-analyse .bi-texte li").all_inner_texts()] == [
+        "garder le cap", "revoir les sorties"]
+    assert "Écrite par Claude le" in page.inner_text("#bi-analyse")
+    assert not erreurs
+
+
+def test_analyse_html_echappee(ouvrir):
+    page, erreurs, _ = ouvrir("bilan", "#bi-tuiles")
+    _ecrire_analyse("2026-11", "Un <b>x</b> & <script>alert(1)</script>")
+    page.reload()
+    page.wait_for_selector("#bi-analyse .bi-texte")
+    assert "Un <b>x</b> & <script>alert(1)</script>" in page.inner_text("#bi-analyse .bi-texte")
+    assert page.locator("#bi-analyse .bi-texte b, #bi-analyse script").count() == 0
+    assert not erreurs
+
+
+def test_supprimer_l_analyse(ouvrir):
+    page, erreurs, _ = ouvrir("bilan", "#bi-tuiles")
+    _ecrire_analyse("2026-11", "Un mois calme.")
+    page.reload()
+    page.wait_for_selector("#bi-analyse .bi-texte")
+    page.click("#bi-analyse [data-action='supprimer-analyse']")
+    attendre(lambda: _api(page, "/api/bilan")["analyse"] is None)
+    attendre(lambda: page.locator("#bi-analyse .bi-texte").count() == 0)
+    assert not erreurs
+
+
+def test_menu_bilan(ouvrir):
+    page, erreurs, _ = ouvrir("bilan", "#bi-tuiles")
+    suivant = page.evaluate("""() => { const g = [...document.querySelectorAll('#nav .nav-group')]
+        .find((x) => x.textContent.trim() === 'Comprendre'); return g.nextElementSibling.getAttribute('href'); }""")
+    assert suivant == "#/bilan"
+    page.set_viewport_size({"width": 375, "height": 800})
+    page.wait_for_timeout(300)
+    assert page.evaluate("document.documentElement.scrollWidth") <= 375
+    assert not erreurs

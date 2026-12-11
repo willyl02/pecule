@@ -1124,3 +1124,18 @@ body.installation .main { border-left: 0; }
   .rc-cal-liste { display: block; }
 }
 .lg-pastille.lg-ligne { width: 14px; height: 2px; border-radius: 1px; }
+
+/* Lot 6 : le bilan du mois */
+.bi-choix { display: flex; align-items: center; gap: 4px; }
+.bi-analyse { margin-bottom: var(--gap); }
+.bi-texte { max-width: 75ch; font-size: 15px; line-height: 1.55; }
+.bi-texte p { margin: 0 0 10px; }
+.bi-texte ul { margin: 0 0 10px; padding-left: 20px; }
+.bi-signature { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+.bi-analyse .btn-lien { color: var(--accent); }
+.bi-sens { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.bi-sens svg { width: 15px; height: 15px; }
+.bi-hausse svg { color: var(--warn); }
+.bi-table th small, .bi-table td small { display: block; color: var(--muted); font-size: 12.5px; }
+.bi-patrimoine { margin: 0; }
+.bi-baisse svg { transform: scaleY(-1); }
