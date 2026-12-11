@@ -1148,3 +1148,22 @@ body.installation .main { border-left: 0; }
 .st-nuancier { display: inline-flex; gap: 2px; }
 .st-nuancier span { width: 12px; height: 16px; border-radius: 3px; }
 .st-accents .st-nuancier span { width: 16px; border-radius: 50%; height: 16px; }
+
+/* Lot 7 : les cartes, dans leur page ou composées sur le Tableau de bord */
+.carte-grille { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
+.carte-pleine { grid-column: span 6; }
+.carte-deux-tiers { grid-column: span 4; }
+.carte-moitie { grid-column: span 3; }
+.carte-tiers { grid-column: span 2; }
+.carte-cadre { min-width: 0; }
+.carte-nue > .carte-corps > .tb-reste { margin-bottom: 0; }
+.carte-nue > .carte-corps > .tb-tuiles { margin-bottom: 0; }
+.carte-origine { display: inline-block; margin-top: 10px; color: var(--muted); font-size: 13px; }
+.carte-origine:hover { color: var(--ink); }
+@media (max-width: 900px) {
+  .carte-deux-tiers, .carte-tiers { grid-column: span 3; }
+}
+@media (max-width: 560px) {
+  .carte-grille { grid-template-columns: minmax(0, 1fr); }
+  .carte-pleine, .carte-deux-tiers, .carte-moitie, .carte-tiers { grid-column: auto; }
+}

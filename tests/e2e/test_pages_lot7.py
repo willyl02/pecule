@@ -43,3 +43,26 @@ def test_reglages_affichage_telephone(ouvrir):
     assert page.locator("#st-palettes [data-valeur]").count() == 5
     assert page.locator("#st-accents [data-valeur]").count() == 6
     assert not erreurs
+
+
+# --- le Tableau de bord en cartes -------------------------------------------------------------------------------------
+
+ORIGINE = ["reste-a-vivre", "indicateurs", "douze-mois", "rapprochement", "flux-compte", "excedent", "socle-charges",
+           "projection"]
+
+
+def test_vue_d_origine_inchangee(ouvrir):
+    page, erreurs, capturer = ouvrir("journal", "#page")
+    requetes = []
+    page.on("request", lambda r: requetes.append(r.url) if "/api/tableau-de-bord?" in r.url else None)
+    page.goto(page.url.split("#")[0] + "#/tableau-de-bord")
+    page.wait_for_selector("section[data-carte='projection'] #tb-g-projection canvas")
+    ids = page.eval_on_selector_all("#tb-cartes > [data-carte]", "l => l.map((x) => x.dataset.carte)")
+    assert ids == ORIGINE
+    assert len(requetes) == 1
+    assert page.locator(".carte-origine").count() == 0          # aucune copie dans la vue d'origine
+    for el in ("#tb-reste", ".tb-tuiles", "#tb-mois", "#tb-rapprochement", "#tb-g-flux canvas", "#tb-g-solde canvas",
+               "#tb-g-socle canvas"):
+        assert page.locator(el).count() == 1, el
+    capturer("tableau-de-bord-cartes")
+    assert not erreurs
