@@ -38,15 +38,20 @@ def _fin_du_mois(mois: str) -> str:
 
 
 def mois_par_defaut(conn: sqlite3.Connection) -> str | None:
-    """Le dernier mois complet : celui du dernier relevé s'il s'arrête au dernier jour du mois, sinon le mois d'avant."""
+    """Le dernier mois complet : celui du dernier relevé s'il s'arrête au dernier jour du mois, sinon le mois d'avant ;
+    si ce mois n'a pas d'opération, le dernier mois qui en a (en cours, donc)."""
     frontiere = derniere_date(conn)
     if not frontiere:
         return None
     mois = frontiere[:7]
-    if frontiere[:10] >= _fin_du_mois(mois):
-        return mois
-    a, m = int(mois[:4]), int(mois[5:7])
-    return f"{a - 1:04d}-12" if m == 1 else f"{a:04d}-{m - 1:02d}"
+    if frontiere[:10] < _fin_du_mois(mois):
+        a, m = int(mois[:4]), int(mois[5:7])
+        mois = f"{a - 1:04d}-12" if m == 1 else f"{a:04d}-{m - 1:02d}"
+    # sans opération ce mois-là (un premier relevé arrêté en cours de mois) : le dernier mois qui en a
+    disponibles = mois_disponibles(conn)
+    if mois in disponibles or not disponibles:
+        return mois if disponibles else None
+    return max((m for m in disponibles if m <= frontiere[:7]), default=disponibles[-1])
 
 
 def _verifier(conn: sqlite3.Connection, mois: str) -> list[str]:

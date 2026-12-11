@@ -163,3 +163,12 @@ def test_supprimer_analyse(base):
     bilan.supprimer_analyse(base, None, "2026-03")
     assert bilan.calculer(base, "2026-03")["analyse"] is None
     assert actions.lister(base)[0]["quoi"] == "analyse du mois supprimée"
+
+
+def test_mois_par_defaut_journal_d_un_seul_mois_en_cours(conn):
+    """Un premier relevé arrêté en cours de mois : pas de mois complet, le bilan s'ouvre sur ce mois (pas d'erreur)."""
+    _cat(conn, "Sorties", "Dépense", "Envie", ["Restaurant"])
+    _op(conn, "2026-03-02", "Dépense", 1000, "Sorties", "Restaurant")
+    _import(conn, "2026-03-15")
+    assert bilan.mois_par_defaut(conn) == "2026-03"
+    assert bilan.calculer(conn, bilan.mois_par_defaut(conn))["complet"] is False
