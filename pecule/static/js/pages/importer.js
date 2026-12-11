@@ -1,6 +1,7 @@
 // Importer : déposer les relevés (compte, cartes, PayPal), voir ce que Pécule va ajouter, importer, lire le rapport ;
-// le journal des imports dessous.
+// le journal des imports dessous. Les PDF (factures, avis) déposés ici sont lus à part (lot 8).
 import * as api from "../api.js";
+import * as documents from "../documents.js";
 import { dateCourte, echapper, euros } from "../format.js";
 import { icone } from "../icones.js";
 
@@ -84,19 +85,22 @@ function journalDesImports(liste) {
 export async function afficher(conteneur, parametres) {
   conteneur.innerHTML = `<div class="head"><div><h1>Importer</h1>
       <p class="head-sub">Dépose les relevés du compte, des cartes et de PayPal (plusieurs à la fois) : Pécule montre
-        d'abord ce qu'il va ajouter, puis importe après une sauvegarde.</p></div></div>
+        d'abord ce qu'il va ajouter, puis importe après une sauvegarde. Une facture ou un avis en PDF est lu pour
+        pré-remplir sa page.</p></div></div>
     <label class="im-depot" id="im-depot">
-      <input type="file" multiple accept=".csv,text/csv" hidden>
+      <input type="file" multiple accept=".csv,text/csv,.pdf,application/pdf" hidden>
       ${icone("upload")}<b>Dépose tes relevés ici, ou clique pour les choisir</b>
       <small>Compte : <code>numéro_JJMMAAAA_JJMMAAAA.csv</code> · Carte : <code>carte_NNNN_JJMMAAAA_JJMMAAAA.csv</code> ·
-        PayPal : <code>Download.csv</code></small>
+        PayPal : <code>Download.csv</code> · Factures d'eau, d'électricité, avis d'impôt : <code>.pdf</code></small>
     </label>
+    <section id="im-documents" aria-live="polite"></section>
     <section id="im-apercu" aria-live="polite"></section>
     <h2 class="im-h2">Journal des imports</h2>
     <div id="im-journal"></div>`;
   const depot = conteneur.querySelector("#im-depot");
   const choix = depot.querySelector("input");
   const zone = conteneur.querySelector("#im-apercu");
+  const zonePdf = conteneur.querySelector("#im-documents");
   const journal = conteneur.querySelector("#im-journal");
 
   const rechargerJournal = async () => { journal.innerHTML = journalDesImports(await api.get("/api/imports")); };
@@ -131,7 +135,17 @@ export async function afficher(conteneur, parametres) {
     });
   };
 
-  const preparer = async (fichiers) => {
+  const lirePdf = async (pdf) => {
+    zonePdf.innerHTML = `<p class="msg">Lecture de ${pluriel(pdf.length, "PDF", "PDF")}…</p>`;
+    try {
+      documents.montrer(zonePdf, await documents.lirePdf(pdf));
+    } catch (err) { zonePdf.innerHTML = ""; echec(err); }
+  };
+
+  const preparer = async (tous) => {
+    const estPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+    const pdf = tous.filter(estPdf), fichiers = tous.filter((f) => !estPdf(f));
+    if (pdf.length) lirePdf(pdf);
     if (!fichiers.length) return;
     const formulaire = new FormData();
     for (const f of fichiers) formulaire.append("fichiers", f, f.name);

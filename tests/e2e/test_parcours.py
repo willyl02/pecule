@@ -252,7 +252,8 @@ def test_parcours_complet(navigateur, appli, tmp_path):
                   "Les cartes à débit différé", "Le relevé PayPal", "La surveillance", "L'épargne",
                   "Eau et électricité", "La taxe foncière et la fiscalité locale", "L'impôt sur le revenu",
                   "Le reste à vivre du mois", "Le calendrier des prélèvements", "Le patrimoine",
-                  "Le bilan du mois et l'analyse de Claude", "Composer ton Tableau de bord", "Poser tes questions à Claude"):
+                  "Le bilan du mois et l'analyse de Claude", "Composer ton Tableau de bord",
+                  "Lire une facture ou un avis en PDF", "Poser tes questions à Claude"):
         assert titre in titres, titre
     assert titres.index("L'impôt sur le revenu") < titres.index("Poser tes questions à Claude")
     assert titres.index("Le bilan du mois et l'analyse de Claude") < titres.index("Poser tes questions à Claude")
@@ -271,6 +272,9 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     assert "Modifier la vue" in texte("Composer ton Tableau de bord") and "palette" in texte("Composer ton Tableau de bord")
     assert "index" in texte("Eau et électricité") and "exceptionnelle" in texte("Eau et électricité")
     assert "levées" in texte("La taxe foncière et la fiscalité locale")
+    pdf = texte("Lire une facture ou un avis en PDF")
+    assert "Lire un PDF" in pdf and "jamais" in pdf and "exemple" in pdf
+    assert titres.index("L'impôt sur le revenu") < titres.index("Lire une facture ou un avis en PDF")
     assert "un euro" in texte("L'impôt sur le revenu")
     bascule = page.locator(".aide details", has_text="Quand quitter le classeur")
     assert "cinq lots" in bascule.evaluate("(d) => d.textContent")

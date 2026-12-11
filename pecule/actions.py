@@ -7,8 +7,12 @@ _CHAMPS = ("SELECT a.id, a.quand, a.personne_id, p.nom AS personne, a.quoi, a.de
            " FROM actions a LEFT JOIN personnes p ON p.id = a.personne_id")
 
 
-def noter(conn: sqlite3.Connection, personne_id: int | None, quoi: str, detail: str = "") -> None:
-    """personne_id None : Pécule lui-même (reprise, tâche automatique)."""
+def noter(conn: sqlite3.Connection, personne_id: int | None, quoi: str, detail: str = "", *,
+          depuis_pdf: bool = False) -> None:
+    """personne_id None : Pécule lui-même (reprise, tâche automatique). `depuis_pdf` : saisie pré-remplie par la
+    lecture d'un PDF, que le détail mentionne."""
+    if depuis_pdf:
+        detail = f"{detail} (lue dans un PDF)".strip()
     conn.execute("INSERT INTO actions (personne_id, quoi, detail) VALUES (?, ?, ?)", (personne_id, quoi, detail))
 
 

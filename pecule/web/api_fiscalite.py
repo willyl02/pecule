@@ -21,6 +21,7 @@ class TaxeFonciere(BaseModel):
     base: int | None = None
     taux: dict[str, float | None] = {}
     avis: int | None = None
+    depuis_pdf: bool = False
 
 
 class Dechets(BaseModel):
@@ -28,6 +29,7 @@ class Dechets(BaseModel):
     abonnement: int | None = None
     regularisation: int | None = None
     levees: int | None = None
+    depuis_pdf: bool = False
 
 
 @routeur.get("/fiscalite/taxe-fonciere")
@@ -79,7 +81,8 @@ def lire_impot(c: sqlite3.Connection = Depends(conn)) -> dict:
 @routeur.put("/fiscalite/impot/{annee}")
 def saisir_impot(annee: int, corps: dict[str, Any] = Body(...), c: sqlite3.Connection = Depends(conn),
                  qui: Personne = Depends(personne)) -> dict:
-    impot.enregistrer_avis(c, qui.id, annee=annee, **corps)
+    depuis_pdf = corps.pop("depuis_pdf", False) is True
+    impot.enregistrer_avis(c, qui.id, annee=annee, depuis_pdf=depuis_pdf, **corps)
     return {"ok": True}
 
 
