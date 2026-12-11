@@ -149,16 +149,16 @@ def test_ajouter_les_cartes_preferees(ouvrir):
 def test_monter_descendre_retirer(ouvrir):
     page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
     page.click("#tb-modifier")
-    assert page.locator("[data-carte='reste-a-vivre'] [data-action='monter']").count() == 0
-    assert page.locator("[data-carte='projection'] [data-action='descendre']").count() == 0
-    page.click("[data-carte='indicateurs'] [data-action='monter']")
+    assert page.is_disabled("#tb-cartes > [data-carte='reste-a-vivre'] [data-outil='avant']")
+    assert page.is_disabled("#tb-cartes > [data-carte='projection'] [data-outil='apres']")
+    page.click("#tb-cartes > [data-carte='indicateurs'] [data-outil='avant']")
     attendre(lambda: _vue(page)[:2] == ["indicateurs", "reste-a-vivre"])
-    page.click("[data-carte='indicateurs'] [data-action='descendre']")
+    page.click("#tb-cartes > [data-carte='indicateurs'] [data-outil='apres']")
     attendre(lambda: _vue(page)[:2] == ["reste-a-vivre", "indicateurs"])
-    page.click("[data-carte='rapprochement'] [data-action='retirer']")
+    page.click("#tb-cartes > [data-carte='rapprochement'] [data-outil='retirer']")
     attendre(lambda: "rapprochement" not in _vue(page))
     vue = page.evaluate("async () => (await (await fetch('/api/tableau-de-bord/cartes')).json()).vue")
-    assert vue == [c for c in ORIGINE if c != "rapprochement"]
+    assert [t["type"] for t in vue["tuiles"]] == [c for c in ORIGINE if c != "rapprochement"]
     assert not erreurs
 
 
@@ -174,15 +174,15 @@ def test_revenir_a_la_vue_d_origine(ouvrir):
     assert not erreurs
 
 
-def test_catalogue_sans_doublon(ouvrir):
+def test_catalogue_une_carte_deja_posee_reste_proposee(ouvrir):
     page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
     page.click("#tb-modifier")
     page.click("#tb-ajouter")
     page.wait_for_selector("#tb-catalogue[open]")
-    assert page.locator("#tb-catalogue [data-ajouter]").count() == 21
-    assert page.is_disabled("#tb-catalogue [data-ajouter='projection']")
+    assert page.locator("#tb-catalogue section:not(.tb-libres) [data-ajouter]").count() == 21
+    assert not page.is_disabled("#tb-catalogue [data-ajouter='projection']")
     assert "déjà sur le Tableau de bord" in page.inner_text("#tb-catalogue [data-ajouter='projection']")
-    assert not page.is_disabled("#tb-catalogue [data-ajouter='rythme']")
+    assert "déjà" not in page.inner_text("#tb-catalogue [data-ajouter='rythme']")
     for groupe in ("Graphiques", "Budget", "Charges", "Tendances", "Bilan", "Épargne", "Prévision"):
         assert groupe in page.inner_text("#tb-catalogue"), groupe
     assert not erreurs
@@ -258,5 +258,5 @@ def test_vue_composee_au_telephone(ouvrir):
     page.click("#tb-modifier")
     page.wait_for_timeout(300)
     assert page.evaluate("document.documentElement.scrollWidth") <= 375
-    assert page.locator("[data-carte='rythme'] [data-action='monter']").is_visible()
+    assert page.locator("#tb-cartes > [data-carte='rythme'] [data-outil='avant']").is_visible()
     assert not erreurs

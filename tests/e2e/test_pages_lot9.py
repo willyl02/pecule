@@ -119,3 +119,188 @@ def test_apparence_au_telephone(ouvrir):
     assert page.locator("#st-style-clair [data-style]").count() == 5
     assert page.locator("#st-style-sombre [data-style]").count() == 5
     assert not erreurs
+
+
+# --- le Tableau de bord en tuiles -------------------------------------------------------------------------------------
+
+LARGEUR_JS = {"pleine": 12, "deux-tiers": 8, "moitie": 6, "tiers": 4}
+
+
+def _tuiles(page):
+    return page.eval_on_selector_all("#tb-cartes > .tuile", "l => l.map((x) => x.dataset.carte)")
+
+
+def _vue_api(page):
+    return page.evaluate("async () => (await (await fetch('/api/tableau-de-bord/cartes')).json()).vue.tuiles")
+
+
+def _definir(page, valeur):
+    import json
+    _preference(page, "tableau_de_bord", json.dumps(valeur))
+
+
+def _part(page, selecteur):
+    """La largeur d'une tuile, en part de la grille (les écarts comptés avec la tuile)."""
+    return page.evaluate("""(s) => { const g = document.querySelector('#tb-cartes'); const t = document.querySelector(s);
+        const ecart = parseFloat(getComputedStyle(g).columnGap) || 0;
+        return (t.getBoundingClientRect().width + ecart) / (g.getBoundingClientRect().width + ecart); }""", selecteur)
+
+
+def test_vue_0_8_reprise_a_l_identique(ouvrir):
+    page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    _definir(page, ["rythme", "douze-mois", "rapprochement"])
+    page.reload()
+    page.wait_for_selector("#tb-cartes > [data-carte='rapprochement']")
+    assert _tuiles(page) == ["rythme", "douze-mois", "rapprochement"]
+    for carte, part in (("rythme", 1), ("douze-mois", 8 / 12), ("rapprochement", 4 / 12)):
+        assert abs(_part(page, f"#tb-cartes > [data-carte='{carte}']") - part) < 0.01, carte
+    assert not erreurs
+
+
+def test_largeurs_par_defaut_identiques(ouvrir):
+    page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    js = dict(page.evaluate("() => import('/static/js/cartes/index.js').then((m) => m.toutes().map((c) => [c.id, c.largeur]))"))
+    types = page.evaluate("async () => (await (await fetch('/api/tableau-de-bord/cartes')).json()).types")
+    cartes = [t for t in types if t["page"]]
+    assert len(cartes) == 21
+    for t in cartes:
+        assert t["largeur"] == LARGEUR_JS[js[t["type"]]], t["type"]
+    assert not erreurs
+
+
+def test_barre_d_outils(ouvrir):
+    page, erreurs, capturer = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    page.click("#tb-modifier")
+    tuile = "#tb-cartes > [data-carte='projection']"
+    assert page.get_attribute(f"{tuile} .tuile-outils", "role") == "toolbar"
+    assert page.inner_text(f"{tuile} [data-valeur='largeur']").endswith("100 %")
+    assert page.inner_text(f"{tuile} [data-valeur='hauteur']").endswith("Auto")
+    assert page.is_disabled(f"{tuile} [data-outil='largeur+']") and page.is_disabled(f"{tuile} [data-outil='hauteur-']")
+    assert page.get_attribute(f"{tuile} [data-outil='regler']", "aria-label") == "Régler la tuile « Projection du mois »"
+    page.click(f"{tuile} [data-outil='avant']")
+    attendre(lambda: _tuiles(page)[-2:] == ["projection", "socle-charges"])
+    page.click(f"{tuile} [data-outil='largeur-']")
+    attendre(lambda: page.inner_text(f"{tuile} [data-valeur='largeur']").endswith("75 %"))
+    page.click(f"{tuile} [data-outil='largeur-']")
+    attendre(lambda: page.inner_text(f"{tuile} [data-valeur='largeur']").endswith("66 %"))
+    page.click(f"{tuile} [data-outil='hauteur+']")
+    attendre(lambda: page.inner_text(f"{tuile} [data-valeur='hauteur']").endswith("1"))
+    page.click(f"{tuile} [data-outil='hauteur+']")
+    attendre(lambda: page.inner_text(f"{tuile} [data-valeur='hauteur']").endswith("2"))
+    projection = next(t for t in _vue_api(page) if t["type"] == "projection")
+    assert (projection["w"], projection["h"]) == (8, 2)
+    assert page.locator("#tb-compte").inner_text() == "8 tuiles"
+    capturer("tableau-de-bord-edition")
+    page.click(f"{tuile} [data-outil='retirer']")
+    attendre(lambda: "projection" not in _tuiles(page))
+    assert "projection" not in [t["type"] for t in _vue_api(page)]
+    assert not erreurs
+
+
+def test_hauteur_fixe_fait_defiler(ouvrir):
+    page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    _definir(page, {"version": 2, "tuiles": [{"type": "douze-mois", "w": 12, "h": 2}]})
+    page.reload()
+    page.wait_for_selector("#tb-cartes > [data-carte='douze-mois'] #tb-mois")
+    mesures = page.evaluate("""() => { const t = document.querySelector('#tb-cartes > .tuile');
+        const ecart = parseFloat(getComputedStyle(document.querySelector('#tb-cartes')).rowGap) || 0;
+        return {h: t.getBoundingClientRect().height, attendu: 2 * 120 + ecart, defile: t.scrollHeight > t.clientHeight}; }""")
+    assert abs(mesures["h"] - mesures["attendu"]) < 1.5
+    assert mesures["defile"]
+    assert not erreurs
+
+
+def test_glisser_deposer(ouvrir):
+    page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    _definir(page, ["rythme", "excedent", "flux-compte"])
+    page.reload()
+    page.wait_for_selector("#tb-cartes > [data-carte='flux-compte']")
+    page.click("#tb-modifier")
+    page.wait_for_selector("#tb-cartes > [data-carte='rythme'] .tuile-outils")
+    cible = page.locator("#tb-cartes > [data-carte='excedent']").bounding_box()
+    page.drag_and_drop("#tb-cartes > [data-carte='flux-compte'] .tuile-outils", "#tb-cartes > [data-carte='excedent']",
+                       target_position={"x": 10, "y": cible["height"] / 2})
+    attendre(lambda: _tuiles(page) == ["rythme", "flux-compte", "excedent"])
+    page.drag_and_drop("#tb-cartes > [data-carte='rythme'] .tuile-outils", "#tb-cartes > [data-carte='excedent']",
+                       target_position={"x": cible["width"] - 10, "y": cible["height"] / 2})
+    attendre(lambda: _tuiles(page) == ["flux-compte", "excedent", "rythme"])
+    assert [t["type"] for t in _vue_api(page)] == ["flux-compte", "excedent", "rythme"]
+    assert not erreurs
+
+
+def test_titre_et_chiffres_des_indicateurs(ouvrir):
+    page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    avant = page.inner_text("#tb-cartes > [data-carte='douze-mois']")
+    page.click("#tb-modifier")
+    page.click("#tb-cartes > [data-carte='indicateurs'] [data-outil='regler']")
+    page.wait_for_selector("#tb-reglage[open]")
+    assert page.get_attribute("#tb-reglage input[name=titre]", "placeholder") == "Indicateurs de l'année"
+    page.fill("#tb-reglage input[name=titre]", "Mon année")
+    for case in page.locator("#tb-reglage input[name=chiffre]").all():
+        if case.get_attribute("value") not in ("solde", "revenus", "depenses"):
+            case.uncheck()
+    ligne = "#tb-reglage [data-chiffre='solde']"
+    page.click(f"{ligne} [data-monter]")
+    page.click(f"{ligne} [data-monter]")
+    page.click("#tb-reglage button[type=submit]")
+    attendre(lambda: page.locator("#tb-cartes > [data-carte='indicateurs'] .tb-tuile").count() == 3)
+    ordre = page.eval_on_selector_all("#tb-cartes > [data-carte='indicateurs'] .tb-tuile", "l => l.map((x) => x.dataset.indicateur)")
+    assert ordre == ["solde", "revenus", "depenses"]
+    assert page.inner_text("#tb-cartes > [data-carte='indicateurs'] .tuile-titre") == "Mon année"
+    indicateurs = next(t for t in _vue_api(page) if t["type"] == "indicateurs")
+    assert indicateurs["titre"] == "Mon année" and indicateurs["reglages"]["chiffres"] == ["solde", "revenus", "depenses"]
+    page.click("#tb-terminer")
+    page.wait_for_selector("#tb-modifier")
+    page.wait_for_selector("#tb-cartes > [data-carte='douze-mois'] #tb-mois")
+    assert page.inner_text("#tb-cartes > [data-carte='douze-mois']") == avant
+    # aucun chiffre : le serveur refuse, le dialogue le dit et reste ouvert
+    page.click("#tb-modifier")
+    page.click("#tb-cartes > [data-carte='indicateurs'] [data-outil='regler']")
+    page.wait_for_selector("#tb-reglage[open]")
+    for case in page.locator("#tb-reglage input[name=chiffre]").all():
+        case.uncheck()
+    page.click("#tb-reglage button[type=submit]")
+    page.wait_for_selector("#tb-reglage .msg:not([hidden])")
+    assert "Indicateurs : au moins un chiffre." in page.inner_text("#tb-reglage .msg")
+    erreurs.clear()     # le refus (400) est noté dans la console
+
+
+def test_meme_carte_deux_fois(ouvrir):
+    from outils import dessine
+    page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    _definir(page, ["rythme"])
+    page.reload()
+    page.wait_for_selector("#tb-cartes > [data-carte='rythme']")
+    page.click("#tb-modifier")
+    page.click("#tb-ajouter")
+    page.wait_for_selector("#tb-catalogue[open]")
+    page.click("#tb-catalogue [data-ajouter='rythme']")
+    attendre(lambda: _tuiles(page) == ["rythme", "rythme"])
+    ids = page.eval_on_selector_all("#tb-cartes > .tuile", "l => l.map((x) => x.dataset.tuile)")
+    assert len(set(ids)) == 2
+    attendre(lambda: page.locator("#tb-cartes > [data-carte='rythme'] canvas").count() >= 2)
+    page.click(f"#tb-cartes > [data-tuile='{ids[1]}'] [data-outil='largeur-']")
+    attendre(lambda: [t["w"] for t in _vue_api(page)] == [12, 9])
+    assert dessine(page, f"#tb-cartes > [data-tuile='{ids[0]}'] #gr-rythme")
+    assert not erreurs
+
+
+def test_edition_au_telephone(ouvrir):
+    page, erreurs, _ = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    page.set_viewport_size({"width": 375, "height": 800})
+    page.click("#tb-modifier")
+    page.wait_for_selector("#tb-cartes > [data-carte='indicateurs'] .tuile-outils")
+    page.wait_for_timeout(300)
+    assert page.evaluate("document.documentElement.scrollWidth") <= 375
+    outils = page.locator("#tb-cartes > [data-carte='indicateurs'] .tuile-outils [data-outil]")
+    for i in range(outils.count()):
+        boite = outils.nth(i).bounding_box()
+        assert boite["x"] >= 0 and boite["x"] + boite["width"] <= 375 and boite["height"] >= 28
+    page.click("#tb-cartes > [data-carte='indicateurs'] [data-outil='regler']")
+    page.wait_for_selector("#tb-reglage[open]")
+    boite = page.locator("#tb-reglage").bounding_box()
+    assert boite["x"] >= 0 and boite["x"] + boite["width"] <= 375
+    page.click("#tb-reglage [data-action='annuler']")
+    page.click("#tb-cartes > [data-carte='indicateurs'] [data-outil='largeur-']")
+    attendre(lambda: page.inner_text("#tb-cartes > [data-carte='indicateurs'] [data-valeur='largeur']").endswith("75 %"))
+    assert not erreurs
