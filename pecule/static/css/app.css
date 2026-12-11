@@ -1074,3 +1074,15 @@ body.installation .main { border-left: 0; }
 .lv-prochaine { color: var(--ink-2); font-size: 13px; }
 .rc-livret { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
 .rc-livret svg { width: 13px; height: 13px; }
+
+/* Lot 6 : le reste à vivre du mois (Tableau de bord) */
+.tb-reste { margin-bottom: var(--gap); }
+.tb-reste h2 { margin: 0 0 4px; font: 600 15px/1.3 var(--font); color: var(--ink-2); }
+.tb-reste-montant { display: block; font: 600 30px/1.2 var(--font-figures); color: var(--ink); }
+.tb-reste-negatif .tb-reste-montant { color: var(--warn); }
+.tb-reste-ligne { margin: 2px 0 0; font-size: 15px; }
+.tb-reste-note { margin: 8px 0 0; color: var(--muted); font-size: 13.5px; }
+.tb-plancher { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-top: 10px; }
+.tb-plancher .field, .tb-plancher .inline-actions { margin: 0; }
+.tb-plancher input { width: 140px; }
+.tb-reste .btn-lien { color: var(--accent); }

@@ -143,6 +143,34 @@ function grapheRegle(el, regle, p) {
   });
 }
 
+/** Les douze mois en barres empilées à 100 %, avec les repères cumulés de la règle (50 %, puis 80 %). */
+function grapheRegleMois(el, regle, p) {
+  const couleurs = couleursNatures(p);
+  const mois = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+  const series = regle.parts.map((x, i) => ({
+    type: "bar", name: x.nature, stack: "mois", barMaxWidth: 26, emphasis: { disabled: true },
+    itemStyle: { color: couleurs[x.nature], borderColor: p.surface, borderWidth: 1 },
+    data: regle.par_mois.map((m) => (m.total ? m.parts[i].part : null)),
+  }));
+  series[0].markLine = {
+    silent: true, symbol: "none", label: { show: false },
+    lineStyle: { color: p.ink2, type: [4, 4], width: 1 }, data: [{ yAxis: 0.5 }, { yAxis: 0.8 }],
+  };
+  G.monter(el, {
+    ...G.base(p), legend: { show: false },
+    tooltip: { ...bulle(p, (liste) => {
+      const parts = [].concat(liste);
+      const m = regle.par_mois[parts[0].dataIndex];
+      if (!m.total) return `${titreBulle(parts[0].axisValue)}Aucune dépense`;
+      return `${titreBulle(parts[0].axisValue)}${m.parts.map((x) => ligneBulle(couleurs[x.nature], x.nature,
+        `${pourcent(x.part)} · ${euros(x.montant)}`)).join("")}`;
+    }), axisPointer: { type: "shadow" } },
+    xAxis: G.axeCategories(p, mois),
+    yAxis: axePourcent(p),
+    series,
+  });
+}
+
 function tableauRegle(regle) {
   const lignes = regle.parts.map((x) => `<tr><th scope="row">${echapper(x.nature)}</th>
       <td class="num montant">${euros(x.montant)}</td><td class="num">${pourcent(x.part)}</td>
@@ -204,6 +232,12 @@ export async function afficher(conteneur, parametres) {
           en donnant une dans les réglages, la répartition devient plus juste. Les catégories de revenu n'y comptent pas.</p>`)}
         ${legende(regle.parts.map((x) => [couleurs[x.nature], x.nature]))}
         <div class="td-g-regle" id="td-g-5030"></div>
+        <h3 class="tb-h3">Mois par mois</h3>
+        ${lire(`<p>Chaque barre est un mois, réparti à 100 % entre besoins, envies, épargne et non classé. Les deux
+          pointillés sont les repères cumulés de la règle : la part des besoins devrait rester sous 50 %, besoins et
+          envies ensemble sous 80 %. Un mois sans dépense reste vide.</p>`)}
+        <div id="td-5030-mois-legende">${legende(regle.parts.map((x) => [couleurs[x.nature], x.nature]))}</div>
+        <div class="td-graphique" id="td-g-5030-mois" role="img" aria-label="Besoins, envies et épargne, mois par mois"></div>
         ${tableauRegle(regle)}
       </section>
     </div>`;
@@ -211,4 +245,5 @@ export async function afficher(conteneur, parametres) {
   else conteneur.querySelector("#td-g-pareto").remove();
   grapheMobile(conteneur.querySelector("#td-g-mobile"), mm, p);
   grapheRegle(conteneur.querySelector("#td-g-5030"), regle, p);
+  grapheRegleMois(conteneur.querySelector("#td-g-5030-mois"), regle, p);
 }
