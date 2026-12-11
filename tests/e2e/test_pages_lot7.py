@@ -82,3 +82,27 @@ def test_cartes_graphiques_et_budget_enregistrees(ouvrir):
     assert page.locator("#bu-tuiles").count() == 1 and page.locator("#bu-table").count() == 1
     assert page.locator(".carte-origine").count() == 0
     assert not erreurs
+
+
+def test_cartes_des_autres_pages_enregistrees(ouvrir):
+    from outils import dessine
+    page, erreurs, _ = ouvrir("charges", "[data-carte='calendrier'] .rc-cal-grille")
+    attendre(lambda: page.locator("[data-carte='charges-lourdes'] #rc-lourdes li").count() > 0)
+    base = page.url.split("#")[0]
+    attendus = {
+        "tendances": [("regle-5030", "#td-g-5030"), ("regle-5030", "#td-g-5030-mois"), ("moyenne-mobile", "#td-g-mobile")],
+        "epargne": [("patrimoine", "#pa-graphique")],
+        "prevision": [("solde-cumule", None)],
+    }
+    for chemin, cartes in attendus.items():
+        page.goto(f"{base}#/{chemin}")
+        page.wait_for_selector(f"[data-carte='{cartes[0][0]}']")
+        for carte, graphique in cartes:
+            assert page.locator(f"[data-carte='{carte}']").count() == 1, carte
+            if graphique:
+                attendre(lambda g=graphique: dessine(page, g))
+        assert page.locator(".carte-origine").count() == 0, chemin
+    page.goto(f"{base}#/bilan")
+    page.wait_for_selector("[data-carte='analyse-claude'] #bi-analyse")
+    assert page.locator("[data-carte='ce-qui-a-bouge'] #bi-ecarts").count() == 1
+    assert not erreurs

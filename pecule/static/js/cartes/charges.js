@@ -1,0 +1,107 @@
+// Les cartes de Charges qui peuvent être copiées sur le Tableau de bord (spec lot 7 § 6.1) : le calendrier du mois
+// (spec lot 6 § 6.2) et les douze charges les plus lourdes. docs/reference/recurrent.md.
+import * as api from "../api.js";
+import { MOIS, echapper, euros } from "../format.js";
+import { icone } from "../icones.js";
+import { enregistrer } from "./index.js";
+
+const lire = (texte) => `<details class="tb-lire"><summary>${icone("info")}Comment lire</summary>${texte}</details>`;
+
+// ------------------------------------------------------------------ calendrier du mois (spec lot 6 § 6.2)
+const JOURS_SEMAINE = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
+const PAR_CASE = 3;
+const nomMois = (m) => `${MOIS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+const signe = (e) => (e.genre === "revenu" ? e.montant : -e.montant);
+const GENRES = { revenu: "revenu", charge: "charge", echelonne: "échelonné", debit_differe: "débit carte" };
+
+function echeance(e, court = false) {
+  return `<span class="rc-cal-ech${e.genre === "revenu" ? " rc-cal-entree" : ""}"><span class="rc-cal-lib">${echapper(e.libelle)}</span>
+    <span class="montant">${euros(signe(e), { signe: true, centimes: court ? false : undefined })}</span></span>`;
+}
+
+function calendrier(m) {
+  const max = Math.max(0, ...m.jours.map((j) => j.sorties));
+  const palier = (j) => (j.sorties && max ? Math.min(4, Math.ceil((4 * j.sorties) / max)) : 0);
+  const bas = '<span class="rc-cal-bas">' + icone("warning") + "point bas</span>";
+  const cases = m.jours.map((j) => `<button type="button" class="rc-cal-jour${j.releve ? " rc-cal-releve" : ""}" data-jour="${j.jour}"
+      data-nb="${j.echeances.length}" data-palier="${palier(j)}" aria-label="${j.jour} ${nomMois(m.mois)} : ${j.echeances.length} échéance${j.echeances.length > 1 ? "s" : ""}">
+      <span class="rc-cal-num">${j.jour}</span>
+      ${j.echeances.slice(0, PAR_CASE).map((e) => echeance(e, true)).join("")}
+      ${j.echeances.length > PAR_CASE ? `<span class="rc-cal-plus">+ ${j.echeances.length - PAR_CASE}</span>` : ""}
+      ${j.point_bas ? bas : ""}</button>`).join("");
+  const vides = Array.from({ length: m.premier_jour }, () => '<span class="rc-cal-vide" aria-hidden="true"></span>').join("");
+  const liste = m.jours.filter((j) => j.echeances.length).map((j) => `<li${j.releve ? ' class="rc-cal-releve"' : ""}>
+      <b>${j.jour} ${MOIS[Number(m.mois.slice(5, 7)) - 1]}</b>${j.point_bas ? bas : ""}
+      <span class="rc-cal-lignes">${j.echeances.map((e) => echeance(e)).join("")}</span></li>`).join("");
+  const plus = m.plus_charge ? ` · Jour le plus chargé : le ${m.plus_charge.jour} (<span class="montant">${euros(m.plus_charge.sorties)}</span>)` : "";
+  return `<div class="rc-cal-tete"><h2>Le calendrier du mois — ${nomMois(m.mois)}</h2>
+      <div class="rc-cal-nav"><button type="button" class="btn btn-ghost btn-icone" data-mois="${m.precedent}" title="Mois précédent">${icone("left", "Mois précédent")}</button>
+        <button type="button" class="btn btn-ghost btn-icone" data-mois="${m.suivant}" title="Mois suivant">${icone("right", "Mois suivant")}</button></div></div>
+    <p class="rc-cal-resume" id="rc-cal-resume">Sorties prévues : <b class="montant">${euros(m.sorties)}</b> · Entrées prévues :
+      <b class="montant">${euros(m.entrees)}</b>${plus}</p>
+    <div class="rc-cal-grille" role="group" aria-label="Le mois jour par jour">
+      ${JOURS_SEMAINE.map((j) => `<span class="rc-cal-entete">${j}</span>`).join("")}${vides}${cases}</div>
+    <ul class="rc-cal-liste">${liste || '<li class="tb-vide">Aucune échéance ce mois-ci.</li>'}</ul>
+    <div class="rc-cal-legende" aria-label="Le fond fonce avec le total des sorties du jour">sorties du jour : moins
+      ${[1, 2, 3, 4].map((n) => `<span class="rc-cal-palier" data-palier="${n}"></span>`).join("")} plus
+      ${m.en_cours ? ` · ${bas} : le moment le plus serré de la projection` : ""}</div>
+    <div id="rc-cal-detail" class="rc-cal-detail" aria-live="polite"></div>
+    ${m.sans_jour.length ? `<p class="tb-attention" id="rc-cal-sans-jour">${icone("warning")}<span>Sans jour, donc pas placées : ${
+  m.sans_jour.map(echapper).join(", ")}.</span></p>` : ""}
+    ${lire(`<p>Les échéances du mois : charges cochées « Projection » qui ont un jour, échéances des paiements
+      échelonnés, revenus attendus et débits différés des cartes. Le fond d'une case fonce avec le total de ses
+      sorties ; les jours déjà relevés sont atténués. Touche un jour pour voir toutes ses échéances.</p>`)}`;
+}
+
+async function afficherCalendrier(carte, mois) {
+  const m = await api.get(`/api/charges/calendrier${mois ? `?${new URLSearchParams({ mois })}` : ""}`);
+  carte.innerHTML = calendrier(m);
+  carte.calendrier = m;    // pas de data-mois sur la carte : il est réservé aux flèches
+}
+
+function brancherCalendrier(carte, copie) {
+  carte.addEventListener("click", async (ev) => {
+    const nav = ev.target.closest("[data-mois]");
+    if (nav) {
+      try {
+        await afficherCalendrier(carte, nav.dataset.mois);
+        // dans sa page, le mois va dans l'adresse ; copiée ailleurs, la carte change de mois sans y toucher
+        if (!copie) history.replaceState(null, "", `#/charges?${new URLSearchParams({ mois: nav.dataset.mois })}`);
+      } catch (err) { api.toast(err.message, "erreur"); }
+      return;
+    }
+    const jour = ev.target.closest(".rc-cal-jour");
+    if (!jour) return;
+    const j = carte.calendrier.jours[Number(jour.dataset.jour) - 1];
+    carte.querySelectorAll(".rc-cal-jour[aria-pressed]").forEach((x) => x.removeAttribute("aria-pressed"));
+    jour.setAttribute("aria-pressed", "true");
+    carte.querySelector("#rc-cal-detail").innerHTML = `<h3 class="tb-h3">Le ${j.jour} ${nomMois(carte.calendrier.mois)}</h3>${j.echeances.length
+      ? `<ul class="rc-cal-lignes">${j.echeances.map((e) => `<li>${echeance(e)}<small>${GENRES[e.genre]}${e.categorie
+        ? ` · ${echapper(e.categorie)}` : ""}</small></li>`).join("")}</ul>` : '<p class="tb-vide">Aucune échéance ce jour-là.</p>'}`;
+  });
+}
+
+enregistrer({
+  id: "calendrier", titre: "Le calendrier du mois", page: "charges", cadre: false,
+  async afficher(corps, ctx) {
+    corps.innerHTML = '<section class="card tb-carte rc-calendrier" id="rc-calendrier"></section>';
+    const carte = corps.querySelector("#rc-calendrier");
+    brancherCalendrier(carte, ctx.copie);
+    await afficherCalendrier(carte, ctx.copie ? null : ctx.query.get("mois"));
+  },
+});
+
+/** Les douze charges les plus lourdes de l'année (échelonnés compris). */
+export function listeLourdes(s) {
+  const lourdes = s.plus_lourdes.map((x) => `<li><span class="rc-nom">${echapper(x.libelle)}${x.origine === "echelonne"
+    ? ' <span class="tag">échelonné</span>' : ""}<small>${echapper(x.categorie || "")}</small></span><b class="montant">${euros(x.annuel)}</b></li>`).join("");
+  return lourdes;
+}
+
+enregistrer({
+  id: "charges-lourdes", titre: "Les douze plus lourdes", page: "charges", cadre: false,
+  async afficher(corps, ctx) {
+    const s = await ctx.charger(`/api/charges/synthese?annee=${ctx.annee}`);
+    corps.innerHTML = `<section class="card tb-carte"><h2>Les douze plus lourdes</h2><ol class="rc-lourdes" id="rc-lourdes">${listeLourdes(s)}</ol></section>`;
+  },
+});

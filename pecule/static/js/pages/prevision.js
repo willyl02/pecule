@@ -2,8 +2,9 @@
 // En simulation, une case se saisit par-dessus le réglage du poste ; changer le mode d'un mois efface ses saisies.
 import * as api from "../api.js";
 import { MOIS, echapper, euros, pourChamp, versCentimes } from "../format.js";
-import * as G from "../graphiques.js";
 import { icone } from "../icones.js";
+import { afficherCartes, contexte } from "../cartes/index.js";
+import "../cartes/prevision.js";
 
 const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const MODES = ["Auto", "Réel", "Simulation"];
@@ -82,20 +83,6 @@ function tableau(d) {
     </tbody></table></div>`;
 }
 
-function graphique(d) {
-  const p = G.palette();
-  const t = d.totaux;
-  G.monter(document.getElementById("pv-g"), {
-    ...G.base(p),
-    xAxis: G.axeCategories(p, MOIS_COURTS),
-    yAxis: G.axeEuros(p),
-    tooltip: G.bulleEuros(p, { titre: (c) => MOIS[MOIS_COURTS.indexOf(c)] || c }),
-    series: [G.courbe(p.accent, t.solde_cumule, { nom: "Solde cumulé", aire: true }),
-      G.courbe(p.ink2, t.marge, { nom: "Marge de manœuvre", pointille: true }),
-      { ...G.courbe(p.bad, t.decouvert, { nom: "Découvert autorisé", pointille: true }), lineStyle: { width: 1, color: p.bad, type: [3, 4] } }],
-  });
-}
-
 // ------------------------------------------------------------------ page
 export async function afficher(conteneur, parametres) {
   const annee = parametres.annee;
@@ -108,7 +95,8 @@ export async function afficher(conteneur, parametres) {
 
   async function recharger() {
     const defile = corps.querySelector(".pv-defile")?.scrollLeft || 0;
-    d = await api.get(`/api/prevision?annee=${annee}`);
+    const ctx = contexte({ annee, page: "prevision" });
+    d = await ctx.charger(`/api/prevision?annee=${annee}`);
     racine.querySelector("#pv-sous-titre").innerHTML = `L'année ${annee} mois par mois : le réel pour les mois passés, une
       simulation pour les autres.${d.compte ? ` Compte suivi : <b>${echapper(d.compte)}</b>.` : ""}`;
     corps.innerHTML = `<section class="tb-tuiles" aria-label="Synthèse de l'année">${tuiles(d.synthese, annee, courante)}</section>
@@ -122,13 +110,10 @@ export async function afficher(conteneur, parametres) {
           suivent leur échéancier) ; clique une case pour saisir un autre montant par-dessus, la croix la rend au
           réglage. Changer le mode d'un mois efface ses saisies. Le <b>contrôle</b> signale un mois réel dont les
           revenus ou les sorties ne correspondent plus au journal.</p>`)}</section>
-      <section class="card tb-carte pv-graphique-carte"><h2>Solde cumulé et marge de manœuvre</h2>
-        <div class="tb-graphique" id="pv-g" role="img" aria-label="Solde cumulé, marge de manœuvre et découvert, mois par mois"></div>
-        ${lire(`<p>La courbe pleine suit le solde du compte en fin de mois, réel puis simulé ; la courbe en pointillés,
-          la marge de manœuvre. Tant qu'elle reste au-dessus de la ligne rouge du découvert, le mois passe.</p>`)}</section>`;
+      <div class="carte-grille" id="pv-cartes"></div>`;
     const nouveau = corps.querySelector(".pv-defile");
     if (nouveau) nouveau.scrollLeft = defile;
-    graphique(d);
+    await afficherCartes(corps.querySelector("#pv-cartes"), ["solde-cumule"], ctx);
   }
 
   async function envoyer(url, corpsRequete) {

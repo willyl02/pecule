@@ -4,7 +4,8 @@
 //
 // Carte = { id, titre, page, largeur: "pleine" | "deux-tiers" | "moitie" | "tiers", cadre?: boolean (false : la
 //           carte dessine son propre cadre), afficher(corps, ctx): Promise<void> }
-// Contexte = { annee, page (celle qui affiche), copie (la carte est hors de sa page), charger(url), recharger() }
+// Contexte = { annee, page (celle qui affiche), query (les paramètres de son adresse), copie (la carte est hors de sa
+//            page : elle ignore alors `query`), charger(url), recharger() }
 import * as api from "../api.js";
 import { echapper } from "../format.js";
 
@@ -31,10 +32,10 @@ export function toutes() {
 }
 
 /** Le contexte d'un affichage : une même adresse n'est chargée qu'une fois pour toutes les cartes. */
-export function contexte({ annee, page, recharger = async () => {} }) {
+export function contexte({ annee, page, query = new URLSearchParams(), recharger = async () => {} }) {
   const memo = new Map();
   return {
-    annee, page, copie: false, recharger,
+    annee, page, query, copie: false, recharger,
     charger(url) {
       if (!memo.has(url)) memo.set(url, api.get(url));
       return memo.get(url);
@@ -52,7 +53,7 @@ export function cadre(c, { copie = false } = {}) {
   if (!c.cadre) {
     return `<div class="carte-cadre carte-${c.largeur} carte-nue" data-carte="${c.id}"><div class="carte-corps"></div>${lien}</div>`;
   }
-  return `<section class="card tb-carte carte-cadre carte-${c.largeur}" data-carte="${c.id}"><h2>${echapper(c.titre)}</h2>
+  return `<section class="card tb-carte carte-cadre carte-${c.largeur}${c.classe ? ` ${c.classe}` : ""}" data-carte="${c.id}"><h2>${echapper(c.titre)}</h2>
     <div class="carte-corps"></div>${lien}</section>`;
 }
 
