@@ -8,7 +8,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from .. import __version__, actions, config, journal, palettes, personnes, vues
+from .. import __version__, actions, config, journal, palettes, personnes, tuiles, vues
 from ..personnes import Personne
 from .navigation import PAGES
 from .securite import conn, personne, personne_ou_installation
@@ -78,15 +78,17 @@ def supprimer_personne(id: int, c: sqlite3.Connection = Depends(conn), qui: Pers
 @routeur.post("/preferences")
 def definir_preference(corps: PreferenceEnvoyee, c: sqlite3.Connection = Depends(conn),
                        qui: Personne = Depends(personne)) -> dict:
-    if corps.cle == vues.PREFERENCE:   # la vue du Tableau de bord : une liste JSON, ou rien (vue d'origine)
+    if corps.cle == vues.PREFERENCE:   # la composition du Tableau de bord (objet JSON), ou rien (vue d'origine)
         if corps.valeur is None:
             c.execute("DELETE FROM preferences WHERE personne_id = ? AND cle = ?", (qui.id, corps.cle))
             return {"ok": True}
         try:
-            liste = json.loads(corps.valeur)
+            donnee = json.loads(corps.valeur)
         except ValueError:
             raise ValueError("La vue n'est pas lisible.") from None
-        personnes.definir_preference(c, qui.id, corps.cle, json.dumps(vues.valider(liste), separators=(",", ":")))
+        composition = tuiles.valider(tuiles.depuis_liste(donnee) if isinstance(donnee, list) else donnee)
+        personnes.definir_preference(c, qui.id, corps.cle, json.dumps(composition, separators=(",", ":"),
+                                                                      ensure_ascii=False))
         return {"ok": True}
     permises = PREFERENCES.get(corps.cle)
     if permises is None:

@@ -1,0 +1,123 @@
+"""La composition du Tableau de bord en tuiles (spec lot 9 § 6.1)."""
+import json
+import re
+
+import pytest
+
+from pecule import tuiles, vues
+
+
+def test_origine():
+    o = tuiles.origine()
+    assert o["version"] == 2
+    assert [t["type"] for t in o["tuiles"]] == list(vues.VUE_ORIGINE)
+    assert [t["w"] for t in o["tuiles"]] == [12, 12, 8, 4, 4, 4, 4, 12]
+    assert all(t["h"] == 0 and t["titre"] == "" for t in o["tuiles"])
+    assert len({t["id"] for t in o["tuiles"]}) == 8
+    assert next(t for t in o["tuiles"] if t["type"] == "indicateurs")["reglages"] == {"chiffres": list(tuiles.CHIFFRES)}
+
+
+def test_lire_ancienne_forme():
+    v = tuiles.lire('["rythme","douze-mois"]')
+    assert [(t["type"], t["w"], t["h"]) for t in v["tuiles"]] == [("rythme", 12, 0), ("douze-mois", 8, 0)]
+
+
+def test_lire_ancienne_forme_carte_disparue():
+    v = tuiles.lire('["disparue","rapprochement"]')
+    assert [(t["type"], t["w"]) for t in v["tuiles"]] == [("rapprochement", 4)]
+
+
+@pytest.mark.parametrize("valeur", [None, "", "[]", "{}", "pas du json", '{"version":2,"tuiles":[]}', '"rythme"'])
+def test_lire_vide_ou_illisible(valeur):
+    assert tuiles.lire(valeur) == tuiles.origine()
+
+
+def test_lire_reglage_invalide_reprend_le_defaut():
+    v = tuiles.lire(json.dumps({"version": 2, "tuiles": [
+        {"id": "a1b2c3d4", "type": "courbe", "w": 7, "h": 20, "titre": 5,
+         "reglages": {"style": "camembert", "elements": [{"genre": "categorie", "nom": "Loisirs"}, {"genre": "x"}]}},
+        {"id": "a1b2c3d5", "type": "inconnu", "w": 6, "h": 0}]}))
+    t, = v["tuiles"]
+    assert (t["id"], t["w"], t["h"], t["titre"]) == ("a1b2c3d4", 6, 3, "")
+    assert t["reglages"] == {"elements": [{"genre": "categorie", "nom": "Loisirs"}], "style": "courbe",
+                             "regroupement": "mois", "periode": "annee"}
+
+
+def test_lire_identifiants_manquants_ou_en_double():
+    v = tuiles.lire(json.dumps({"version": 2, "tuiles": [{"type": "rythme", "w": 12, "h": 0},
+                                                         {"id": "a1b2c3d4", "type": "rythme", "w": 12, "h": 0},
+                                                         {"id": "a1b2c3d4", "type": "rythme", "w": 12, "h": 0}]}))
+    ids = [t["id"] for t in v["tuiles"]]
+    assert len(set(ids)) == 3 and all(re.fullmatch(r"[0-9a-f]{8}", i) for i in ids)
+
+
+def test_valider_complete_et_donne_des_identifiants():
+    v = tuiles.valider({"version": 2, "tuiles": [{"type": "rythme", "w": 6, "h": 2},
+                                                  {"type": "rythme", "w": 12, "h": 0, "titre": "  Mon rythme  "}]})
+    a, b = v["tuiles"]
+    assert a["id"] != b["id"] and re.fullmatch(r"[0-9a-f]{8}", a["id"])
+    assert b["titre"] == "Mon rythme" and a["reglages"] == {}
+
+
+def test_valider_tuiles_libres():
+    v = tuiles.valider({"version": 2, "tuiles": [
+        {"type": "courbe", "w": 6, "h": 3, "reglages": {"elements": [
+            {"genre": "sous_categorie", "categorie": "Alimentation", "nom": "Courses"},
+            {"genre": "libelle", "texte": "  abonnement   exemple "}], "style": "barres"}},
+        {"type": "chiffre", "w": 3, "h": 0, "reglages": {"element": {"genre": "livret", "id": 2}, "periode": "12"}}]})
+    courbe, chiffre = v["tuiles"]
+    assert courbe["reglages"] == {"elements": [{"genre": "sous_categorie", "categorie": "Alimentation", "nom": "Courses"},
+                                               {"genre": "libelle", "texte": "abonnement exemple"}],
+                                  "style": "barres", "regroupement": "mois", "periode": "annee"}
+    assert chiffre["reglages"] == {"element": {"genre": "livret", "id": 2}, "periode": "12"}
+
+
+@pytest.mark.parametrize("tuile, message", [
+    ({"type": "disparue", "w": 12, "h": 0}, "Type de tuile inconnu : disparue."),
+    ({"type": "rythme", "w": 5, "h": 0}, "Largeur refusée : 5"),
+    ({"type": "rythme", "w": 12, "h": 9}, "Hauteur refusée : 9"),
+    ({"type": "rythme", "w": 12, "h": 0, "titre": "x" * 61}, "60 caractères au plus"),
+    ({"type": "courbe", "w": 6, "h": 3, "reglages": {"elements": []}}, "Courbe ou barres : de 1 à 5 éléments."),
+    ({"type": "courbe", "w": 6, "h": 3, "reglages": {"elements": [{"genre": "ensemble", "nom": "revenus"}] * 6}},
+     "Courbe ou barres : de 1 à 5 éléments."),
+    ({"type": "courbe", "w": 6, "h": 3, "reglages": {"elements": [{"genre": "libelle", "texte": "x"}]}},
+     "Élément refusé"),
+    ({"type": "chiffre", "w": 3, "h": 0, "reglages": {"element": None}}, "Chiffre : choisis un élément."),
+    ({"type": "indicateurs", "w": 12, "h": 0, "reglages": {"chiffres": []}}, "au moins un chiffre"),
+    ({"type": "indicateurs", "w": 12, "h": 0, "reglages": {"chiffres": ["solde", "solde"]}}, "en double"),
+    ({"type": "courbe", "w": 6, "h": 3, "reglages": {"elements": [{"genre": "ensemble", "nom": "revenus"}],
+                                                     "periode": "48"}}, "Période refusée : 48."),
+    ({"type": "rythme", "w": 12, "h": 0, "reglages": {"inconnu": 1}}, "Réglage inconnu : inconnu."),
+])
+def test_valider_refuse(tuile, message):
+    with pytest.raises(ValueError, match=re.escape(message)):
+        tuiles.valider({"version": 2, "tuiles": [tuile]})
+
+
+@pytest.mark.parametrize("element", [
+    {"genre": "ensemble", "nom": "tout"}, {"genre": "categorie", "nom": ""}, {"genre": "charge", "id": "4"},
+    {"genre": "livret", "id": True}, {"genre": "sous_categorie", "nom": "Courses"}, {"genre": "libelle", "texte": "x" * 41},
+    "Alimentation",
+])
+def test_valider_element_refuse(element):
+    with pytest.raises(ValueError, match="Élément refusé"):
+        tuiles.valider_element(element)
+
+
+def test_valider_forme_et_limites():
+    for mauvaise in ([], {"tuiles": []}, {"version": 1, "tuiles": []}, {"version": 2, "tuiles": "x"}):
+        with pytest.raises(ValueError, match="Une vue est un objet"):
+            tuiles.valider(mauvaise)
+    with pytest.raises(ValueError, match="30 tuiles au plus"):
+        tuiles.valider({"version": 2, "tuiles": [{"type": "rythme", "w": 12, "h": 0}] * 31})
+    with pytest.raises(ValueError, match="en double : a1b2c3d4"):
+        tuiles.valider({"version": 2, "tuiles": [{"id": "a1b2c3d4", "type": "rythme", "w": 12, "h": 0}] * 2})
+
+
+def test_catalogue():
+    c = tuiles.catalogue()
+    assert [x["type"] for x in c] == [*vues.CARTES, "courbe", "chiffre"]
+    courbe = next(x for x in c if x["type"] == "courbe")
+    assert (courbe["libelle"], courbe["largeur"], courbe["hauteur"], courbe["page"]) == ("Courbe ou barres", 6, 3, None)
+    assert [r["cle"] for r in courbe["reglages"]] == ["elements", "style", "regroupement", "periode"]
+    assert next(x for x in c if x["type"] == "douze-mois")["largeur"] == 8
