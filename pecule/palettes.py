@@ -9,6 +9,7 @@ Machado, Oliveira et Fernandes (2009) à sévérité 1,0 en RVB linéaire, contr
 from __future__ import annotations
 
 import math
+from itertools import pairwise
 
 SURFACES = {"clair": "#fdfcfa", "sombre": "#1c1a16"}
 BANDES = {"clair": (0.43, 0.78), "sombre": (0.48, 0.70)}   # clarté OKLCH lisible sur le fond
@@ -116,7 +117,7 @@ def verifier_palette(nom: str) -> list[str]:
                 problemes.append(f"{mode} : {t} est trop terne ({chroma:.3f})")
             if nom == "contraste" and contraste(t, SURFACES[mode]) < CONTRASTE_MIN:
                 problemes.append(f"{mode} : {t} contraste à {contraste(t, SURFACES[mode]):.2f} avec le fond")
-        for a, b in zip(teintes, teintes[1:]):
+        for a, b in pairwise(teintes):
             for vision in ("protan", "deutan"):
                 if (e := ecart(a, b, vision)) < ECART_DALTONISME:
                     problemes.append(f"{mode} : {a} et {b} se confondent en {vision} ({e:.1f})")

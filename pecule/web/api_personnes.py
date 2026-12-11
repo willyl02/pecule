@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from .. import __version__, actions, config, journal, personnes
+from .. import __version__, actions, config, journal, palettes, personnes
 from ..personnes import Personne
 from .navigation import PAGES
 from .securite import conn, personne, personne_ou_installation
@@ -19,6 +19,8 @@ PREFERENCES: dict[str, set[str]] = {
     "densite": {"confortable", "compacte"},
     "centimes": {"oui", "non"},
     "page_ouverture": set(PAGES),
+    "palette": set(palettes.PALETTES),
+    "accent": set(palettes.ACCENTS),
 }
 
 
@@ -39,7 +41,11 @@ def moi(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
     qui = request.state.personne
     commun = {"version": __version__, "annee": date.today().year, "annees": journal.annees(c),
               "journal_a_jour": journal.derniere_date(c), "local": request.state.local, "login": request.state.login,
-              "demo": config.est_demo()}
+              "demo": config.est_demo(),
+              "palettes": [{"id": n, "libelle": x["libelle"], "clair": x["clair"], "sombre": x["sombre"]}
+                           for n, x in palettes.PALETTES.items()],
+              "accents": [{"id": n, "libelle": x["libelle"], "clair": x["clair"][0], "sombre": x["sombre"][0]}
+                          for n, x in palettes.ACCENTS.items()]}
     if not isinstance(qui, Personne):
         return {**commun, "installation": True, "id": None, "nom": None, "preferences": {}}
     return {**commun, "installation": False, "id": qui.id, "nom": qui.nom,

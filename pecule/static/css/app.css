@@ -1139,3 +1139,12 @@ body.installation .main { border-left: 0; }
 .bi-table th small, .bi-table td small { display: block; color: var(--muted); font-size: 12.5px; }
 .bi-patrimoine { margin: 0; }
 .bi-baisse svg { transform: scaleY(-1); }
+
+/* Lot 7 : les palettes dans Réglages → Affichage */
+.st-palettes { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-palettes button { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--hair);
+  border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.st-palettes button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+.st-nuancier { display: inline-flex; gap: 2px; }
+.st-nuancier span { width: 12px; height: 16px; border-radius: 3px; }
+.st-accents .st-nuancier span { width: 16px; border-radius: 50%; height: 16px; }

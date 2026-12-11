@@ -130,3 +130,18 @@ def test_cache_des_reponses(client, deux_personnes):
     assert client.get("/static/css/app.css").headers["cache-control"] == "no-cache"
     assert client.get("/api/moi").headers["cache-control"] == "no-store"
     assert client.get("/api/personnes").headers["cache-control"] == "no-store"
+
+
+def test_palette_et_accent_en_preference(client, deux_personnes):
+    for cle, valeur in (("palette", "ocean"), ("accent", "rose")):
+        assert client.post("/api/preferences", json={"cle": cle, "valeur": valeur}, headers=ECRIRE).status_code == 200
+    prefs = client.get("/api/moi").json()["preferences"]
+    assert (prefs["palette"], prefs["accent"]) == ("ocean", "rose")
+    r = client.post("/api/preferences", json={"cle": "palette", "valeur": "fluo"}, headers=ECRIRE)
+    assert r.status_code == 400
+
+
+def test_palette_par_personne(client, deux_personnes):
+    client.post("/api/preferences", json={"cle": "palette", "valeur": "foret"}, headers=ECRIRE)
+    b = {"Tailscale-User-Login": "b@exemple.fr"}
+    assert "palette" not in client.get("/api/moi", headers=b).json()["preferences"]
