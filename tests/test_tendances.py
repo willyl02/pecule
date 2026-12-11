@@ -139,3 +139,30 @@ def test_tendances_annee_vide(natures):
     assert m["moyenne_depenses"] == 0 and all(x["ecart"] is None and not x["alerte"] for x in m["mois"])
     r = tendances.cinquante_trente_vingt(natures, 2031)
     assert r["total"] == 0 and all(p["part"] is None and p["ecart"] is None for p in r["parts"])
+
+
+def test_5030_par_mois(natures):
+    _op(natures, "2026-03-02", "Logement", 60000)
+    _op(natures, "2026-03-03", "Sorties", 30000)
+    _op(natures, "2026-03-04", "Épargne", 10000)
+    r = tendances.cinquante_trente_vingt(natures, 2026)
+    assert [m["mois"] for m in r["par_mois"]] == list(range(1, 13))
+    mars = r["par_mois"][2]
+    assert mars["total"] == 100000
+    assert [(p["nature"], p["montant"]) for p in mars["parts"]] == [
+        ("Besoin", 60000), ("Envie", 30000), ("Épargne", 10000), ("Non classé", 0)]
+    assert [p["part"] for p in mars["parts"]] == pytest.approx([0.6, 0.3, 0.1, 0.0])
+    # la somme des mois redonne l'année
+    for i, p in enumerate(r["parts"]):
+        assert sum(m["parts"][i]["montant"] for m in r["par_mois"]) == p["montant"]
+
+
+def test_5030_mois_vide(natures):
+    janvier = tendances.cinquante_trente_vingt(natures, 2026)["par_mois"][0]
+    assert janvier["total"] == 0 and all(p["part"] is None and p["montant"] == 0 for p in janvier["parts"])
+
+
+def test_5030_par_mois_suit_le_filtre(natures):
+    r = tendances.cinquante_trente_vingt(natures, 2026, categories=["Logement", "Sorties"])
+    juin = r["par_mois"][5]
+    assert juin["total"] == 80000 and [p["montant"] for p in juin["parts"]] == [50000, 30000, 0, 0]

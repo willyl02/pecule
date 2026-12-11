@@ -85,4 +85,10 @@ def cinquante_trente_vingt(conn: sqlite3.Connection, annee: int, *, categories: 
         part = montants[nature] / total if total else None
         parts.append({"nature": nature, "cible": cible, "montant": montants[nature], "part": part,
                       "ecart": part - cible if part is not None and cible is not None else None})
-    return {"parts": parts, "total": total}
+    par_mois = []
+    for i in range(12):
+        total_mois = sum(par[n][i] for n in CIBLES)
+        par_mois.append({"mois": i + 1, "total": total_mois, "parts": [
+            {"nature": n, "montant": par[n][i], "part": par[n][i] / total_mois if total_mois else None}
+            for n in CIBLES]})
+    return {"parts": parts, "total": total, "par_mois": par_mois}
