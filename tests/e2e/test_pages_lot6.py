@@ -61,3 +61,56 @@ def test_5030_mois_par_mois(ouvrir):
     assert all(n in legende for n in ("Besoin", "Envie", "Épargne", "Non classé"))
     capturer("tendances-5030-mois")
     assert not erreurs
+
+
+# --- Charges : le calendrier du mois ---------------------------------------------------------------------------------
+
+def test_calendrier_s_affiche(ouvrir):
+    page, erreurs, capturer = ouvrir("charges?mois=2026-11", "#rc-calendrier .rc-cal-grille")
+    m = _api(page, "/api/charges/calendrier?mois=2026-11")
+    assert "novembre 2026" in page.inner_text("#rc-calendrier h2")
+    nombres = page.eval_on_selector_all("#rc-calendrier .rc-cal-grille .rc-cal-jour[data-jour]",
+                                        "l => l.map((x) => Number(x.dataset.nb))")
+    assert len(nombres) == 30 and sum(nombres) == sum(len(j["echeances"]) for j in m["jours"])
+    resume = page.inner_text("#rc-cal-resume")
+    assert m["plus_charge"] and f"le {m['plus_charge']['jour']}" in resume
+    assert re.search(_euros(m["sorties"]), resume)
+    for libelle in m["sans_jour"]:
+        assert libelle in page.inner_text("#rc-cal-sans-jour")
+    # le premier jour est décalé selon le jour de la semaine
+    assert page.locator("#rc-calendrier .rc-cal-grille .rc-cal-vide").count() == m["premier_jour"]
+    assert page.locator("#rc-calendrier .rc-cal-legende").count() == 1
+    capturer("charges-calendrier")
+    assert not erreurs
+
+
+def test_calendrier_navigation(ouvrir):
+    page, erreurs, _ = ouvrir("charges?mois=2026-11", "#rc-calendrier .rc-cal-grille")
+    page.click("#rc-calendrier [data-mois='2026-10']")
+    attendre(lambda: "octobre 2026" in page.inner_text("#rc-calendrier h2"))
+    assert "mois=2026-10" in page.url and page.locator("#rc-tableau table").count() == 1   # la page n'est pas rechargée
+    page.click("#rc-calendrier [data-mois='2026-11']")
+    attendre(lambda: "novembre 2026" in page.inner_text("#rc-calendrier h2"))
+    assert not erreurs
+
+
+def test_calendrier_detail_d_un_jour(ouvrir):
+    page, erreurs, _ = ouvrir("charges?mois=2026-11", "#rc-calendrier .rc-cal-grille")
+    m = _api(page, "/api/charges/calendrier?mois=2026-11")
+    jour = m["plus_charge"]["jour"]
+    page.click(f"#rc-calendrier .rc-cal-grille .rc-cal-jour[data-jour='{jour}']")
+    detail = page.inner_text("#rc-cal-detail")
+    for e in m["jours"][jour - 1]["echeances"]:
+        assert e["libelle"] in detail
+    assert not erreurs
+
+
+def test_calendrier_telephone(ouvrir):
+    page, erreurs, _ = ouvrir("charges?mois=2026-11", "#rc-calendrier .rc-cal-grille")
+    page.set_viewport_size({"width": 375, "height": 800})
+    attendre(lambda: page.locator("#rc-calendrier .rc-cal-liste").is_visible())
+    assert not page.locator("#rc-calendrier .rc-cal-grille").is_visible()
+    m = _api(page, "/api/charges/calendrier?mois=2026-11")
+    assert page.locator("#rc-calendrier .rc-cal-liste > li").count() == sum(1 for j in m["jours"] if j["echeances"])
+    assert page.evaluate("document.documentElement.scrollWidth") <= 375
+    assert not erreurs
