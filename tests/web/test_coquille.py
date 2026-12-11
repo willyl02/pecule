@@ -145,3 +145,29 @@ def test_palette_par_personne(client, deux_personnes):
     client.post("/api/preferences", json={"cle": "palette", "valeur": "foret"}, headers=ECRIRE)
     b = {"Tailscale-User-Login": "b@exemple.fr"}
     assert "palette" not in client.get("/api/moi", headers=b).json()["preferences"]
+
+
+def test_vue_par_personne(client, deux_personnes):
+    import json
+    from pecule import vues
+    vue = ["rythme", "reste-a-vivre"]
+    r = client.post("/api/preferences", json={"cle": "tableau_de_bord", "valeur": json.dumps(vue)}, headers=ECRIRE)
+    assert r.status_code == 200
+    cartes = client.get("/api/tableau-de-bord/cartes").json()
+    assert cartes["vue"] == vue and cartes["origine"] == list(vues.VUE_ORIGINE)
+    assert {"id": "calendrier", "page": "charges"} in cartes["cartes"] and len(cartes["cartes"]) == 21
+    b = {"Tailscale-User-Login": "b@exemple.fr"}
+    assert client.get("/api/tableau-de-bord/cartes", headers=b).json()["vue"] == list(vues.VUE_ORIGINE)
+
+
+def test_vue_refusee_400(client, deux_personnes):
+    for valeur in ('["inconnue"]', '["rythme","rythme"]', "pas du json", '"rythme"'):
+        r = client.post("/api/preferences", json={"cle": "tableau_de_bord", "valeur": valeur}, headers=ECRIRE)
+        assert r.status_code == 400, valeur
+
+
+def test_vue_effacee(client, deux_personnes):
+    from pecule import vues
+    client.post("/api/preferences", json={"cle": "tableau_de_bord", "valeur": '["rythme"]'}, headers=ECRIRE)
+    assert client.post("/api/preferences", json={"cle": "tableau_de_bord", "valeur": None}, headers=ECRIRE).status_code == 200
+    assert client.get("/api/tableau-de-bord/cartes").json()["vue"] == list(vues.VUE_ORIGINE)

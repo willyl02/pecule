@@ -7,7 +7,9 @@ from datetime import date
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from .. import __version__, actions, config, journal, palettes, personnes
+import json
+
+from .. import __version__, actions, config, journal, palettes, personnes, vues
 from ..personnes import Personne
 from .navigation import PAGES
 from .securite import conn, personne, personne_ou_installation
@@ -33,7 +35,7 @@ class PersonneEnvoyee(BaseModel):
 
 class PreferenceEnvoyee(BaseModel):
     cle: str
-    valeur: str
+    valeur: str | None = None
 
 
 @routeur.get("/moi")
@@ -77,6 +79,16 @@ def supprimer_personne(id: int, c: sqlite3.Connection = Depends(conn), qui: Pers
 @routeur.post("/preferences")
 def definir_preference(corps: PreferenceEnvoyee, c: sqlite3.Connection = Depends(conn),
                        qui: Personne = Depends(personne)) -> dict:
+    if corps.cle == vues.PREFERENCE:   # la vue du Tableau de bord : une liste JSON, ou rien (vue d'origine)
+        if corps.valeur is None:
+            c.execute("DELETE FROM preferences WHERE personne_id = ? AND cle = ?", (qui.id, corps.cle))
+            return {"ok": True}
+        try:
+            liste = json.loads(corps.valeur)
+        except ValueError:
+            raise ValueError("La vue n'est pas lisible.") from None
+        personnes.definir_preference(c, qui.id, corps.cle, json.dumps(vues.valider(liste), separators=(",", ":")))
+        return {"ok": True}
     permises = PREFERENCES.get(corps.cle)
     if permises is None:
         raise ValueError(f"Préférence inconnue : {corps.cle}.")
