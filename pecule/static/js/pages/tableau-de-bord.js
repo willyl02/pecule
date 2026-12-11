@@ -105,22 +105,43 @@ function regler(dialogue, t, type, enregistrer) {
 
 export async function afficher(conteneur, parametres) {
   const annee = parametres.annee;
-  const { types: typesListe, vue } = await api.get("/api/tableau-de-bord/cartes");
-  const types = Object.fromEntries(typesListe.map((t) => [t.type, t]));
-  const tuiles = vue.tuiles;
-  const visibles = tuiles.filter((t) => carte(t.type));
-  const n = visibles.length;
+  // le cadre de la page est posé tout de suite : si la personne change de page (ou si la page est redessinée) pendant
+  // le chargement, ce dessin-ci, détaché, s'arrête au lieu d'écraser le nouveau
   conteneur.innerHTML = `<div class="tb-page${edition ? " tb-edition" : ""}"><div class="head"><div><h1>Tableau de bord</h1>
       <div class="head-sub" id="tb-sous-titre">L'année ${annee} en vision budget.</div></div>
       <div class="head-tools tb-outils">${edition
     ? `<button type="button" class="btn" id="tb-ajouter">${icone("plus")}Ajouter une tuile</button>
       <button type="button" class="btn btn-ghost" id="tb-origine">Revenir à la vue d'origine</button>
       <button type="button" class="btn btn-primary" id="tb-terminer">${icone("check")}Terminer</button>
-      <span class="tb-compte" id="tb-compte">${n} tuile${n > 1 ? "s" : ""}</span>`
+      <span class="tb-compte" id="tb-compte"></span>`
     : `<button type="button" class="btn" id="tb-modifier">${icone("pencil")}Modifier la vue</button>`}</div></div>
     <div class="tuile-grille" id="tb-cartes"></div>
     <dialog class="ma-dialogue" id="tb-catalogue" aria-label="Ajouter une tuile"></dialog>
     <dialog class="ma-dialogue" id="tb-reglage" aria-label="Régler la tuile"></dialog></div>`;
+  const page = conteneur.querySelector(".tb-page");
+  // les boutons d'en-tête répondent dès qu'ils sont là ; ceux qui ont besoin de la vue attendent qu'elle soit lue
+  const outils = {};
+  const vueLue = new Promise((resoudre) => { outils.resoudre = resoudre; });
+  page.querySelector(".tb-outils").addEventListener("click", async (ev) => {
+    const bouton = ev.target.closest("button");
+    if (!bouton) return;
+    const redessinerPage = () => afficher(conteneur, parametres);
+    if (bouton.id === "tb-modifier") { edition = true; await redessinerPage(); return; }
+    if (bouton.id === "tb-terminer") { edition = false; await redessinerPage(); return; }
+    const x = await vueLue;
+    if (bouton.id === "tb-ajouter") catalogue(page.querySelector("#tb-catalogue"), x.typesListe, x.tuiles, x.ajouter);
+    else if (bouton.id === "tb-origine" && confirm("Revenir à la vue d'origine ? Les tuiles ajoutées sont retirées du Tableau de bord (pas de leur page).")) {
+      await x.enregistrerOuDire(null);
+    }
+  });
+  const { types: typesListe, vue } = await api.get("/api/tableau-de-bord/cartes");
+  if (!page.isConnected) return;
+  const types = Object.fromEntries(typesListe.map((t) => [t.type, t]));
+  const tuiles = vue.tuiles;
+  const visibles = tuiles.filter((t) => carte(t.type));
+  const n = visibles.length;
+  const compte = page.querySelector("#tb-compte");
+  if (compte) compte.textContent = `${n} tuile${n > 1 ? "s" : ""}`;
   const racine = conteneur.querySelector(".tb-page");
   const grille = racine.querySelector("#tb-cartes");
   const redessiner = () => afficher(conteneur, parametres);
@@ -150,16 +171,7 @@ export async function afficher(conteneur, parametres) {
     else await enregistrerOuDire([...tuiles, t]);
   }
 
-  racine.querySelector(".tb-outils").addEventListener("click", async (ev) => {
-    const bouton = ev.target.closest("button");
-    if (!bouton) return;
-    if (bouton.id === "tb-modifier") { edition = true; await redessiner(); }
-    else if (bouton.id === "tb-terminer") { edition = false; await redessiner(); }
-    else if (bouton.id === "tb-ajouter") catalogue(racine.querySelector("#tb-catalogue"), typesListe, tuiles, ajouter);
-    else if (bouton.id === "tb-origine" && confirm("Revenir à la vue d'origine ? Les tuiles ajoutées sont retirées du Tableau de bord (pas de leur page).")) {
-      await enregistrerOuDire(null);
-    }
-  });
+  outils.resoudre({ typesListe, tuiles, ajouter, enregistrerOuDire });
 
   const ctx = contexte({ annee, page: "tableau-de-bord", recharger: redessiner });
   ctx.regler = (t) => ouvrirReglage(t, remplacer);
