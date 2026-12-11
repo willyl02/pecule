@@ -1,0 +1,107 @@
+"""Lot 8 « Lire les PDF » dans le navigateur, sur la démo : « Lire un PDF », l'aperçu, le formulaire pré-rempli.
+Les PDF sont inventés (tests/pdf/fabrique.py) et écrits dans tmp_path."""
+from outils import attendre
+
+from tests.pdf import fabrique as F
+
+
+def _eau_suivante():
+    """La facture d'eau qui suit la dernière de la démo (index 1469 au 30/11/2026)."""
+    remplacer = {"FACTURE du9décembre 2025": "FACTURE du18décembre 2026",
+                 "DU 20/06/2025 AU 22/11/2025": "DU 01/12/2026 AU 14/12/2026",
+                 "C00EX000001  15  900  960  22/11/2025": "C00EX000001  15  1469  1530  14/12/2026"}
+    lignes = []
+    for ligne in F.FACTURE_EAU:
+        for avant, apres in remplacer.items():
+            ligne = ligne.replace(avant, apres)
+        lignes.append(ligne)
+    return lignes
+
+
+def _ecrire(tmp_path, nom, lignes):
+    chemin = tmp_path / nom
+    chemin.write_bytes(F.pdf(lignes))
+    return str(chemin)
+
+
+def _actions(page):
+    return page.evaluate("fetch('/api/actions').then((r) => r.json())")
+
+
+def test_lire_une_facture_d_eau_et_l_enregistrer(ouvrir, tmp_path):
+    page, erreurs, capturer = ouvrir("eau", "#ma-factures")
+    page.set_input_files("[data-lire-pdf]", _ecrire(tmp_path, "eau.pdf", _eau_suivante()))
+    page.wait_for_selector(".lp-document.lp-pret")
+    assert "Facture d'eau du 18 décembre 2026" in page.inner_text("#lp-apercu")
+    page.screenshot(path=tmp_path / "eau-apercu-pdf.png")
+    page.click(".lp-document [data-verifier]")
+    page.wait_for_selector("#ma-dialogue[open] #ma-form.lu-depuis-pdf")
+    form = "#ma-dialogue #ma-form"
+    assert page.input_value(f"{form} [name=date_facture]") == "2026-12-18"
+    assert page.input_value(f"{form} [name=index_fin]") == "1530"
+    assert page.input_value(f"{form} [name=total_facture]") == "395,00"
+    assert page.is_visible(f"{form} [data-champ=index_fin].lu-pdf")
+    assert page.is_visible(f"{form} [data-champ=eau].lu-pdf")
+    page.screenshot(path=tmp_path / "eau-formulaire-pdf.png")
+    page.click(f"{form} button[type=submit]")
+    page.wait_for_selector("#ma-dialogue:not([open])", state="attached")
+    attendre(lambda: "18/12/2026" in page.inner_text("#ma-factures") or "18 déc" in page.inner_text("#ma-factures"))
+    derniere = _actions(page)[0]
+    assert derniere["quoi"] == "facture d'eau" and derniere["detail"].endswith("(lue dans un PDF)")
+    capturer("eau-apres-pdf")
+    assert not erreurs
+
+
+def test_avis_d_impot_depuis_importer(ouvrir, tmp_path):
+    page, erreurs, _ = ouvrir("importer", "#im-depot")
+    page.set_input_files("#im-depot input", _ecrire(tmp_path, "avis.pdf", F.AVIS_IMPOT))
+    page.wait_for_selector("#im-documents .lp-document.lp-pret")
+    assert "Avis d'impôt 2026 sur les revenus 2025" in page.inner_text("#im-documents")
+    page.click("#im-documents [data-verifier]")
+    page.wait_for_selector("#fi-dialogue[open] #ir-form.lu-depuis-pdf")
+    assert "onglet=impot" in page.url
+    assert page.input_value("#ir-form [name=annee]") == "2025"
+    assert page.input_value("#ir-form [name=revenu_fiscal]") == "74431,00"
+    assert page.input_value("#ir-form [name=taux_marginal]") == "30"
+    assert page.is_visible("#ir-form [data-champ=salaires_1].lu-pdf")
+    page.click("#ir-form button[type=submit]")
+    page.wait_for_selector("#fi-dialogue:not([open])", state="attached")
+    attendre(lambda: _actions(page)[0]["detail"] == "2025 (lue dans un PDF)")
+    assert not erreurs
+
+
+def test_document_inconnu_message(ouvrir, tmp_path):
+    page, erreurs, _ = ouvrir("fiscalite?onglet=locale", "#fl-saisir")
+    page.set_input_files("[data-lire-pdf]", [_ecrire(tmp_path, "lettre.pdf", F.LETTRE_QUELCONQUE),
+                                            _ecrire(tmp_path, "dechets.pdf", F.ECHEANCIER_DECHETS)])
+    page.wait_for_selector(".lp-document.lp-inconnu")
+    assert "Ce document n'est pas reconnu : saisis-le à la main." in page.inner_text(".lp-document.lp-inconnu")
+    assert page.locator(".lp-document.lp-inconnu [data-verifier]").count() == 0
+    assert page.locator(".lp-document.lp-pret [data-verifier]").count() == 2   # l'année et la précédente
+    assert not erreurs
+
+
+def test_annuler_n_ecrit_rien(ouvrir, tmp_path):
+    page, erreurs, _ = ouvrir("fiscalite?onglet=taxe-fonciere", "#tf-saisir")
+    avant = len(_actions(page))
+    page.set_input_files("[data-lire-pdf]", _ecrire(tmp_path, "tf.pdf", F.AVIS_TAXE_FONCIERE))
+    page.wait_for_selector(".lp-document.lp-pret")
+    page.click(".lp-document [data-verifier]")
+    page.wait_for_selector("#fi-dialogue[open] #tf-form.lu-depuis-pdf")
+    assert page.input_value("#tf-form [name=base]") == "3120,00"
+    assert page.input_value("#tf-form [name=commune]") == "41,2"
+    page.click("#tf-form [data-action=fermer]")
+    page.wait_for_selector("#fi-dialogue:not([open])", state="attached")
+    assert len(_actions(page)) == avant
+    assert not erreurs
+
+
+def test_lecture_au_telephone(ouvrir, tmp_path):
+    page, erreurs, _ = ouvrir("electricite", "#ma-factures")
+    page.set_viewport_size({"width": 375, "height": 800})
+    page.set_input_files("[data-lire-pdf]", [_ecrire(tmp_path, "avoir.pdf", F.AVOIR_ELECTRICITE),
+                                            _ecrire(tmp_path, "lettre.pdf", F.LETTRE_QUELCONQUE)])
+    page.wait_for_selector(".lp-document.lp-rien")
+    assert "rien à enregistrer" in page.inner_text(".lp-document.lp-rien")
+    assert page.evaluate("document.documentElement.scrollWidth") <= 375
+    assert not erreurs

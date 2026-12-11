@@ -1,6 +1,7 @@
 // Fiscalité, en onglets : taxe foncière, fiscalité locale du logement, impôt sur le revenu (docs/reference/fiscalite.md).
 // Une année est réelle quand son avis est saisi, sinon projetée depuis la précédente.
 import * as api from "../api.js";
+import * as documents from "../documents.js";
 import { echapper, euros, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
 
@@ -137,7 +138,7 @@ function formulaireTaxeFonciere(v, a) {
     </div>${pied}</form>`;
 }
 
-async function ongletTaxeFonciere(zone, outils, racine, redessiner) {
+async function ongletTaxeFonciere(zone, outils, racine, redessiner, lecture) {
   const v = await api.get("/api/fiscalite/taxe-fonciere");
   outils.innerHTML = `<button type="button" class="btn btn-primary" id="tf-saisir" data-action="saisir">${icone("plus")}Saisir un avis</button>`;
   zone.innerHTML = `${manquantes(v.hypotheses_manquantes)}
@@ -155,7 +156,7 @@ async function ongletTaxeFonciere(zone, outils, racine, redessiner) {
       await api.put(`/api/fiscalite/taxe-fonciere/${annee}`, {
         base: lireMontant(f.base.value, "Base"),
         taux: Object.fromEntries(v.collectivites.map((c) => [c.cle, lireTaux(f.elements[c.cle].value, `Taux ${c.libelle}`)])),
-        avis: lireMontant(f.avis.value, "Montant de l'avis"),
+        avis: lireMontant(f.avis.value, "Montant de l'avis"), depuis_pdf: documents.depuisPdf(f),
       });
       return `Avis ${annee} enregistré.`;
     }, redessiner);
@@ -166,6 +167,7 @@ async function ongletTaxeFonciere(zone, outils, racine, redessiner) {
       v.collectivites.forEach((c) => { form.elements[c.cle].value = tauxChamp(x.taux[c.cle]); });
       form.avis.value = pourChamp(x.avis);
     });
+    return form;
   };
 
   racine.addEventListener("click", async (ev) => {
@@ -183,6 +185,17 @@ async function ongletTaxeFonciere(zone, outils, racine, redessiner) {
       } catch (err) { echec(err); }
     }
   });
+
+  if (lecture) {   // un avis lu dans un PDF : modification si l'année est déjà saisie
+    const c = lecture.champs;
+    const form = saisir(v.annees.find((x) => x.annee === lecture.existant && x.saisie) || null);
+    const valeurs = { annee: c.annee, base: c.base, avis: c.avis };
+    documents.preremplir(form, {
+      ...Object.fromEntries(Object.entries(valeurs).filter(([, x]) => x !== undefined)
+        .map(([k, x]) => [k, k === "annee" ? String(x) : pourChamp(x)])),
+      ...Object.fromEntries(v.collectivites.map((k) => [k.cle, tauxChamp(c.taux?.[k.cle])])),
+    }, lecture);
+  }
 }
 
 // ================================================================== fiscalité locale
@@ -303,7 +316,7 @@ async function enregistrerHypotheses(form, champs) {
   }
 }
 
-async function ongletLocale(zone, outils, racine, redessiner) {
+async function ongletLocale(zone, outils, racine, redessiner, lecture) {
   const v = await api.get("/api/fiscalite/locale");
   const libelles = Object.fromEntries(Object.entries(v.hypotheses).map(([c, h]) => [c, h.libelle]));
   outils.innerHTML = `<button type="button" class="btn btn-primary" id="fl-saisir" data-action="saisir">${icone("plus")}Saisir une année de déchets</button>`;
@@ -337,6 +350,7 @@ async function ongletLocale(zone, outils, racine, redessiner) {
     await api.put(`/api/fiscalite/dechets/${a}`, {
       tarif: lireMontant(f.tarif.value, "Tarif annuel"), abonnement: lireMontant(f.abonnement.value, "Abonnement facturé"),
       regularisation: lireMontant(f.regularisation.value, "Régularisation"), levees: lireEntier(f.levees.value, "Levées de bac"),
+      depuis_pdf: documents.depuisPdf(f),
     });
     return `Année ${a} enregistrée.`;
   }, redessiner);
@@ -368,6 +382,12 @@ async function ongletLocale(zone, outils, racine, redessiner) {
   const lecteurs = { entier: (cle) => (t) => lireEntier(t, libelles[cle]), euros: (cle) => (t) => lireNombre(t, libelles[cle]) };
   surPlace("#fl-simulation", SIMULATION.map(([cle, genre]) => [cle, lecteurs[genre](cle)]));
   surPlace("#fl-teom", [["teom_taux_avant", (t) => lireTaux(t, libelles.teom_taux_avant)]]);
+
+  if (lecture) {   // une année lue dans un échéancier : ce qui est déjà saisi pour l'année reste, le lu s'y ajoute
+    const form = saisir(lecture.existant ?? null);
+    documents.preremplir(form, Object.fromEntries(Object.entries(lecture.champs)
+      .map(([k, x]) => [k, ["annee", "levees"].includes(k) ? String(x) : pourChamp(x)])), lecture);
+  }
 }
 
 // ================================================================== impôt sur le revenu
@@ -507,7 +527,7 @@ function lireImpot(form) {
   return corps;
 }
 
-async function ongletImpot(zone, outils, racine, redessiner) {
+async function ongletImpot(zone, outils, racine, redessiner, lecture) {
   const v = await api.get("/api/fiscalite/impot");
   const a = v.annees, t = v.totaux;
   const ecarts = a.flatMap((x) => ["rfr", "bareme", "source"].filter((c) => x[c].controle && !x[c].controle.ok));
@@ -557,7 +577,7 @@ async function ongletImpot(zone, outils, racine, redessiner) {
   const saisir = (x) => ouvrir(racine, formulaireImpot(v, x), async (f) => {
     const annee = lireEntier(f.annee.value, "Année des revenus");
     if (annee === null) throw new Error("Saisis l'année des revenus.");
-    await api.put(`/api/fiscalite/impot/${annee}`, lireImpot(f));
+    await api.put(`/api/fiscalite/impot/${annee}`, { ...lireImpot(f), depuis_pdf: documents.depuisPdf(f) });
     return `Avis des revenus ${annee} enregistré.`;
   }, redessiner);
 
@@ -580,6 +600,14 @@ async function ongletImpot(zone, outils, racine, redessiner) {
       } catch (err) { echec(err); }
     }
   });
+
+  if (lecture) {   // un avis lu dans un PDF : modification si l'année est déjà saisie
+    const genres = Object.fromEntries(GROUPES_IMPOT.flatMap(([, champs]) => champs.map(([nom, , genre]) => [nom, genre])));
+    const enChamp = (nom, x) => (nom === "annee" ? String(x) : genres[nom] === "euros" ? pourChamp(x)
+      : genres[nom] === "taux" ? tauxChamp(x) : nombreChamp(x));
+    const form = saisir(a.find((y) => y.annee === lecture.existant) || null);
+    documents.preremplir(form, Object.fromEntries(Object.entries(lecture.champs).map(([k, x]) => [k, enChamp(k, x)])), lecture);
+  }
 }
 
 // ================================================================== la page
@@ -598,9 +626,15 @@ export async function afficher(conteneur, parametres) {
   // Tout vit dans .fi-page, recréée à chaque rendu : ses écouteurs disparaissent avec elle.
   conteneur.innerHTML = `<div class="fi-page">
     <div class="head"><div><h1>Fiscalité</h1><div class="head-sub">${onglet.resume}</div></div><div class="head-tools" id="fi-outils"></div></div>
+    <section id="lp-apercu" aria-live="polite"></section>
     <nav class="fi-onglets" aria-label="Rubriques de la fiscalité">${ONGLETS.map((o) => `<a href="#/fiscalite?onglet=${o.id}"${o === onglet ? ' aria-current="page"' : ""}>${o.titre}</a>`).join("")}</nav>
     <div class="an-pile" id="fi-corps"></div>
     <dialog class="ma-dialogue" id="fi-dialogue" aria-label="Saisie"></dialog></div>`;
   const racine = conteneur.querySelector(".fi-page");
-  await onglet.afficher(racine.querySelector("#fi-corps"), racine.querySelector("#fi-outils"), racine, redessiner);
+  const lecture = documents.reprendre(parametres.query.get("lecture"));
+  const outils = racine.querySelector("#fi-outils");
+  await onglet.afficher(racine.querySelector("#fi-corps"), outils, racine, redessiner,
+    lecture?.onglet?.replace("_", "-") === onglet.id ? lecture : null);
+  outils.insertAdjacentHTML("afterbegin", documents.bouton());
+  documents.brancher(racine, racine.querySelector("#lp-apercu"));
 }

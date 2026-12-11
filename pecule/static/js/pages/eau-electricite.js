@@ -1,6 +1,7 @@
 // Eau et Électricité : un compteur, ses factures reçues puis projetées, ses hypothèses, son année par année et deux
 // graphiques (docs/reference/compteurs.md). Une seule page pour les deux compteurs : l'identifiant de la page.
 import * as api from "../api.js";
+import * as documents from "../documents.js";
 import { dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
 import * as G from "../graphiques.js";
 import { icone } from "../icones.js";
@@ -269,18 +270,36 @@ function lireFormulaire(form, v) {
   };
 }
 
-function ouvrirSaisie(conteneur, v, f, redessiner) {
+/** Les champs d'une facture lue dans un PDF ; l'index de départ ne compte que s'il ne suit pas la facture d'avant
+ * (première facture, ou nouveau compteur). */
+function preremplir(form, v, lecture) {
+  const c = lecture.champs, valeurs = {};
+  for (const k of ["date_facture", "debut", "fin", "index_fin", "index_fin_2"]) if (c[k] !== undefined) valeurs[k] = String(c[k]);
+  for (const [k, m] of Object.entries(c.montants || {})) valeurs[k] = pourChamp(m);
+  for (const k of ["total_facture", "mensualite"]) if (c[k] !== undefined) valeurs[k] = pourChamp(c[k]);
+  const avant = v.factures.filter((x) => x.statut === "réel" && x.fin < c.fin).at(-1);
+  const suit = avant && (c.index_depart === undefined || c.index_depart === avant.index_fin)
+    && (c.index_depart_2 === undefined || c.index_depart_2 === (avant.index_fin_2 ?? 0));
+  if (!suit) {
+    if (form.nouveau && avant) { form.nouveau.checked = true; form.querySelector("#ma-depart").hidden = false; }
+    for (const k of ["index_depart", "index_depart_2"]) if (c[k] !== undefined) valeurs[k] = String(c[k]);
+  }
+  documents.preremplir(form, valeurs, lecture);
+}
+
+function ouvrirSaisie(conteneur, v, f, redessiner, lecture = null) {
   const dialogue = conteneur.querySelector("#ma-dialogue");
   dialogue.innerHTML = formulaire(v, f);
   const form = dialogue.querySelector("#ma-form");
   form.nouveau?.addEventListener("change", () => { form.querySelector("#ma-depart").hidden = !form.nouveau.checked; });
+  if (lecture) preremplir(form, v, lecture);
   form.querySelector("[data-action='fermer']").addEventListener("click", () => dialogue.close());
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const erreur = form.querySelector(".ma-erreur");
     erreur.textContent = "";
     try {
-      const corps = lireFormulaire(form, v);
+      const corps = { ...lireFormulaire(form, v), depuis_pdf: documents.depuisPdf(form) };
       const url = `/api/maison/${v.compteur.id}/factures`;
       if (form.dataset.id) await api.put(`${url}/${form.dataset.id}`, corps); else await api.post(url, corps);
       dialogue.close();
@@ -307,7 +326,8 @@ export async function afficher(conteneur, parametres) {
     <div class="head"><div><h1>${echapper(c.nom)}</h1>
       <div class="head-sub">${recues ? `${recues} facture${recues > 1 ? "s" : ""} reçue${recues > 1 ? "s" : ""}${prochaine ? ` ; ${prochaine}` : ""}.`
     : "Saisis tes factures : Pécule enchaîne les index et projette les suivantes."}</div></div>
-      <div class="head-tools"><button type="button" class="btn btn-primary" id="ma-saisir" data-action="saisir">${icone("plus")}Saisir une facture</button></div></div>
+      <div class="head-tools">${documents.bouton()}<button type="button" class="btn btn-primary" id="ma-saisir" data-action="saisir">${icone("plus")}Saisir une facture</button></div></div>
+    <section id="lp-apercu" aria-live="polite"></section>
     ${tuiles(v)}
     <div class="an-pile">
       <section class="card tb-carte"><h2>Hypothèses</h2>
@@ -365,6 +385,13 @@ export async function afficher(conteneur, parametres) {
       } catch (err) { echec(err); }
     }
   });
+
+  documents.brancher(racine, racine.querySelector("#lp-apercu"));
+  const lecture = documents.reprendre(parametres.query.get("lecture"));
+  if (lecture?.page === id) {
+    const existante = lecture.existant === null ? null : v.factures.find((x) => x.id === lecture.existant) || null;
+    ouvrirSaisie(conteneur, v, existante, redessiner, lecture);
+  }
 
   conteneur.querySelector("#ma-hypotheses").addEventListener("submit", async (ev) => {
     ev.preventDefault();
