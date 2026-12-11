@@ -1,13 +1,14 @@
 """API : qui suis-je, personnes, préférences, journal des actions."""
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import date
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from .. import __version__, actions, config, journal, personnes
+from .. import __version__, actions, config, journal, palettes, personnes, vues
 from ..personnes import Personne
 from .navigation import PAGES
 from .securite import conn, personne, personne_ou_installation
@@ -19,6 +20,8 @@ PREFERENCES: dict[str, set[str]] = {
     "densite": {"confortable", "compacte"},
     "centimes": {"oui", "non"},
     "page_ouverture": set(PAGES),
+    "palette": set(palettes.PALETTES),
+    "accent": set(palettes.ACCENTS),
 }
 
 
@@ -31,7 +34,7 @@ class PersonneEnvoyee(BaseModel):
 
 class PreferenceEnvoyee(BaseModel):
     cle: str
-    valeur: str
+    valeur: str | None = None
 
 
 @routeur.get("/moi")
@@ -39,7 +42,11 @@ def moi(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
     qui = request.state.personne
     commun = {"version": __version__, "annee": date.today().year, "annees": journal.annees(c),
               "journal_a_jour": journal.derniere_date(c), "local": request.state.local, "login": request.state.login,
-              "demo": config.est_demo()}
+              "demo": config.est_demo(),
+              "palettes": [{"id": n, "libelle": x["libelle"], "clair": x["clair"], "sombre": x["sombre"]}
+                           for n, x in palettes.PALETTES.items()],
+              "accents": [{"id": n, "libelle": x["libelle"], "clair": x["clair"][0], "sombre": x["sombre"][0]}
+                          for n, x in palettes.ACCENTS.items()]}
     if not isinstance(qui, Personne):
         return {**commun, "installation": True, "id": None, "nom": None, "preferences": {}}
     return {**commun, "installation": False, "id": qui.id, "nom": qui.nom,
@@ -71,6 +78,16 @@ def supprimer_personne(id: int, c: sqlite3.Connection = Depends(conn), qui: Pers
 @routeur.post("/preferences")
 def definir_preference(corps: PreferenceEnvoyee, c: sqlite3.Connection = Depends(conn),
                        qui: Personne = Depends(personne)) -> dict:
+    if corps.cle == vues.PREFERENCE:   # la vue du Tableau de bord : une liste JSON, ou rien (vue d'origine)
+        if corps.valeur is None:
+            c.execute("DELETE FROM preferences WHERE personne_id = ? AND cle = ?", (qui.id, corps.cle))
+            return {"ok": True}
+        try:
+            liste = json.loads(corps.valeur)
+        except ValueError:
+            raise ValueError("La vue n'est pas lisible.") from None
+        personnes.definir_preference(c, qui.id, corps.cle, json.dumps(vues.valider(liste), separators=(",", ":")))
+        return {"ok": True}
     permises = PREFERENCES.get(corps.cle)
     if permises is None:
         raise ValueError(f"Préférence inconnue : {corps.cle}.")

@@ -226,6 +226,19 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     assert "Reste à vivre ce mois-ci" in page.evaluate("fetch('/api/tableau-de-bord?annee=2026').then((r) => r.json())"
                                                        ".then((d) => d.projection ? 'Reste à vivre ce mois-ci' : '')")
 
+    # 7 sexies. À ma façon (lot 7) : une carte de Graphiques sur le Tableau de bord, la palette « Forêt »
+    page.goto(f"{appli}/#/tableau-de-bord")
+    page.wait_for_selector("#tb-modifier")
+    page.click("#tb-modifier")
+    page.click("#tb-ajouter")
+    page.click("#tb-catalogue [data-ajouter='rythme']")
+    page.wait_for_selector("#tb-cartes [data-carte='rythme'] .carte-origine")
+    page.click("#tb-terminer")
+    page.goto(f"{appli}/#/reglages?section=affichage")
+    page.click("#st-palettes [data-valeur='foret']")
+    _attendre(lambda: page.evaluate("document.documentElement.dataset.palette") == "foret")
+    page.click("#st-palettes [data-valeur='pecule']")
+
     # 8. L'Aide : les gestes de tous les lots, plus rien « à venir »
     page.goto(f"{appli}/#/aide")
     page.wait_for_selector(".aide-guide details")
@@ -239,7 +252,7 @@ def test_parcours_complet(navigateur, appli, tmp_path):
                   "Les cartes à débit différé", "Le relevé PayPal", "La surveillance", "L'épargne",
                   "Eau et électricité", "La taxe foncière et la fiscalité locale", "L'impôt sur le revenu",
                   "Le reste à vivre du mois", "Le calendrier des prélèvements", "Le patrimoine",
-                  "Le bilan du mois et l'analyse de Claude", "Poser tes questions à Claude"):
+                  "Le bilan du mois et l'analyse de Claude", "Composer ton Tableau de bord", "Poser tes questions à Claude"):
         assert titre in titres, titre
     assert titres.index("L'impôt sur le revenu") < titres.index("Poser tes questions à Claude")
     assert titres.index("Le bilan du mois et l'analyse de Claude") < titres.index("Poser tes questions à Claude")
@@ -254,6 +267,8 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     assert "sauf écrire l'analyse du bilan du mois" in claude.evaluate("(d) => d.textContent")
     assert "Bilan du mois" in texte("Le bilan du mois et l'analyse de Claude")
     assert "solde à garder" in texte("Le reste à vivre du mois")
+    assert titres.index("Le tableau de bord") < titres.index("Composer ton Tableau de bord")
+    assert "Modifier la vue" in texte("Composer ton Tableau de bord") and "palette" in texte("Composer ton Tableau de bord")
     assert "index" in texte("Eau et électricité") and "exceptionnelle" in texte("Eau et électricité")
     assert "levées" in texte("La taxe foncière et la fiscalité locale")
     assert "un euro" in texte("L'impôt sur le revenu")

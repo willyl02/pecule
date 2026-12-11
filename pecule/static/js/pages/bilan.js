@@ -4,58 +4,15 @@ import * as api from "../api.js";
 import { MOIS, dateCourte, echapper, euros } from "../format.js";
 import * as G from "../graphiques.js";
 import { icone } from "../icones.js";
+import { afficherCartes, contexte } from "../cartes/index.js";
+import { donneesBilan } from "../cartes/bilan.js";
 
 const POURCENT = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const pourcent = (x) => (x === null || x === undefined ? "–" : POURCENT.format(x).replace(/\s/g, " "));
 const nomMois = (m) => `${MOIS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
-const echec = (err) => api.toast(err.message, "erreur");
 
 function lire(texte) {
   return `<details class="tb-lire"><summary>${icone("info")}Comment lire</summary>${texte}</details>`;
-}
-
-/** Le texte de Claude, tout échappé : une ligne vide sépare deux paragraphes, une ligne « - … » est un point de liste. */
-export function texteEnHtml(texte) {
-  return texte.split(/\n\s*\n/).map((bloc) => {
-    const lignes = bloc.split("\n").map((l) => l.trim()).filter(Boolean);
-    let html = "";
-    let liste = [];
-    let paragraphe = [];
-    const fermer = () => {
-      if (paragraphe.length) html += `<p>${paragraphe.map(echapper).join("<br>")}</p>`;
-      if (liste.length) html += `<ul>${liste.map((l) => `<li>${echapper(l)}</li>`).join("")}</ul>`;
-      paragraphe = [];
-      liste = [];
-    };
-    for (const ligne of lignes) {
-      if (/^[-•]\s+/.test(ligne)) {
-        if (paragraphe.length) { const p = paragraphe; paragraphe = []; html += `<p>${p.map(echapper).join("<br>")}</p>`; }
-        liste.push(ligne.replace(/^[-•]\s+/, ""));
-      } else {
-        if (liste.length) { html += `<ul>${liste.map((l) => `<li>${echapper(l)}</li>`).join("")}</ul>`; liste = []; }
-        paragraphe.push(ligne);
-      }
-    }
-    fermer();
-    return html;
-  }).join("");
-}
-
-function carteAnalyse(b) {
-  if (b.analyse) {
-    const quand = new Date(b.analyse.ecrit_le);
-    const le = Number.isNaN(quand.getTime()) ? b.analyse.ecrit_le
-      : `${quand.getDate() === 1 ? "1er" : quand.getDate()} ${MOIS[quand.getMonth()]} ${quand.getFullYear()}`;
-    return `<section class="card tb-carte bi-analyse" id="bi-analyse"><h2>L'analyse de Claude</h2>
-        <div class="bi-texte">${texteEnHtml(b.analyse.texte)}</div>
-        <p class="bi-signature">Écrite par Claude le ${le}.
-          <button type="button" class="btn-lien" data-action="supprimer-analyse">Supprimer l'analyse</button></p></section>`;
-  }
-  return `<section class="card tb-carte bi-analyse" id="bi-analyse"><h2>L'analyse de Claude</h2>
-      <p class="an-note">${icone("info")}<span>Pas encore d'analyse pour ${nomMois(b.mois)}. Dans Claude Desktop, bouton
-        <b>+</b> → <b>Pécule</b> → <b>Bilan du mois</b> ; ou demande : « Fais le bilan de ${nomMois(b.mois)} avec Pécule et
-        enregistre-le ». Claude lit ce bilan, écrit son analyse et la range ici, pour vous deux. C'est la seule chose
-        qu'il peut écrire dans Pécule.</span></p></section>`;
 }
 
 function tuiles(b) {
@@ -69,22 +26,6 @@ function tuiles(b) {
       ${tuile("Solde du mois", `<span class="montant">${euros(c.solde, { signe: true })}</span>`, h && euros(h.solde, { signe: true }))}
       ${tuile("Taux d'épargne", pourcent(c.taux_epargne), h && pourcent(h.taux_epargne))}
     </section>`;
-}
-
-function carteEcarts(b) {
-  const ligne = (x, sens) => `<tr><th scope="row">${echapper(x.sous_categorie || x.categorie)}<small>${echapper(x.sous_categorie ? x.categorie : "")}</small></th>
-      <td><span class="bi-sens bi-${sens}">${icone("trend")}${sens === "hausse" ? "en hausse" : "en baisse"}</span></td>
-      <td class="num montant">${euros(x.montant)}</td><td class="num montant">${euros(x.habitude)}</td>
-      <td class="num"><b class="montant">${euros(x.ecart, { signe: true })}</b></td></tr>`;
-  const lignes = [...b.ecarts.hausses.map((x) => ligne(x, "hausse")), ...b.ecarts.baisses.map((x) => ligne(x, "baisse"))].join("");
-  const corps = !b.habitude ? '<p class="tb-vide">Premier mois du journal : rien à comparer.</p>'
-    : lignes ? `<div class="cp-defile"><table class="table bi-table"><thead><tr><th scope="col">Sous-catégorie</th><th scope="col"></th>
-        <th scope="col" class="num">Ce mois-ci</th><th scope="col" class="num">D'habitude</th><th scope="col" class="num">Écart</th></tr></thead>
-        <tbody>${lignes}</tbody></table></div>`
-      : '<p class="tb-vide">Rien n\'a bougé de plus de 10 € par rapport à d\'habitude.</p>';
-  return `<section class="card tb-carte" id="bi-ecarts"><h2>Ce qui a bougé</h2>${corps}
-      ${lire(`<p>Les dépenses de chaque sous-catégorie face à leur moyenne des douze mois d'avant (un mois sans dépense
-        y compte pour 0) : les trois plus fortes hausses et les trois plus fortes baisses, à partir de 10 € d'écart.</p>`)}</section>`;
 }
 
 function legende(elements) {
@@ -143,8 +84,9 @@ function cartePatrimoine(b) {
 }
 
 export async function afficher(conteneur, parametres) {
-  const mois = parametres.query.get("mois");
-  const b = await api.get(`/api/bilan${mois ? `?${new URLSearchParams({ mois })}` : ""}`);
+  const ctx = contexte({ annee: parametres.annee, page: "bilan", query: parametres.query,
+    recharger: () => afficher(conteneur, parametres) });
+  const b = await donneesBilan(ctx);
   if (!b.mois) {
     conteneur.innerHTML = `<div class="bi-page"><div class="head"><div><h1>Bilan du mois</h1></div></div>
       <p class="msg">Pas encore d'opération : <a href="#/importer">importe un relevé</a> pour faire le bilan d'un mois.</p></div>`;
@@ -159,22 +101,17 @@ export async function afficher(conteneur, parametres) {
       <div class="head-tools bi-choix">${fleche(b.precedent, "left", "Mois précédent")}
         <select id="bi-mois" aria-label="Mois du bilan">${options}</select>${fleche(b.suivant, "right", "Mois suivant")}</div></div>
     ${b.complet ? "" : `<p class="an-note">${icone("info")}<span>Mois en cours : chiffres au relevé du ${dateCourte(b.au)}.</span></p>`}
-    ${carteAnalyse(b)}
+    <div class="carte-grille" id="bi-cartes-haut"></div>
     ${tuiles(b)}
-    <div class="an-pile">${carteEcarts(b)}${carteNatures(b, p)}${carteGrosses(b)}${cartePatrimoine(b)}</div></div>`;
+    <div class="an-pile"><div class="carte-grille" id="bi-cartes-ecarts"></div>${carteNatures(b, p)}${carteGrosses(b)}${cartePatrimoine(b)}</div></div>`;
   grapheNatures(conteneur.querySelector("#bi-g-natures"), b.natures, p);
+  await Promise.all([afficherCartes(conteneur.querySelector("#bi-cartes-haut"), ["analyse-claude"], ctx),
+    afficherCartes(conteneur.querySelector("#bi-cartes-ecarts"), ["ce-qui-a-bouge"], ctx)]);
   const page = conteneur.querySelector(".bi-page");
   const aller = (m) => { location.hash = `#/bilan?${new URLSearchParams({ mois: m })}`; };
   page.addEventListener("click", async (ev) => {
     const nav = ev.target.closest("[data-mois]");
-    if (nav) { aller(nav.dataset.mois); return; }
-    if (!ev.target.closest("[data-action='supprimer-analyse']")) return;
-    if (!confirm(`Supprimer l'analyse de ${nomMois(b.mois)} ? Claude pourra en écrire une nouvelle.`)) return;
-    try {
-      await api.del(`/api/bilan/${b.mois}/analyse`);
-      api.toast("Analyse supprimée.", "ok");
-      await afficher(conteneur, parametres);
-    } catch (err) { echec(err); }
+    if (nav) aller(nav.dataset.mois);
   });
   page.querySelector("#bi-mois").addEventListener("change", (ev) => aller(ev.target.value));
 }

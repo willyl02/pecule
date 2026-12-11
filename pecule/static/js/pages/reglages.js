@@ -107,10 +107,20 @@ async function affichage(boite, parametres) {
     <section><h3>Thème</h3>${choix("theme", [["auto", "Automatique"], ["clair", "Clair"], ["sombre", "Sombre"]], "auto")}</section>
     <section><h3>Densité des tableaux</h3>${choix("densite", [["confortable", "Confortable"], ["compacte", "Compacte"]], "confortable")}</section>
     <section><h3>Centimes</h3>${choix("centimes", [["oui", "Afficher"], ["non", "Arrondir à l'euro"]], "oui")}</section>
+    <section><h3>Palette des graphiques</h3>
+      <div class="st-palettes" id="st-palettes" data-cle="palette">${(parametres.moi.palettes || []).map((x) => `<button type="button"
+        data-valeur="${x.id}" aria-pressed="${(prefs.palette || "pecule") === x.id}"><span class="st-nuancier">${(prefs.theme === "sombre" ? x.sombre : x.clair)
+  .map((c) => `<span style="background:${c}"></span>`).join("")}</span>${echapper(x.libelle)}</button>`).join("")}</div>
+      <p class="st-intro" style="margin-top:8px">Chaque palette est vérifiée en clair et en sombre : ses couleurs restent distinctes, y compris
+        pour un daltonien. « Contraste élevé » ressort le plus sur le fond.</p></section>
+    <section><h3>Couleur d'accentuation</h3>
+      <div class="st-palettes st-accents" id="st-accents" data-cle="accent">${(parametres.moi.accents || []).map((x) => `<button type="button"
+        data-valeur="${x.id}" aria-pressed="${(prefs.accent || "or") === x.id}"><span class="st-nuancier"><span style="background:${
+  prefs.theme === "sombre" ? x.sombre : x.clair}"></span></span>${echapper(x.libelle)}</button>`).join("")}</div></section>
     <section><h3>Page d'ouverture</h3>
       <select id="page-ouverture">${pagesPretes.map((p) => `<option value="${p.id}" ${prefs.page_ouverture === p.id ? "selected" : ""}>${echapper(p.titre)}</option>`).join("")}</select>
       <p class="st-intro" style="margin-top:8px">Les autres pages s'ajouteront à cette liste au fil des lots.</p></section>`;
-  boite.querySelectorAll(".segmented").forEach((groupe) => groupe.addEventListener("click", async (e) => {
+  boite.querySelectorAll(".segmented, .st-palettes").forEach((groupe) => groupe.addEventListener("click", async (e) => {
     const bouton = e.target.closest("[data-valeur]");
     if (!bouton) return;
     try {

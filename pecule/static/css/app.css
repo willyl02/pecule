@@ -1139,3 +1139,44 @@ body.installation .main { border-left: 0; }
 .bi-table th small, .bi-table td small { display: block; color: var(--muted); font-size: 12.5px; }
 .bi-patrimoine { margin: 0; }
 .bi-baisse svg { transform: scaleY(-1); }
+
+/* Lot 7 : les palettes dans Réglages → Affichage */
+.st-palettes { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-palettes button { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--hair);
+  border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.st-palettes button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+.st-nuancier { display: inline-flex; gap: 2px; }
+.st-nuancier span { width: 12px; height: 16px; border-radius: 3px; }
+.st-accents .st-nuancier span { width: 16px; border-radius: 50%; height: 16px; }
+
+/* Lot 7 : les cartes, dans leur page ou composées sur le Tableau de bord */
+.carte-grille { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
+.carte-grille > .carte-pleine { grid-column: span 6; }
+.carte-grille > .carte-deux-tiers { grid-column: span 4; }
+.carte-grille > .carte-moitie { grid-column: span 3; }
+.carte-grille > .carte-tiers { grid-column: span 2; }
+.carte-cadre { min-width: 0; }
+.carte-nue > .carte-corps > .tb-reste { margin-bottom: 0; }
+.carte-nue > .carte-corps > .tb-tuiles { margin-bottom: 0; }
+.carte-origine { display: inline-block; margin-top: 10px; color: var(--muted); font-size: 13px; }
+.carte-origine:hover { color: var(--ink); }
+@media (max-width: 900px) {
+  .carte-grille > .carte-deux-tiers, .carte-grille > .carte-tiers { grid-column: span 3; }
+}
+@media (max-width: 560px) {
+  .carte-grille { grid-template-columns: minmax(0, 1fr); }
+  .carte-grille > [data-carte] { grid-column: auto; }
+}
+
+/* Lot 7 : « Modifier la vue » */
+.tb-outils { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tb-compte { color: var(--muted); font-size: 13px; }
+.tb-edition .carte-cadre { outline: 1px dashed var(--accent); outline-offset: 3px; border-radius: 12px; }
+.carte-outils { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-bottom: 8px; }
+.carte-outils .btn { min-height: 0; padding: 4px 10px; font-size: 13px; }
+.carte-outils svg { width: 15px; height: 15px; }
+.tb-catalogue section { margin-bottom: 14px; }
+.tb-catalogue h3 { margin: 0 0 6px; font-size: 14px; color: var(--ink-2); }
+.tb-catalogue-liste { display: flex; flex-wrap: wrap; gap: 6px; }
+.tb-catalogue-liste .btn { flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+.tb-catalogue-liste .btn small { color: var(--muted); font-size: 12px; font-weight: 400; }

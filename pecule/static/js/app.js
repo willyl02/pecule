@@ -41,7 +41,8 @@ async function demarrer() {
   router();
 }
 
-/** Préférences de la personne : thème, densité, centimes (la page d'ouverture est lue par le routeur). */
+/** Préférences de la personne : thème, densité, centimes, palette et accent (la page d'ouverture est lue par le
+ * routeur). La palette « pecule » et l'accent « or » sont ceux d'app.css : pas d'attribut. */
 function appliquerPreferences(prefs = {}) {
   const theme = prefs.theme || "auto";
   stocker("pecule-theme", theme === "auto" ? null : (theme === "sombre" ? "dark" : "light"));
@@ -50,6 +51,11 @@ function appliquerPreferences(prefs = {}) {
   stocker("pecule-densite", compacte ? "compacte" : null);
   if (compacte) document.documentElement.dataset.densite = "compacte"; else delete document.documentElement.dataset.densite;
   reglerCentimes(prefs.centimes !== "non");
+  for (const [cle, defaut] of [["palette", "pecule"], ["accent", "or"]]) {
+    const valeur = prefs[cle] && prefs[cle] !== defaut ? prefs[cle] : null;
+    stocker(`pecule-${cle}`, valeur);
+    if (valeur) document.documentElement.dataset[cle] = valeur; else delete document.documentElement.dataset[cle];
+  }
 }
 
 async function rafraichirMoi() {

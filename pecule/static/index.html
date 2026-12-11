@@ -12,11 +12,16 @@
   <meta name="apple-mobile-web-app-title" content="Pécule">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/palettes.css">
   <script>
     try {
       const t = localStorage.getItem("pecule-theme");
       if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
       if (localStorage.getItem("pecule-densite") === "compacte") document.documentElement.dataset.densite = "compacte";
+      const palette = localStorage.getItem("pecule-palette");
+      if (palette) document.documentElement.dataset.palette = palette;
+      const accent = localStorage.getItem("pecule-accent");
+      if (accent) document.documentElement.dataset.accent = accent;
     } catch (e) { /* stockage indisponible : thème du système */ }
   </script>
 </head>
