@@ -59,6 +59,19 @@ def test_valider_complete_et_donne_des_identifiants():
     assert b["titre"] == "Mon rythme" and a["reglages"] == {}
 
 
+@pytest.mark.parametrize("h, attendu", [(0, 0), (3, 3), (3.0, 3), (2.4, 2.4), (0.5, 0.5), (7.9, 7.9), (8, 8),
+                                        (1.1000000000000001, 1.1)])
+def test_valider_hauteur_au_dixieme(h, attendu):
+    t = tuiles.valider({"version": 2, "tuiles": [{"type": "rythme", "w": 12, "h": h}]})["tuiles"][0]
+    assert t["h"] == attendu and type(t["h"]) is type(attendu)
+
+
+def test_lire_hauteur_au_dixieme():
+    vue = tuiles.lire(json.dumps({"version": 2, "tuiles": [
+        {"type": "rythme", "w": 12, "h": 2.5}, {"type": "postes-lourds", "w": 12, "h": 2.53}]}))
+    assert [t["h"] for t in vue["tuiles"]] == [2.5, tuiles.TYPES["postes-lourds"]["hauteur"]]
+
+
 def test_valider_tuiles_libres():
     v = tuiles.valider({"version": 2, "tuiles": [
         {"type": "courbe", "w": 6, "h": 3, "reglages": {"elements": [
@@ -76,6 +89,12 @@ def test_valider_tuiles_libres():
     ({"type": "disparue", "w": 12, "h": 0}, "Type de tuile inconnu : disparue."),
     ({"type": "rythme", "w": 5, "h": 0}, "Largeur refusée : 5"),
     ({"type": "rythme", "w": 12, "h": 9}, "Hauteur refusée : 9"),
+    ({"type": "rythme", "w": 12, "h": 2.55}, "Hauteur refusée : 2.55"),
+    ({"type": "rythme", "w": 12, "h": 0.4}, "Hauteur refusée : 0.4"),
+    ({"type": "rythme", "w": 12, "h": "3"}, "Hauteur refusée : 3"),
+    ({"type": "rythme", "w": 12, "h": True}, "Hauteur refusée : True"),
+    ({"type": "rythme", "w": 12, "h": float("nan")}, "Hauteur refusée : nan"),
+    ({"type": "rythme", "w": 12, "h": float("inf")}, "Hauteur refusée : inf"),
     ({"type": "rythme", "w": 12, "h": 0, "titre": "x" * 61}, "60 caractères au plus"),
     ({"type": "courbe", "w": 6, "h": 3, "reglages": {"elements": []}}, "Courbe ou barres : de 1 à 5 éléments."),
     ({"type": "courbe", "w": 6, "h": 3, "reglages": {"elements": [{"genre": "ensemble", "nom": "revenus"}] * 6}},

@@ -82,6 +82,15 @@ function journalDesImports(liste) {
       </div>`).join("")}</div>`;
 }
 
+let enAttente = null;   // fichiers choisis ailleurs (barre d'imports du Tableau de bord), lus à l'ouverture de la page
+
+/** Ouvre la page Importer avec `fichiers` déjà déposés : leur aperçu s'affiche comme après un dépôt. */
+export function importer(fichiers) {
+  enAttente = [...fichiers];
+  if (location.hash.startsWith("#/importer")) dispatchEvent(new HashChangeEvent("hashchange"));
+  else location.hash = "#/importer";
+}
+
 export async function afficher(conteneur, parametres) {
   conteneur.innerHTML = `<div class="head"><div><h1>Importer</h1>
       <p class="head-sub">Dépose les relevés du compte, des cartes et de PayPal (plusieurs à la fois) : Pécule montre
@@ -163,5 +172,10 @@ export async function afficher(conteneur, parametres) {
     depot.classList.remove("survol");
     preparer([...e.dataTransfer.files]);
   });
+  if (enAttente) {
+    const fichiers = enAttente;
+    enAttente = null;
+    preparer(fichiers);
+  }
   await rechargerJournal();
 }

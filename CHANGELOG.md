@@ -1,5 +1,15 @@
 # Historique des versions
 
+## 0.9.1 — 2026-12-11
+
+- Tableau de bord : la hauteur d'une tuile se règle au dixième de rangée (de 0,5 à 8, ou « Auto ») ; depuis
+  « Auto », + et − partent de la hauteur qu'elle a à l'écran.
+- La roue crantée a sa partie « Taille », comme dans Foulée : la largeur en % de la page et la hauteur à taper au
+  dixième (avec − et +), ou « Auto ».
+- Une barre d'imports tout en haut du Tableau de bord : « Relevés CSV », « PayPal », « Facture d'eau », « Facture
+  d'électricité », « Impôts et taxes » ouvrent le choix des fichiers, puis Importer en montre l'aperçu (rien n'est
+  importé avant « Importer », un PDF pré-remplit le formulaire de sa page). On peut aussi y déposer ses fichiers.
+
 ## 0.9.0 — 2026-12-11
 
 Lot 9 « Mes tuiles ».

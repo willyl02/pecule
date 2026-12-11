@@ -1301,3 +1301,23 @@ body.installation .main { border-left: 0; }
 .field.lu-pdf input { border-color: var(--good); }
 .field.a-saisir .lp-marque { color: var(--warn); border: 1px solid currentColor; }
 .field.a-saisir input { border-color: var(--warn); }
+
+/* Tableau de bord : barre d'imports tout en haut, taille d'une tuile dans la roue crantée */
+.tb-imports { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 0; padding: 8px;
+  border: 1px dashed var(--hair); border-radius: 12px; background: var(--surface-2); }
+.tb-imports.survol { border-color: var(--accent); background: var(--surface); }
+.tb-imports .btn { min-height: 34px; }
+.tb-imports-aide { color: var(--muted); font-size: 12.5px; margin-left: auto; }
+.tb-taille { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; padding: 10px 12px 12px;
+  border: 1px solid var(--hair); border-radius: 10px; }
+.tb-taille .champ { align-content: start; }
+.tb-taille legend { padding: 0 4px; font-size: 13px; color: var(--muted); }
+.tb-taille small { color: var(--muted); font-size: 12px; }
+.tb-hauteur-ligne { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.tb-hauteur-ligne input[type=number] { width: 72px; text-align: right; }
+.tb-hauteur-ligne .btn { min-width: 32px; min-height: 32px; padding: 0 8px; }
+.tb-auto { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; color: var(--ink-2); }
+@media (max-width: 640px) {
+  .tb-taille { grid-template-columns: 1fr; }
+  .tb-imports-aide { display: none; }
+}

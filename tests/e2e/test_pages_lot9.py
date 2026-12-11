@@ -175,7 +175,7 @@ def test_barre_d_outils(ouvrir):
     assert page.get_attribute(f"{tuile} .tuile-outils", "role") == "toolbar"
     assert page.inner_text(f"{tuile} [data-valeur='largeur']").endswith("100 %")
     assert page.inner_text(f"{tuile} [data-valeur='hauteur']").endswith("Auto")
-    assert page.is_disabled(f"{tuile} [data-outil='largeur+']") and page.is_disabled(f"{tuile} [data-outil='hauteur-']")
+    assert page.is_disabled(f"{tuile} [data-outil='largeur+']") and not page.is_disabled(f"{tuile} [data-outil='hauteur-']")
     assert page.get_attribute(f"{tuile} [data-outil='regler']", "aria-label") == "Régler la tuile « Projection du mois »"
     page.click(f"{tuile} [data-outil='avant']")
     attendre(lambda: _tuiles(page)[-2:] == ["projection", "socle-charges"])
@@ -183,12 +183,17 @@ def test_barre_d_outils(ouvrir):
     attendre(lambda: page.inner_text(f"{tuile} [data-valeur='largeur']").endswith("75 %"))
     page.click(f"{tuile} [data-outil='largeur-']")
     attendre(lambda: page.inner_text(f"{tuile} [data-valeur='largeur']").endswith("66 %"))
+    # au dixième : depuis « Auto », « + » part de la hauteur que la tuile a à l'écran
     page.click(f"{tuile} [data-outil='hauteur+']")
-    attendre(lambda: page.inner_text(f"{tuile} [data-valeur='hauteur']").endswith("1"))
-    page.click(f"{tuile} [data-outil='hauteur+']")
-    attendre(lambda: page.inner_text(f"{tuile} [data-valeur='hauteur']").endswith("2"))
+    attendre(lambda: next(t for t in _vue_api(page) if t["type"] == "projection")["h"] != 0)
+    h1 = next(t for t in _vue_api(page) if t["type"] == "projection")["h"]
+    assert 0.5 <= h1 <= 8 and round(h1 * 10) == h1 * 10
+    page.click(f"{tuile} [data-outil='hauteur-']")
+    page.wait_for_selector(f"{tuile} [data-valeur='hauteur']")
+    attendre(lambda: next(t for t in _vue_api(page) if t["type"] == "projection")["h"] == round(h1 * 10 - 1) / 10)
+    attendre(lambda: page.inner_text(f"{tuile} [data-valeur='hauteur']").endswith(str(round(h1 * 10 - 1) / 10).replace(".", ",").removesuffix(",0")))
     projection = next(t for t in _vue_api(page) if t["type"] == "projection")
-    assert (projection["w"], projection["h"]) == (8, 2)
+    assert projection["w"] == 8
     assert page.locator("#tb-compte").inner_text() == "8 tuiles"
     capturer("tableau-de-bord-edition")
     page.click(f"{tuile} [data-outil='retirer']")

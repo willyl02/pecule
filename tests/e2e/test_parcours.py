@@ -272,7 +272,8 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     assert titres.index("Le tableau de bord") < titres.index("Composer ton Tableau de bord")
     composer = texte("Composer ton Tableau de bord")
     assert all(m in composer for m in ("Modifier la vue", "Ajouter une tuile", "roue crantée", "largeur", "hauteur",
-                                       "glisse"))
+                                       "glisse", "au dixième", "taille"))
+    assert "Impôts et taxes" in texte("Importer les relevés")
     assert titres.index("Composer ton Tableau de bord") < titres.index("Les tuiles Courbe et Chiffre")
     libres = texte("Les tuiles Courbe et Chiffre")
     assert all(m in libres for m in ("Libellé contenant", "sous-catégorie", "livret", "un an plus tôt", "introuvable"))

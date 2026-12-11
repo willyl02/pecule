@@ -1,6 +1,7 @@
 // Tableau de bord : la vue de la personne, composée de tuiles (spec lot 9 § 6.1 à 6.3) ; sans vue enregistrée, la vue
 // d'origine. Une tuile montre une carte (une copie, dessinée par le même code que dans sa page) ou une tuile libre ;
-// elle a une largeur (douzièmes), une hauteur (0 : automatique, sinon des rangées de 120 px), un titre et des réglages.
+// elle a une largeur (douzièmes), une hauteur (0 : automatique, sinon des rangées de 120 px, au dixième), un titre et
+// des réglages.
 // « Modifier la vue » : déplacer (boutons ou glisser-déposer), élargir, rehausser, régler (roue crantée), retirer,
 // ajouter, revenir à la vue d'origine ; chaque changement est enregistré aussitôt (préférence `tableau_de_bord`).
 import * as api from "../api.js";
@@ -16,15 +17,69 @@ import "../cartes/bilan.js";
 import "../cartes/epargne.js";
 import "../cartes/prevision.js";
 import "../cartes/libres.js";
+import { importer } from "./importer.js";
 
 export const LARGEURS = [3, 4, 6, 8, 9, 12];
-export const HAUTEUR_MAX = 8;
+export const HAUTEUR_MIN = 0.5, HAUTEUR_MAX = 8;
+const RANGEE = 120;   // px, comme .tuile-fixe dans app.css
 const POURCENTS = { 3: "25 %", 4: "33 %", 6: "50 %", 8: "66 %", 9: "75 %", 12: "100 %" };
 const TITRES_PAGES = {
   "tableau-de-bord": "Tableau de bord", graphiques: "Graphiques", budget: "Budget", charges: "Charges",
   tendances: "Tendances", bilan: "Bilan", epargne: "Épargne", prevision: "Prévision",
 };
+// La barre d'imports, tout en haut : chaque bouton ouvre le choix de fichiers, puis la page Importer en montre l'aperçu
+// (un relevé n'est importé qu'après « Importer » ; un PDF pré-remplit le formulaire de sa page).
+const IMPORTS = [
+  { id: "releves", libelle: "Relevés CSV", aide: "Relevés du compte et des cartes (.csv)", accept: ".csv,text/csv", icone: "upload" },
+  { id: "paypal", libelle: "PayPal", aide: "Export PayPal (Download.csv)", accept: ".csv,text/csv", icone: "upload" },
+  { id: "eau", libelle: "Facture d'eau", aide: "Facture d'eau en PDF", accept: ".pdf,application/pdf", icone: "receipt" },
+  { id: "electricite", libelle: "Facture d'électricité", aide: "Facture d'électricité en PDF", accept: ".pdf,application/pdf", icone: "receipt" },
+  { id: "impots", libelle: "Impôts et taxes", aide: "Avis d'impôt sur le revenu, taxe foncière, déchets (PDF)", accept: ".pdf,application/pdf", icone: "receipt" },
+];
+
+function barreImports() {
+  return `<nav class="tb-imports" aria-label="Importer">
+    ${IMPORTS.map((x) => `<button type="button" class="btn" data-import="${x.id}" title="${echapper(x.aide)}">${icone(x.icone)}${echapper(x.libelle)}</button>`).join("")}
+    <input type="file" id="tb-fichiers" multiple hidden>
+    <span class="tb-imports-aide">ou dépose tes fichiers ici</span></nav>`;
+}
+
+function brancherImports(page) {
+  const barre = page.querySelector(".tb-imports");
+  const champ = barre.querySelector("#tb-fichiers");
+  barre.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-import]");
+    if (!b) return;
+    champ.accept = IMPORTS.find((x) => x.id === b.dataset.import).accept;
+    champ.click();
+  });
+  champ.addEventListener("change", () => {
+    const fichiers = [...champ.files];
+    champ.value = "";
+    if (fichiers.length) importer(fichiers);
+  });
+  barre.addEventListener("dragover", (ev) => { ev.preventDefault(); barre.classList.add("survol"); });
+  barre.addEventListener("dragleave", () => barre.classList.remove("survol"));
+  barre.addEventListener("drop", (ev) => {
+    ev.preventDefault();
+    barre.classList.remove("survol");
+    if (ev.dataTransfer.files.length) importer(ev.dataTransfer.files);
+  });
+}
+
 let edition = false;   // le mode « Modifier la vue » survit au redessin de la page
+
+/** La hauteur écrite à la française : « 2,4 », « Auto » pour 0. */
+export const hauteurEnMots = (h) => (h ? String(h).replace(".", ",") : "Auto");
+
+/** Arrondit au dixième, entre HAUTEUR_MIN et HAUTEUR_MAX. */
+const auDixieme = (h) => Math.min(HAUTEUR_MAX, Math.max(HAUTEUR_MIN, Math.round(h * 10) / 10));
+
+/** La hauteur que la tuile occupe à l'écran, en rangées au dixième (pour partir d'« Auto »). */
+function hauteurMesuree(el) {
+  const ecart = parseFloat(getComputedStyle(el.parentElement).rowGap) || 0;
+  return auDixieme((el.getBoundingClientRect().height + ecart) / (RANGEE + ecart));
+}
 
 function titreDe(t, types) {
   return t.titre || carte(t.type)?.titre || types[t.type]?.libelle || t.type;
@@ -39,8 +94,8 @@ function barre(t, i, n, types) {
     <span class="tuile-groupe">${b("avant", "←", "Déplacer avant", i === 0)}${b("apres", "→", "Déplacer après", i === n - 1)}</span>
     <span class="tuile-groupe" title="Largeur">${b("largeur-", "−", "Largeur : moins", k <= 0)}<span class="tuile-valeur"
       data-valeur="largeur">↔ ${POURCENTS[t.w] || `${t.w}/12`}</span>${b("largeur+", "+", "Largeur : plus", k >= LARGEURS.length - 1)}</span>
-    <span class="tuile-groupe" title="Hauteur">${b("hauteur-", "−", "Hauteur : moins", t.h <= 0)}<span class="tuile-valeur"
-      data-valeur="hauteur">↕ ${t.h ? t.h : "Auto"}</span>${b("hauteur+", "+", "Hauteur : plus", t.h >= HAUTEUR_MAX)}</span>
+    <span class="tuile-groupe" title="Hauteur (au dixième de rangée)">${b("hauteur-", "−", "Hauteur : moins un dixième", t.h && t.h <= HAUTEUR_MIN)}<span class="tuile-valeur"
+      data-valeur="hauteur">↕ ${hauteurEnMots(t.h)}</span>${b("hauteur+", "+", "Hauteur : plus un dixième", t.h >= HAUTEUR_MAX)}</span>
     <span class="tuile-groupe">${b("regler", icone("settings"), `Régler la tuile « ${titre} »`)}${
   b("retirer", icone("trash"), `Retirer la tuile « ${titre} »`)}</span></div>`;
 }
@@ -72,13 +127,25 @@ function catalogue(dialogue, typesListe, tuiles, ajouter) {
   dialogue.showModal();
 }
 
-/** La roue crantée : le titre, puis les réglages du type ; `enregistrer(tuile)` rend un message d'erreur ou rien. */
+/** La roue crantée : le titre, les réglages du type, puis la taille (largeur en % de la page, hauteur au dixième) ;
+ * `enregistrer(tuile)` rend un message d'erreur ou rien. */
 function regler(dialogue, t, type, enregistrer) {
   const titreCarte = carte(t.type)?.titre || type.libelle;
   const editeurs = [];
-  dialogue.innerHTML = `<form class="tb-reglage-form" method="dialog"><h2>Régler la tuile</h2>
+  dialogue.innerHTML = `<form class="tb-reglage-form" method="dialog" novalidate><h2>Régler la tuile</h2>
       <label class="champ">Titre <input name="titre" maxlength="60" value="${echapper(t.titre || "")}" placeholder="${echapper(titreCarte)}"></label>
       <div class="tb-reglages"></div>
+      <fieldset class="tb-taille"><legend>Taille</legend>
+        <label class="champ">Largeur (% de la page) <select name="w">${LARGEURS.map((w) => `<option value="${w}"${
+  w === t.w ? " selected" : ""}>${POURCENTS[w]}</option>`).join("")}</select></label>
+        <div class="champ tb-hauteur">Hauteur (rangées, au dixième)
+          <span class="tb-hauteur-ligne"><button type="button" class="btn btn-ghost" data-pas="-1" aria-label="Hauteur : moins un dixième">−</button>
+            <input name="h" type="number" inputmode="decimal" step="0.1" min="${HAUTEUR_MIN}" max="${HAUTEUR_MAX}" placeholder="Auto"
+              aria-label="Hauteur en rangées" value="${t.h || ""}">
+            <button type="button" class="btn btn-ghost" data-pas="1" aria-label="Hauteur : plus un dixième">+</button>
+            <label class="tb-auto"><input type="checkbox" name="auto"${t.h ? "" : " checked"}> Auto</label></span>
+          <small>De ${hauteurEnMots(HAUTEUR_MIN)} à ${HAUTEUR_MAX} rangées de ${RANGEE} px ; « Auto » : la tuile prend la place de son contenu.</small></div>
+      </fieldset>
       <p class="msg" hidden></p>
       <div class="inline-actions"><button type="button" class="btn btn-ghost" data-action="annuler">Annuler</button>
         <button type="submit" class="btn btn-primary">Enregistrer</button></div></form>`;
@@ -93,12 +160,35 @@ function regler(dialogue, t, type, enregistrer) {
     editeurs.push([r.cle, editeur(bloc, r, t.reglages?.[r.cle] ?? structuredClone(r.defaut))]);
   }
   const msg = dialogue.querySelector(".msg");
+  const form = dialogue.querySelector("form");
+  const champH = form.elements.h, auto = form.elements.auto;
+  // « Auto » coché vide la hauteur ; une hauteur tapée (ou un pas) décoche « Auto »
+  auto.addEventListener("change", () => {
+    if (auto.checked) champH.value = "";
+    else if (!champH.value) champH.value = t.h || 3;
+  });
+  champH.addEventListener("input", () => { auto.checked = champH.value === ""; });
+  form.querySelectorAll("[data-pas]").forEach((b) => b.addEventListener("click", () => {
+    const depart = champH.value === "" ? (t.h || 3) : Number(champH.value);
+    champH.value = auDixieme(depart + Number(b.dataset.pas) / 10);
+    auto.checked = false;
+  }));
   dialogue.querySelector("[data-action=annuler]").addEventListener("click", () => dialogue.close());
-  dialogue.querySelector("form").addEventListener("submit", async (ev) => {
+  form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const reglages = { ...(t.reglages || {}) };
     for (const [cle, ed] of editeurs) reglages[cle] = ed.valeur();
-    const erreur = await enregistrer({ ...t, titre: dialogue.querySelector("input[name=titre]").value.trim(), reglages });
+    let h = 0;
+    if (!auto.checked && champH.value !== "") {
+      h = Number(champH.value);
+      if (!Number.isFinite(h) || h < HAUTEUR_MIN || h > HAUTEUR_MAX || Math.abs(h * 10 - Math.round(h * 10)) > 1e-6) {
+        msg.textContent = `La hauteur va de ${hauteurEnMots(HAUTEUR_MIN)} à ${HAUTEUR_MAX} rangées, au dixième (laisse vide pour « Auto »).`;
+        msg.hidden = false;
+        return;
+      }
+      h = Math.round(h * 10) / 10;
+    }
+    const erreur = await enregistrer({ ...t, titre: form.elements.titre.value.trim(), reglages, w: Number(form.elements.w.value), h });
     if (erreur) { msg.textContent = erreur; msg.hidden = false; } else dialogue.close();
   });
   dialogue.showModal();
@@ -108,7 +198,7 @@ export async function afficher(conteneur, parametres) {
   const annee = parametres.annee;
   // le cadre de la page est posé tout de suite : si la personne change de page (ou si la page est redessinée) pendant
   // le chargement, ce dessin-ci, détaché, s'arrête au lieu d'écraser le nouveau
-  conteneur.innerHTML = `<div class="tb-page${edition ? " tb-edition" : ""}"><div class="head"><div><h1>Tableau de bord</h1>
+  conteneur.innerHTML = `<div class="tb-page${edition ? " tb-edition" : ""}">${barreImports()}<div class="head"><div><h1>Tableau de bord</h1>
       <div class="head-sub" id="tb-sous-titre">L'année ${annee} en vision budget.</div></div>
       <div class="head-tools tb-outils">${edition
     ? `<button type="button" class="btn" id="tb-ajouter">${icone("plus")}Ajouter une tuile</button>
@@ -120,6 +210,7 @@ export async function afficher(conteneur, parametres) {
     <dialog class="ma-dialogue" id="tb-catalogue" aria-label="Ajouter une tuile"></dialog>
     <dialog class="ma-dialogue" id="tb-reglage" aria-label="Régler la tuile"></dialog></div>`;
   const page = conteneur.querySelector(".tb-page");
+  brancherImports(page);
   // les boutons d'en-tête répondent dès qu'ils sont là ; ceux qui ont besoin de la vue attendent qu'elle soit lue
   const outils = {};
   const vueLue = new Promise((resoudre) => { outils.resoudre = resoudre; });
@@ -199,7 +290,9 @@ export async function afficher(conteneur, parametres) {
         const k = LARGEURS.indexOf(t.w) + (outil.endsWith("+") ? 1 : -1);
         await enregistrerOuDire(tuiles.map((x) => (x === t ? { ...x, w: LARGEURS[k] } : x)));
       } else if (outil.startsWith("hauteur")) {
-        const h = Math.min(HAUTEUR_MAX, Math.max(0, t.h + (outil.endsWith("+") ? 1 : -1)));
+        // au dixième ; depuis « Auto », on part de la hauteur que la tuile a à l'écran
+        const depart = t.h || hauteurMesuree(b.closest(".tuile"));
+        const h = auDixieme(depart + (outil.endsWith("+") ? 0.1 : -0.1));
         await enregistrerOuDire(tuiles.map((x) => (x === t ? { ...x, h } : x)));
       } else if (outil === "regler") ctx.regler(t);
       else if (outil === "retirer") await enregistrerOuDire(tuiles.filter((x) => x !== t));

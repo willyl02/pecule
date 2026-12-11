@@ -3,7 +3,7 @@
 Une composition est `{"version": 2, "tuiles": [...]}`, gardée en JSON dans la préférence `tableau_de_bord` de la
 personne. Une tuile est `{"id", "type", "w", "h", "titre", "reglages"}` : `type` est une carte du catalogue du lot 7
 (`vues.CARTES`) ou une tuile libre (`courbe`, `chiffre`) ; `w` la largeur en douzièmes de la ligne ; `h` la hauteur en
-rangées (0 : automatique).
+rangées, au dixième, de 0,5 à 8 (0 : automatique).
 
 À l'écriture (`valider`), tout est vérifié strictement. À la lecture (`lire`), on est indulgent : une tuile d'un type
 disparu est ignorée, un réglage invalide reprend sa valeur par défaut, une composition vide ou illisible redevient
@@ -14,13 +14,14 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import re
 import secrets
 
 from . import vues
 
 LARGEURS = (3, 4, 6, 8, 9, 12)
-HAUTEUR_MAX = 8
+HAUTEUR_MIN, HAUTEUR_MAX = 0.5, 8
 MAX_TUILES = 30
 TITRE_MAX = 60
 MAX_ELEMENTS = 5
@@ -70,6 +71,16 @@ _NOMS_CHOIX = {"style": "Style", "regroupement": "Regroupement", "periode": "Pé
 
 def _entier(x) -> bool:
     return isinstance(x, int) and not isinstance(x, bool)
+
+
+def _hauteur(h) -> int | float | None:
+    """La hauteur au dixième (0 : automatique, sinon de 0,5 à 8 rangées), entière si elle tombe juste ; None si refusée."""
+    if isinstance(h, bool) or not isinstance(h, (int, float)) or not math.isfinite(h):
+        return None
+    dixiemes = round(h * 10)
+    if abs(h * 10 - dixiemes) > 1e-6 or not (dixiemes == 0 or HAUTEUR_MIN * 10 <= dixiemes <= HAUTEUR_MAX * 10):
+        return None
+    return dixiemes // 10 if dixiemes % 10 == 0 else dixiemes / 10
 
 
 def _nom(x) -> str | None:
@@ -140,8 +151,9 @@ def _tuile_stricte(t, ids: set[str]) -> dict:
     w, h = t.get("w"), t.get("h")
     if not _entier(w) or w not in LARGEURS:
         raise ValueError(f"Largeur refusée : {w} (3, 4, 6, 8, 9 ou 12).")
-    if not _entier(h) or not 0 <= h <= HAUTEUR_MAX:
-        raise ValueError(f"Hauteur refusée : {h} (0 à {HAUTEUR_MAX}).")
+    h = _hauteur(h)
+    if h is None:
+        raise ValueError(f"Hauteur refusée : {t.get('h')} (0, ou de 0,5 à 8 au dixième).")
     titre = t.get("titre", "")
     if titre is None:
         titre = ""
@@ -215,7 +227,9 @@ def _tuile_indulgente(t, ids: set[str]) -> dict | None:
     type_ = t["type"]
     spec = TYPES[type_]
     w = t.get("w") if _entier(t.get("w")) and t.get("w") in LARGEURS else spec["largeur"]
-    h = t.get("h") if _entier(t.get("h")) and 0 <= t.get("h") <= HAUTEUR_MAX else spec["hauteur"]
+    h = _hauteur(t.get("h"))
+    if h is None:
+        h = spec["hauteur"]
     titre = " ".join(t["titre"].split())[:TITRE_MAX] if isinstance(t.get("titre"), str) else ""
     donnes = t.get("reglages") if isinstance(t.get("reglages"), dict) else {}
     reglages = {}

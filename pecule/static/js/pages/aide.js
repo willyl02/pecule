@@ -33,7 +33,10 @@ const GUIDE = [
     <li>PayPal : <code>Download.csv</code>.</li></ul>
     <p>Un aperçu montre d'abord, fichier par fichier, les lignes nouvelles et celles déjà présentes (ignorées) ; rien n'est
     écrit avant « Importer ». Une sauvegarde est faite juste avant. Le badge « Journal à jour au » dit jusqu'où vont les
-    relevés chargés.</p>`],
+    relevés chargés.</p>
+    <p>Plus court : la barre tout en haut du <a href="#/tableau-de-bord">Tableau de bord</a> (« Relevés CSV », « PayPal »,
+    « Facture d'eau », « Facture d'électricité », « Impôts et taxes ») ouvre le choix des fichiers, puis Importer en montre
+    l'aperçu. Tu peux aussi y déposer tes fichiers.</p>`],
   ["warning", "Un trou entre deux relevés",
    `<p>Si le nouveau relevé commence plus d'un jour après la fin du précédent, l'aperçu l'annonce : « N jours manquants :
     retélécharge à partir du … ». Le mieux : retélécharge le relevé depuis cette date (un relevé qui recouvre des jours déjà
@@ -65,9 +68,10 @@ const GUIDE = [
     peut être posée deux fois.</p>
     <p>Chaque tuile a sa barre d'outils : ← et → la déplacent (sur ordinateur, tu peux aussi la prendre et la glisser
     avant ou après une autre) ; − et + règlent sa <b>largeur</b> (25, 33, 50, 66, 75 ou 100 % de la ligne) et sa
-    <b>hauteur</b> (« Auto » : la hauteur de son contenu ; de 1 à 8 rangées : le contenu défile dans la tuile) ; la
-    <b>roue crantée</b> ouvre ses réglages : un titre à toi et, pour « Indicateurs de l'année », les chiffres affichés
-    et leur ordre ; la corbeille la retire. Chaque changement est gardé aussitôt ; « Terminer » sort du mode
+    <b>hauteur</b> au dixième de rangée (« Auto » : la hauteur de son contenu ; de 0,5 à 8 rangées : le contenu défile
+    dans la tuile ; depuis « Auto », + et − partent de la hauteur qu'elle a à l'écran) ; la <b>roue crantée</b> ouvre
+    ses réglages : un titre à toi, pour « Indicateurs de l'année » les chiffres affichés et leur ordre, et sa
+    <b>taille</b> (largeur en % de la page, hauteur à taper au dixième, ou « Auto ») ; la corbeille la retire. Chaque changement est gardé aussitôt ; « Terminer » sort du mode
     modification et « Revenir à la vue d'origine » remet le Tableau de bord d'avant.</p>
     <p>Une copie reste aussi dans sa page : c'est la même carte, avec les mêmes chiffres, qui suit l'année choisie ;
     « Ouvrir dans … » mène à sa page. Chacun de vous deux a sa propre vue. Sur téléphone, les tuiles prennent toute la
