@@ -1167,3 +1167,16 @@ body.installation .main { border-left: 0; }
   .carte-grille { grid-template-columns: minmax(0, 1fr); }
   .carte-grille > [data-carte] { grid-column: auto; }
 }
+
+/* Lot 7 : « Modifier la vue » */
+.tb-outils { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tb-compte { color: var(--muted); font-size: 13px; }
+.tb-edition .carte-cadre { outline: 1px dashed var(--accent); outline-offset: 3px; border-radius: 12px; }
+.carte-outils { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-bottom: 8px; }
+.carte-outils .btn { min-height: 0; padding: 4px 10px; font-size: 13px; }
+.carte-outils svg { width: 15px; height: 15px; }
+.tb-catalogue section { margin-bottom: 14px; }
+.tb-catalogue h3 { margin: 0 0 6px; font-size: 14px; color: var(--ink-2); }
+.tb-catalogue-liste { display: flex; flex-wrap: wrap; gap: 6px; }
+.tb-catalogue-liste .btn { flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+.tb-catalogue-liste .btn small { color: var(--muted); font-size: 12px; font-weight: 400; }
