@@ -8,7 +8,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from .. import __version__, actions, config, journal, palettes, personnes, tuiles, vues
+from .. import __version__, actions, apparence, config, journal, palettes, personnes, tuiles, vues
 from ..personnes import Personne
 from .navigation import PAGES
 from .securite import conn, personne, personne_ou_installation
@@ -32,6 +32,11 @@ class PersonneEnvoyee(BaseModel):
     ce_pc: bool = False
 
 
+class StyleEnvoye(BaseModel):
+    base: dict
+    mode: str
+
+
 class PreferenceEnvoyee(BaseModel):
     cle: str
     valeur: str | None = None
@@ -46,7 +51,8 @@ def moi(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
               "palettes": [{"id": n, "libelle": x["libelle"], "clair": x["clair"], "sombre": x["sombre"]}
                            for n, x in palettes.PALETTES.items()],
               "accents": [{"id": n, "libelle": x["libelle"], "clair": x["clair"][0], "sombre": x["sombre"][0]}
-                          for n, x in palettes.ACCENTS.items()]}
+                          for n, x in palettes.ACCENTS.items()],
+              "styles": apparence.catalogue()}
     if not isinstance(qui, Personne):
         return {**commun, "installation": True, "id": None, "nom": None, "preferences": {}}
     return {**commun, "installation": False, "id": qui.id, "nom": qui.nom,
@@ -90,6 +96,17 @@ def definir_preference(corps: PreferenceEnvoyee, c: sqlite3.Connection = Depends
         personnes.definir_preference(c, qui.id, corps.cle, json.dumps(composition, separators=(",", ":"),
                                                                       ensure_ascii=False))
         return {"ok": True}
+    if corps.cle == "apparence":   # les styles clair et sombre (objet JSON), ou rien (le style Pécule)
+        if corps.valeur is None:
+            c.execute("DELETE FROM preferences WHERE personne_id = ? AND cle = ?", (qui.id, corps.cle))
+            return {"ok": True}
+        try:
+            donnee = json.loads(corps.valeur)
+        except ValueError:
+            raise ValueError("L'apparence n'est pas lisible.") from None
+        valeur = apparence.valider(donnee, _palette(c, qui))
+        personnes.definir_preference(c, qui.id, corps.cle, json.dumps(valeur, separators=(",", ":")))
+        return {"ok": True}
     permises = PREFERENCES.get(corps.cle)
     if permises is None:
         raise ValueError(f"Préférence inconnue : {corps.cle}.")
@@ -97,6 +114,22 @@ def definir_preference(corps: PreferenceEnvoyee, c: sqlite3.Connection = Depends
         raise ValueError(f"Valeur refusée pour {corps.cle} : {corps.valeur}.")
     personnes.definir_preference(c, qui.id, corps.cle, corps.valeur)
     return {"ok": True}
+
+
+def _palette(c: sqlite3.Connection, qui: Personne) -> str:
+    choix = personnes.preferences(c, qui.id).get("palette")
+    return choix if choix in palettes.PALETTES else "pecule"
+
+
+@routeur.post("/apparence/verifier")
+def verifier_apparence(corps: StyleEnvoye, c: sqlite3.Connection = Depends(conn),
+                       qui: Personne = Depends(personne)) -> dict:
+    """Les problèmes de lisibilité d'un style personnalisé et ses jetons, pour l'aperçu de l'écran Apparence."""
+    if corps.mode not in apparence.MODES:
+        raise ValueError(f"Thème inconnu : {corps.mode}.")
+    base = apparence.couleurs(corps.base)
+    return {"problemes": apparence.verifier(base, corps.mode, _palette(c, qui)),
+            "jetons": apparence.jetons(base, corps.mode == "sombre")}
 
 
 @routeur.get("/actions")

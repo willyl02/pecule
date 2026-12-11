@@ -186,3 +186,42 @@ def test_vue_effacee(client, deux_personnes):
     assert client.post("/api/preferences", json={"cle": "tableau_de_bord", "valeur": None}, headers=ECRIRE).status_code == 200
     from pecule import tuiles
     assert client.get("/api/tableau-de-bord/cartes").json()["vue"] == tuiles.origine()
+
+
+def test_styles_dans_moi(client, deux_personnes):
+    from pecule import apparence
+    assert client.get("/api/moi").json()["styles"] == apparence.catalogue()
+
+
+def test_apparence_enregistree(client, deux_personnes):
+    import json
+    valeur = {"clair": "sable", "sombre": "perso",
+              "perso_sombre": {"page": "#101418", "surface": "#1A1F26", "ink": "#EEF0F2", "accent": "#5B9BF0"}}
+    r = client.post("/api/preferences", json={"cle": "apparence", "valeur": json.dumps(valeur)}, headers=ECRIRE)
+    assert r.status_code == 200, r.text
+    lue = json.loads(client.get("/api/moi").json()["preferences"]["apparence"])
+    assert lue["clair"] == "sable" and lue["perso_sombre"]["surface"] == "#1a1f26"
+    assert client.post("/api/preferences", json={"cle": "apparence", "valeur": None}, headers=ECRIRE).status_code == 200
+    assert "apparence" not in client.get("/api/moi").json()["preferences"]
+
+
+def test_apparence_illisible_refusee(client, deux_personnes):
+    import json
+    valeur = {"clair": "perso", "perso_clair": {"page": "#ffffff", "surface": "#ffffff", "ink": "#dddddd",
+                                                "accent": "#b8860b"}}
+    r = client.post("/api/preferences", json={"cle": "apparence", "valeur": json.dumps(valeur)}, headers=ECRIRE)
+    assert r.status_code == 400 and "Le texte est trop pâle sur les cartes" in r.text
+    r = client.post("/api/preferences", json={"cle": "apparence", "valeur": "pas du json"}, headers=ECRIRE)
+    assert r.status_code == 400
+
+
+def test_verifier(client, deux_personnes):
+    base = {"page": "#f4f3ef", "surface": "#fdfcfa", "ink": "#1d1b16", "accent": "#b8860b"}
+    r = client.post("/api/apparence/verifier", json={"base": base, "mode": "clair"}, headers=ECRIRE)
+    assert r.status_code == 200 and r.json()["problemes"] == []
+    assert r.json()["jetons"]["--surface"] == "#fdfcfa"
+    pale = {**base, "ink": "#eeeeee"}
+    r = client.post("/api/apparence/verifier", json={"base": pale, "mode": "clair"}, headers=ECRIRE)
+    assert r.json()["problemes"][0].startswith("Le texte est trop pâle sur les cartes")
+    r = client.post("/api/apparence/verifier", json={"base": {**base, "ink": "rouge"}, "mode": "clair"}, headers=ECRIRE)
+    assert r.status_code == 400
