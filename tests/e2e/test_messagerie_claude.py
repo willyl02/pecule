@@ -86,3 +86,59 @@ def test_reglages_cle_modele_et_analyse(ouvrir):
     page.wait_for_selector("text=Pas encore de clé d'API")
     assert assistant.cle_api() is None
     assert [e for e in erreurs if "400" not in e] == []   # la clé refusée, au début
+
+
+def _claude_desktop_installe(monkeypatch, relie=False):
+    """Claude Desktop « installé » (son dossier existe), éventuellement relié ; son ouverture est notée, pas faite."""
+    import json
+    from pecule import claude_desktop
+    chemin = claude_desktop.chemins_config()[0]
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    if relie:
+        chemin.write_text(json.dumps({"mcpServers": {"pecule": claude_desktop.entree()}}), encoding="utf-8")
+    ouverts = []
+    monkeypatch.setattr(claude_desktop, "ouvrir", lambda: ouverts.append(1))
+    return ouverts
+
+
+def test_pas_de_raccourci_sans_claude_desktop(ouvrir):
+    page, erreurs, _ = ouvrir("tableau-de-bord", ".cl-fil")
+    assert page.locator(".rail [data-raccourci-claude]").is_hidden()
+    assert page.locator(".cl-desktop").count() == 0
+    assert not erreurs, erreurs
+
+
+def test_raccourci_claude_desktop_et_sa_coche(ouvrir, monkeypatch):
+    ouverts = _claude_desktop_installe(monkeypatch)
+    page, erreurs, capturer = ouvrir("tableau-de-bord", ".cl-fil")
+    raccourci = page.locator(".rail [data-raccourci-claude]")
+    raccourci.wait_for()
+    assert raccourci.get_attribute("aria-label") == "Ouvrir Claude Desktop"
+    assert raccourci.locator(".rc-question").inner_text() == "?"
+    raccourci.click()
+    page.wait_for_selector("text=relie-le dans Réglages")
+    assert ouverts == [1]
+    # la tuile, sans clé, propose de relier Claude Desktop
+    assert page.locator(".cl-desktop a[href*='section=claude']").inner_text().strip() == "Relier Pécule à Claude Desktop"
+    capturer("raccourci-claude")
+    page.goto(page.url.split("#")[0] + "#/reglages?section=claude")
+    coche = page.locator("#cl-raccourci")
+    coche.wait_for()
+    assert coche.is_checked()
+    coche.uncheck()
+    page.wait_for_function("document.querySelector('.rail [data-raccourci-claude]').hidden")
+    page.reload()
+    page.wait_for_selector("#cl-raccourci")
+    assert not page.is_checked("#cl-raccourci") and raccourci.is_hidden()
+    page.check("#cl-raccourci")
+    raccourci.wait_for()
+    assert not erreurs, erreurs
+
+
+def test_tuile_sans_cle_ouvre_claude_desktop_relie(ouvrir, monkeypatch):
+    ouverts = _claude_desktop_installe(monkeypatch, relie=True)
+    page, erreurs, _ = ouvrir("tableau-de-bord", ".cl-desktop")
+    page.click(".cl-desktop [data-action=desktop]")
+    page.wait_for_selector("text=Claude Desktop s'ouvre : demande-lui")
+    assert ouverts == [1]
+    assert not erreurs, erreurs

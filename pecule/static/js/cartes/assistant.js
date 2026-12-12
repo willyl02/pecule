@@ -4,6 +4,7 @@
 import * as api from "../api.js";
 import { echapper } from "../format.js";
 import { icone } from "../icones.js";
+import { ouvrirClaudeDesktop } from "../raccourci-claude.js";
 import { enregistrer } from "./index.js";
 
 const REGLAGES = "#/reglages?section=claude";
@@ -51,9 +52,19 @@ function bulle(m) {
 
 function accueil(etat) {
   if (!etat.cle.configuree) {
+    const d = etat.desktop || {};
+    const desktop = d.installe
+      ? `<div class="cl-desktop"><p><b>Avec ton abonnement Claude, sans rien payer de plus :</b> pose tes questions dans
+          Claude Desktop, ${d.relie ? "déjà relié à Pécule" : "une fois relié à Pécule"}.</p>
+          <div class="inline-actions">${d.relie
+    ? `<button type="button" class="btn btn-primary" data-action="desktop">${icone("claude")}Ouvrir Claude Desktop</button>`
+    : `<a class="btn btn-primary" href="${REGLAGES}">${icone("claude")}Relier Pécule à Claude Desktop</a>`}</div></div>`
+      : "";
     return `<div class="cl-vide"><p><b>Pose tes questions à Claude sur vos finances</b>, directement ici : épargne, revenus,
       dépenses, imports, factures, impôts…</p>
-      <p>Il faut d'abord une clé d'API Claude, à ajouter ${etat.local ? "" : "depuis le PC, "}dans
+      ${desktop}
+      <p>${d.installe ? "Ou, pour discuter ici, ajoute" : "Il faut d'abord"} une clé d'API Claude (facturée à l'usage par
+      Anthropic, à part de l'abonnement) ${etat.local ? "" : "depuis le PC, "}dans
       <a href="${REGLAGES}">Réglages → Claude</a>.</p></div>`;
   }
   return `<div class="cl-vide"><p>Pose ta question sur vos finances : Claude va chercher les chiffres dans Pécule pour
@@ -137,6 +148,7 @@ async function afficher(corps) {
   fil.addEventListener("click", (ev) => {
     const s = ev.target.closest("[data-suggestion]");
     if (s) envoyer(s.dataset.suggestion);
+    if (ev.target.closest("[data-action=desktop]")) ouvrirClaudeDesktop();
   });
   nouvelle.addEventListener("click", async () => {
     if (!window.confirm("Effacer cette conversation et en commencer une nouvelle ?")) return;

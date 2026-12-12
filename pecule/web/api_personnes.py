@@ -12,6 +12,7 @@ from .. import (
     __version__,
     actions,
     apparence,
+    claude_desktop,
     config,
     journal,
     palettes,
@@ -32,6 +33,7 @@ PREFERENCES: dict[str, set[str]] = {
     "page_ouverture": set(PAGES),
     "palette": set(palettes.PALETTES),
     "accent": set(palettes.ACCENTS),
+    "raccourci_claude": {"oui", "non"},   # le raccourci Claude Desktop à côté du logo (oui par défaut)
 }
 
 
@@ -58,6 +60,7 @@ def moi(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
     commun = {"version": __version__, "annee": date.today().year, "annees": journal.annees(c),
               "journal_a_jour": journal.derniere_date(c), "local": request.state.local, "login": request.state.login,
               "demo": config.est_demo(),
+              "claude_desktop": bool(request.state.local) and claude_desktop.est_installe(),
               "palettes": [{"id": n, "libelle": x["libelle"], "clair": x["clair"], "sombre": x["sombre"]}
                            for n, x in palettes.PALETTES.items()],
               "accents": [{"id": n, "libelle": x["libelle"], "clair": x["clair"][0], "sombre": x["sombre"][0]}

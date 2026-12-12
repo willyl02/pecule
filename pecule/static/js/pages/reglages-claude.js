@@ -172,6 +172,10 @@ async function claude(boite, parametres) {
         Claude Desktop n'est pas un JSON valide : Pécule n'y touche pas. Corrige-le (ou supprime-le), puis reviens ici.<br>
         <code>${echapper(etat.chemin)}</code></span></p>` : ""}
       <div class="inline-actions" id="cl-actions">${actions(etat)}</div>
+      <label class="cl-coche"><input type="checkbox" id="cl-raccourci"${
+  parametres.moi?.preferences?.raccourci_claude === "non" ? "" : " checked"}>
+        <span><b>Afficher le raccourci Claude Desktop</b> à côté du titre Pécule, en haut à gauche<br><small>Un clic
+        ouvre Claude Desktop, sur le PC où il est installé.</small></span></label>
     </section>
     <section class="card tel-carte">
       <h3>${icone("info")}Bon à savoir</h3>
@@ -182,6 +186,15 @@ async function claude(boite, parametres) {
     </section>`;
 
   brancherPecule(boite, parametres);
+  boite.querySelector("#cl-raccourci").addEventListener("change", async (ev) => {
+    try {
+      await parametres.app.definirPreference("raccourci_claude", ev.target.checked ? "oui" : "non");
+      api.toast(ev.target.checked ? "Le raccourci Claude Desktop est affiché." : "Le raccourci Claude Desktop est masqué.", "ok");
+    } catch (e) {
+      ev.target.checked = !ev.target.checked;
+      api.toast(e.message, "erreur");
+    }
+  });
   boite.querySelectorAll("#cl-actions [data-action]").forEach((bouton) => bouton.addEventListener("click", async () => {
     const action = bouton.dataset.action;
     bouton.disabled = true;

@@ -105,3 +105,43 @@ def test_cli_retirer_claude_silencieux(fichier, capsys):
     fichier.write_text("{ cassé", encoding="utf-8")
     assert cli.main(["--retirer-claude"]) == 0   # la désinstallation ne doit jamais échouer pour ça
     assert capsys.readouterr().out == ""
+
+
+def test_relie_sans_regarder_les_processus(fichier, monkeypatch):
+    monkeypatch.setattr(C, "est_ouvert", lambda: pytest.fail("relie() ne regarde pas les processus"))
+    assert C.relie() is False
+    fichier.write_text(json.dumps({"mcpServers": {"pecule": C.entree()}}), encoding="utf-8")
+    assert C.relie() is True
+
+
+@pytest.mark.parametrize("plateforme, attendu", [
+    ("win32", ("startfile", "claude://")),
+    ("darwin", ("run", ["open", "-a", "Claude"])),
+    ("linux", ("run", ["xdg-open", "claude://"])),
+])
+def test_ouvrir_claude_desktop(fichier, monkeypatch, plateforme, attendu):
+    appels = []
+    monkeypatch.setattr(C, "est_installe", lambda: True)   # chemins_config dépend de la plateforme
+    monkeypatch.setattr(C.sys, "platform", plateforme)
+    monkeypatch.setattr(C.os, "startfile", lambda cible: appels.append(("startfile", cible)), raising=False)
+    monkeypatch.setattr(C.subprocess, "Popen", lambda commande, **kw: appels.append(("run", commande)))
+    C.ouvrir()
+    assert appels == [attendu]
+
+
+def test_ouvrir_claude_desktop_absent(tmp_path, monkeypatch, maison_temporaire):
+    monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    with pytest.raises(ValueError, match="pas installé"):
+        C.ouvrir()
+
+
+def test_ouvrir_claude_desktop_echec(fichier, monkeypatch):
+    monkeypatch.setattr(C, "est_installe", lambda: True)
+    monkeypatch.setattr(C.sys, "platform", "win32")
+
+    def refuse(cible):
+        raise OSError("aucune application associée")
+    monkeypatch.setattr(C.os, "startfile", refuse, raising=False)
+    with pytest.raises(ValueError, match="n'a pas pu ouvrir"):
+        C.ouvrir()

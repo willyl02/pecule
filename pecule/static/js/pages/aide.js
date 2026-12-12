@@ -277,6 +277,9 @@ const GUIDE = [
     <b>hors de la base</b> : elle ne part pas dans les sauvegardes. Au même endroit, choisis le <b>modèle</b> (affiché en
     tête de la tuile) : Opus 5.5 par défaut, Sonnet 5.5 plus rapide, Haiku 5.5 le moins cher, Fable 5.2 le plus
     puissant.</p>
+    <p><b>Sans clé d'API, avec ton abonnement Claude</b> (Pro ou gratuit) : passe par Claude Desktop, ci-dessous. Le
+    petit bouton Claude avec un <b>?</b>, à côté du titre Pécule en haut à gauche, l'ouvre d'un clic (sur le PC où il est
+    installé) ; la case « Afficher le raccourci Claude Desktop » de ${reglage("claude", "Claude")} le masque.</p>
     <p>Relié à <b>Claude Desktop</b>, installé sur ce PC, Pécule répond aux questions que tu poses à Claude : « combien
     avons-nous dépensé en courses ce trimestre ? », « quels postes ont le plus augmenté ? ». Pour le relier :
     ${reglage("claude", "Claude")} → « Relier à Claude Desktop » (Claude Desktop doit être fermé pendant l'opération :

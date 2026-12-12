@@ -25,6 +25,15 @@ def lire_etat(request: Request) -> dict:
     return {**claude_desktop.etat(), "local": request.state.local, "demo": config.est_demo()}
 
 
+@routeur.post("/claude/ouvrir")
+def ouvrir(request: Request) -> dict:
+    """Ouvre Claude Desktop sur le PC (le raccourci à côté du logo, la tuile Demander à Claude sans clé)."""
+    if not request.state.local:
+        raise HTTPException(403, "Claude Desktop s'ouvre sur le PC où il est installé.")
+    claude_desktop.ouvrir()
+    return {"ok": True, "relie": claude_desktop.relie()}
+
+
 @routeur.post("/claude")
 def agir(corps: Demande, request: Request) -> dict:
     if not request.state.local:

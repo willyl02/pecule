@@ -1420,3 +1420,24 @@ body.installation .main { border-left: 0; }
 .cl-analyse { display: grid; gap: 6px; }
 .cl-analyse label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cl-analyse input[type=number] { width: 64px; }
+/* 0.9.3 : le raccourci Claude Desktop, à côté du logo */
+.rail-tete { display: flex; align-items: center; gap: 6px; }
+.rail-tete .brand { min-width: 0; padding-right: 0; }
+.raccourci-claude { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 34px; height: 34px; padding: 0; border-radius: 10px; border: 1px solid var(--hair); background: var(--surface);
+  color: #c96442; cursor: pointer; }
+.raccourci-claude[hidden] { display: none; }
+.raccourci-claude:hover { background: var(--surface-2); border-color: var(--base); }
+.raccourci-claude:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.raccourci-claude svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.rc-question { position: absolute; right: -5px; bottom: -5px; min-width: 15px; height: 15px; border-radius: 99px;
+  background: var(--btn-ink); color: var(--btn-text); font: 700 10px/15px var(--font); text-align: center; }
+.topbar .raccourci-claude { margin-left: 2px; width: 32px; height: 32px; }
+:root[data-theme="dark"] .raccourci-claude { color: #e08a6a; }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .raccourci-claude { color: #e08a6a; } }
+.cl-desktop { margin: 4px 0 12px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 10px; background: var(--surface); }
+.cl-desktop .btn svg { color: #c96442; }
+.cl-desktop .btn-primary svg { color: inherit; }
+.cl-coche { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; cursor: pointer; }
+.cl-coche input { margin-top: 4px; }
+.cl-coche small { color: var(--muted); }

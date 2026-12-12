@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from .. import assistant
+from .. import assistant, claude_desktop
 from ..personnes import Personne
 from .securite import conn, personne
 
@@ -38,6 +38,9 @@ def _etat(c: sqlite3.Connection, request: Request, qui: Personne | None = None) 
     return {"cle": assistant.etat_cle(), "modele": r["modele"], "nom_modele": assistant.NOMS[r["modele"]],
             "modeles": assistant.MODELES, "analyse": {**r["analyse"], **assistant.etat_analyse(c)},
             "local": request.state.local,
+            # sans clé d'API, la tuile propose Claude Desktop (l'abonnement Claude) s'il est sur ce PC
+            "desktop": {"installe": bool(request.state.local) and claude_desktop.est_installe(),
+                        "relie": bool(request.state.local) and claude_desktop.relie()},
             **({"messages": assistant.messages(c, qui.id)} if qui else {})}
 
 

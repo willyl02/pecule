@@ -62,3 +62,29 @@ def test_api_claude_demo_et_json_invalide_400(client, deux_personnes, fichier, c
     assert client.get("/api/claude").json()["demo"] is True
     assert client.post("/api/claude", json={"action": "retirer"}, headers=ECRIRE).status_code == 400
     assert client.post("/api/claude", json={"action": "effacer"}, headers=ECRIRE).status_code == 422
+
+
+def test_api_ouvrir_claude_desktop(client, deux_personnes, fichier, claude, monkeypatch):
+    ouverts = []
+    monkeypatch.setattr(claude_desktop, "ouvrir", lambda: ouverts.append(1))
+    assert client.post("/api/claude/ouvrir", headers=ECRIRE).json() == {"ok": True, "relie": False}
+    assert ouverts == [1]
+    assert client.post("/api/claude/ouvrir", headers=DE_B).status_code == 403 and ouverts == [1]
+
+
+def test_raccourci_dans_moi_et_preference(client, deux_personnes, fichier, claude):
+    moi = client.get("/api/moi").json()
+    assert moi["claude_desktop"] is True
+    assert client.get("/api/moi", headers={"Tailscale-User-Login": "b@exemple.fr"}).json()["claude_desktop"] is False
+    assert client.post("/api/preferences", json={"cle": "raccourci_claude", "valeur": "non"},
+                       headers=ECRIRE).status_code == 200
+    assert client.get("/api/moi").json()["preferences"]["raccourci_claude"] == "non"
+    assert client.post("/api/preferences", json={"cle": "raccourci_claude", "valeur": "peut-être"},
+                       headers=ECRIRE).status_code == 400
+
+
+def test_assistant_dit_si_claude_desktop_est_la(client, deux_personnes, fichier, claude, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    assert client.get("/api/assistant").json()["desktop"] == {"installe": True, "relie": False}
+    assert client.get("/api/assistant", headers={"Tailscale-User-Login": "b@exemple.fr"}).json()["desktop"] == {
+        "installe": False, "relie": False}

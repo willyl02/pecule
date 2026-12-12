@@ -5,6 +5,7 @@ import { echapper, dateCourte, euros, plier, reglerCentimes } from "./format.js"
 import { icone, logo } from "./icones.js";
 import { appliquerApparence, peindreApparence } from "./apparence.js";
 import { demarrerAlerte } from "./mise-a-jour.js";
+import { peindreRaccourci } from "./raccourci-claude.js";
 
 const etat = { moi: null, menu: [], pages: {}, passage: 0, livrets: [] };
 // Les pages hors du menu, ouvertes depuis une page parente : le tableau de bord d'un livret (#/livret?id=…).
@@ -125,6 +126,7 @@ function annee() {
 
 function peindreBarre() {
   const moi = etat.moi;
+  peindreRaccourci(moi);   // le raccourci Claude Desktop à côté du logo
   const choisie = annee();
   $("#annee").innerHTML = moi.annees.map((a) => `<option value="${a}" ${a === choisie ? "selected" : ""}>${a}</option>`).join("");
   const badge = $("#badge-journal");

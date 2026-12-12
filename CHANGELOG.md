@@ -1,5 +1,14 @@
 # Historique des versions
 
+## 0.9.4 — 2026-12-12
+
+- Un raccourci Claude Desktop à côté du titre Pécule, en haut à gauche (un petit bouton Claude avec un « ? ») : un
+  clic ouvre Claude Desktop pour lui poser tes questions avec ton abonnement Claude, sans clé d'API. Il n'apparaît que
+  sur le PC où Claude Desktop est installé ; la case « Afficher le raccourci Claude Desktop » de Réglages → Claude le
+  masque (chaque personne choisit).
+- La tuile « Demander à Claude » sans clé d'API propose aussi Claude Desktop : « Ouvrir Claude Desktop » s'il est
+  déjà relié à Pécule, sinon « Relier Pécule à Claude Desktop ».
+
 ## 0.9.3 — 2026-12-11
 
 - Tableau de bord : la tuile « Demander à Claude », en tête, est une messagerie comme celle du coach de Foulée.

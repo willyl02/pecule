@@ -34,7 +34,10 @@
 <body>
   <div class="app" id="app">
     <aside class="rail" id="rail" aria-label="Navigation">
-      <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Pécule</span></a>
+      <div class="rail-tete">
+        <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Pécule</span></a>
+        <button class="raccourci-claude" type="button" data-raccourci-claude hidden></button>
+      </div>
       <button class="search-btn" id="search-btn" type="button"><span class="search-ico"></span><span>Rechercher</span><kbd>Ctrl K</kbd></button>
       <nav class="nav" id="nav" aria-label="Pages"></nav>
       <div class="rail-foot">
@@ -48,6 +51,7 @@
       <div class="topbar">
         <button class="btn btn-ghost icon-btn" id="menu-btn" type="button" aria-label="Ouvrir le menu"></button>
         <span class="brand-mark" data-size="24" aria-hidden="true"></span><span class="brand-name">Pécule</span>
+        <button class="raccourci-claude" type="button" data-raccourci-claude hidden></button>
       </div>
       <header class="bar" id="bar">
         <span class="mj-alerte" id="mj-alerte" hidden></span>

@@ -116,13 +116,37 @@ def _est_le_mien(valeur: object) -> bool:
     return _meme_chemin(valeur["command"], attendu["command"]) and valeur.get("args") == attendu["args"]
 
 
+def _relie(contenus: list[dict | None]) -> bool:
+    serveurs = [c.get("mcpServers") for c in contenus if c is not None]
+    return any(isinstance(s, dict) and _est_le_mien(s.get(SERVEUR)) for s in serveurs)
+
+
+def relie() -> bool:
+    """Pécule est dans la configuration de Claude Desktop (sans regarder s'il est ouvert : rapide)."""
+    return _relie([lire(p) for p in chemins_config() if p.exists()])
+
+
+def ouvrir() -> None:
+    """Ouvre Claude Desktop (le raccourci de l'en-tête, la tuile Demander à Claude sans clé d'API)."""
+    if not est_installe():
+        raise ValueError("Claude Desktop n'est pas installé sur ce PC : installe-le depuis claude.ai/download.")
+    try:
+        if sys.platform == "win32":
+            os.startfile("claude://")   # l'adresse que Claude Desktop déclare à Windows, version paquet comprise
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", "-a", "Claude"])
+        else:
+            subprocess.Popen(["xdg-open", "claude://"])
+    except OSError as e:
+        raise ValueError(f"Pécule n'a pas pu ouvrir Claude Desktop ({e}). Ouvre-le depuis le menu Démarrer.") from e
+
+
 def etat() -> dict:
     existants = [p for p in chemins_config() if p.exists()]
     contenus = [lire(p) for p in existants]
-    serveurs = [c.get("mcpServers") for c in contenus if c is not None]
     return {
         "installe": est_installe(), "ouvert": est_ouvert(),
-        "relie": any(isinstance(s, dict) and _est_le_mien(s.get(SERVEUR)) for s in serveurs),
+        "relie": _relie(contenus),
         "config_invalide": any(c is None or not isinstance(c.get("mcpServers", {}), dict) for c in contenus),
         "chemin": str((existants or _cibles())[0]),
     }
