@@ -1,5 +1,13 @@
 # Historique des versions
 
+## 0.10.1 — 2026-12-18
+
+- Import : la banque a renommé ses exports (`operations_<numéro>_…` pour le compte, `facturettes_<NNNN>_…` pour
+  une carte). Pécule les reconnaît, et lit désormais le nom avec souplesse pour la prochaine fois : les deux dates
+  JJMMAAAA, le numéro, et un mot comme « carte », « facturettes » ou « CB » pour une carte ; sans ce mot, les lignes
+  tranchent (que des paiements par carte sous un numéro à quatre chiffres : une carte). Un relevé renommé va sur le
+  même compte qu'avant.
+
 ## 0.10.0 — 2026-12-18
 
 - Épargne : les **projets d'épargne**. « Ajouter un projet » : un nom, le montant à réunir et, si tu veux, une

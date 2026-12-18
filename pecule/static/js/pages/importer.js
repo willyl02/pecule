@@ -99,7 +99,7 @@ export async function afficher(conteneur, parametres) {
     <label class="im-depot" id="im-depot">
       <input type="file" multiple accept=".csv,text/csv,.pdf,application/pdf" hidden>
       ${icone("upload")}<b>Dépose tes relevés ici, ou clique pour les choisir</b>
-      <small>Compte : <code>numéro_JJMMAAAA_JJMMAAAA.csv</code> · Carte : <code>carte_NNNN_JJMMAAAA_JJMMAAAA.csv</code> ·
+      <small>Compte : <code>operations_numéro_JJMMAAAA_JJMMAAAA.csv</code> · Carte : <code>facturettes_NNNN_JJMMAAAA_JJMMAAAA.csv</code> ·
         PayPal : <code>Download.csv</code> · Factures d'eau, d'électricité, avis d'impôt : <code>.pdf</code></small>
     </label>
     <section id="im-documents" aria-live="polite"></section>

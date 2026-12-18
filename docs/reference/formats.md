@@ -5,13 +5,26 @@ débit différé**, et le relevé **PayPal**. Toutes les lignes d'exemple ci-des
 
 ## 1. Nom des fichiers bancaires
 
-Le classeur refuse tout le lot si un seul nom n'est pas reconnu. Le nom, **sans son extension**, est découpé sur
-le caractère `_` :
+Le classeur refuse tout le lot si un seul nom n'est pas reconnu. Il attendait, découpé sur `_` :
 
 | Morceaux | Forme | Source | Exemple inventé |
 |---|---|---|---|
 | 3 | `<numéro de compte>_<JJMMAAAA>_<JJMMAAAA>` | `Compte <numéro>` | `00000000001_01032026_31032026.csv` |
 | 4 | `carte_<NNNN>_<JJMMAAAA>_<JJMMAAAA>` (« carte » sans casse) | `Carte <NNNN>` | `carte_1111_01032026_31032026.csv` |
+
+La banque a depuis renommé ses exports (`operations_00000000001_01032026_31032026.csv` pour le compte,
+`facturettes_1111_01032026_31032026.csv` pour une carte). Pécule lit donc le nom avec souplesse (0.10.1) :
+
+- le nom, sans extension ni suffixe de téléchargement, est découpé sur `_`, les espaces, `.` et `-` ;
+- les **deux derniers blocs de 8 chiffres** sont la période (JJMMAAAA) ;
+- parmi le reste, le **dernier bloc de chiffres** (au moins 4, éventuellement masqué : `XXXX1111`) est le numéro ;
+- un mot `carte`, `cartes`, `cb`, `card`, `facturette(s)` (sans casse ni accents) fait une **carte** : son numéro
+  est réduit à ses quatre derniers chiffres ;
+- sans un tel mot, un numéro de **quatre chiffres** dont toutes les lignes ont le type d'opération « Carte… » est une
+  carte ; sinon c'est un **compte** ;
+- deux dates sans numéro, ou moins de deux dates : le nom n'est pas reconnu.
+
+Les anciens noms donnent la même source qu'avant : un relevé renommé va sur le même compte.
 
 - Les deux dates (8 chiffres chacune) sont le **début** et la **fin de la période** couverte par le fichier. Elles
   servent au contrôle de couverture (voir [import.md](import.md)), pas à filtrer les lignes.

@@ -28,9 +28,14 @@ const GUIDE = [
   ["upload", "Importer les relevés",
    `<p>Dans <a href="#/importer">Importer</a>, dépose les fichiers tels que la banque et PayPal les donnent, plusieurs à la
     fois si tu veux. Pécule les reconnaît à leur nom :</p>
-    <ul><li>compte courant : <code>&lt;numéro de compte&gt;_&lt;JJMMAAAA&gt;_&lt;JJMMAAAA&gt;.csv</code> (du premier au dernier jour) ;</li>
-    <li>carte à débit différé : <code>carte_&lt;4 derniers chiffres&gt;_&lt;JJMMAAAA&gt;_&lt;JJMMAAAA&gt;.csv</code> ;</li>
+    <ul><li>compte courant : <code>operations_&lt;numéro de compte&gt;_&lt;JJMMAAAA&gt;_&lt;JJMMAAAA&gt;.csv</code> ou
+      <code>&lt;numéro de compte&gt;_&lt;JJMMAAAA&gt;_&lt;JJMMAAAA&gt;.csv</code> (du premier au dernier jour) ;</li>
+    <li>carte à débit différé : <code>facturettes_&lt;4 derniers chiffres&gt;_&lt;JJMMAAAA&gt;_&lt;JJMMAAAA&gt;.csv</code> ou
+      <code>carte_&lt;4 derniers chiffres&gt;_&lt;JJMMAAAA&gt;_&lt;JJMMAAAA&gt;.csv</code> ;</li>
     <li>PayPal : <code>Download.csv</code>.</li></ul>
+    <p>Si la banque renomme encore ses fichiers, Pécule s'y retrouve tant que le nom garde le numéro et les deux dates :
+    un mot comme « carte », « facturettes » ou « CB » dit que c'est une carte ; sans ce mot, Pécule regarde les lignes
+    (que des paiements par carte, sous un numéro à quatre chiffres : une carte).</p>
     <p>Un aperçu montre d'abord, fichier par fichier, les lignes nouvelles et celles déjà présentes (ignorées) ; rien n'est
     écrit avant « Importer ». Une sauvegarde est faite juste avant. Le badge « Journal à jour au » dit jusqu'où vont les
     relevés chargés.</p>

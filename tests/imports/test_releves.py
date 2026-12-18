@@ -54,6 +54,41 @@ def test_nom_inconnu_donne_les_formats_attendus():
         reconnaitre("releve-janvier.csv", contenu)
     assert "<numéro de compte>_<JJMMAAAA>_<JJMMAAAA>.csv" in str(e.value)
     assert "carte_<NNNN>_<JJMMAAAA>_<JJMMAAAA>.csv" in str(e.value)
+    assert "operations_<numéro de compte>" in str(e.value) and "facturettes_<NNNN>" in str(e.value)
+
+
+# --- des noms qui changent : la banque renomme parfois ses exports ----------------------------------------------------
+
+def test_nouveau_nom_du_releve_de_compte():
+    _, contenu = csv_compte("00000000001", *JANVIER, [ligne_fictive()])
+    r = reconnaitre("operations_00000000001_01012026_31012026.csv", contenu)
+    assert (r.genre, r.source, r.numero, r.debut, r.fin) == ("compte", "Compte 00000000001", "00000000001", *JANVIER)
+    assert r.lignes == [ligne_fictive()]
+
+
+@pytest.mark.parametrize("nom", ["facturettes_1111_01012026_31012026.csv", "Facturettes 1111 01012026 31012026 (2).csv",
+                                 "releve-CB-1111-01012026-31012026.csv", "export_carte_XXXX1111_01012026_31012026.csv",
+                                 "carte_00001111_01012026_31012026.csv", "01012026_31012026_facturettes_1111.csv"])
+def test_nouveaux_noms_du_releve_de_carte(nom):
+    _, contenu = csv_carte("1111", *JANVIER, [ligne_fictive(date_valeur=date(2026, 2, 3))])
+    r = reconnaitre(nom, contenu)
+    assert (r.genre, r.source, r.numero, r.debut, r.fin) == ("carte", "Carte 1111", "1111", *JANVIER)
+
+
+def test_sans_mot_qui_le_dise_le_contenu_tranche():
+    achats = [ligne_fictive(), ligne_fictive(numero_ligne=3, libelle="CB MARCHE EXEMPLE")]
+    _, carte = csv_carte("1111", *JANVIER, achats)
+    assert reconnaitre("export_1111_01012026_31012026.csv", carte).genre == "carte"
+    _, compte = csv_compte("1111", *JANVIER, [*achats, ligne_fictive(numero_ligne=4, libelle="PRLV ASSURANCE EXEMPLE")])
+    assert reconnaitre("export_1111_01012026_31012026.csv", compte).genre == "compte"
+    # un long numéro sans mot « carte » reste un compte, même si le relevé n'a que des achats par carte
+    assert reconnaitre("export_00000000001_01012026_31012026.csv", carte).genre == "compte"
+
+
+def test_nom_avec_dates_sans_numero_refuse():
+    _, contenu = csv_compte("00000000001", *JANVIER, [ligne_fictive()])
+    with pytest.raises(ReleveInconnu, match="n'est pas un relevé reconnu"):
+        reconnaitre("operations_01012026_31012026.csv", contenu)
 
 
 def test_date_impossible_dans_le_nom_refusee():

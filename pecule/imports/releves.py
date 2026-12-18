@@ -1,7 +1,11 @@
 """Reconnaître un relevé et en lire les lignes : compte courant, carte à débit différé, PayPal.
 
-Le genre se lit dans le nom du fichier (`<numéro>_<JJMMAAAA>_<JJMMAAAA>.csv`, `carte_<NNNN>_<JJMMAAAA>_<JJMMAAAA>.csv`)
-ou, pour PayPal, dans l'en-tête. Seules les positions des colonnes comptent (docs/reference/formats.md).
+Le genre se lit dans le nom du fichier ou, pour PayPal, dans l'en-tête. Le nom est lu avec souplesse, la banque
+change parfois sa façon de nommer ses exports (`00000000001_…`, puis `operations_00000000001_…`) : les deux derniers
+blocs de 8 chiffres sont la période (JJMMAAAA), l'autre bloc de chiffres est le numéro du compte ou de la carte, et
+un mot du nom (« carte », « facturettes », « cb »…) dit qu'il s'agit d'une carte. Sans mot qui le dise, un numéro de
+quatre chiffres dont toutes les lignes sont des paiements par carte est une carte ; le reste est un compte. Seules les
+positions des colonnes comptent (docs/reference/formats.md).
 """
 from __future__ import annotations
 
@@ -14,10 +18,15 @@ from typing import Literal
 from ..argent import en_centimes
 from . import lecture
 
-FORMATS_ATTENDUS = ("<numéro de compte>_<JJMMAAAA>_<JJMMAAAA>.csv (relevé du compte), "
-                    "carte_<NNNN>_<JJMMAAAA>_<JJMMAAAA>.csv (relevé d'une carte)")
+FORMATS_ATTENDUS = ("<numéro de compte>_<JJMMAAAA>_<JJMMAAAA>.csv ou operations_<numéro de compte>_<JJMMAAAA>_"
+                    "<JJMMAAAA>.csv (relevé du compte), carte_<NNNN>_<JJMMAAAA>_<JJMMAAAA>.csv ou facturettes_<NNNN>_"
+                    "<JJMMAAAA>_<JJMMAAAA>.csv (relevé d'une carte)")
 _SUFFIXE_TELECHARGEMENT = re.compile(r"\s*\(\d+\)$")
 _HUIT_CHIFFRES = re.compile(r"^\d{8}$")
+_SEPARATEURS = re.compile(r"[_\s.\-]+")
+_NUMERO_MASQUE = re.compile(r"^[A-Za-z*#]*?(\d{4,})$")       # « XXXX1111 », « ****1111 » : les chiffres de la fin
+# un mot du nom qui dit « carte » (sans casse ni accents)
+MOTS_CARTE = frozenset({"carte", "cartes", "cb", "card", "facturette", "facturettes", "differe", "debit-differe"})
 
 
 @dataclass(frozen=True)
@@ -74,21 +83,28 @@ def _date_du_nom(nom: str, morceau: str) -> Date:
         raise ReleveInconnu(f"« {nom} » : « {morceau} » n'est pas une date (JJMMAAAA).") from None
 
 
-def _lire_nom(nom: str) -> tuple[str, str, Date, Date] | None:
-    """(genre, numéro, début, fin) d'après le nom du fichier ; None si le nom n'a pas une forme bancaire."""
+def _plier(mot: str) -> str:
+    return mot.lower().translate(str.maketrans("éèêàâîôûç", "eeeaaiouc"))
+
+
+def _lire_nom(nom: str) -> tuple[str | None, str, Date, Date] | None:
+    """(genre, numéro, début, fin) d'après le nom du fichier ; None si le nom n'a pas une forme bancaire (deux
+    dates JJMMAAAA et un numéro). Le genre est None quand aucun mot du nom ne dit « carte » : le contenu tranchera."""
     base = _SUFFIXE_TELECHARGEMENT.sub("", PurePath(nom).stem.strip())
-    morceaux = base.split("_")
-    if len(morceaux) == 3 and morceaux[0] and all(_HUIT_CHIFFRES.match(m) for m in morceaux[1:]):
-        genre, numero, d, f = "compte", morceaux[0], morceaux[1], morceaux[2]
-    elif (len(morceaux) == 4 and morceaux[0].lower() == "carte" and re.fullmatch(r"\d{4}", morceaux[1])
-          and all(_HUIT_CHIFFRES.match(m) for m in morceaux[2:])):
-        genre, numero, d, f = "carte", morceaux[1], morceaux[2], morceaux[3]
-    else:
+    morceaux = [m for m in _SEPARATEURS.split(base) if m]
+    dates = [i for i, m in enumerate(morceaux) if _HUIT_CHIFFRES.match(m)][-2:]
+    if len(dates) < 2:
         return None
-    debut, fin = _date_du_nom(nom, d), _date_du_nom(nom, f)
+    reste = [m for i, m in enumerate(morceaux) if i not in dates]
+    numeros = [x[1] for m in reste if (x := _NUMERO_MASQUE.match(m))]
+    if not numeros:
+        return None
+    carte = any(_plier(m) in MOTS_CARTE for m in reste)
+    numero = numeros[-1][-4:] if carte else numeros[-1]
+    debut, fin = _date_du_nom(nom, morceaux[dates[0]]), _date_du_nom(nom, morceaux[dates[1]])
     if fin < debut:
         raise ReleveInconnu(f"« {nom} » : la période finit avant de commencer.")
-    return genre, numero, debut, fin
+    return ("carte" if carte else None), numero, debut, fin
 
 
 def _montant(nom: str, numero_ligne: int, valeur: str) -> int | None:
@@ -124,6 +140,18 @@ def _lignes_banque(nom: str, contenu: str) -> list[LigneBanque]:
     return trouvees
 
 
+def _que_des_paiements_carte(contenu: str) -> bool:
+    """Toutes les opérations du fichier sont des paiements par carte (colonne « Type opération ») : un relevé de
+    carte à débit différé, pas celui du compte."""
+    lignes = contenu.splitlines()
+    if len(lignes) < 2:
+        return False
+    sep = lecture.separateur(lignes[0])
+    types = [lecture.decouper(l, sep)[5].strip().lower() for l in lignes[1:]
+             if l.strip() and len(lecture.decouper(l, sep)) >= 12 and lecture.date(lecture.decouper(l, sep)[0])]
+    return bool(types) and all(t.startswith("carte") for t in types)
+
+
 def _est_paypal(entete: str) -> bool:
     noms = {c.strip().lower() for c in lecture.decouper(entete, ",")}
     return {"date", "heure", "fuseau horaire"} <= noms
@@ -154,8 +182,11 @@ def reconnaitre(nom_fichier: str, contenu: bytes) -> Releve:
     d_apres_nom = _lire_nom(nom)
     if d_apres_nom:
         genre, numero, debut, fin = d_apres_nom
+        lignes = _lignes_banque(nom, texte)
+        if genre is None:
+            genre = "carte" if len(numero) == 4 and _que_des_paiements_carte(texte) else "compte"
         source = f"Compte {numero}" if genre == "compte" else f"Carte {numero}"
-        return Releve(nom, genre, source, numero, debut, fin, _lignes_banque(nom, texte))
+        return Releve(nom, genre, source, numero, debut, fin, lignes)
     premiere = next(iter(texte.splitlines()), "")
     if _est_paypal(premiere):
         lignes = _lignes_paypal(nom, texte)
