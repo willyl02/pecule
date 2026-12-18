@@ -176,7 +176,85 @@ def calculer(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict:
                        "solde_cumule": cumule, "marge": marge, "decouvert": [-decouvert] * 12},
             "synthese": {"depart": depart, "fin_annee": cumule[11], "marge_min": marge[bas],
                          "marge_min_mois": bas + 1, "decouvert": decouvert,
-                         "reste_avant_decouvert": marge[bas] + decouvert}}
+                         "reste_avant_decouvert": marge[bas] + decouvert},
+            "et_si": _et_si(conn, annee, mois, cumule, marge, decouvert)}
+
+
+# --- « Et si… » (lot 10) ---------------------------------------------------------------------------------------------
+
+def lister_et_si(conn: sqlite3.Connection, annee: int) -> list[dict]:
+    return [{**dict(r), "actif": bool(r["actif"])} for r in conn.execute(
+        "SELECT id, libelle, montant, du, au, actif FROM prevision_et_si WHERE annee = ? ORDER BY ordre, id", (annee,))]
+
+
+def _et_si(conn: sqlite3.Connection, annee: int, mois: list[dict], cumule: list[int], marge: list[int],
+           decouvert: int) -> dict:
+    """Les hypothèses de l'année et la prévision qu'elles donnent. Une hypothèse ne touche que les mois pas encore
+    terminés : le passé est au journal. `effet` est ce qu'elle change sur l'année (0 : rien, tous ses mois sont
+    passés). Sans hypothèse cochée, `prevision` est None."""
+    ouverts = [m["statut"] != "Réalisé" for m in mois]
+    hypotheses, delta = [], [0] * 12
+    for h in lister_et_si(conn, annee):
+        effet = 0
+        for i in range(h["du"] - 1, h["au"]):
+            if ouverts[i]:
+                effet += h["montant"]
+                if h["actif"]:
+                    delta[i] += h["montant"]
+        hypotheses.append({**h, "effet": effet})
+    if not any(h["actif"] and h["effet"] for h in hypotheses):
+        return {"hypotheses": hypotheses, "prevision": None}
+    cumul, ecarts = 0, []
+    for d in delta:
+        cumul += d
+        ecarts.append(cumul)
+    solde = [c + e for c, e in zip(cumule, ecarts)]
+    marges = [m + e for m, e in zip(marge, ecarts)]
+    bas = min(range(12), key=lambda i: marges[i])
+    return {"hypotheses": hypotheses,
+            "prevision": {"delta": delta, "solde_cumule": solde, "marge": marges,
+                          "synthese": {"fin_annee": solde[11], "ecart_fin": ecarts[11], "marge_min": marges[bas],
+                                       "marge_min_mois": bas + 1, "reste_avant_decouvert": marges[bas] + decouvert}}}
+
+
+def enregistrer_et_si(conn: sqlite3.Connection, personne_id: int | None, *, id: int | None, annee: int, libelle: str,
+                      montant: int, du: int, au: int | None = None, actif: bool = True) -> int:
+    """Crée (id None) ou modifie une hypothèse : `montant` par mois en centimes (positif, une rentrée ; négatif, une
+    sortie), du mois `du` au mois `au` (None ou le même mois : une seule fois)."""
+    libelle = " ".join((libelle or "").split())
+    if not libelle:
+        raise ValueError("Décris l'hypothèse (« Prime », « Fin du crédit auto »…).")
+    if len(libelle) > 80:
+        raise ValueError("Une hypothèse se décrit en 80 caractères.")
+    if isinstance(montant, bool) or not isinstance(montant, int) or montant == 0:
+        raise ValueError("Le montant d'une hypothèse est un nombre de centimes, pas nul.")
+    au = du if au is None else au
+    if not all(isinstance(m, int) and not isinstance(m, bool) and 1 <= m <= 12 for m in (du, au)):
+        raise ValueError("Le mois va de 1 à 12.")
+    if au < du:
+        raise ValueError("Le dernier mois vient après le premier.")
+    with transaction(conn):
+        valeurs = (libelle, montant, du, au, int(bool(actif)))
+        if id is None:
+            ordre = conn.execute("SELECT coalesce(max(ordre), 0) + 1 FROM prevision_et_si WHERE annee = ?",
+                                 (annee,)).fetchone()[0]
+            id = conn.execute("INSERT INTO prevision_et_si (libelle, montant, du, au, actif, annee, ordre, cree_par)"
+                              " VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (*valeurs, annee, ordre, personne_id)).lastrowid
+        elif not conn.execute("UPDATE prevision_et_si SET libelle = ?, montant = ?, du = ?, au = ?, actif = ?,"
+                              " modifie_par = ?, modifie_le = strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
+                              " WHERE id = ? AND annee = ?", (*valeurs, personne_id, id, annee)).rowcount:
+            raise ValueError("Cette hypothèse n'existe plus.")
+        actions.noter(conn, personne_id, "prévision : et si", f"{annee} {libelle}")
+    return id
+
+
+def supprimer_et_si(conn: sqlite3.Connection, personne_id: int | None, id: int) -> None:
+    with transaction(conn):
+        ligne = conn.execute("SELECT annee, libelle FROM prevision_et_si WHERE id = ?", (id,)).fetchone()
+        if ligne is None:
+            return
+        conn.execute("DELETE FROM prevision_et_si WHERE id = ?", (id,))
+        actions.noter(conn, personne_id, "prévision : et si supprimé", f"{ligne['annee']} {ligne['libelle']}")
 
 
 def regler_mode(conn: sqlite3.Connection, personne_id: int | None, annee: int, mois: int, mode: str) -> int:

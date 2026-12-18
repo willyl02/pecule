@@ -83,6 +83,70 @@ function tableau(d) {
     </tbody></table></div>`;
 }
 
+// ------------------------------------------------------------------ « Et si… » (lot 10)
+const periode = (h) => (h.du === h.au ? `en ${MOIS[h.du - 1]}` : `de ${MOIS[h.du - 1]} à ${MOIS[h.au - 1]}`);
+
+function comparaison(d) {
+  const p = d.et_si.prevision;
+  if (!p) return "";
+  const s = d.synthese;
+  const e = p.synthese;
+  const t = (cle, titre, avant, apres, note = "") => `<div class="tb-tuile" data-et-si="${cle}"><span class="tb-titre">${titre}</span>
+      <b class="tb-valeur montant ${apres < 0 ? "tb-moins" : ""}">${euros(apres)}</b><small>au lieu de <span class="montant">${euros(avant)}</span>${note}</small></div>`;
+  return `<div class="tb-tuiles" id="es-comparaison">
+      ${t("fin_annee", "Solde au 31 décembre", s.fin_annee, e.fin_annee,
+    ` : <span class="montant es-ecart ${e.ecart_fin < 0 ? "tb-moins" : ""}">${euros(e.ecart_fin, { signe: true })}</span>`)}
+      ${t("marge_min", "Marge la plus faible", s.marge_min, e.marge_min, `, en ${MOIS[e.marge_min_mois - 1]}`)}
+      ${t("reste", "Reste avant le découvert", s.reste_avant_decouvert, e.reste_avant_decouvert,
+    e.reste_avant_decouvert < 0 ? " : découvert dépassé" : "")}</div>`;
+}
+
+function hypotheses(d) {
+  const liste = d.et_si.hypotheses;
+  if (!liste.length) return '<p class="tb-vide" id="es-liste">Aucune hypothèse pour cette année.</p>';
+  return `<div class="cp-defile"><table class="table es-liste" id="es-liste"><thead><tr><th scope="col">Active</th>
+      <th scope="col">Hypothèse</th><th scope="col" class="num">Par mois</th><th scope="col">Quand</th>
+      <th scope="col" class="num">Effet sur l'année</th><th scope="col"></th></tr></thead><tbody>${liste.map((h) => `
+    <tr data-id="${h.id}" class="${h.actif ? "" : "es-inactif"}">
+      <td><input type="checkbox" data-es-actif="${h.id}" ${h.actif ? "checked" : ""} aria-label="Compter « ${echapper(h.libelle)} »"></td>
+      <th scope="row">${echapper(h.libelle)}</th>
+      <td class="num"><span class="montant ${h.montant < 0 ? "tb-moins" : ""}">${euros(h.montant, { signe: true })}</span></td>
+      <td>${periode(h)}</td>
+      <td class="num"><span class="montant">${euros(h.effet, { signe: true })}</span>${h.effet ? "" : '<small class="es-nul">mois déjà passés</small>'}</td>
+      <td class="ep-actions"><button type="button" class="btn btn-ghost btn-icone" data-es-modifier="${h.id}" title="Modifier">${icone("pencil", "Modifier")}</button>
+        <button type="button" class="btn btn-ghost btn-icone btn-danger" data-es-supprimer="${h.id}" title="Supprimer">${icone("trash", "Supprimer")}</button></td>
+    </tr>`).join("")}</tbody></table></div>`;
+}
+
+function formulaireEtSi(d, premier) {
+  const mois = (nom, choisi, extra = "") => `<select name="${nom}">${extra}${MOIS.map((m, i) => `<option value="${i + 1}"${
+    i + 1 === choisi ? " selected" : ""}>${m}</option>`).join("")}</select>`;
+  return `<form class="es-form" id="es-form" autocomplete="off">
+      <label class="field field-large"><span>Hypothèse</span><input type="text" name="libelle" required maxlength="80"
+        placeholder="ex. Fin du crédit auto, Prime, Nouvelle voiture"></label>
+      <label class="field"><span>Sens</span><select name="sens"><option value="-1">Sortie</option><option value="1">Rentrée</option></select></label>
+      <label class="field"><span>Montant (€)</span><input type="text" name="montant" inputmode="decimal" required placeholder="ex. 250"></label>
+      <label class="field"><span>À partir de</span>${mois("du", premier)}</label>
+      <label class="field"><span>Jusqu'à</span>${mois("au", 0, '<option value="">une seule fois</option>')}</label>
+      <div class="inline-actions"><button class="btn btn-primary" type="submit" data-es-valider>${icone("plus")}Ajouter</button>
+        <button class="btn btn-ghost" type="button" data-es-annuler hidden>Annuler</button></div>
+      <p class="ma-erreur" role="alert"></p></form>`;
+}
+
+function sectionEtSi(d, premier) {
+  return `<section class="card tb-carte" id="pv-et-si"><h2>Et si…</h2>
+    ${lire(`<p>Essaie une hypothèse sans rien toucher à la prévision : une charge qui s'arrête, une hausse de salaire,
+      une grosse dépense, ce que tu veux verser pour un projet… Chaque hypothèse ajoute (rentrée) ou retire (sortie) un
+      montant chaque mois, de « à partir de » à « jusqu'à », ou une seule fois. Elle ne touche que les mois pas encore
+      terminés : le passé est au journal.</p>
+      <p>Les tuiles comparent la prévision avec les hypothèses cochées à la prévision seule ; la courbe « Et si »
+      s'ajoute au graphique du solde cumulé. Décoche une hypothèse pour l'écarter sans la perdre. Les hypothèses sont
+      gardées pour l'année, pour tout le foyer.</p>`)}
+    ${comparaison(d)}
+    ${hypotheses(d)}
+    ${formulaireEtSi(d, premier)}</section>`;
+}
+
 // ------------------------------------------------------------------ page
 export async function afficher(conteneur, parametres) {
   const annee = parametres.annee;
@@ -110,6 +174,7 @@ export async function afficher(conteneur, parametres) {
           suivent leur échéancier) ; clique une case pour saisir un autre montant par-dessus, la croix la rend au
           réglage. Changer le mode d'un mois efface ses saisies. Le <b>contrôle</b> signale un mois réel dont les
           revenus ou les sorties ne correspondent plus au journal.</p>`)}</section>
+      ${sectionEtSi(d, courante ? new Date().getMonth() + 1 : 1)}
       <div class="carte-grille" id="pv-cartes"></div>`;
     const nouveau = corps.querySelector(".pv-defile");
     if (nouveau) nouveau.scrollLeft = defile;
@@ -157,6 +222,72 @@ export async function afficher(conteneur, parametres) {
     champ.addEventListener("blur", () => terminer(true));
   }
 
+  let enEdition = null;     // l'hypothèse que le formulaire modifie (null : il en ajoute une)
+
+  function remplir(h) {
+    const f = racine.querySelector("#es-form");
+    enEdition = h.id;
+    f.elements.libelle.value = h.libelle;
+    f.elements.sens.value = h.montant < 0 ? "-1" : "1";
+    f.elements.montant.value = pourChamp(Math.abs(h.montant));
+    f.elements.du.value = String(h.du);
+    f.elements.au.value = h.au === h.du ? "" : String(h.au);
+    f.querySelector("[data-es-valider]").innerHTML = "Enregistrer";
+    f.querySelector("[data-es-annuler]").hidden = false;
+    f.elements.libelle.focus();
+  }
+
+  async function ecrireEtSi(appel) {
+    try {
+      await appel();
+      return true;
+    } catch (err) {
+      api.toast(err.message, "erreur");
+      return false;
+    }
+  }
+
+  racine.addEventListener("submit", async (e) => {
+    const f = e.target.closest("#es-form");
+    if (!f) return;
+    e.preventDefault();
+    const montant = versCentimes(f.elements.montant.value);
+    const erreur = f.querySelector(".ma-erreur");
+    if (montant === null || Number.isNaN(montant) || montant <= 0) {
+      erreur.textContent = "Montant illisible : écris par exemple 250 (le sens dit si c'est une rentrée ou une sortie).";
+      return;
+    }
+    const du = Number(f.elements.du.value);
+    const au = f.elements.au.value ? Number(f.elements.au.value) : null;
+    if (au !== null && au < du) { erreur.textContent = "Le dernier mois vient après le premier."; return; }
+    const h = enEdition === null ? null : d.et_si.hypotheses.find((x) => x.id === enEdition);
+    const corpsRequete = { annee, libelle: f.elements.libelle.value, montant: montant * Number(f.elements.sens.value), du, au,
+      actif: h ? h.actif : true };
+    try {
+      if (h) await api.put(`/api/prevision/et-si/${h.id}`, corpsRequete);
+      else await api.post("/api/prevision/et-si", corpsRequete);
+    } catch (err) { erreur.textContent = err.message; return; }
+    enEdition = null;
+    await recharger();
+    racine.querySelector("#pv-et-si")?.scrollIntoView({ block: "nearest" });
+  });
+
+  racine.addEventListener("click", async (e) => {
+    const modifier = e.target.closest("[data-es-modifier]");
+    if (modifier) {
+      const h = d.et_si.hypotheses.find((x) => String(x.id) === modifier.dataset.esModifier);
+      if (h) remplir(h);
+      return;
+    }
+    if (e.target.closest("[data-es-annuler]")) { enEdition = null; await recharger(); return; }
+    const supprimer = e.target.closest("[data-es-supprimer]");
+    if (supprimer) {
+      const h = d.et_si.hypotheses.find((x) => String(x.id) === supprimer.dataset.esSupprimer);
+      if (!h || !confirm(`Supprimer l'hypothèse « ${h.libelle} » ?`)) return;
+      if (await ecrireEtSi(() => api.del(`/api/prevision/et-si/${h.id}`))) { enEdition = null; await recharger(); }
+    }
+  });
+
   racine.addEventListener("click", (e) => {
     const effacer = e.target.closest("[data-effacer]");
     if (effacer) {
@@ -169,6 +300,13 @@ export async function afficher(conteneur, parametres) {
   });
 
   racine.addEventListener("change", async (e) => {
+    const actif = e.target.closest("input[data-es-actif]");
+    if (actif) {
+      const h = d.et_si.hypotheses.find((x) => String(x.id) === actif.dataset.esActif);
+      if (h && await ecrireEtSi(() => api.put(`/api/prevision/et-si/${h.id}`, { annee, libelle: h.libelle, montant: h.montant,
+        du: h.du, au: h.au, actif: actif.checked }))) await recharger();
+      return;
+    }
     const choix = e.target.closest("select[data-mode]");
     if (choix) {
       const i = Number(choix.dataset.mode) - 1;

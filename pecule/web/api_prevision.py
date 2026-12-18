@@ -52,3 +52,29 @@ def saisie(corps: Saisie, c: sqlite3.Connection = Depends(conn), qui: Personne =
     prevision.saisir(c, qui.id, corps.annee, corps.poste, corps.categorie, corps.mois, corps.valeur,
                      aujourd_hui=date.today())
     return {"ok": True}
+
+
+class EtSi(BaseModel):
+    annee: int
+    libelle: str
+    montant: int
+    du: int
+    au: int | None = None
+    actif: bool = True
+
+
+@routeur.post("/prevision/et-si")
+def creer_et_si(corps: EtSi, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    return {"id": prevision.enregistrer_et_si(c, qui.id, id=None, **corps.model_dump())}
+
+
+@routeur.put("/prevision/et-si/{id}")
+def modifier_et_si(id: int, corps: EtSi, c: sqlite3.Connection = Depends(conn),
+                   qui: Personne = Depends(personne)) -> dict:
+    return {"id": prevision.enregistrer_et_si(c, qui.id, id=id, **corps.model_dump())}
+
+
+@routeur.delete("/prevision/et-si/{id}")
+def supprimer_et_si(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    prevision.supprimer_et_si(c, qui.id, id)
+    return {"ok": True}

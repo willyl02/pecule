@@ -106,3 +106,25 @@ def test_api_liste_et_tableau_d_un_livret(client, deux_personnes, couples):
     assert t["livret"]["nom"] == "Livret Exemple" and t["versement_mensuel"] == 5000 and len(t["projection"]) == 10
     r = client.get("/api/livrets/999/tableau", params={"annee": 2026})
     assert r.status_code == 400 and "n'existe plus" in r.json()["detail"]
+
+
+# --- les projets d'épargne (lot 10) ---------------------------------------------------------------------------------
+
+def test_api_projets(client, deux_personnes, base):
+    r = client.post("/api/projets", json={"nom": "Voiture Exemple", "cible": 800000, "echeance": "2099-06",
+                                          "mis_de_cote": 200000}, headers=ECRIRE)
+    assert r.status_code == 200
+    a = r.json()["id"]
+    b = client.post("/api/projets", json={"nom": "Vacances Exemple", "cible": 100000}, headers=ECRIRE).json()["id"]
+    d = client.get("/api/projets").json()
+    assert [p["nom"] for p in d["projets"]] == ["Voiture Exemple", "Vacances Exemple"]
+    assert d["projets"][0]["reste"] == 600000 and d["totaux"]["cible"] == 900000 and d["livrets"] == []
+    assert client.post(f"/api/projets/{b}/monter", headers=ECRIRE).status_code == 200
+    assert client.get("/api/projets").json()["projets"][0]["id"] == b
+    r = client.put(f"/api/projets/{a}", json={"nom": "Voiture Exemple", "cible": 0}, headers=ECRIRE)
+    assert r.status_code == 400 and "montant positif" in r.json()["detail"]
+    r = client.post("/api/projets", json={"nom": "voiture exemple", "cible": 1}, headers=ECRIRE)
+    assert r.status_code == 400 and "existe déjà" in r.json()["detail"]
+    assert client.delete(f"/api/projets/{a}", headers=ECRIRE).status_code == 200
+    assert [p["id"] for p in client.get("/api/projets").json()["projets"]] == [b]
+    assert base.execute("SELECT cree_par FROM projets").fetchone()[0] is not None

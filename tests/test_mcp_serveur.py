@@ -13,7 +13,7 @@ from pecule import db, mcp_serveur, referentiels
 
 OUTILS = {"statut", "operations", "resume_periode", "tableau_de_bord", "prevision", "charges", "revenus", "echelonnes",
           "analyse", "detail_categorie", "tendances", "explorer", "budget", "categories", "cartes", "paypal",
-          "surveillance", "epargne", "eau", "electricite", "fiscalite", "bilan_du_mois", "patrimoine",
+          "surveillance", "epargne", "eau", "electricite", "fiscalite", "bilan_du_mois", "patrimoine", "projets_epargne",
           "enregistrer_analyse"}
 ECRITURES = {"enregistrer_analyse"}
 RACINE = Path(__file__).resolve().parents[1]
@@ -61,7 +61,7 @@ def base(tmp_path):
 
 def test_outils_en_lecture_seule_sauf_l_analyse(base):
     outils = _async(mcp_serveur.creer(base).list_tools())
-    assert {o.name for o in outils} == OUTILS and len(OUTILS) == 24
+    assert {o.name for o in outils} == OUTILS and len(OUTILS) == 25
     for o in outils:
         assert o.annotations.read_only_hint is (o.name not in ECRITURES), o.name
         assert o.annotations.open_world_hint is False and o.description, o.name
@@ -122,6 +122,7 @@ def test_chaque_outil_repond_sur_la_demo(tmp_path, monkeypatch):
         "budget": {"annee": 2026}, "categories": {}, "cartes": {"annee": 2026},
         "paypal": {"annee": 2026, "nature": "Achat"}, "surveillance": {}, "epargne": {"annee": 2026},
         "eau": {}, "electricite": {}, "fiscalite": {"onglet": "impot"}, "bilan_du_mois": {}, "patrimoine": {},
+        "projets_epargne": {},
     }
     assert set(appels) == OUTILS - ECRITURES
     for nom, arguments in appels.items():
@@ -256,3 +257,22 @@ def test_commande_bilan_du_mois(base):
     assert "2026-11" in texte and "enregistrer_analyse" in texte and "bilan_du_mois" in texte
     sans = _async(serveur.get_prompt("bilan_du_mois", {}))
     assert "dernier mois complet" in sans.messages[0].content.text
+
+
+# --- lot 10 : les projets d'épargne, et une base pas encore migrée ---------------------------------------------------
+
+def test_projets_par_claude(base):
+    from pecule import projets
+    conn = db.connecter(base)
+    projets.enregistrer(conn, None, id=None, nom="Voiture Exemple", cible=800000, mis_de_cote=200000)
+    conn.close()
+    r = _appeler(mcp_serveur.creer(base), "projets_epargne")
+    assert [p["nom"] for p in r["projets"]] == ["Voiture Exemple"] and r["totaux"]["reste"] == 600000
+
+
+def test_lecture_sur_base_non_migree(base):
+    conn = db.connecter(base)
+    conn.execute("DROP TABLE prevision_et_si")
+    conn.close()
+    r = _appeler(mcp_serveur.creer(base), "prevision", annee=2026)
+    assert r == {"erreur": mcp_serveur.BASE_NON_MIGREE}

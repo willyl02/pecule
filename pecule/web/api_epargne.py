@@ -8,7 +8,7 @@ from datetime import date
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from .. import epargne, patrimoine
+from .. import epargne, patrimoine, projets
 from ..db import transaction
 from ..personnes import Personne
 from .securite import conn, personne
@@ -144,4 +144,42 @@ def regler_valeur(id: int, date: str, corps: Valeur, c: sqlite3.Connection = Dep
 def supprimer_valeur(id: int, date: str, c: sqlite3.Connection = Depends(conn),
                      qui: Personne = Depends(personne)) -> dict:
     patrimoine.supprimer_valeur(c, qui.id, id, date)
+    return {"ok": True}
+
+
+# --- les projets d'épargne (lot 10) ---------------------------------------------------------------------------------
+
+class Projet(BaseModel):
+    nom: str
+    cible: int
+    echeance: str | None = None
+    livret_id: int | None = None
+    mis_de_cote: int = 0
+
+
+@routeur.get("/projets")
+def lire_projets(c: sqlite3.Connection = Depends(conn)) -> dict:
+    return projets.calculer(c, date.today())
+
+
+@routeur.post("/projets")
+def creer_projet(corps: Projet, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    return {"id": projets.enregistrer(c, qui.id, id=None, **corps.model_dump())}
+
+
+@routeur.put("/projets/{id}")
+def modifier_projet(id: int, corps: Projet, c: sqlite3.Connection = Depends(conn),
+                    qui: Personne = Depends(personne)) -> dict:
+    return {"id": projets.enregistrer(c, qui.id, id=id, **corps.model_dump())}
+
+
+@routeur.post("/projets/{id}/monter")
+def monter_projet(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    projets.monter(c, qui.id, id)
+    return {"ok": True}
+
+
+@routeur.delete("/projets/{id}")
+def supprimer_projet(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    projets.supprimer(c, qui.id, id)
     return {"ok": True}

@@ -173,3 +173,69 @@ def test_controle_ok_en_reel(conn, qui):
 def test_mode_inconnu_refuse(conn, qui):
     with pytest.raises(ValueError, match="Mode"):
         P.regler_mode(conn, qui, 2026, 3, "Peut-être")
+
+
+# --- « Et si… » (lot 10) ---------------------------------------------------------------------------------------------
+
+def test_sans_hypothese_pas_de_prevision_et_si(conn, qui):
+    assert P.calculer(conn, 2026, SEPT)["et_si"] == {"hypotheses": [], "prevision": None}
+
+
+def test_et_si_decale_le_solde_cumule_a_partir_du_mois(conn, qui):
+    conn.execute(f"INSERT INTO rapprochements (compte, solde_depart) VALUES ('{COMPTE}', 100000)")
+    P.enregistrer_et_si(conn, qui, id=None, annee=2026, libelle="Hausse de salaire", montant=20000, du=10, au=12)
+    P.enregistrer_et_si(conn, qui, id=None, annee=2026, libelle="Nouvelle voiture", montant=-150000, du=11)
+    r = P.calculer(conn, 2026, SEPT)
+    e, t = r["et_si"], r["totaux"]
+    assert [h["libelle"] for h in e["hypotheses"]] == ["Hausse de salaire", "Nouvelle voiture"]
+    assert [h["effet"] for h in e["hypotheses"]] == [60000, -150000]
+    p = e["prevision"]
+    assert p["delta"] == [0] * 9 + [20000, -130000, 20000]
+    assert [a - b for a, b in zip(p["solde_cumule"], t["solde_cumule"])] == [0] * 9 + [20000, -110000, -90000]
+    assert [a - b for a, b in zip(p["marge"], t["marge"])] == [0] * 9 + [20000, -110000, -90000]
+    s = p["synthese"]
+    assert (s["ecart_fin"], s["fin_annee"]) == (-90000, t["solde_cumule"][11] - 90000)
+    assert s["marge_min"] == min(p["marge"]) and s["reste_avant_decouvert"] == s["marge_min"] + 50000
+    # la prévision elle-même ne bouge pas
+    assert r["synthese"]["fin_annee"] == t["solde_cumule"][11]
+
+
+def test_et_si_ne_touche_pas_les_mois_termines(conn, qui):
+    P.enregistrer_et_si(conn, qui, id=None, annee=2026, libelle="Prime", montant=50000, du=3)
+    P.enregistrer_et_si(conn, qui, id=None, annee=2026, libelle="Loyer en moins", montant=10000, du=7, au=10)
+    e = P.calculer(conn, 2026, SEPT)["et_si"]
+    assert [h["effet"] for h in e["hypotheses"]] == [0, 20000]          # mars est passé ; septembre est en cours
+    assert e["prevision"]["delta"] == [0] * 8 + [10000, 10000, 0, 0]
+
+
+def test_hypothese_decochee_ne_compte_plus(conn, qui):
+    h = P.enregistrer_et_si(conn, qui, id=None, annee=2026, libelle="Prime", montant=50000, du=12)
+    P.enregistrer_et_si(conn, qui, id=h, annee=2026, libelle="Prime", montant=50000, du=12, actif=False)
+    e = P.calculer(conn, 2026, SEPT)["et_si"]
+    assert e["prevision"] is None
+    assert (e["hypotheses"][0]["actif"], e["hypotheses"][0]["effet"]) == (False, 50000)
+
+
+def test_et_si_par_annee_et_suppression(conn, qui):
+    h = P.enregistrer_et_si(conn, qui, id=None, annee=2027, libelle="Prime", montant=50000, du=1)
+    assert P.lister_et_si(conn, 2026) == []
+    assert P.lister_et_si(conn, 2027)[0]["libelle"] == "Prime"
+    with pytest.raises(ValueError, match="n'existe plus"):
+        P.enregistrer_et_si(conn, qui, id=h, annee=2026, libelle="Prime", montant=1, du=1)
+    P.supprimer_et_si(conn, qui, h)
+    assert P.lister_et_si(conn, 2027) == []
+
+
+@pytest.mark.parametrize("reglages, message", [
+    ({"libelle": " "}, "Décris"),
+    ({"libelle": "x" * 81}, "80 caractères"),
+    ({"montant": 0}, "pas nul"),
+    ({"montant": 1.5}, "pas nul"),
+    ({"du": 0}, "de 1 à 12"),
+    ({"du": 5, "au": 13}, "de 1 à 12"),
+    ({"du": 5, "au": 4}, "après le premier"),
+])
+def test_hypotheses_refusees(conn, qui, reglages, message):
+    with pytest.raises(ValueError, match=message):
+        P.enregistrer_et_si(conn, qui, id=None, **{"annee": 2026, "libelle": "Prime", "montant": 100, "du": 1,
+                                                    **reglages})

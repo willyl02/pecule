@@ -322,12 +322,8 @@ def tableau_livret(conn: sqlite3.Connection, livret_id: int, annee: int, *, aujo
     if ligne is None:
         raise ValueError("Ce livret n'existe plus.")
     livret = next(l for l in _avec_charges(conn) if l["id"] == livret_id)
-    du = date.fromordinal(aujourdhui.toordinal() - 365).isoformat()
-    lendemain = date.fromordinal(aujourdhui.toordinal() + 1).isoformat()
-    versements, retraits = _flux_entre(conn, livret, du, lendemain)
-    rythme = int((Decimal(versements - retraits) / 12).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-    prevus = _versements_prevus(conn, livret_id, aujourdhui)
-    mensuel = max(rythme, sum(p["mensuel"] for p in prevus), 0) if versement_mensuel is None else versement_mensuel
+    rythme, habituel, prevus = _rythme(conn, livret, aujourdhui)
+    mensuel = habituel if versement_mensuel is None else versement_mensuel
     projection, solde, plafond = [], ligne["solde_fin"], ligne["plafond"]
     for a in range(annee + 1, annee + duree + 1):
         voulu = 12 * mensuel
@@ -347,6 +343,23 @@ def tableau_livret(conn: sqlite3.Connection, livret_id: int, annee: int, *, aujo
     return {"livret": ligne, "rythme_mensuel": rythme, "versement_mensuel": mensuel, "projection": projection,
             "plafond_atteint": atteint, "versements_prevus": prevus,
             "mouvements": [{k: m[k] for k in ("date", "libelle", "type", "montant")} for m in mouvements]}
+
+
+def _rythme(conn: sqlite3.Connection, livret: dict, aujourdhui: date) -> tuple[int, int, list[dict]]:
+    """(rythme, versement habituel, versements prévus) : le rythme est versements moins retraits des douze derniers
+    mois, par mois ; le versement habituel, le plus grand du rythme et des charges qui alimentent le livret, jamais
+    négatif."""
+    du = date.fromordinal(aujourdhui.toordinal() - 365).isoformat()
+    lendemain = date.fromordinal(aujourdhui.toordinal() + 1).isoformat()
+    versements, retraits = _flux_entre(conn, livret, du, lendemain)
+    rythme = int((Decimal(versements - retraits) / 12).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    prevus = _versements_prevus(conn, livret["id"], aujourdhui)
+    return rythme, max(rythme, sum(p["mensuel"] for p in prevus), 0), prevus
+
+
+def versement_habituel(conn: sqlite3.Connection, livret: dict, aujourdhui: date) -> int:
+    """Ce qui arrive sur le livret par mois, d'habitude (voir `_rythme`) ; `livret` vient de `livrets_avec_flux`."""
+    return _rythme(conn, livret, aujourdhui)[1]
 
 
 def _versements_prevus(conn: sqlite3.Connection, livret_id: int, aujourdhui: date) -> list[dict]:

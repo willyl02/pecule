@@ -5,7 +5,7 @@ les charges, les analyses, l'eau, l'électricité et les impôts. Pécule tourne
 dans sa propre fenêtre et sur ton téléphone par Tailscale. **Tes données restent chez toi** : ce dépôt ne
 contient que le programme.
 
-Livré, les neuf lots : le socle (journal, import, reprise du classeur, sauvegardes), le tableau de bord, la
+Livré, les dix lots : le socle (journal, import, reprise du classeur, sauvegardes), le tableau de bord, la
 prévision, les charges, les revenus et les paiements échelonnés, les pages pour comprendre (analyse, tendances,
 explorateur, budget, graphiques), les cartes et PayPal, la surveillance, l'épargne, l'eau, l'électricité et la
 fiscalité (taxe foncière, fiscalité locale, impôt sur le revenu), et pour voir clair : le reste à vivre du mois,
@@ -13,7 +13,8 @@ le calendrier des prélèvements, le patrimoine et le bilan du mois avec l'analy
 le Tableau de bord composé de ses cartes préférées, les palettes de couleurs ; enfin la lecture des factures
 et des avis en PDF, qui pré-remplit les pages Eau, Électricité et Fiscalité ; et mes tuiles : un Tableau de bord
 réglable tuile par tuile (largeur, hauteur, titre), des courbes et des chiffres sur ce que tu veux suivre, et des
-styles d'apparence clairs et sombres, dont le tien. La conception est dans `docs/superpowers/specs/`,
+styles d'apparence clairs et sombres, dont le tien ; enfin les projets d'épargne (combien mettre de côté par
+mois, quand le projet sera atteint) et les hypothèses « Et si… » de la prévision. La conception est dans `docs/superpowers/specs/`,
 l'historique dans `CHANGELOG.md`.
 
 ## Poser tes questions à Claude
@@ -27,7 +28,7 @@ d'un mois complet, ou chaque mois à partir d'un jour) se règlent au même endr
 
 Pécule peut se relier à **Claude Desktop**, installé sur le même PC : **Réglages → Claude → Relier à Claude
 Desktop**. Claude lit alors le journal, la prévision, les analyses, les cartes, la surveillance, l'épargne, l'eau,
-l'électricité, la fiscalité, le bilan du mois et le patrimoine (24 outils) pour
+l'électricité, la fiscalité, le bilan du mois, le patrimoine et les projets d'épargne (25 outils) pour
 répondre (« combien en courses ce trimestre ? »), sans rien pouvoir modifier, sauf écrire l'analyse du bilan du mois
 (commande « Bilan du mois ») : le connecteur (`python -m pecule --mcp`) ouvre la base en lecture seule pour tout le
 reste. Ce que Claude lit pour répondre part dans la conversation avec Claude. « Retirer », ou la désinstallation de

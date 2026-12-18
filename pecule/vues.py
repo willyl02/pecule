@@ -22,7 +22,7 @@ CARTES: dict[str, str] = {
     "calendrier": "charges", "charges-lourdes": "charges",
     "regle-5030": "tendances", "moyenne-mobile": "tendances",
     "analyse-claude": "bilan", "ce-qui-a-bouge": "bilan",
-    "patrimoine": "epargne",
+    "patrimoine": "epargne", "projets": "epargne",
     "solde-cumule": "prevision",
 }
 VUE_ORIGINE: tuple[str, ...] = ("reste-a-vivre", "indicateurs", "douze-mois", "rapprochement", "flux-compte",

@@ -109,6 +109,14 @@ const GUIDE = [
     par-dessus le réglage du poste (Entrée pour garder, Échap pour annuler) ; la petite croix efface la saisie.</p>
     <p>Le réglage d'un poste vaut pour tous ses mois simulés ; les charges, elles, suivent leur échéancier. Changer le mode
     d'un mois efface ses saisies : Pécule le demande avant.</p>`],
+  ["trend", "Et si… : essayer une hypothèse",
+   `<p>Sous le tableau de <a href="#/prevision">la Prévision</a>, la rubrique <b>Et si…</b> essaie une idée sans toucher à
+    la prévision : une charge qui s'arrête, une hausse de salaire, une grosse dépense, le versement d'un projet… Décris
+    l'hypothèse, choisis Sortie ou Rentrée, le montant par mois, le premier mois et le dernier (ou « une seule fois »),
+    puis « Ajouter ».</p>
+    <p>Les tuiles disent alors ce que deviendraient le solde au 31 décembre, la marge la plus faible et le reste avant le
+    découvert, à côté des chiffres de la prévision ; le graphique du solde cumulé gagne une courbe « Et si ». Seuls les
+    mois pas encore terminés changent. Décoche une hypothèse pour l'écarter sans la perdre ; le crayon la modifie.</p>`],
   ["repeat", "Les charges",
    `<p>Les dépenses qui reviennent, avec leur coût sur l'année. Trie en cliquant un titre de colonne, filtre par texte ou par
     catégorie, clique une ligne pour la modifier ; « Ajouter » en crée une. Le jour de prélèvement place la charge dans la
@@ -256,6 +264,14 @@ const GUIDE = [
     une voiture, le capital restant dû d'un prêt…). « Ajouter un bien ou une dette », puis « Nouvelle valeur » quand
     elle change : entre deux valeurs, Pécule trace une ligne droite. Net = comptes + livrets + biens − dettes ; les
     cartes à débit différé n'y comptent pas.</p>`],
+  ["piggy", "Les projets d'épargne",
+   `<p>En tête d'<a href="#/epargne">Épargne</a>, « Ajouter un projet » : un nom (voiture, vacances, travaux…), le montant à
+    réunir et, si tu veux, une échéance. Pécule montre où tu en es et combien mettre de côté chaque mois pour tenir
+    l'échéance.</p>
+    <p>Rattache le projet à un <b>livret</b> : il prend sa part du solde du livret, et Pécule estime le mois où il sera
+    atteint au rythme du livret, « dans les temps » ou « en retard ». Plusieurs projets sur un même livret se servent dans
+    leur ordre ; la flèche fait passer un projet avant le précédent. Sans livret, tape ce qui est déjà de côté. La carte se
+    copie sur le Tableau de bord comme les autres.</p>`],
   ["calendar", "Le bilan du mois et l'analyse de Claude",
    `<p>La page <a href="#/bilan">Bilan</a> fait le point sur un mois (par défaut le dernier mois complet) : revenus,
     dépenses, solde et taux d'épargne face à « d'habitude » (la moyenne des douze mois d'avant), ce qui a bougé,
@@ -338,8 +354,8 @@ export async function afficher(conteneur) {
       la reprise du classeur, les sauvegardes, le tableau de bord, la prévision, les charges, les revenus, les paiements
       échelonnés, les pages pour comprendre (analyse, tendances, explorateur, budget, graphiques), les cartes et PayPal,
       la surveillance et l'épargne, et la maison : l'eau, l'électricité et la fiscalité (taxe foncière, fiscalité locale,
-      impôt sur le revenu), et pour voir clair : le reste à vivre du mois, le calendrier des prélèvements, le patrimoine
-      et le bilan du mois, avec Claude qui lit tout sans rien modifier, sauf écrire l'analyse du bilan du mois. Voici les
+      impôt sur le revenu), et pour voir clair : le reste à vivre du mois, le calendrier des prélèvements, le patrimoine,
+      les projets d'épargne, les hypothèses « Et si… » et le bilan du mois, avec Claude qui lit tout sans rien modifier, sauf écrire l'analyse du bilan du mois. Voici les
       gestes, pas à pas.</div></div></div>
     <div class="aide">
       <div class="cards aide-guide">${GUIDE.map(([ic, titre, texte], i) => `<details class="card"${i === 0 ? " open" : ""}>

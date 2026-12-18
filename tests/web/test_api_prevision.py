@@ -21,3 +21,20 @@ def test_api_prevision(client, deux_personnes, base):
     r = client.put("/api/prevision/reglage", json={"annee": 2099, "poste": "charges", "categorie": "", "valeur": 1},
                    headers=ECRIRE)
     assert r.status_code == 400
+
+
+def test_api_et_si(client, deux_personnes, base):
+    r = client.post("/api/prevision/et-si", json={"annee": 2099, "libelle": "Prime", "montant": 50000, "du": 6},
+                    headers=ECRIRE)
+    assert r.status_code == 200
+    h = r.json()["id"]
+    e = client.get("/api/prevision", params={"annee": 2099}).json()["et_si"]
+    assert e["hypotheses"][0]["effet"] == 50000 and e["prevision"]["synthese"]["ecart_fin"] == 50000
+    r = client.put(f"/api/prevision/et-si/{h}", json={"annee": 2099, "libelle": "Prime", "montant": 50000, "du": 6,
+                                                       "actif": False}, headers=ECRIRE)
+    assert r.status_code == 200
+    assert client.get("/api/prevision", params={"annee": 2099}).json()["et_si"]["prevision"] is None
+    r = client.post("/api/prevision/et-si", json={"annee": 2099, "libelle": "X", "montant": 0, "du": 6}, headers=ECRIRE)
+    assert r.status_code == 400 and "pas nul" in r.json()["detail"]
+    assert client.delete(f"/api/prevision/et-si/{h}", headers=ECRIRE).status_code == 200
+    assert client.get("/api/prevision", params={"annee": 2099}).json()["et_si"]["hypotheses"] == []

@@ -17,7 +17,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
 from . import (__version__, analyse, bilan, budget, cartes, compteurs, db, echelonnes, epargne, explorateur, fiscalite,
-               impot, journal, patrimoine, paypal, prevision, recurrent, referentiels, surveillance, tableau_de_bord,
+               impot, journal, patrimoine, paypal, prevision, projets, recurrent, referentiels, surveillance, tableau_de_bord,
                tendances)
 from .projection import projeter
 
@@ -51,7 +51,9 @@ Repères :
 - bilan_du_mois : le bilan d'un mois (par défaut le dernier mois complet) — revenus, dépenses, solde et taux
   d'épargne face à « d'habitude » (moyenne des douze mois d'avant), ce qui a bougé par sous-catégorie, besoin / envie /
   épargne, les plus grosses dépenses, le patrimoine et l'analyse déjà rangée. patrimoine : comptes, livrets, biens et
-  dettes, un point par fin de mois. Le reste à vivre du mois est dans tableau_de_bord (projection → reste_a_vivre) :
+  dettes, un point par fin de mois. projets_epargne : les projets d'épargne du foyer (montant à réunir, échéance,
+  déjà mis de côté, à mettre de côté par mois, date estimée au rythme du livret). La prevision donne aussi les
+  hypothèses « Et si… » du foyer (et_si) et la prévision qu'elles donneraient, à côté de la prévision elle-même. Le reste à vivre du mois est dans tableau_de_bord (projection → reste_a_vivre) :
   ce qu'on peut encore dépenser d'ici la fin du mois en gardant le solde voulu, daté du dernier relevé.
 """
 
@@ -104,6 +106,10 @@ def creer(chemin: Path) -> MCPServer:
             return {"erreur": BASE_ABSENTE}
         try:
             return {"montants": "centimes", **calcul(conn)}
+        except sqlite3.OperationalError as e:     # une base pas encore passée à la version de ce Pécule
+            if "no such table" in str(e):
+                return {"erreur": BASE_NON_MIGREE}
+            raise
         finally:
             conn.close()
 
@@ -304,6 +310,15 @@ def creer(chemin: Path) -> MCPServer:
         """Le patrimoine mois par mois : comptes courants, livrets, biens et dettes (saisis dans Pécule), et le net
         (comptes + livrets + biens − dettes) ; l'évolution sur un an et la liste des biens et dettes."""
         return lire(patrimoine.calculer)
+
+    @serveur.tool(name="projets_epargne", annotations=LECTURE)
+    def lire_projets_epargne() -> dict[str, Any]:
+        """Les projets d'épargne du foyer, dans leur ordre : le montant à réunir (cible), l'échéance (AAAA-MM ou
+        rien), ce qui est déjà mis de côté (la part du solde du livret rattaché, les projets d'un même livret se
+        servant dans leur ordre, ou la saisie sans livret), le reste, ce qu'il faut mettre de côté par mois pour tenir
+        l'échéance (mensuel), le rythme du livret par mois, le mois où le projet serait atteint à ce rythme
+        (atteint_le, sans les intérêts) et le statut (atteint, passé, dans les temps, en retard)."""
+        return lire(lambda c: projets.calculer(c, date.today()))
 
     @serveur.tool(name="enregistrer_analyse", annotations=ECRITURE_ANALYSE)
     def ecrire_analyse(mois: str, texte: str) -> dict[str, Any]:

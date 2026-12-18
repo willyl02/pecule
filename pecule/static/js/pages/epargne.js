@@ -4,6 +4,7 @@ import * as api from "../api.js";
 import { dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
 import { afficherCartes, contexte } from "../cartes/index.js";
+import "../cartes/projets.js";
 import "../cartes/epargne.js";
 
 const TAUX = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 2 });
@@ -196,7 +197,7 @@ export async function afficher(conteneur, parametres) {
     <div class="carte-grille" id="ep-cartes-haut"></div>
     ${tuiles(e, annee)}
     <div class="an-pile">
-      <section class="card tb-carte"><h2>Les livrets</h2>
+      <section class="card tb-carte" id="ep-livrets"><h2>Les livrets</h2>
         ${lire(`<p>Chaque livret est rattaché à une sous-catégorie d'épargne : un versement est une dépense du compte vers
           cette sous-catégorie, un retrait un revenu. Solde estimé = solde au 1er janvier + versements − retraits ; les
           intérêts supposent les versements nets placés en moyenne à mi-année. Clique un solde pour le saisir (Entrée
@@ -225,7 +226,7 @@ export async function afficher(conteneur, parametres) {
         ${controle(e, annee)}</section>
     </div>`;
 
-  await afficherCartes(conteneur.querySelector("#ep-cartes-haut"), ["patrimoine"],
+  await afficherCartes(conteneur.querySelector("#ep-cartes-haut"), ["projets", "patrimoine"],
     contexte({ annee, page: "epargne", recharger: redessiner }));
 
   // soldes saisis sur place
@@ -271,7 +272,9 @@ export async function afficher(conteneur, parametres) {
     });
   };
   brancherFormulaire(conteneur.querySelector("#ep-ajouter"));
-  conteneur.querySelectorAll("[data-action=modifier]").forEach((b) => b.addEventListener("click", () => {
+  // les boutons des livrets seulement : les cartes (projets, patrimoine) ont les leurs
+  const livrets = conteneur.querySelector("#ep-livrets");
+  livrets.querySelectorAll("[data-action=modifier]").forEach((b) => b.addEventListener("click", () => {
     const livret = e.livrets.find((l) => String(l.id) === b.dataset.id);
     const zone = conteneur.querySelector("#ep-edition");
     zone.innerHTML = `<h3 class="ep-titre">Modifier ${livret.nom ? `« ${echapper(livret.nom)} »` : `le livret de ${echapper(livret.titulaire)}`}</h3>${formulaire(e, livret)}`;
@@ -279,7 +282,7 @@ export async function afficher(conteneur, parametres) {
     zone.querySelector("[data-action=annuler]")?.addEventListener("click", () => { zone.innerHTML = ""; });
     zone.querySelector("[name=titulaire]")?.focus();
   }));
-  conteneur.querySelectorAll("[data-action=solde-a-date]").forEach((b) => b.addEventListener("click", () => {
+  livrets.querySelectorAll("[data-action=solde-a-date]").forEach((b) => b.addEventListener("click", () => {
     const livret = e.livrets.find((l) => String(l.id) === b.dataset.id);
     const zone = conteneur.querySelector("#ep-edition");
     const j = new Date();
@@ -315,7 +318,7 @@ export async function afficher(conteneur, parametres) {
     });
     f.elements.solde.focus();
   }));
-  conteneur.querySelectorAll("[data-action=supprimer]").forEach((b) => b.addEventListener("click", async () => {
+  livrets.querySelectorAll("[data-action=supprimer]").forEach((b) => b.addEventListener("click", async () => {
     const livret = e.livrets.find((l) => String(l.id) === b.dataset.id);
     if (!confirm(`Supprimer ${livret.nom ? `« ${livret.nom} »` : `le livret de ${livret.titulaire}`} (${livret.sous_categorie}) et ses soldes ? Le journal n'est pas touché.`)) return;
     try {

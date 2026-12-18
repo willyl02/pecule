@@ -18,7 +18,8 @@ function graphique(el, d) {
     tooltip: G.bulleEuros(p, { titre: (c) => MOIS[MOIS_COURTS.indexOf(c)] || c }),
     series: [G.courbe(p.accent, t.solde_cumule, { nom: "Solde cumulé", aire: true }),
       G.courbe(p.ink2, t.marge, { nom: "Marge de manœuvre", pointille: true }),
-      { ...G.courbe(p.bad, t.decouvert, { nom: "Découvert autorisé", pointille: true }), lineStyle: { width: 1, color: p.bad, type: [3, 4] } }],
+      { ...G.courbe(p.bad, t.decouvert, { nom: "Découvert autorisé", pointille: true }), lineStyle: { width: 1, color: p.bad, type: [3, 4] } },
+      ...(d.et_si?.prevision ? [G.courbe(p.series[2], d.et_si.prevision.solde_cumule, { nom: "Et si : solde cumulé", pointille: true })] : [])],
   });
 }
 
@@ -28,7 +29,8 @@ enregistrer({
     const d = await ctx.charger(`/api/prevision?annee=${ctx.annee}`);
     corps.innerHTML = `<div class="tb-graphique" id="pv-g" role="img" aria-label="Solde cumulé, marge de manœuvre et découvert, mois par mois"></div>
       ${lire(`<p>La courbe pleine suit le solde du compte en fin de mois, réel puis simulé ; la courbe en pointillés,
-        la marge de manœuvre. Tant qu'elle reste au-dessus de la ligne rouge du découvert, le mois passe.</p>`)}`;
+        la marge de manœuvre. Tant qu'elle reste au-dessus de la ligne rouge du découvert, le mois passe. Avec des
+        hypothèses « Et si… » cochées, une courbe de plus montre le solde cumulé qu'elles donneraient.</p>`)}`;
     graphique(corps.querySelector("#pv-g"), d);
   },
 });

@@ -1,5 +1,22 @@
 # Historique des versions
 
+## 0.10.0 — 2026-12-18
+
+- Épargne : les **projets d'épargne**. « Ajouter un projet » : un nom, le montant à réunir et, si tu veux, une
+  échéance. Pécule montre où tu en es (barre de progression), ce qu'il reste et combien mettre de côté par mois pour
+  tenir l'échéance. Rattaché à un livret, un projet prend sa part du solde du livret (plusieurs projets d'un même
+  livret se servent dans leur ordre, la flèche change l'ordre) et Pécule estime quand il sera atteint au rythme du
+  livret : « dans les temps » ou « en retard ». Sans livret, ce qui est de côté se saisit. La carte se copie sur le
+  Tableau de bord.
+- Prévision : la rubrique **Et si…** essaie une hypothèse sans toucher à la prévision (une charge qui s'arrête, une
+  hausse de salaire, une grosse dépense…) : une sortie ou une rentrée par mois, sur une période ou une seule fois.
+  Les tuiles comparent le solde au 31 décembre, la marge la plus faible et le reste avant le découvert ; le graphique
+  gagne une courbe « Et si ». Une hypothèse décochée ne compte plus ; les hypothèses sont gardées par année.
+- Claude (Desktop et la tuile « Demander à Claude ») lit les projets d'épargne (outil projets_epargne) et les
+  hypothèses « Et si… » avec la prévision.
+- Correctif : dans Épargne, « Modifier » ou « Supprimer » d'un bien du patrimoine pouvait ouvrir aussi la
+  modification d'un livret.
+
 ## 0.9.4 — 2026-12-12
 
 - Un raccourci Claude Desktop à côté du titre Pécule, en haut à gauche (un petit bouton Claude avec un « ? ») : un

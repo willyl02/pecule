@@ -10,7 +10,8 @@ TABLES = {"personnes", "identites", "preferences", "meta", "comptes", "categorie
           "actions", "charges", "revenus", "echelonnes", "prevision_modes", "prevision_reglages",
           "prevision_saisies", "rapprochements", "budget_blocs", "livrets", "livrets_soldes",
           "compteurs", "factures", "taxe_fonciere", "dechets", "impot_revenu", "livrets_soldes_dates",
-          "patrimoine_elements", "patrimoine_valeurs", "analyses", "assistant_messages"}
+          "patrimoine_elements", "patrimoine_valeurs", "analyses", "assistant_messages",
+          "projets", "prevision_et_si"}
 
 
 def _tables(conn):
@@ -25,7 +26,7 @@ def _operation(conn, montant):
 
 def test_migrer_cree_les_tables(conn):
     assert _tables(conn) == TABLES
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 13
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 14
 
 
 def test_migration_0003_cree_les_blocs_du_budget(conn):
@@ -51,7 +52,7 @@ def test_migration_0002_cree_les_tables(conn):
 
 def test_migrer_est_idempotent(conn):
     _operation(conn, 100)
-    assert db.migrer(conn) == 13
+    assert db.migrer(conn) == 14
     assert _tables(conn) == TABLES
     assert conn.execute("SELECT count(*) FROM operations").fetchone()[0] == 1
 
@@ -201,7 +202,7 @@ def test_migration_0013_met_claude_en_tete_des_vues_enregistrees(tmp_path):
     for qui, valeur in vues.items():
         conn.execute("INSERT INTO preferences (personne_id, cle, valeur) VALUES (?, 'tableau_de_bord', ?)", (qui, valeur))
     conn.execute("INSERT INTO preferences (personne_id, cle, valeur) VALUES (1, 'theme', 'sombre')")
-    assert db.migrer(conn) == 13
+    assert db.migrer(conn) == 14
     lu = {r[0]: r[1] for r in conn.execute("SELECT personne_id, valeur FROM preferences WHERE cle = 'tableau_de_bord'")}
     premiere = json.loads(lu[1])
     assert [t["type"] for t in premiere["tuiles"]] == ["assistant", "indicateurs", "projection"]
@@ -212,3 +213,17 @@ def test_migration_0013_met_claude_en_tete_des_vues_enregistrees(tmp_path):
     assert [t["type"] for t in json.loads(lu[6])["tuiles"]] == ["assistant"]
     assert conn.execute("SELECT valeur FROM preferences WHERE cle = 'theme'").fetchone()[0] == "sombre"
     conn.close()
+
+
+def test_migration_0014_projets_et_hypotheses(conn):
+    conn.execute("INSERT INTO projets (nom, cible, echeance) VALUES ('Voiture', 800000, '2028-06')")
+    conn.execute("INSERT INTO prevision_et_si (annee, libelle, montant, du, au) VALUES (2026, 'Prime', 50000, 12, 12)")
+    for mauvais in ("INSERT INTO projets (nom, cible) VALUES ('', 1)",
+                    "INSERT INTO projets (nom, cible) VALUES ('X', 0)",
+                    "INSERT INTO projets (nom, cible, echeance) VALUES ('Y', 1, 'juin')",
+                    "INSERT INTO projets (nom, cible) VALUES ('Voiture', 1)",
+                    "INSERT INTO prevision_et_si (annee, libelle, montant, du, au) VALUES (2026, 'X', 0, 1, 1)",
+                    "INSERT INTO prevision_et_si (annee, libelle, montant, du, au) VALUES (2026, 'X', 1, 5, 4)",
+                    "INSERT INTO prevision_et_si (annee, libelle, montant, du, au) VALUES (2026, 'X', 1, 1, 13)"):
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(mauvais)

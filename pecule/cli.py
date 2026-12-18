@@ -37,6 +37,18 @@ def _analyseur() -> argparse.ArgumentParser:
     return a
 
 
+def _projets_demo(conn, personne_id: int) -> None:
+    """Des projets d'épargne fictifs (le classeur n'en a pas) : deux sur le livret de la démo, un à la main."""
+    from . import projets
+
+    livret = conn.execute("SELECT id FROM livrets ORDER BY ordre, id LIMIT 1").fetchone()
+    livret_id = livret[0] if livret else None
+    projets.enregistrer(conn, personne_id, id=None, nom="Vacances d'été", cible=150000, echeance="2027-07",
+                        livret_id=livret_id)
+    projets.enregistrer(conn, personne_id, id=None, nom="Coussin de sécurité", cible=500000, livret_id=livret_id)
+    projets.enregistrer(conn, personne_id, id=None, nom="Vélo", cible=90000, echeance="2027-04", mis_de_cote=30000)
+
+
 def preparer_demo(dossier: Path | None = None) -> Path:
     """Une base de démonstration : le foyer fictif repris comme un classeur, deux personnes. Rien n'est écrit
     ailleurs que dans ce dossier (effacé en quittant s'il est temporaire)."""
@@ -65,6 +77,7 @@ def preparer_demo(dossier: Path | None = None) -> Path:
         # Deux passes : une reprise d'essai donne les chiffres de Pécule à poser dans le classeur, puis la vraie.
         fabriquer(classeur, foyer, valeurs_calculees=valeurs_de_la_demo(foyer, 2026))
         appliquer.remplacer_tout(conn, a, lire(classeur))
+        _projets_demo(conn, a)
     finally:
         conn.close()
     return dossier
