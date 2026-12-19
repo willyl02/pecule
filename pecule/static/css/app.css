@@ -1477,3 +1477,4 @@ body.installation .main { border-left: 0; }
 .es-form .field-large { flex: 2 1 220px; }
 .es-form .inline-actions { margin-bottom: 14px; }
 .es-ecart { font-weight: 600; }
+.tb-a-venir { display: block; color: var(--serie-3); font-size: 12px; font-weight: 500; white-space: nowrap; }

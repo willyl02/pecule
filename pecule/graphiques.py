@@ -35,7 +35,8 @@ def vues(conn: sqlite3.Connection, annee: int) -> dict:
     non_classe = tendances.depenses_par_nature(conn, annee)[tendances.NON_CLASSE]
     return {
         "rythme": [{"mois": m["mois"], "revenus": m["revenus"], "depenses": m["depenses"],
-                    "solde_compte": m["solde_compte"]} for m in mois],
+                    "solde_compte": m["solde_compte"], "revenus_a_venir": m["revenus_a_venir"],
+                    "solde_compte_projete": m["solde_compte_projete"]} for m in mois],
         "cascade": _cascade(conn, annee, douze["total"]["revenus"], douze["total"]["depenses"]),
         "postes": [{"categorie": p["categorie"], "sous_categorie": p["sous_categorie"], "montant": p["montant"]}
                    for p in tendances.pareto(conn, annee)["postes"][:12]],

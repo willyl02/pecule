@@ -76,7 +76,8 @@ def test_postes_et_rythme(dix):
     assert v["postes"][10:] == [{"categorie": "Divers", "sous_categorie": "P13", "montant": 113},
                                 {"categorie": "Divers", "sous_categorie": "P12", "montant": 112}]
     assert len(v["rythme"]) == 12 and v["rythme"][9] == {"mois": 10, "revenus": 0, "depenses": 1000000,
-                                                         "solde_compte": None}
+                                                         "solde_compte": None, "revenus_a_venir": 0,
+                                                         "solde_compte_projete": None}
 
 
 def test_vues_annee_vide(dix):

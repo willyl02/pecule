@@ -37,14 +37,13 @@ function horizontales(el, p, libelles, valeurs, couleur, nom, bulle) {
   }, media: [{ query: { maxWidth: 480 }, option: { xAxis: { splitNumber: 2 }, yAxis: { axisLabel: { width: 110 } } } }] });
 }
 
-function rythme(el, solde, v, p) {
+function rythme(el, solde, v, p, { aVenir = true } = {}) {
   const mois = v.rythme;
   G.monter(el, {
     ...G.base(p), legend: { show: false }, grid: grille,
     tooltip: G.bulleEuros(p, { titre: titreMois }),
     xAxis: G.axeCategories(p, MOIS_COURTS), yAxis: G.axeEuros(p),
-    series: [G.barres(p.entree, mois.map((m) => m.revenus), { nom: "Revenus" }),
-      G.barres(p.sortie, mois.map((m) => m.depenses), { nom: "Dépenses" })],
+    series: [...G.revenusEtAVenir(p, mois, { aVenir }), G.barres(p.sortie, mois.map((m) => m.depenses), { nom: "Dépenses" })],
   });
   const valeurs = mois.map((m) => m.solde_compte);
   if (valeurs.every((x) => x === null)) {
@@ -55,7 +54,8 @@ function rythme(el, solde, v, p) {
     ...G.base(p), legend: { show: false }, grid: { ...grille, top: 8 },
     tooltip: G.bulleEuros(p, { titre: titreMois }),
     xAxis: G.axeCategories(p, MOIS_COURTS), yAxis: { ...G.axeEuros(p), scale: true },
-    series: [{ ...G.courbe(p.ink, valeurs, { nom: "Solde du compte en fin de mois" }), symbol: "circle", symbolSize: 5 }],
+    series: [{ ...G.courbe(p.ink, valeurs, { nom: "Solde du compte en fin de mois" }), symbol: "circle", symbolSize: 5 },
+      ...[G.soldeProjete(p, mois, p.accent, { aVenir })].filter(Boolean)],
   });
 }
 
@@ -101,12 +101,15 @@ enregistrer({
   async afficher(corps, ctx) {
     const v = await donnees(ctx);
     const p = G.palette();
-    corps.innerHTML = `${lire("Les revenus et les dépenses de chaque mois, côte à côte ; en dessous, le solde du compte suivi à la fin de chaque mois, sur sa propre échelle.")}
-      ${legende([[p.entree, "Revenus"], [p.sortie, "Dépenses"]])}
+    const aVenir = ctx.reglages?.a_venir !== "masquer";
+    const attendus = aVenir && v.rythme.some((m) => m.revenus_a_venir > 0);
+    corps.innerHTML = `${lire(`Les revenus et les dépenses de chaque mois, côte à côte ; en dessous, le solde du compte suivi à la fin de chaque mois, sur sa propre échelle.
+      Les revenus à venir (revenus récurrents encore attendus, jusqu'au mois en cours) s'empilent sur les revenus d'une couleur à part ; le solde projeté du mois en cours est en pointillé.`)}
+      ${legende([[p.entree, "Revenus"], ...(attendus ? [[p.series[2], "Revenus à venir"]] : []), [p.sortie, "Dépenses"]])}
       <div class="tb-graphique" id="gr-rythme"></div>
       <h3 class="tb-h3">Solde du compte en fin de mois</h3>
       <div class="gr-panneau" id="gr-solde"></div>`;
-    rythme(corps.querySelector("#gr-rythme"), corps.querySelector("#gr-solde"), v, p);
+    rythme(corps.querySelector("#gr-rythme"), corps.querySelector("#gr-solde"), v, p, { aVenir });
   },
 });
 

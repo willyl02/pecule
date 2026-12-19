@@ -177,8 +177,10 @@ def test_graphiques_s_affichent(ouvrir):
             return [...[].concat(o.xAxis || []), ...[].concat(o.yAxis || [])].filter((a) => a.type === 'value').length; }""",
                                 graphique)
         assert valeurs == 1, graphique
-    assert [s["type"] for s in series(page, "#gr-rythme")] == ["bar", "bar"]
-    assert [s["type"] for s in series(page, "#gr-solde")] == ["line"]
+    # décembre 2026 de la démo pas encore relevé : les revenus à venir et le solde projeté s'ajoutent
+    assert [s["nom"] for s in series(page, "#gr-rythme")] in (["Revenus", "Dépenses"],
+                                                              ["Revenus", "Revenus à venir", "Dépenses"])
+    assert {s["type"] for s in series(page, "#gr-solde")} == {"line"}
     cascade = series(page, "#gr-cascade")
     assert [s["type"] for s in cascade] == ["custom"] and cascade[0]["valeurs"] >= 2
     assert 1 <= series(page, "#gr-postes")[0]["valeurs"] <= 12

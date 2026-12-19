@@ -1,5 +1,16 @@
 # Historique des versions
 
+## 0.10.3 — 2026-12-19
+
+- Tableau de bord et Graphiques : les **revenus à venir**. Tant que le journal n'est pas importé jusqu'à la fin du
+  mois, les salaires attendus manquaient : ils s'affichent maintenant d'une couleur à part (vert), empilés sur les
+  revenus de « Revenus, dépenses et solde du compte » et du « Rythme de l'année », derrière la barre du mois dans
+  « Excédent ou déficit », et en « + … à venir » dans « Les douze mois ». Ce sont les revenus récurrents encore
+  attendus après la dernière date du journal, jusqu'au mois en cours, salaires irréguliers compris ; un revenu dont le
+  libellé bancaire est déjà au journal ce mois-là n'est plus compté. Le solde du compte gagne, en pointillé, le solde
+  projeté en fin du mois en cours (celui de la Projection du mois).
+- Chacune de ces tuiles a un réglage « Revenus à venir » (roue crantée) pour les montrer ou les masquer.
+
 ## 0.10.2 — 2026-12-19
 
 - Revenus : les **salaires irréguliers**. Ouvre un revenu et coche « Montant différent selon le mois (salaire

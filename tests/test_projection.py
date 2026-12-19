@@ -176,3 +176,42 @@ def test_projeter_porte_le_reste_a_vivre(conn, qui):
     p = projeter(conn, COMPTE, date(2026, 9, 12))
     assert p["reste_a_vivre"]["montant"] == p["fin_de_mois"] and p["reste_a_vivre"]["plancher"] == 0
     assert p["reste_a_vivre"]["jusqu_au"] == "2026-09-30"
+
+
+def test_revenus_a_venir_apres_la_frontiere_jusqu_au_mois_en_cours(conn, qui):
+    from pecule.projection import revenus_a_venir
+    _op(conn, "2026-11-30", "Dépense", 1000)                                   # journal à jour au 30/11
+    _revenu(conn, "Salaire Exemple", 245000, 28)
+    _revenu(conn, "Allocation Exemple", 12000, 5)
+    conn.execute("INSERT INTO revenus (libelle, montant, periodicite, jour, projection) VALUES"
+                 " ('Hors projection', 5000, 'Mensuel', 10, 0)")
+    r = revenus_a_venir(conn, 2026, date(2026, 12, 19))
+    assert [x["montant"] for x in r[:11]] == [0] * 11                          # mois relevés : rien à venir
+    assert r[11]["montant"] == 257000
+    assert [(l["libelle"], l["date"]) for l in r[11]["lignes"]] == [
+        ("Allocation Exemple", "2026-12-05"), ("Salaire Exemple", "2026-12-28")]
+    assert revenus_a_venir(conn, 2027, date(2026, 12, 19))[0]["montant"] == 0   # au-delà du mois en cours : la Prévision
+    assert revenus_a_venir(conn, 2025, date(2026, 12, 19))[11]["montant"] == 0
+
+
+def test_revenu_a_venir_deja_recu_d_apres_son_libelle_bancaire(conn, qui):
+    from pecule.projection import revenus_a_venir
+    conn.execute("INSERT INTO revenus (libelle, montant, periodicite, jour, libelle_bancaire) VALUES"
+                 " ('Salaire Exemple', 245000, 'Mensuel', 28, 'employeur exemple')")
+    conn.execute("INSERT INTO operations (date, type, libelle, montant, compte) VALUES"
+                 " ('2026-12-03', 'Revenu', 'VIR EMPLOYEUR EXEMPLE', 245000, ?)", (COMPTE,))
+    r = revenus_a_venir(conn, 2026, date(2026, 12, 19))                        # frontière : 03/12, salaire déjà là
+    assert r[11]["montant"] == 0
+
+
+def test_douze_mois_porte_les_revenus_a_venir_et_le_solde_projete(conn, qui):
+    from pecule import tableau_de_bord
+    conn.execute("INSERT INTO rapprochements (compte, solde_depart) VALUES (?, 80000)", (COMPTE,))
+    _op(conn, "2026-12-10", "Dépense", 30000)
+    _revenu(conn, "Salaire Exemple", 245000, 28)
+    _charge(conn, "Loyer Exemple", 70000, 15)
+    d = tableau_de_bord.douze_mois(conn, 2026, COMPTE, date(2026, 12, 19))
+    dec = d["mois"][11]
+    assert dec["revenus_a_venir"] == 245000 and dec["revenus"] == 0
+    assert dec["solde_compte"] == 50000 and dec["solde_compte_projete"] == 50000 + 245000 - 70000
+    assert d["mois"][10]["solde_compte_projete"] is None and d["total"]["revenus_a_venir"] == 245000

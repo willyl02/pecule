@@ -54,7 +54,8 @@ def test_solde_du_compte_exemple(conn, qui):
     assert [x["solde_compte"] for x in m["mois"]] == [150000] * 12
     assert m["mois"][0]["revenus"] == 245000 and m["mois"][0]["depenses"] == 7000
     assert m["mois"][0]["taux"] == pytest.approx(238000 / 245000) and m["mois"][1]["taux"] is None
-    assert m["total"] == {"revenus": 245000, "depenses": 7000, "solde": 238000, "taux": pytest.approx(238000 / 245000)}
+    assert m["total"] == {"revenus": 245000, "depenses": 7000, "solde": 238000, "taux": pytest.approx(238000 / 245000),
+                          "revenus_a_venir": 0}
     assert T.solde_au(conn, "Compte courant", date(2026, 1, 1)) == 110000
 
 

@@ -64,18 +64,29 @@ def indicateurs(conn: sqlite3.Connection, annee: int) -> dict:
             "verse_epargne": epargne.mouvements_epargne(conn, annee), "epargne_estimee": estimee}
 
 
-def douze_mois(conn: sqlite3.Connection, annee: int, compte: str | None) -> dict:
+def douze_mois(conn: sqlite3.Connection, annee: int, compte: str | None, aujourd_hui: date | None = None) -> dict:
+    """Revenus, dépenses et solde de chaque mois (vision budget), le solde du compte suivi en fin de mois et, à
+    part, les revenus récurrents encore attendus (revenus_a_venir) et le solde projeté en fin du mois en cours."""
+    from .projection import projeter, revenus_a_venir   # projection lit ce module : import tardif
+    aujourd_hui = aujourd_hui or date.today()
     par_mois = _budget(conn, annee)
+    attendus = revenus_a_venir(conn, annee, aujourd_hui)
+    projete = None
+    if compte and annee == aujourd_hui.year:
+        projete = projeter(conn, compte, aujourd_hui)["fin_de_mois"]
     mois = []
     for m in range(1, 13):
         revenus, depenses = par_mois[m]["Revenu"], par_mois[m]["Dépense"]
         suivant = date(annee + 1, 1, 1) if m == 12 else date(annee, m + 1, 1)
         mois.append({"mois": m, "revenus": revenus, "depenses": depenses, "solde": revenus - depenses,
                      "taux": _taux(revenus - depenses, revenus),
-                     "solde_compte": solde_au(conn, compte, suivant) if compte else None})
+                     "solde_compte": solde_au(conn, compte, suivant) if compte else None,
+                     "revenus_a_venir": attendus[m - 1]["montant"], "a_venir": attendus[m - 1]["lignes"],
+                     "solde_compte_projete": projete if m == aujourd_hui.month else None})
     revenus, depenses = sum(x["revenus"] for x in mois), sum(x["depenses"] for x in mois)
     return {"mois": mois, "total": {"revenus": revenus, "depenses": depenses, "solde": revenus - depenses,
-                                    "taux": _taux(revenus - depenses, revenus)}}
+                                    "taux": _taux(revenus - depenses, revenus),
+                                    "revenus_a_venir": sum(x["revenus_a_venir"] for x in mois)}}
 
 
 def rapprochement(conn: sqlite3.Connection, compte: str | None) -> dict:

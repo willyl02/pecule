@@ -66,8 +66,13 @@ TYPES["assistant"] = {"page": None, "libelle": "Demander à Claude", "largeur": 
 TYPES["indicateurs"]["reglages"] = [
     {"cle": "chiffres", "genre": "chiffres", "libelle": "Chiffres affichés", "defaut": list(CHIFFRES)}]
 
+# Les graphiques du mois montrent, d'une couleur à part, les revenus récurrents encore attendus (projection.py).
+for _carte in ("flux-compte", "excedent", "douze-mois", "rythme"):
+    TYPES[_carte]["reglages"] = [_choix("a_venir", "Revenus à venir", [("montrer", "Les montrer, d'une couleur à part"),
+                                                                       ("masquer", "Ne pas les montrer")], "montrer")]
+
 _ID = re.compile(r"^[0-9a-f]{8}$")
-_NOMS_CHOIX = {"style": "Style", "regroupement": "Regroupement", "periode": "Période"}
+_NOMS_CHOIX = {"style": "Style", "regroupement": "Regroupement", "periode": "Période", "a_venir": "Revenus à venir"}
 
 
 def _entier(x) -> bool:

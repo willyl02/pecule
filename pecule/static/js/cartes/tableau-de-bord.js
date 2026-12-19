@@ -74,10 +74,13 @@ function tuiles(ind, chiffres) {
 }
 
 // ------------------------------------------------------------------ douze mois
-function tableauMois(dm, compte) {
+function tableauMois(dm, compte, { aVenir = true } = {}) {
+  const attendus = (m) => (aVenir && m.revenus_a_venir > 0
+    ? `<small class="tb-a-venir" title="${echapper(m.a_venir.map((a) => `${a.libelle} : ${euros(a.montant)} le ${dateCourte(a.date)}`).join("\n"))}">+ ${
+      euros(m.revenus_a_venir)} à venir</small>` : "");
   const ligne = (m) => `<tr>
       <td>${MOIS[m.mois - 1]}</td>
-      <td class="num montant revenu" data-col="revenus">${euros(m.revenus)}</td>
+      <td class="num montant revenu" data-col="revenus">${euros(m.revenus)}${attendus(m)}</td>
       <td class="num montant" data-col="depenses">${euros(m.depenses)}</td>
       <td class="num montant ${signeClasse(m.solde)}" data-col="solde">${euros(m.solde, { signe: true })}</td>
       <td class="num" data-col="taux">${pourcent(m.taux)}</td>
@@ -105,8 +108,9 @@ function axesMois(dm) {
 
 // Deux panneaux sur le même axe des mois : le solde du compte (des milliers d'euros) en haut, les flux du mois en
 // bas. Une seule échelle par panneau : un second axe inventerait une corrélation entre les deux.
-function graphiqueFlux(el, dm) {
+function graphiqueFlux(el, dm, { aVenir = true } = {}) {
   const { p, mois, titre } = axesMois(dm);
+  const projete = G.soldeProjete(p, dm.mois, p.accent, { aVenir });
   G.monter(el, {
     ...G.base(p),
     axisPointer: { link: [{ xAxisIndex: "all" }] },
@@ -116,18 +120,23 @@ function graphiqueFlux(el, dm) {
     yAxis: [{ ...G.axeEuros(p), gridIndex: 0, splitNumber: 2, scale: true }, { ...G.axeEuros(p), gridIndex: 1, splitNumber: 3 }],
     tooltip: G.bulleEuros(p, { titre }),
     series: [{ ...G.courbe(p.accent, dm.mois.map((m) => m.solde_compte), { nom: "Solde du compte" }), xAxisIndex: 0, yAxisIndex: 0 },
-      { ...G.barres(p.entree, dm.mois.map((m) => m.revenus), { nom: "Revenus" }), xAxisIndex: 1, yAxisIndex: 1 },
+      ...(projete ? [{ ...projete, xAxisIndex: 0, yAxisIndex: 0 }] : []),
+      ...G.revenusEtAVenir(p, dm.mois, { aVenir }).map((s) => ({ ...s, xAxisIndex: 1, yAxisIndex: 1 })),
       { ...G.barres(p.sortie, dm.mois.map((m) => m.depenses), { nom: "Dépenses" }), xAxisIndex: 1, yAxisIndex: 1 }],
   });
 }
 
-function graphiqueExcedent(el, dm) {
+function graphiqueExcedent(el, dm, { aVenir = true } = {}) {
   const { p, axes } = axesMois(dm);
-  G.monter(el, {
-    ...G.base(p), ...axes, legend: { show: false },
-    series: [{ ...G.barres(p.entree, dm.mois.map((m) => ({ value: m.solde, itemStyle: { color: m.solde < 0 ? p.sortie : p.entree,
-      borderRadius: m.solde < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0] } })), { nom: "Excédent ou déficit" }) }],
-  });
+  // Avec les revenus à venir : une barre d'une couleur à part, derrière celle du mois, jusqu'où irait le solde.
+  const avec = dm.mois.map((m) => (aVenir && m.revenus_a_venir > 0 ? m.solde + m.revenus_a_venir : null));
+  const series = [{ ...G.barres(p.entree, dm.mois.map((m) => ({ value: m.solde, itemStyle: { color: m.solde < 0 ? p.sortie : p.entree,
+    borderRadius: m.solde < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0] } })), { nom: "Excédent ou déficit" }), z: 3 }];
+  if (avec.some((x) => x !== null)) {
+    series.push({ ...G.barres(p.series[2], avec.map((v) => (v === null ? null : { value: v, itemStyle: { color: p.series[2], opacity: 0.55,
+      borderRadius: v < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0] } })), { nom: "Avec les revenus à venir" }), barGap: "-100%", z: 2 });
+  }
+  G.monter(el, { ...G.base(p), ...axes, legend: { show: avec.some((x) => x !== null) }, series });
 }
 
 function graphiqueSocle(el, dm, ind) {
@@ -354,7 +363,7 @@ enregistrer({
   id: "douze-mois", titre: "Les douze mois", page: "tableau-de-bord", largeur: "deux-tiers",
   async afficher(corps, ctx) {
     const d = await donnees(ctx);
-    corps.innerHTML = `${tableauMois(d.douze_mois, d.compte)}
+    corps.innerHTML = `${tableauMois(d.douze_mois, d.compte, { aVenir: ctx.reglages?.a_venir !== "masquer" })}
       ${lire(`<p>Revenus, dépenses, solde et taux d'épargne : vision budget, comme les indicateurs. Le <b>solde du compte</b>
         est la vision trésorerie : tous les mouvements du compte suivi, budget ou non, les achats carte à leur date
         de règlement. Les deux ne se recoupent pas, et c'est voulu.</p>`)}`;
@@ -378,8 +387,11 @@ enregistrer({
   async afficher(corps, ctx) {
     const d = await donnees(ctx);
     corps.innerHTML = `<div class="tb-graphique" id="tb-g-flux" role="img" aria-label="Revenus et dépenses par mois, solde du compte"></div>
-      ${lire("<p>Ce qui entre et ce qui sort chaque mois, avec au-dessus le solde du compte en fin de mois (sa propre échelle).</p>")}`;
-    graphiqueFlux(corps.querySelector("#tb-g-flux"), d.douze_mois);
+      ${lire(`<p>Ce qui entre et ce qui sort chaque mois, avec au-dessus le solde du compte en fin de mois (sa propre échelle).</p>
+        <p>Les <b>revenus à venir</b> (en vert, sur les revenus) sont les revenus récurrents encore attendus : ceux qui
+        tombent après la dernière date du journal, jusqu'au mois en cours, salaires irréguliers compris. En pointillé, le
+        <b>solde projeté</b> en fin de mois, comme la Projection du mois. La roue crantée de la tuile les masque.</p>`)}`;
+    graphiqueFlux(corps.querySelector("#tb-g-flux"), d.douze_mois, { aVenir: ctx.reglages?.a_venir !== "masquer" });
   },
 });
 
@@ -388,8 +400,9 @@ enregistrer({
   async afficher(corps, ctx) {
     const d = await donnees(ctx);
     corps.innerHTML = `<div class="tb-graphique" id="tb-g-solde" role="img" aria-label="Solde de chaque mois"></div>
-      ${lire("<p>L'excédent (en bleu, au-dessus de zéro) ou le déficit (en orange, en dessous) de chaque mois.</p>")}`;
-    graphiqueExcedent(corps.querySelector("#tb-g-solde"), d.douze_mois);
+      ${lire(`<p>L'excédent (en bleu, au-dessus de zéro) ou le déficit (en orange, en dessous) de chaque mois. En vert
+        derrière, le même mois avec les <b>revenus à venir</b> (revenus récurrents encore attendus).</p>`)}`;
+    graphiqueExcedent(corps.querySelector("#tb-g-solde"), d.douze_mois, { aVenir: ctx.reglages?.a_venir !== "masquer" });
   },
 });
 

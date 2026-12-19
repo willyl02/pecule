@@ -65,7 +65,13 @@ const GUIDE = [
     <p><b>Rapprocher un compte</b> : choisis le compte, saisis le solde de départ et le solde de ton dernier relevé.
     L'écart doit tomber à zéro ; sinon, « Voir les opérations non pointées » ouvre le journal sur ce qu'il reste à pointer.</p>
     <p><b>Projection du mois</b> : le solde du compte suivi jusqu'à la fin du mois, avec les charges et les revenus encore à
-    venir. Pécule signale le point bas et un éventuel découvert ; une charge sans jour n'y figure pas.</p>`],
+    venir. Pécule signale le point bas et un éventuel découvert ; une charge sans jour n'y figure pas.</p>
+    <p><b>Revenus à venir</b> : tant que le journal n'est pas importé jusqu'à la fin du mois, les salaires du mois manquent
+    aux graphiques. « Revenus, dépenses et solde du compte », « Excédent ou déficit », « Les douze mois » et « Le rythme
+    de l'année » montrent donc, en vert, les revenus récurrents encore attendus (après la dernière date du journal,
+    jusqu'au mois en cours, salaires irréguliers compris), et en pointillé le solde projeté en fin du mois en cours. Un
+    revenu dont le libellé bancaire est déjà au journal ce mois-là n'est plus attendu. La roue crantée de la tuile
+    (Revenus à venir) les masque.</p>`],
   ["palette", "Composer ton Tableau de bord",
    `<p>« <b>Modifier la vue</b> », en haut du <a href="#/tableau-de-bord">Tableau de bord</a>, le compose à ta façon.
     « <b>Ajouter une tuile</b> » propose les cartes du Tableau de bord, des copies de cartes d'autres pages (le rythme

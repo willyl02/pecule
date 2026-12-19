@@ -57,7 +57,7 @@ def test_valider_complete_et_donne_des_identifiants():
                                                   {"type": "rythme", "w": 12, "h": 0, "titre": "  Mon rythme  "}]})
     a, b = v["tuiles"]
     assert a["id"] != b["id"] and re.fullmatch(r"[0-9a-f]{8}", a["id"])
-    assert b["titre"] == "Mon rythme" and a["reglages"] == {}
+    assert b["titre"] == "Mon rythme" and a["reglages"] == {"a_venir": "montrer"}
 
 
 @pytest.mark.parametrize("h, attendu", [(0, 0), (3, 3), (3.0, 3), (2.4, 2.4), (0.5, 0.5), (7.9, 7.9), (8, 8),
@@ -144,3 +144,14 @@ def test_catalogue():
     assert (courbe["libelle"], courbe["largeur"], courbe["hauteur"], courbe["page"]) == ("Courbe ou barres", 6, 3, None)
     assert [r["cle"] for r in courbe["reglages"]] == ["elements", "style", "regroupement", "periode"]
     assert next(x for x in c if x["type"] == "douze-mois")["largeur"] == 8
+
+
+def test_revenus_a_venir_un_reglage_des_graphiques_du_mois():
+    for type_ in ("flux-compte", "excedent", "douze-mois", "rythme"):
+        assert [r["cle"] for r in tuiles.TYPES[type_]["reglages"]] == ["a_venir"]
+    v = tuiles.valider({"version": 2, "tuiles": [{"type": "flux-compte", "w": 4, "h": 0,
+                                                  "reglages": {"a_venir": "masquer"}}]})
+    assert v["tuiles"][0]["reglages"] == {"a_venir": "masquer"}
+    with pytest.raises(ValueError, match="Revenus à venir refusé : peut-être"):
+        tuiles.valider({"version": 2, "tuiles": [{"type": "excedent", "w": 4, "h": 0,
+                                                  "reglages": {"a_venir": "peut-être"}}]})

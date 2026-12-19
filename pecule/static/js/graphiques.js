@@ -90,6 +90,25 @@ export function courbe(couleur, donnees, { nom, pointille = false, aire = false,
   };
 }
 
+/** Les revenus encore attendus (dashboard, graphiques) : une couleur à part, empilés sur les revenus reçus ; la
+ *  barre des revenus perd son arrondi là où la pile continue. Rend les deux séries, à mettre sous la même pile. */
+export function revenusEtAVenir(p, mois, { aVenir = true } = {}) {
+  const attendus = mois.map((m) => (aVenir && m.revenus_a_venir > 0 ? m.revenus_a_venir : null));
+  const recus = barres(p.entree, mois.map((m, i) => (attendus[i] ? { value: m.revenus, itemStyle: { borderRadius: 0 } } : m.revenus)),
+    { nom: "Revenus", pile: "revenus" });
+  if (!attendus.some((x) => x)) return [recus];
+  return [recus, barres(p.series[2], attendus, { nom: "Revenus à venir", pile: "revenus" })];
+}
+
+/** Le solde projeté en fin du mois en cours, en pointillé depuis le solde réel du mois d'avant ; null s'il n'y en a pas. */
+export function soldeProjete(p, mois, couleur, { aVenir = true } = {}) {
+  const i = mois.findIndex((m) => m.solde_compte_projete !== null && m.solde_compte_projete !== undefined);
+  if (!aVenir || i < 0) return null;
+  const donnees = mois.map((m, j) => (j === i ? m.solde_compte_projete : j === i - 1 ? m.solde_compte : null));
+  return { ...courbe(couleur, donnees, { nom: "Solde projeté (fin du mois)", pointille: true }), symbol: "circle", symbolSize: 6,
+    showSymbol: true, tooltip: { show: true } };
+}
+
 /** Monte un graphique : suit la taille de son élément, et disparaît quand on change de page (ou quand la page est
  * redessinée : année, thème). */
 export function monter(el, option) {
