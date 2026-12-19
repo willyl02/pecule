@@ -85,3 +85,23 @@ def test_calendrier_api(client, deux_personnes, periodicites):
 def test_calendrier_mois_invalide_400(client, deux_personnes, mois):
     r = client.get("/api/charges/calendrier", params={"mois": mois})
     assert r.status_code == 400 and r.json()["detail"] == "Mois invalide : AAAA-MM."
+
+
+def test_api_revenu_irregulier_mois_et_reel(client, deux_personnes, periodicites, base):
+    corps = {"libelle": "Salaire A", "categorie": "Salaires", "montant": 200000, "periodicite": "Mensuel", "jour": 28,
+             "variable": True, "libelle_bancaire": "EMPLOYEUR EXEMPLE"}
+    i = client.post("/api/revenus", json=corps, headers=ECRIRE).json()["id"]
+    montants = [None] * 11 + [410000]
+    assert client.put(f"/api/revenus/{i}/mois", json={"annee": 2026, "montants": montants},
+                      headers=ECRIRE).status_code == 200
+    assert client.get(f"/api/revenus/{i}/mois", params={"annee": 2026}).json()["montants"] == montants
+    ligne = client.get("/api/revenus", params={"annee": 2026}).json()[0]
+    assert ligne["variable"] is True and ligne["cout_annuel"] == 11 * 200000 + 410000
+    r = client.put(f"/api/revenus/{i}/mois", json={"annee": 2026, "montants": [1]}, headers=ECRIRE)
+    assert r.status_code == 400 and "douze" in r.json()["detail"]
+    assert client.put(f"/api/revenus/{i}/mois", json={"annee": 2026, "montants": montants}).status_code == 403
+    base.execute("INSERT INTO operations (date, type, libelle, montant) VALUES"
+                 " ('2020-03-27', 'Revenu', 'VIR EMPLOYEUR EXEMPLE', 205000)")
+    reel = client.get(f"/api/revenus/{i}/reel", params={"annee": 2020}).json()
+    assert reel["montants"][2] == 205000 and reel["operations"] == 1
+    assert client.get("/api/revenus/999/reel", params={"annee": 2020}).status_code == 400

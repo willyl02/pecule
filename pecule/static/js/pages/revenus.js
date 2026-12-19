@@ -12,7 +12,8 @@ export async function afficher(conteneur, parametres) {
     <div id="rc-tableau"></div>
     <details class="tb-lire"><summary>${icone("info")}Comment lire</summary><p>Le <b>total annuel</b> d'un revenu est son montant
       multiplié par le nombre d'échéances de sa périodicité. Le jour d'encaissement place le revenu dans la projection
-      du mois ; sans jour, il n'y figure pas.</p></details>`;
+      du mois ; sans jour, il n'y figure pas. Un <b>salaire irrégulier</b> (primes, treizième mois) a un montant
+      prévu pour chaque mois : son total annuel est la somme des douze mois, et la prévision suit ces montants.</p></details>`;
   const tuiles = conteneur.querySelector("#rv-tuiles");
 
   async function majTotal() {

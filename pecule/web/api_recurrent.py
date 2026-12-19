@@ -87,10 +87,35 @@ def supprimer_echelonne(id: int, c: sqlite3.Connection = Depends(conn), qui: Per
     return {"ok": True}
 
 
+class MoisDuRevenu(BaseModel):
+    annee: int
+    montants: list[Any]
+
+
+@routeur.get("/revenus/{id}/mois")
+def mois_du_revenu(id: int, annee: int, c: sqlite3.Connection = Depends(conn)) -> dict:
+    """Les douze montants prévus d'un revenu irrégulier pour l'année (vide : le montant habituel)."""
+    return recurrent.mois_du_revenu(c, id, annee)
+
+
+@routeur.put("/revenus/{id}/mois")
+def enregistrer_mois_du_revenu(id: int, corps: MoisDuRevenu, c: sqlite3.Connection = Depends(conn),
+                               qui: Personne = Depends(personne)) -> dict:
+    recurrent.enregistrer_mois(c, qui.id, id, corps.annee, corps.montants)
+    return {"ok": True}
+
+
+@routeur.get("/revenus/{id}/reel")
+def reel_du_revenu(id: int, annee: int, libelle_bancaire: str | None = None,
+                   c: sqlite3.Connection = Depends(conn)) -> dict:
+    """Ce que le journal a reçu pour ce revenu, mois par mois, sur les mois finis de l'année."""
+    return recurrent.reel_du_revenu(c, id, annee, date.today(), libelle_bancaire=libelle_bancaire)
+
+
 def _routes(quoi: str) -> None:
     @routeur.get(f"/{quoi}", name=f"lister_{quoi}")
-    def lister(c: sqlite3.Connection = Depends(conn)) -> list[dict]:
-        return recurrent.lister(c, quoi)
+    def lister(annee: int | None = None, c: sqlite3.Connection = Depends(conn)) -> list[dict]:
+        return recurrent.lister(c, quoi, annee=annee)
 
     @routeur.post(f"/{quoi}", name=f"creer_{quoi}")
     def creer(corps: dict[str, Any] = Body(...), c: sqlite3.Connection = Depends(conn),

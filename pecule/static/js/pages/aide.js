@@ -131,7 +131,16 @@ const GUIDE = [
     « Appliquer ». Les règlements de carte, hors budget, ne sont pas cochés : leurs achats sont déjà comptés un par un.</p>`],
   ["income", "Les revenus",
    `<p>Les rentrées qui reviennent (salaires, allocations…), dans le même tableau que les charges. Elles alimentent la
-    projection du mois et la prévision ; leur jour d'encaissement les place dans le mois.</p>`],
+    projection du mois et la prévision ; leur jour d'encaissement les place dans le mois.</p>
+    <p><b>Salaire irrégulier</b> : un salaire qui change d'un mois à l'autre (primes, treizième mois). Ouvre le revenu et
+    coche « Montant différent selon le mois » : une grille des douze mois apparaît. Pécule y reprend tout de suite ce que le
+    journal a réellement reçu pour les mois finis ; tape les mois à venir (vide : le montant habituel ; 0 : rien ce
+    mois-là), puis « Enregistrer ». Pour retrouver les virements, Pécule cherche le <b>libellé bancaire</b> (un mot du
+    virement, le nom de l'employeur) ; sans lui, la catégorie du revenu, et si deux salaires partagent la catégorie, il
+    devine le mot propre à chacun d'après les montants (vérifie-le). Le choix de l'année au-dessus de la grille prépare
+    l'année suivante.</p>
+    <p>Dans <a href="#/prevision">la Prévision</a>, le poste d'une catégorie qui contient un salaire irrégulier suit ces
+    montants mois par mois (la colonne Réglage affiche « revenus ») ; une saisie par-dessus un mois reste possible.</p>`],
   ["card", "Les paiements échelonnés",
    `<p>Un achat payé en plusieurs fois : indique le marchand, le montant total, le nombre d'échéances (2 à 24) et la date de
     la première. L'aperçu donne le montant par échéance et la date de la dernière ; « Ajouter » reste grisé tant qu'un

@@ -1,6 +1,8 @@
 """Charges et revenus récurrents (docs/reference/recurrent.md § 1 et 2)."""
 import pytest
 
+from datetime import date
+
 from pecule import actions, personnes, recurrent
 
 
@@ -69,8 +71,8 @@ def test_revenu_sans_champs_de_charge(conn, qui):
                                                                      "jour": 28})
     assert recurrent.lister(conn, "revenus")[0]["cout_annuel"] == 2940000
     assert recurrent.total_revenus_annuel(conn) == 2940000
-    with pytest.raises(ValueError, match="libelle_bancaire"):
-        recurrent.enregistrer(conn, qui, "revenus", id=i, champs={"libelle_bancaire": "X"})
+    with pytest.raises(ValueError, match="livret_id"):
+        recurrent.enregistrer(conn, qui, "revenus", id=i, champs={"livret_id": 1})
     with pytest.raises(ValueError, match="quoi"):
         recurrent.lister(conn, "budgets")
 
@@ -119,3 +121,94 @@ def test_charge_alimente_un_livret(conn, qui):
     recurrent.enregistrer(conn, qui, "charges", id=id, champs={"livret_id": livret})
     epargne.supprimer_livret(conn, None, livret)
     assert recurrent.lister(conn, "charges")[0]["livret_id"] is None    # le livret parti, la charge reste
+
+
+def _revenu(conn, qui, **champs):
+    base = {"libelle": "Salaire A", "categorie": "Salaires", "sous_categorie": "Salaire net", "montant": 200000,
+            "periodicite": "Mensuel", "jour": 28}
+    return recurrent.enregistrer(conn, qui, "revenus", id=None, champs={**base, **champs})
+
+
+def test_revenu_irregulier_montants_du_mois_et_cout_annuel(conn, qui):
+    i = _revenu(conn, qui, variable=True)
+    assert recurrent.mois_du_revenu(conn, i, 2026)["montants"] == [None] * 12
+    recurrent.enregistrer_mois(conn, qui, i, 2026, [None] * 11 + [410000])
+    ligne = recurrent.lister(conn, "revenus", annee=2026)[0]
+    assert ligne["variable"] is True and ligne["mois_prevus"] == [None] * 11 + [410000]
+    assert ligne["cout_annuel"] == 11 * 200000 + 410000
+    assert ligne["cout_mensuel"] == (11 * 200000 + 410000) // 12
+    recurrent.enregistrer_mois(conn, qui, i, 2026, [0] + [None] * 10 + [410000])     # rien en janvier
+    assert recurrent.lister(conn, "revenus", annee=2026)[0]["cout_annuel"] == 10 * 200000 + 410000
+    assert recurrent.lister(conn, "revenus", annee=2027)[0]["cout_annuel"] == 12 * 200000   # autre année : l'habituel
+    recurrent.enregistrer(conn, qui, "revenus", id=i, champs={"variable": False})
+    assert recurrent.lister(conn, "revenus", annee=2026)[0]["cout_annuel"] == 12 * 200000   # décoché : l'habituel
+    assert actions.lister(conn)[1]["quoi"] == "revenu : montants du mois"
+
+
+def test_revenu_irregulier_refuse_les_montants_impossibles(conn, qui):
+    i = _revenu(conn, qui, variable=True)
+    for mauvais in ([1] * 11, [-1] + [None] * 11, ["12"] + [None] * 11, [True] + [None] * 11):
+        with pytest.raises(ValueError):
+            recurrent.enregistrer_mois(conn, qui, i, 2026, mauvais)
+    with pytest.raises(ValueError, match="n'existe plus"):
+        recurrent.enregistrer_mois(conn, qui, 999, 2026, [None] * 12)
+    recurrent.supprimer(conn, qui, "revenus", i)
+    assert conn.execute("SELECT count(*) FROM revenus_mois").fetchone()[0] == 0
+
+
+def _op(conn, jour, libelle, montant, *, categorie="Salaires", sous="Salaire net", genre="Revenu"):
+    conn.execute("INSERT INTO operations (date, type, categorie, sous_categorie, libelle, montant) VALUES"
+                 " (?, ?, ?, ?, ?, ?)", (jour, genre, categorie, sous, libelle, montant))
+
+
+def test_reprendre_le_reel_par_libelle_bancaire(conn, qui):
+    a = _revenu(conn, qui, variable=True, libelle_bancaire="employeur éxemple")
+    _revenu(conn, qui, libelle="Salaire B", libelle_bancaire="AUTRE SOCIETE")
+    _op(conn, "2026-01-28", "VIR SEPA EMPLOYEUR EXEMPLE JANVIER", 201000)
+    _op(conn, "2026-03-27", "VIR SEPA EMPLOYEUR EXEMPLE MARS", 199000)
+    _op(conn, "2026-03-30", "VIR SEPA EMPLOYEUR EXEMPLE PRIME", 50000)
+    _op(conn, "2026-03-28", "VIR SEPA AUTRE SOCIETE", 150000)
+    _op(conn, "2026-04-02", "PRLV EMPLOYEUR EXEMPLE", 9900, genre="Dépense")
+    _op(conn, "2026-12-01", "VIR SEPA EMPLOYEUR EXEMPLE DECEMBRE", 300000)          # mois en cours : pas repris
+    r = recurrent.reel_du_revenu(conn, a, 2026, date(2026, 12, 19))
+    assert r["montants"] == [201000, 0, 249000, 0, 0, 0, 0, 0, 0, 0, 0, None]
+    assert r["operations"] == 3 and "employeur éxemple" in r["critere"]
+    assert recurrent.reel_du_revenu(conn, a, 2025, date(2026, 12, 19))["montants"] == [0] * 12   # année finie
+    assert recurrent.reel_du_revenu(conn, a, 2027, date(2026, 12, 19))["montants"] == [None] * 12
+
+
+def test_reprendre_le_reel_par_categorie_si_elle_est_seule(conn, qui):
+    a = _revenu(conn, qui, variable=True)
+    _revenu(conn, qui, libelle="Allocation exemple", categorie="Prestations", sous_categorie="", montant=10000)
+    _op(conn, "2026-02-27", "VIR QUELCONQUE", 210000)
+    _op(conn, "2026-02-05", "VIR ALLOC", 10000, categorie="Prestations", sous="")
+    r = recurrent.reel_du_revenu(conn, a, 2026, date(2026, 4, 1))
+    assert r["montants"][:3] == [0, 210000, 0] and r["montants"][3:] == [None] * 9
+    assert "Salaires" in r["critere"]
+    _revenu(conn, qui, libelle="Salaire B")                                         # même catégorie : ambigu
+    with pytest.raises(ValueError, match="libellé bancaire"):
+        recurrent.reel_du_revenu(conn, a, 2026, date(2026, 4, 1))
+
+
+def test_reprendre_le_reel_avec_le_libelle_tape_dans_le_formulaire(conn, qui):
+    a = _revenu(conn, qui, variable=True)
+    _revenu(conn, qui, libelle="Salaire B")
+    _op(conn, "2026-01-28", "VIR SEPA EMPLOYEUR EXEMPLE", 201000)
+    r = recurrent.reel_du_revenu(conn, a, 2026, date(2026, 3, 1), libelle_bancaire="Employeur")
+    assert r["montants"][:2] == [201000, 0]
+
+
+def test_reprendre_le_reel_devine_le_libelle_quand_la_categorie_est_partagee(conn, qui):
+    a = _revenu(conn, qui, variable=True, montant=420000)
+    b = _revenu(conn, qui, libelle="Salaire B", montant=290000, variable=True)
+    for m in range(1, 7):
+        _op(conn, f"2026-{m:02d}-27", f"VIR SEPA SALAIRE SOCIETE ALPHA {m:02d}/2026", 420000 + 1000 * m)
+        _op(conn, f"2026-{m:02d}-28", "VIR SEPA SALAIRE BETA SARL", 290000)
+    _op(conn, "2026-03-30", "VIR SEPA PRIME ALPHA", 80000)
+    ra = recurrent.reel_du_revenu(conn, a, 2026, date(2026, 7, 2))
+    assert ra["devine"] == "ALPHA" and ra["montants"][2] == 423000 + 80000 and ra["montants"][6] is None
+    rb = recurrent.reel_du_revenu(conn, b, 2026, date(2026, 7, 2))
+    assert rb["devine"] == "BETA" and rb["montants"][:6] == [290000] * 6
+    conn.execute("DELETE FROM operations")
+    with pytest.raises(ValueError, match="libellé bancaire"):
+        recurrent.reel_du_revenu(conn, a, 2026, date(2026, 7, 2))

@@ -15,7 +15,7 @@ from datetime import date
 from . import actions
 from .argent import diviser
 from .db import transaction
-from .echeancier import du_au_mois
+from .echeancier import du_au_mois, mois_prevus, montant_revenu, periodicites
 from .tableau_de_bord import compte_suivi, solde_au
 
 MODES = ("Auto", "Réel", "Simulation")
@@ -77,8 +77,21 @@ def _echeancier(conn: sqlite3.Connection, annee: int, mois: int) -> int:
     return sum(e.montant for e in du_au_mois(conn, annee, mois, quoi="charges", pour="prevision"))
 
 
+def _categories_irregulieres(conn: sqlite3.Connection) -> set[str]:
+    """Les catégories où se range au moins un revenu irrégulier : leur poste suit les revenus, mois par mois."""
+    return {r[0] for r in conn.execute("SELECT DISTINCT coalesce(categorie, '') FROM revenus WHERE variable = 1")}
+
+
 def calculer(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict:
     liste = postes(conn)
+    irregulieres = _categories_irregulieres(conn)
+    categories_postes = {q.categorie for q in liste if q.poste == "revenu"}
+    revenus_fiches = conn.execute("SELECT id, categorie, montant, periodicite, variable FROM revenus").fetchall()
+    connues, prevus = periodicites(conn), mois_prevus(conn, annee)
+
+    def revenus_du_mois(m: int, categories: set[str], *, variables_seuls: bool = False) -> int:
+        return sum(montant_revenu(r, m, prevus.get(r["id"]), connues) for r in revenus_fiches
+                   if (r["categorie"] or "") in categories and (r["variable"] or not variables_seuls))
     compte = compte_suivi(conn)
     choisis = _modes(conn, annee)
     mois = []
@@ -130,14 +143,20 @@ def calculer(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict:
                 v = saisie
             elif p.poste == "charges":
                 v = _echeancier(conn, annee, m)
+            elif p.poste == "revenu" and p.categorie in irregulieres:
+                v = revenus_du_mois(m, {p.categorie})
+            elif p.poste == "autres_revenus":
+                v = reglages.get((p.poste, p.categorie), 0) + revenus_du_mois(
+                    m, irregulieres - categories_postes, variables_seuls=True)
             else:
                 v = reglages.get((p.poste, p.categorie), 0)
             valeurs.append(v)
             marques.append(saisie is not None)
         mois_reels = [v for v, r in zip(valeurs, reel) if r]
+        suit = p.poste == "revenu" and p.categorie in irregulieres
         lignes.append({"poste": p.poste, "categorie": p.categorie, "libelle": p.libelle, "groupe": p.groupe,
-                       "valeurs": valeurs, "saisies": marques, "total": sum(valeurs),
-                       "reglage": None if p.poste == "charges" else reglages.get((p.poste, p.categorie)),
+                       "valeurs": valeurs, "saisies": marques, "total": sum(valeurs), "suit_revenus": suit,
+                       "reglage": None if p.poste == "charges" or suit else reglages.get((p.poste, p.categorie)),
                        "moyenne": diviser(sum(mois_reels), len(mois_reels)) if mois_reels else None})
 
     def somme(*quels: str) -> list[int]:
@@ -284,6 +303,9 @@ def regler_poste(conn: sqlite3.Connection, personne_id: int | None, annee: int, 
         raise ValueError("Les charges se simulent par l'échéancier : règle-les dans la page Charges.")
     categorie = categorie or ""
     _poste_connu(conn, poste, categorie)
+    if poste == "revenu" and categorie in _categories_irregulieres(conn):
+        raise ValueError(f"« {categorie} » suit les revenus irréguliers : règle leurs montants du mois dans la page"
+                         " Revenus.")
     valeur = _valeur(valeur)
     with transaction(conn):
         if valeur is None:

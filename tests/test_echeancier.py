@@ -96,3 +96,25 @@ def test_du_au_mois_respecte_projection_et_prevision(conn):
     assert (echelonne.montant, echelonne.jour, echelonne.categorie) == (10000, 20, "Équipement")
     loyer = next(e for e in E.du_au_mois(conn, 2026, 11, quoi="charges", pour="projection") if e.libelle == "Loyer")
     assert (loyer.origine, loyer.montant, loyer.jour) == ("charge", 70000, 15)
+
+
+def test_revenu_variable_prend_le_montant_prevu_du_mois(conn):
+    conn.execute("INSERT INTO periodicites (nom, occurrences, premier_mois, mois_consecutifs) VALUES"
+                 " ('Mensuel', 12, NULL, 1), ('Annuel', 1, 6, 0)")
+    conn.execute("INSERT INTO revenus (id, libelle, categorie, montant, periodicite, jour, projection, variable) VALUES"
+                 " (1, 'Salaire A', 'Salaires', 200000, 'Mensuel', 28, 1, 1),"
+                 " (2, 'Salaire B', 'Salaires', 150000, 'Mensuel', 28, 1, 0),"
+                 " (3, 'Prime exemple', 'Salaires', NULL, 'Annuel', 28, 1, 1)")
+    conn.execute("INSERT INTO revenus_mois (revenu_id, annee, mois, montant) VALUES"
+                 " (1, 2026, 12, 410000), (1, 2026, 8, 0), (1, 2025, 12, 999900), (3, 2026, 11, 30000),"
+                 " (2, 2026, 12, 777700)")
+
+    def montants(annee, mois):
+        return {e.libelle: e.montant for e in E.du_au_mois(conn, annee, mois, quoi="revenus", pour="projection")}
+
+    assert montants(2026, 12) == {"Salaire A": 410000, "Salaire B": 150000}   # B n'est pas variable
+    assert montants(2026, 3) == {"Salaire A": 200000, "Salaire B": 150000}    # sans montant prévu : l'habituel
+    assert montants(2026, 8) == {"Salaire B": 150000}                         # 0 prévu : rien ce mois-là
+    assert montants(2026, 11) == {"Salaire A": 200000, "Salaire B": 150000, "Prime exemple": 30000}
+    assert montants(2026, 6) == {"Salaire A": 200000, "Salaire B": 150000}    # prime : montant vide, rien
+    assert montants(2025, 12)["Salaire A"] == 999900

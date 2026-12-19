@@ -686,6 +686,14 @@ body.installation .main { border-left: 0; }
 .rc-voulu { padding: 2px 8px; font-size: 13px; }
 .rc-table tr.rc-a-verifier > td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
 .rc-case { text-align: center; }
+.rc-irregulier { color: var(--accent); }
+.j-form .rv-mois { grid-column: 1 / -1; min-width: 0; border: 1px solid var(--hair); border-radius: 10px; padding: 10px 14px 12px; margin: 0 0 10px; }
+.rv-mois legend { display: flex; align-items: center; gap: 10px; padding: 0 6px; font-weight: 600; }
+.rv-mois legend select { width: auto; }
+.rv-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px 10px; }
+.rv-grille input { text-align: right; }
+.rv-aide { color: var(--muted); font-size: 13px; margin: 8px 0; }
+.rv-critere { color: var(--muted); font-size: 13px; }
 .rc-oui { color: var(--good); }
 .rc-oui svg { width: 16px; height: 16px; vertical-align: middle; }
 .rc-non { color: var(--muted); }

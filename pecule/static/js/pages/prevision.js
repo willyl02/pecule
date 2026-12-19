@@ -51,7 +51,9 @@ function tableau(d) {
     }).join("");
     const reglage = l.poste === "charges"
       ? '<td class="pv-reglage-cell"><small>échéancier</small></td>'
-      : `<td class="pv-reglage-cell"><input type="text" inputmode="decimal" data-reglage data-poste="${l.poste}" data-categorie="${
+      : l.suit_revenus
+        ? '<td class="pv-reglage-cell"><a href="#/revenus" title="Suit les montants du mois des revenus irréguliers"><small>revenus</small></a></td>'
+        : `<td class="pv-reglage-cell"><input type="text" inputmode="decimal" data-reglage data-poste="${l.poste}" data-categorie="${
         echapper(l.categorie)}" value="${pourChamp(l.reglage)}" placeholder="0" aria-label="Réglage de simulation : ${echapper(l.libelle)}"></td>`;
     return `<tr data-poste="${l.poste}" data-categorie="${echapper(l.categorie)}"><th scope="row">${echapper(l.libelle)}</th>${cases}
       <td class="num" data-total data-valeur="${l.total}">${entier(l.total)}</td>${reglage}<td class="num pv-moyenne">${entier(l.moyenne)}</td></tr>`;

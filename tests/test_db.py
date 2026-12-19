@@ -11,7 +11,7 @@ TABLES = {"personnes", "identites", "preferences", "meta", "comptes", "categorie
           "prevision_saisies", "rapprochements", "budget_blocs", "livrets", "livrets_soldes",
           "compteurs", "factures", "taxe_fonciere", "dechets", "impot_revenu", "livrets_soldes_dates",
           "patrimoine_elements", "patrimoine_valeurs", "analyses", "assistant_messages",
-          "projets", "prevision_et_si"}
+          "projets", "prevision_et_si", "revenus_mois"}
 
 
 def _tables(conn):
@@ -26,7 +26,7 @@ def _operation(conn, montant):
 
 def test_migrer_cree_les_tables(conn):
     assert _tables(conn) == TABLES
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 14
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 15
 
 
 def test_migration_0003_cree_les_blocs_du_budget(conn):
@@ -52,7 +52,7 @@ def test_migration_0002_cree_les_tables(conn):
 
 def test_migrer_est_idempotent(conn):
     _operation(conn, 100)
-    assert db.migrer(conn) == 14
+    assert db.migrer(conn) == 15
     assert _tables(conn) == TABLES
     assert conn.execute("SELECT count(*) FROM operations").fetchone()[0] == 1
 
@@ -202,7 +202,7 @@ def test_migration_0013_met_claude_en_tete_des_vues_enregistrees(tmp_path):
     for qui, valeur in vues.items():
         conn.execute("INSERT INTO preferences (personne_id, cle, valeur) VALUES (?, 'tableau_de_bord', ?)", (qui, valeur))
     conn.execute("INSERT INTO preferences (personne_id, cle, valeur) VALUES (1, 'theme', 'sombre')")
-    assert db.migrer(conn) == 14
+    assert db.migrer(conn) == 15
     lu = {r[0]: r[1] for r in conn.execute("SELECT personne_id, valeur FROM preferences WHERE cle = 'tableau_de_bord'")}
     premiere = json.loads(lu[1])
     assert [t["type"] for t in premiere["tuiles"]] == ["assistant", "indicateurs", "projection"]
@@ -227,3 +227,18 @@ def test_migration_0014_projets_et_hypotheses(conn):
                     "INSERT INTO prevision_et_si (annee, libelle, montant, du, au) VALUES (2026, 'X', 1, 1, 13)"):
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute(mauvais)
+
+
+def test_migration_0015_revenus_irreguliers(conn):
+    conn.execute("INSERT INTO revenus (id, libelle) VALUES (1, 'Salaire exemple')")
+    assert tuple(conn.execute("SELECT variable, libelle_bancaire FROM revenus").fetchone()) == (0, "")
+    conn.execute("INSERT INTO revenus_mois (revenu_id, annee, mois, montant) VALUES (1, 2026, 12, 400000)")
+    for mauvais in ("INSERT INTO revenus_mois (revenu_id, annee, mois, montant) VALUES (1, 2026, 13, 1)",
+                    "INSERT INTO revenus_mois (revenu_id, annee, mois, montant) VALUES (1, 2026, 1, -1)",
+                    "INSERT INTO revenus_mois (revenu_id, annee, mois, montant) VALUES (1, 2026, 12, 2)",
+                    "INSERT INTO revenus_mois (revenu_id, annee, mois, montant) VALUES (9, 2026, 1, 1)",
+                    "UPDATE revenus SET variable = 2"):
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(mauvais)
+    conn.execute("DELETE FROM revenus WHERE id = 1")
+    assert conn.execute("SELECT count(*) FROM revenus_mois").fetchone()[0] == 0

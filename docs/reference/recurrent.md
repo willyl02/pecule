@@ -36,6 +36,17 @@ Même forme que les charges sur A:J (libellé, catégorie, sous-catégorie, mont
 total annuel `D × F`, mensualisé `G / 12`, jour d'encaissement, commentaire), plus K = Projection. Pas de colonne
 « 1er mois », pas de libellé bancaire, pas de contrôle de doublon. Totaux G26, H26.
 
+**Revenus irréguliers (Pécule 0.10.2, sans équivalent dans le classeur).** Un revenu coché `variable` a un montant
+prévu par mois et par année (table `revenus_mois`) : un mois prévu remplace le montant habituel (0 : rien ce mois-là),
+un mois sans montant prévu reprend le montant habituel s'il tombe ce mois-là. Le total annuel devient la somme des
+douze mois de l'année ; l'échéancier (projection du mois) prend le montant du mois. Dans la Prévision, le poste d'une
+catégorie qui contient un revenu irrégulier suit, sur ses mois simulés, la somme des revenus de la catégorie
+(réglage remplacé, saisie par-dessus permise) ; un revenu irrégulier dont la catégorie n'est pas un poste s'ajoute au
+réglage des « Autres revenus ». « Reprendre le réel » remplit les mois finis avec les opérations de type Revenu dont
+le libellé contient le libellé bancaire du revenu ; sans libellé bancaire, celles de sa catégorie et sous-catégorie ;
+si un autre revenu partage cette catégorie, le mot propre à ce revenu est deviné (chaque virement va au revenu de
+montant habituel le plus proche ; un mot retenu revient au moins deux fois et va aux trois quarts à ce revenu).
+
 ## 3. Paiements en plusieurs fois (*Échelonnés*)
 
 **Saisie** (B5:B11) : marchand, montant total, nombre d'échéances (2 à 24), date de la 1re échéance, catégorie,

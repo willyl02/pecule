@@ -73,6 +73,25 @@ def echeances_echelonne(e: dict) -> list[tuple[date, int]]:
     return [(plus_mois(premiere, k), montant) for k in range(int(e["echeances"]))]
 
 
+def mois_prevus(conn: sqlite3.Connection, annee: int) -> dict[int, dict[int, int]]:
+    """Les montants prévus des revenus irréguliers pour l'année : revenu → {mois: montant}."""
+    prevus: dict[int, dict[int, int]] = {}
+    for rid, mois, montant in conn.execute("SELECT revenu_id, mois, montant FROM revenus_mois WHERE annee = ?",
+                                           (annee,)):
+        prevus.setdefault(rid, {})[mois] = montant
+    return prevus
+
+
+def montant_revenu(revenu, mois: int, prevus: dict[int, int] | None, connues: dict[str, dict]) -> int:
+    """Ce qu'un revenu rapporte au mois `mois` : pour un revenu irrégulier, le montant prévu de ce mois s'il y en a un
+    (0 : rien ce mois-là) ; sinon son montant habituel, si sa périodicité le fait tomber ce mois-là."""
+    if revenu["variable"] and prevus and mois in prevus:
+        return prevus[mois]
+    if du(rythme(connues.get(revenu["periodicite"])), mois):
+        return revenu["montant"] or 0
+    return 0
+
+
 def periodicites(conn: sqlite3.Connection) -> dict[str, dict]:
     return {r["nom"]: dict(r) for r in conn.execute("SELECT nom, occurrences, premier_mois, mois_consecutifs"
                                                      " FROM periodicites")}
@@ -80,12 +99,23 @@ def periodicites(conn: sqlite3.Connection) -> dict[str, dict]:
 
 def du_au_mois(conn: sqlite3.Connection, annee: int, mois: int, *, quoi: str, pour: str) -> list[Echeance]:
     """Ce qui tombe au mois (`annee`, `mois`) : charges ou revenus dont la case `pour` (projection, prevision)
-    n'est pas décochée et dont le montant n'est pas nul ; pour les charges, aussi les échéances d'échelonnés."""
+    n'est pas décochée et dont le montant n'est pas nul ; pour les charges, aussi les échéances d'échelonnés ; pour un
+    revenu irrégulier, le montant prévu du mois."""
     if quoi not in ("charges", "revenus") or pour not in ("projection", "prevision"):
         raise ValueError("Échéancier : quoi = charges ou revenus, pour = projection ou prevision.")
     if quoi == "revenus" and pour == "prevision":
         raise ValueError("Les revenus n'entrent pas dans la prévision par l'échéancier.")
     connues = periodicites(conn)
+    if quoi == "revenus":
+        prevus = mois_prevus(conn, annee)
+        resultat = []
+        for r in conn.execute("SELECT id, libelle, categorie, sous_categorie, montant, periodicite, jour, variable"
+                              " FROM revenus WHERE projection <> 0 ORDER BY ordre, id"):
+            montant = montant_revenu(r, mois, prevus.get(r["id"]), connues)
+            if montant > 0:
+                resultat.append(Echeance("revenu", r["id"], r["libelle"], r["categorie"], r["sous_categorie"],
+                                         montant, r["jour"]))
+        return resultat
     premier = "premier_mois" if quoi == "charges" else "NULL AS premier_mois"
     origine = "charge" if quoi == "charges" else "revenu"
     resultat = []

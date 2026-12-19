@@ -1,5 +1,16 @@
 # Historique des versions
 
+## 0.10.2 — 2026-12-19
+
+- Revenus : les **salaires irréguliers**. Ouvre un revenu et coche « Montant différent selon le mois (salaire
+  irrégulier) » : une grille des douze mois apparaît, avec ce que le journal a réellement reçu pour les mois déjà
+  finis. Tape les mois à venir (une prime, un treizième mois) ; un mois vide garde le montant habituel, 0 : rien ce
+  mois-là. Le total annuel du revenu, la projection du mois et la Prévision suivent ces montants : le poste de la
+  catégorie (Salaires…) se calcule mois par mois au lieu d'un réglage unique. Le choix de l'année prépare l'année
+  suivante.
+- Revenus : un **libellé bancaire** (un mot du virement, le nom de l'employeur) pour retrouver un revenu dans le
+  journal. Deux salaires rangés dans la même catégorie : Pécule devine le mot propre à chacun d'après les montants.
+
 ## 0.10.1 — 2026-12-18
 
 - Import : la banque a renommé ses exports (`operations_<numéro>_…` pour le compte, `facturettes_<NNNN>_…` pour

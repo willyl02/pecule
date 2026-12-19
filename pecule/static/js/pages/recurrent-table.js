@@ -99,6 +99,7 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       l.periodicite && !l.occurrences ? '<span class="tag hors">périodicité inconnue</span>' : "",
       l.doublon_verifie ? '<span class="tag" title="Alerte de doublon écartée">vérifiée</span>' : "",
       livretTag(l),
+      l.variable ? '<span class="tag rc-irregulier" title="Montant prévu mois par mois">irrégulier</span>' : "",
     ].join("");
     const cellules = {
       libelle: `<td class="rc-lib"><span>${echapper(l.libelle)}</span>${l.commentaire ? `<small>${echapper(l.commentaire)}</small>` : ""}
@@ -166,11 +167,15 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
         placeholder="texte cherché dans le journal"></label>
       <label class="field"><span>Livret alimenté</span><select name="livret_id"><option value="">aucun</option>${etat.livrets.map((x) => `<option value="${x.id}" ${
     l.livret_id === x.id ? "selected" : ""}>${echapper(nomLivret(x))}</option>`).join("")}</select></label>` : ""}
+      ${charge ? "" : `<label class="field"><span>Libellé bancaire</span><input type="text" name="libelle_bancaire"
+        value="${echapper(l.libelle_bancaire || "")}" placeholder="un mot du virement (employeur…)"></label>`}
       <label class="field j-large"><span>Commentaire</span><input type="text" name="commentaire" value="${echapper(l.commentaire || "")}"></label>
       <div class="j-coches">
         <label class="check"><input type="checkbox" name="projection" ${l.projection !== false ? "checked" : ""}>Compte dans la projection du mois</label>
-        ${charge ? `<label class="check"><input type="checkbox" name="prevision" ${l.prevision !== false ? "checked" : ""}>Compte dans la prévision</label>` : ""}
+        ${charge ? `<label class="check"><input type="checkbox" name="prevision" ${l.prevision !== false ? "checked" : ""}>Compte dans la prévision</label>`
+    : `<label class="check"><input type="checkbox" name="variable" ${l.variable ? "checked" : ""}>Montant différent selon le mois (salaire irrégulier)</label>`}
       </div>
+      ${charge ? "" : grilleMois(l)}
       ${neuf ? "" : `<p class="j-histoire">${echapper(historique(l))}</p>`}
       <div class="inline-actions">
         <button class="btn btn-primary" type="submit">${neuf ? "Ajouter" : "Enregistrer"}</button>
@@ -178,6 +183,56 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
         ${neuf ? "" : `<button class="btn btn-ghost btn-danger" type="button" data-supprimer="${l.id}">${icone("trash")}Supprimer</button>`}
       </div>
     </form>`;
+  }
+
+  // ------------------------------------------------------------ revenus irréguliers : un montant par mois
+  const ANNEE = new Date().getFullYear();
+  function grilleMois(l) {
+    const montants = l.mois_prevus || Array(12).fill(null);
+    return `<fieldset class="rv-mois" ${l.variable ? "" : "hidden"}>
+      <legend>Montant prévu de chaque mois
+        <select name="annee_mois" aria-label="Année">${[ANNEE - 1, ANNEE, ANNEE + 1].map((a) => `<option ${
+  a === ANNEE ? "selected" : ""}>${a}</option>`).join("")}</select></legend>
+      <div class="rv-grille">${MOIS.map((m, i) => `<label class="field"><span>${m}</span><input type="text" inputmode="decimal"
+        data-mois="${i + 1}" value="${pourChamp(montants[i])}" placeholder="${pourChamp(l.montant) || "habituel"}"></label>`).join("")}</div>
+      <p class="rv-aide">Vide : le montant habituel. 0 : rien ce mois-là. Ces montants nourrissent la projection du mois
+        et la prévision.</p>
+      <div class="inline-actions"><button class="btn" type="button" data-reel>${icone("download")}Reprendre le réel des mois passés</button>
+        <span class="rv-critere" role="status"></span></div>
+    </fieldset>`;
+  }
+
+  function montantsGrille(form) {
+    return [...form.querySelectorAll("[data-mois]")].map((champ) => {
+      const v = versCentimes(champ.value);
+      if (Number.isNaN(v) || (v !== null && v < 0)) throw new Error(`Montant de ${MOIS[champ.dataset.mois - 1]} illisible.`);
+      return v;
+    });
+  }
+
+  /** Remplit la grille ; un mois sans valeur est vidé (effacer) ou laissé tel qu'il est (le réel ne touche pas aux
+   *  mois pas encore finis, qu'on a peut-être déjà saisis). */
+  function remplirGrille(form, montants, { effacer = false } = {}) {
+    form.querySelectorAll("[data-mois]").forEach((champ, i) => {
+      if (montants[i] !== null && montants[i] !== undefined) champ.value = pourChamp(montants[i]);
+      else if (effacer) champ.value = "";
+    });
+  }
+
+  async function reprendreReel(form) {
+    const statut = form.querySelector(".rv-critere");
+    if (!form.dataset.id) { statut.textContent = "Ajoute d'abord le revenu, puis reprends le réel."; return; }
+    const parametres = new URLSearchParams({ annee: form.annee_mois.value, libelle_bancaire: form.libelle_bancaire.value });
+    try {
+      const r = await api.get(`/api/revenus/${form.dataset.id}/reel?${parametres}`);
+      remplirGrille(form, r.montants);
+      // Deux revenus dans la même catégorie : Pécule a deviné le mot du virement propre à celui-ci.
+      if (r.devine && !form.libelle_bancaire.value.trim()) form.libelle_bancaire.value = r.devine;
+      statut.textContent = r.operations
+        ? `${r.operations} opération${r.operations > 1 ? "s" : ""} retrouvée${r.operations > 1 ? "s" : ""} (${r.critere}${
+          r.devine ? ", deviné : corrige le libellé bancaire si ce n'est pas le bon" : ""}).`
+        : `Aucune opération trouvée (${r.critere}) : vérifie le libellé bancaire.`;
+    } catch (err) { statut.textContent = err.message; }
   }
 
   function lireFormulaire(form) {
@@ -189,6 +244,7 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       libelle: f.get("libelle"), categorie: f.get("categorie"), sous_categorie: f.get("sous_categorie"), montant, jour,
       periodicite: f.get("periodicite"), commentaire: f.get("commentaire"), projection: form.projection.checked,
     };
+    if (quoi === "revenus") Object.assign(champs, { variable: form.variable.checked, libelle_bancaire: f.get("libelle_bancaire") });
     if (quoi === "charges") {
       Object.assign(champs, { prevision: form.prevision.checked, libelle_bancaire: f.get("libelle_bancaire"),
         premier_mois: f.get("premier_mois") ? Number(f.get("premier_mois")) : null,
@@ -233,6 +289,10 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       } catch (err) { api.toast(err.message, "erreur"); }
       return;
     }
+    if (e.target.closest("[data-reel]")) {
+      await reprendreReel(e.target.closest(".rc-form"));
+      return;
+    }
     if (e.target.closest("[data-annuler]")) {
       if (e.target.closest("#rc-nouveau")) { nouveau.hidden = true; nouveau.innerHTML = ""; } else { etat.ouverte = null; dessiner(); }
       return;
@@ -261,10 +321,20 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
     if (tr && e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tr.click(); }
   });
 
-  // catégorie → sous-catégories (cascade)
-  boite.addEventListener("change", (e) => {
-    if (e.target.name === "categorie" && e.target.closest(".rc-form")) {
-      e.target.closest(".rc-form").sous_categorie.innerHTML = optionsSousCategories(e.target.value, "");
+  // catégorie → sous-catégories (cascade) ; revenu irrégulier : la grille des mois
+  boite.addEventListener("change", async (e) => {
+    const form = e.target.closest(".rc-form");
+    if (!form) return;
+    if (e.target.name === "categorie") form.sous_categorie.innerHTML = optionsSousCategories(e.target.value, "");
+    if (e.target.name === "variable") {
+      form.querySelector(".rv-mois").hidden = !e.target.checked;
+      // Cochée pour la première fois : les mois passés reprennent ce qui a été réellement reçu.
+      if (e.target.checked && [...form.querySelectorAll("[data-mois]")].every((c) => !c.value.trim())) await reprendreReel(form);
+    }
+    if (e.target.name === "annee_mois" && form.dataset.id) {
+      try {
+        remplirGrille(form, (await api.get(`/api/revenus/${form.dataset.id}/mois?annee=${e.target.value}`)).montants, { effacer: true });
+      } catch (err) { api.toast(err.message, "erreur"); }
     }
   });
 
@@ -274,12 +344,15 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
     e.preventDefault();
     try {
       const champs = lireFormulaire(form);
+      const mois = champs.variable ? { annee: Number(form.annee_mois.value), montants: montantsGrille(form) } : null;
       if (form.dataset.id) {
         await api.put(`/api/${quoi}/${form.dataset.id}`, champs);
+        if (mois) await api.put(`/api/revenus/${form.dataset.id}/mois`, mois);
         etat.ouverte = null;
         await apresEcriture("Enregistré.");
       } else {
-        await api.post(`/api/${quoi}`, champs);
+        const { id } = await api.post(`/api/${quoi}`, champs);
+        if (mois) await api.put(`/api/revenus/${id}/mois`, mois);
         nouveau.hidden = true;
         nouveau.innerHTML = "";
         await apresEcriture(`${quoi === "charges" ? "Charge ajoutée" : "Revenu ajouté"}.`);

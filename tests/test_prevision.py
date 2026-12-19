@@ -239,3 +239,35 @@ def test_hypotheses_refusees(conn, qui, reglages, message):
     with pytest.raises(ValueError, match=message):
         P.enregistrer_et_si(conn, qui, id=None, **{"annee": 2026, "libelle": "Prime", "montant": 100, "du": 1,
                                                     **reglages})
+
+
+def _revenu(conn, rid, libelle, categorie, montant, *, variable=1):
+    conn.execute("INSERT INTO revenus (id, libelle, categorie, montant, periodicite, jour, projection, variable)"
+                 " VALUES (?, ?, ?, ?, 'Mensuel', 28, 1, ?)", (rid, libelle, categorie, montant, variable))
+
+
+def test_revenus_irreguliers_pilotent_leur_poste(conn, qui):
+    _revenu(conn, 1, "Salaire A", "Salaires", 200000)
+    _revenu(conn, 2, "Salaire B", "Salaires", 150000, variable=0)
+    conn.execute("INSERT INTO revenus_mois (revenu_id, annee, mois, montant) VALUES (1, 2026, 12, 410000),"
+                 " (1, 2026, 10, 230000)")
+    P.regler_poste(conn, qui, 2026, "revenu", "Prestations", 12000)
+    P.saisir(conn, qui, 2026, "revenu", "Salaires", 11, 1000, aujourd_hui=SEPT)
+    r = P.calculer(conn, 2026, SEPT)
+    salaires = _ligne(r, "revenu", "Salaires")
+    assert salaires["suit_revenus"] is True and salaires["reglage"] is None
+    assert salaires["valeurs"][8:] == [350000, 380000, 1000, 560000]   # septembre…décembre (novembre saisi)
+    assert _ligne(r, "revenu", "Prestations")["suit_revenus"] is False
+    assert _ligne(r, "revenu", "Prestations")["valeurs"][11] == 12000
+    with pytest.raises(ValueError, match="page Revenus"):
+        P.regler_poste(conn, qui, 2026, "revenu", "Salaires", 1000)
+
+
+def test_revenu_irregulier_hors_poste_s_ajoute_aux_autres_revenus(conn, qui):
+    _revenu(conn, 1, "Revenu exemple", "Divers revenus", 30000)
+    conn.execute("INSERT INTO revenus_mois (revenu_id, annee, mois, montant) VALUES (1, 2026, 12, 90000)")
+    P.regler_poste(conn, qui, 2026, "autres_revenus", "", 5000)
+    r = P.calculer(conn, 2026, SEPT)
+    autres = _ligne(r, "autres_revenus")
+    assert autres["valeurs"][10:] == [35000, 95000] and autres["reglage"] == 5000
+    assert _ligne(r, "revenu", "Salaires")["valeurs"][11] == 0

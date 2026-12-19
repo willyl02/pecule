@@ -5,11 +5,13 @@ l'année (ils n'occupent plus de ligne de charge).
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 
 from . import actions, doublons
 from .argent import diviser
-from .db import transaction
-from .echeancier import echeances_echelonne, libelle_echelonne, periodicites
+from .db import sans_accents, transaction
+from .doublons import normaliser
+from .echeancier import echeances_echelonne, libelle_echelonne, mois_prevus, montant_revenu, periodicites
 
 QUOI = ("charges", "revenus")
 MAINTENANT = "strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
@@ -17,11 +19,11 @@ CHAMPS = {
     "charges": ("libelle", "categorie", "sous_categorie", "montant", "periodicite", "jour", "commentaire", "projection",
                 "prevision", "libelle_bancaire", "premier_mois", "livret_id"),
     "revenus": ("libelle", "categorie", "sous_categorie", "montant", "periodicite", "jour", "commentaire",
-                "projection"),
+                "projection", "variable", "libelle_bancaire"),
 }
 # Ce qu'une ligne lue contient en plus de ses champs : renvoyé tel quel par l'interface, ignoré à l'écriture.
 LECTURE_SEULE = {"id", "doublon_verifie", "ordre", "cree_par", "cree_le", "modifie_par", "modifie_le", "cree_par_nom",
-                 "modifie_par_nom", "occurrences", "cout_annuel", "cout_mensuel", "alertes"}
+                 "modifie_par_nom", "occurrences", "cout_annuel", "cout_mensuel", "alertes", "mois_prevus"}
 _NOM = {"charges": ("charge", "La charge"), "revenus": ("revenu", "Le revenu")}
 
 
@@ -38,9 +40,13 @@ def cout_annuel(montant: int | None, occurrences: int | None) -> int | None:
     return montant * occurrences
 
 
-def lister(conn: sqlite3.Connection, quoi: str) -> list[dict]:
+def lister(conn: sqlite3.Connection, quoi: str, *, annee: int | None = None) -> list[dict]:
+    """Les charges ou les revenus, avec leur coût annuel. Celui d'un revenu irrégulier se compte mois par mois sur
+    l'année `annee` (par défaut, l'année en cours) : le montant prévu du mois, ou à défaut le montant habituel."""
     connues = periodicites(conn)
     alertes = doublons.alertes(conn) if quoi == "charges" else {}
+    annee = annee or date.today().year
+    prevus = mois_prevus(conn, annee) if quoi == "revenus" else {}
     lignes = []
     for r in conn.execute(f"SELECT t.*, pc.nom AS cree_par_nom, pm.nom AS modifie_par_nom FROM {_quoi(quoi)} t"
                           " LEFT JOIN personnes pc ON pc.id = t.cree_par LEFT JOIN personnes pm ON pm.id = t.modifie_par"
@@ -49,10 +55,15 @@ def lister(conn: sqlite3.Connection, quoi: str) -> list[dict]:
         periodicite = connues.get(ligne["periodicite"])
         ligne["occurrences"] = periodicite["occurrences"] if periodicite else None
         ligne["cout_annuel"] = cout_annuel(ligne["montant"], ligne["occurrences"])
+        if quoi == "revenus":
+            du_revenu = prevus.get(ligne["id"], {})
+            ligne["mois_prevus"] = [du_revenu.get(m) for m in range(1, 13)]
+            if ligne["variable"] and du_revenu:
+                ligne["cout_annuel"] = sum(montant_revenu(ligne, m, du_revenu, connues) for m in range(1, 13))
         ligne["cout_mensuel"] = None if ligne["cout_annuel"] is None else diviser(ligne["cout_annuel"], 12)
         if quoi == "charges":
             ligne["alertes"] = alertes.get(ligne["id"], [])
-        for case in ("projection", "prevision", "doublon_verifie"):
+        for case in ("projection", "prevision", "doublon_verifie", "variable"):
             if case in ligne:
                 ligne[case] = bool(ligne[case])
         lignes.append(ligne)
@@ -80,7 +91,7 @@ def _valider(conn: sqlite3.Connection, champ: str, valeur) -> object:
         return _entier(valeur, "jour de prélèvement", 1, 31)
     if champ == "premier_mois":
         return _entier(valeur, "1er mois", 1, 12)
-    if champ in ("projection", "prevision"):
+    if champ in ("projection", "prevision", "variable"):
         if not isinstance(valeur, bool) and valeur not in (0, 1):
             raise ValueError(f"« {champ.capitalize()} » vaut oui ou non.")
         return int(valeur)
@@ -165,3 +176,108 @@ def charges_fixes_annuelles(conn: sqlite3.Connection, annee: int) -> int:
 
 def total_revenus_annuel(conn: sqlite3.Connection) -> int:
     return sum(r["cout_annuel"] or 0 for r in lister(conn, "revenus"))
+
+
+# ------------------------------------------------------------------ revenus irréguliers
+
+def _revenu(conn: sqlite3.Connection, id: int) -> sqlite3.Row:
+    r = conn.execute("SELECT * FROM revenus WHERE id = ?", (id,)).fetchone()
+    if r is None:
+        raise ValueError("Le revenu n'existe plus.")
+    return r
+
+
+def mois_du_revenu(conn: sqlite3.Connection, id: int, annee: int) -> dict:
+    """Les montants prévus d'un revenu pour l'année (None : le mois reprend le montant habituel)."""
+    r = _revenu(conn, id)
+    du_revenu = mois_prevus(conn, annee).get(id, {})
+    return {"id": id, "annee": annee, "variable": bool(r["variable"]), "habituel": r["montant"],
+            "montants": [du_revenu.get(m) for m in range(1, 13)]}
+
+
+def enregistrer_mois(conn: sqlite3.Connection, personne_id: int | None, id: int, annee: int,
+                     montants: list) -> None:
+    """Remplace les douze montants prévus de l'année (centimes ; None efface le mois, 0 : rien ce mois-là)."""
+    if not isinstance(montants, list) or len(montants) != 12:
+        raise ValueError("Il faut douze montants, de janvier à décembre.")
+    for m in montants:
+        if m is not None and (isinstance(m, bool) or not isinstance(m, int) or m < 0):
+            raise ValueError("Un montant du mois est un nombre de centimes positif (ou vide).")
+    if isinstance(annee, bool) or not isinstance(annee, int) or not 1900 <= annee <= 2999:
+        raise ValueError("Année invalide.")
+    with transaction(conn):
+        libelle = _revenu(conn, id)["libelle"]
+        conn.execute("DELETE FROM revenus_mois WHERE revenu_id = ? AND annee = ?", (id, annee))
+        conn.executemany("INSERT INTO revenus_mois (revenu_id, annee, mois, montant) VALUES (?, ?, ?, ?)",
+                         [(id, annee, m, v) for m, v in enumerate(montants, start=1) if v is not None])
+        actions.noter(conn, personne_id, "revenu : montants du mois", f"{libelle} ({annee})")
+
+
+def reel_du_revenu(conn: sqlite3.Connection, id: int, annee: int, aujourd_hui: date, *,
+                   libelle_bancaire: str | None = None) -> dict:
+    """Ce que le journal a réellement reçu pour ce revenu, mois par mois, sur les mois finis de l'année (None : mois
+    pas encore fini). Les opérations retenues : celles dont le libellé contient le libellé bancaire du revenu ; sans
+    libellé bancaire, celles de sa catégorie (et sous-catégorie), si aucun autre revenu ne la partage. Un libellé
+    bancaire donné (celui qu'on tape dans le formulaire, pas encore enregistré) remplace celui du revenu."""
+    r = _revenu(conn, id)
+    finis = 12 if annee < aujourd_hui.year else (aujourd_hui.month - 1 if annee == aujourd_hui.year else 0)
+    cle = (r["libelle_bancaire"] if libelle_bancaire is None else libelle_bancaire or "").strip()
+    devine = None
+    if not cle and r["categorie"]:
+        voisins = conn.execute("SELECT id, montant FROM revenus WHERE categorie = ? AND sous_categorie = ?",
+                               (r["categorie"], r["sous_categorie"])).fetchall()
+        if len(voisins) > 1:
+            devine = cle = _deviner_libelle(conn, r, voisins, annee)
+            if not cle:
+                raise ValueError(f"Un autre revenu est classé lui aussi en « {r['categorie']} » : indique le libellé"
+                                 " bancaire de celui-ci (un mot du virement, le nom de l'employeur par exemple) pour"
+                                 " les distinguer.")
+    if cle:
+        condition, valeurs = "sans_accents(libelle) LIKE ?", [f"%{sans_accents(cle)}%"]
+        critere = f"libellé contenant « {cle} »"
+    elif r["categorie"]:
+        condition, valeurs = "categorie = ?", [r["categorie"]]
+        critere = f"catégorie « {r['categorie']}"
+        if r["sous_categorie"]:
+            condition += " AND sous_categorie = ?"
+            valeurs.append(r["sous_categorie"])
+            critere += f" › {r['sous_categorie']}"
+        critere += " »"
+    else:
+        raise ValueError("Indique le libellé bancaire du revenu (un mot du virement) ou sa catégorie pour le retrouver"
+                         " dans le journal.")
+    par_mois = {m: (n, total) for m, n, total in conn.execute(
+        f"SELECT CAST(substr(date, 6, 2) AS INTEGER), count(*), sum(montant) FROM operations WHERE type = 'Revenu'"
+        f" AND date >= ? AND date < ? AND {condition} GROUP BY 1",
+        (f"{annee}-01-01", f"{annee + 1}-01-01", *valeurs))}
+    montants = [par_mois.get(m, (0, 0))[1] if m <= finis else None for m in range(1, 13)]
+    return {"id": id, "annee": annee, "montants": montants, "critere": critere, "devine": devine,
+            "operations": sum(n for m, (n, _) in par_mois.items() if m <= finis)}
+
+
+_MOIS_LIBELLES = {"JANVIER", "FEVRIER", "MARS", "AVRIL", "JUIN", "JUILLET", "AOUT", "SEPTEMBRE", "OCTOBRE",
+                  "NOVEMBRE", "DECEMBRE", "JANV", "FEVR", "SEPT", "NOVE", "DECE"}
+
+
+def _deviner_libelle(conn: sqlite3.Connection, r: sqlite3.Row, voisins: list, annee: int) -> str | None:
+    """Plusieurs revenus partagent la catégorie de `r` (deux salaires) : le mot des virements propre à celui-ci.
+    Chaque virement de la catégorie va au revenu dont le montant habituel est le plus proche ; un mot retenu revient
+    au moins deux fois et ses virements vont, aux trois quarts au moins, à `r`. Le plus fréquent l'emporte."""
+    if not r["montant"] or any(not v["montant"] for v in voisins):
+        return None
+    ops = conn.execute("SELECT libelle, montant FROM operations WHERE type = 'Revenu' AND categorie = ?"
+                       " AND sous_categorie = ? AND date >= ? AND date < ?",
+                       (r["categorie"], r["sous_categorie"], f"{annee - 1}-01-01", f"{annee + 1}-01-01")).fetchall()
+
+    def proche(montant: int) -> int:
+        return min(voisins, key=lambda v: (abs(v["montant"] - montant), v["id"]))["id"]
+
+    par_mot: dict[str, list[int]] = {}
+    for o in ops:
+        mots = {m for m in normaliser(o["libelle"]).split()
+                if len(m) >= 4 and not any(c.isdigit() for c in m) and m not in _MOIS_LIBELLES}
+        for m in mots:
+            par_mot.setdefault(m, []).append(proche(o["montant"]))
+    retenus = [(len(ids), m) for m, ids in par_mot.items()
+               if len(ids) >= 2 and sum(i == r["id"] for i in ids) * 4 >= len(ids) * 3]
+    return min(retenus, key=lambda x: (-x[0], x[1]))[1] if retenus else None
