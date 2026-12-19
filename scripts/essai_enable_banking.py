@@ -116,6 +116,20 @@ class LigneCsv:
     date_valeur: date | None
     libelle: str
     montant: int
+    detail: str = ""       # 3e colonne : « Libellé opération », plus long que le libellé simplifié
+
+
+COLONNES_CSV = {"libelle": "libellé simplifié (2e col.)", "detail": "libellé opération (3e col.)"}
+MOTS_TYPE = {"CB", "CARTE", "PRLV", "PRELEVEMENT", "VIR", "VIREMENT", "INST", "SEPA", "CHQ", "CHEQUE", "RETRAIT",
+             "DAB", "PAIEMENT", "ECHEANCE", "FRAIS", "COTIS", "COTISATION", "REMISE", "AVOIR", "REMBOURSEMENT",
+             "FACTURE", "ACHAT", "DEBIT", "CREDIT", "INTERETS", "PRET"}
+_DATE_DANS_LIBELLE = re.compile(r"\b\d{2}[/.-]\d{2}(?:[/.-]\d{2,4})?\b|\b\d{6}\b")
+
+
+def premier_mot(libelle: str) -> str:
+    """Le premier mot du libellé s'il dit le type d'opération (CB, PRLV, VIR…), « autre » sinon : jamais un nom."""
+    mots = re.findall(r"[A-Z]+", plier(libelle))
+    return mots[0] if mots and mots[0] in MOTS_TYPE else "autre"
 
 
 def lire_releve(chemin: Path) -> tuple[list[LigneCsv], Counter]:
@@ -141,7 +155,7 @@ def lire_releve(chemin: Path) -> tuple[list[LigneCsv], Counter]:
         montant = centimes(champs[8]) or centimes(champs[9])
         if not montant:
             continue
-        trouvees.append(LigneCsv(chemin.name, jour, lire_date(champs[11]), champs[1].strip(), montant))
+        trouvees.append(LigneCsv(chemin.name, jour, lire_date(champs[11]), champs[1].strip(), montant, champs[2].strip()))
     return trouvees, colonnes
 
 
@@ -214,6 +228,19 @@ class Paire:
     ligne: LigneCsv | None
     source: str = ""
     score: float = 0.0
+    colonne: str = "libelle"
+
+    @property
+    def libelle_csv(self) -> str:
+        return getattr(self.ligne, self.colonne) if self.ligne else ""
+
+
+def meilleur_texte(op: OperationApi, ligne: LigneCsv) -> tuple[str, str, float]:
+    """(texte de l'API, colonne du CSV, ressemblance) du couple le plus ressemblant."""
+    textes = candidats(op)
+    essais = [(k, col, similarite(v, getattr(ligne, col))) for k, v in textes.items() for col in COLONNES_CSV
+              if getattr(ligne, col)]
+    return max(essais, key=lambda e: e[2], default=("", "libelle", 0.0))
 
 
 def rapprocher(ops: list[OperationApi], lignes: list[LigneCsv]) -> list[Paire]:
@@ -230,7 +257,7 @@ def rapprocher(ops: list[OperationApi], lignes: list[LigneCsv]) -> list[Paire]:
             ecart = abs((ligne.date - op.date).days)
             if ecart > ECART_JOURS:
                 continue
-            score = max((similarite(t, ligne.libelle) for t in candidats(op).values()), default=0.0)
+            score = meilleur_texte(op, ligne)[2]
             cle = (ecart, -score)
             if cle_meilleure is None or cle < cle_meilleure:
                 meilleur, cle_meilleure = i, cle
@@ -239,9 +266,8 @@ def rapprocher(ops: list[OperationApi], lignes: list[LigneCsv]) -> list[Paire]:
             continue
         libres.remove(meilleur)
         ligne = lignes[meilleur]
-        textes = candidats(op)
-        source = max(textes, key=lambda k: similarite(textes[k], ligne.libelle)) if textes else ""
-        paires.append(Paire(op, ligne, source, similarite(textes[source], ligne.libelle) if source else 0.0))
+        source, colonne, score = meilleur_texte(op, ligne)
+        paires.append(Paire(op, ligne, source, score, colonne))
     return paires
 
 
@@ -293,6 +319,18 @@ def rapport(jours: int, comptes: list[dict], par_compte: dict[int, list[dict]], 
             maj = sum(1 for o in ops if o.libelle and o.libelle == o.libelle.upper())
             r.append(f"  Libellé : longueur moyenne {round(mean(longueurs))} car., max {max(longueurs)} ; "
                      f"tout en majuscules {pct(maj, len(longueurs))}")
+            types = Counter(premier_mot(o.libelle) for o in ops if o.libelle)
+            r.append("  Premier mot du libellé (type d'opération) : " + ", ".join(f"{k} {v}" for k, v in types.most_common()))
+            dates = sum(1 for o in ops if _DATE_DANS_LIBELLE.search(o.libelle))
+            r.append(f"  Libellé contenant une date ou un nombre à 6 chiffres : {pct(dates, len(ops))}")
+            for statut in sorted({o.statut for o in ops}):
+                du_statut = [o for o in ops if o.statut == statut]
+                lg = [len(o.libelle) for o in du_statut if o.libelle]
+                r.append(f"  Statut {statut or '?'} : {len(du_statut)} op. ; dates remplies : "
+                         + ", ".join(f"{c} {pct(sum(1 for o in du_statut if o.brute.get(c)), len(du_statut))}"
+                                     for c in ("booking_date", "transaction_date", "value_date"))
+                         + (f" ; libellé moyen {round(mean(lg))} car." if lg else "")
+                         + f" ; types : {', '.join(f'{k} {v}' for k, v in Counter(premier_mot(o.libelle) for o in du_statut).most_common(4))}")
         same = sum(1 for o in ops if o.date and o.date_valeur and o.date == o.date_valeur)
         r.append(f"  Date d'opération = date de valeur : {pct(same, len(ops))}")
         codes = Counter(bool((t.get('bank_transaction_code') or {}).get('code')) for t in ts)
@@ -306,10 +344,15 @@ def rapport(jours: int, comptes: list[dict], par_compte: dict[int, list[dict]], 
     r.append(f"Comparaison avec {fichiers_csv} relevé(s) CSV")
     r.append(f"  Colonnes par ligne dans les CSV : {', '.join(f'{k} col. : {v}' for k, v in sorted(colonnes_csv.items()))}")
     rapprochees = [p for p in paires if p.ligne]
+    numeros = {f: i for i, f in enumerate(sorted({l.fichier for l in lignes_csv}), start=1)}
     debut = date.today() - timedelta(days=jours)
     dans_periode = [l for l in lignes_csv if l.date >= debut]
     utilisees = {id(p.ligne) for p in rapprochees}
     r.append(f"  Opérations API rapprochées d'une ligne CSV : {len(rapprochees)}/{len(paires)} ({pct(len(rapprochees), len(paires))})")
+    for statut in sorted({p.op.statut for p in paires}):
+        du = [p for p in paires if p.op.statut == statut]
+        r.append(f"    statut {statut or '?'} : {sum(1 for p in du if p.ligne)}/{len(du)} ; fichiers CSV : "
+                 + (", ".join(f"fichier {numeros[f]} : {v}" for f, v in Counter(p.ligne.fichier for p in du if p.ligne).most_common()) or "aucun"))
     non = Counter(p.op.statut or "?" for p in paires if not p.ligne)
     if non:
         r.append(f"  Opérations API sans pendant, par statut : {', '.join(f'{k} {v}' for k, v in non.most_common())}")
@@ -317,8 +360,14 @@ def rapport(jours: int, comptes: list[dict], par_compte: dict[int, list[dict]], 
              f"{sum(1 for l in dans_periode if id(l) not in utilisees)}/{len(dans_periode)}")
     if not rapprochees:
         return "\n".join(r) + "\n"
-    verdicts = Counter(verdict(p.op.libelle, p.ligne.libelle) for p in rapprochees)
-    r.append("  Libellé remittance vs libellé CSV : " + ", ".join(f"{k} {v} ({pct(v, len(rapprochees))})" for k, v in verdicts.most_common()))
+    for col, nom in COLONNES_CSV.items():
+        verdicts = Counter(verdict(p.op.libelle, getattr(p.ligne, col)) for p in rapprochees)
+        r.append(f"  Libellé API vs {nom} : " + ", ".join(f"{k} {v} ({pct(v, len(rapprochees))})" for k, v in verdicts.most_common()))
+    r.append("  Colonne du CSV la plus proche : " + ", ".join(f"{COLONNES_CSV[k]} {v}" for k, v in Counter(p.colonne for p in rapprochees).most_common()))
+    meme_type = sum(1 for p in rapprochees if premier_mot(p.op.libelle) == premier_mot(p.ligne.libelle))
+    r.append(f"  Même premier mot (CB, PRLV…) que le libellé simplifié : {pct(meme_type, len(rapprochees))}")
+    contient = sum(1 for p in rapprochees if p.ligne.libelle and plier(p.ligne.libelle) in plier(p.op.libelle))
+    r.append(f"  Le libellé API contient le libellé simplifié du CSV : {pct(contient, len(rapprochees))}")
     sources = Counter(p.source or "aucune" for p in rapprochees)
     r.append("  Texte de l'API le plus proche du libellé CSV : " + ", ".join(f"{k} {v}" for k, v in sources.most_common()))
     tranches = Counter("≥ 0,9" if p.score >= 0.9 else "0,7–0,9" if p.score >= 0.7 else "< 0,7" for p in rapprochees)
@@ -326,12 +375,13 @@ def rapport(jours: int, comptes: list[dict], par_compte: dict[int, list[dict]], 
              + ", ".join(f"{k} : {tranches[k]}" for k in ("≥ 0,9", "0,7–0,9", "< 0,7")))
     ecarts = Counter(abs((p.ligne.date - p.op.date).days) for p in rapprochees)
     r.append("  Écart de date (jours, |API − CSV|) : " + ", ".join(f"{k} j : {v}" for k, v in sorted(ecarts.items())))
-    longueur = Counter("API plus long" if len(p.op.libelle) > len(p.ligne.libelle) else
-                       "API plus court" if len(p.op.libelle) < len(p.ligne.libelle) else "même longueur"
+    longueur = Counter("API plus long" if len(p.op.libelle) > len(p.libelle_csv) else
+                       "API plus court" if len(p.op.libelle) < len(p.libelle_csv) else "même longueur"
                        for p in rapprochees)
     r.append("  Longueur du libellé : " + ", ".join(f"{k} {v}" for k, v in longueur.most_common()))
-    r.append("  Fichiers CSV d'où viennent les lignes rapprochées : "
-             + ", ".join(f"fichier {i} : {v}" for i, (_, v) in enumerate(sorted(Counter(p.ligne.fichier for p in rapprochees).items()), start=1)))
+    for f, i in numeros.items():
+        du_fichier = [l for l in dans_periode if l.fichier == f]
+        r.append(f"  Fichier {i} : {len(du_fichier)} lignes dans la période, {sum(1 for l in du_fichier if id(l) in utilisees)} rapprochées")
     return "\n".join(r) + "\n"
 
 
@@ -366,11 +416,11 @@ def ecrire_operations(dossier: Path, n: int, ts: list[dict]) -> None:
 
 def ecrire_comparaison(dossier: Path, paires: list[Paire]) -> None:
     ecrire_csv(dossier / "comparaison.csv",
-               ["compte_api", "date_api", "date_csv", "montant", "libelle_api", "contrepartie_api", "libelle_csv",
+               ["compte_api", "date_api", "date_csv", "montant", "libelle_api", "contrepartie_api", "libelle_csv", "libelle_operation_csv",
                 "verdict", "texte_api_le_plus_proche", "ressemblance", "fichier_csv", "statut_api"],
                [[p.op.compte, p.op.date or "", p.ligne.date if p.ligne else "", euros(p.op.montant), p.op.libelle,
-                 p.op.contrepartie, p.ligne.libelle if p.ligne else "",
-                 verdict(p.op.libelle, p.ligne.libelle) if p.ligne else "sans pendant", p.source,
+                 p.op.contrepartie, p.ligne.libelle if p.ligne else "", p.ligne.detail if p.ligne else "",
+                 verdict(p.op.libelle, p.libelle_csv) if p.ligne else "sans pendant", f"{p.source} / {COLONNES_CSV[p.colonne]}" if p.ligne else "",
                  f"{p.score:.2f}".replace(".", ",") if p.ligne else "", p.ligne.fichier if p.ligne else "",
                  p.op.statut] for p in paires])
 
