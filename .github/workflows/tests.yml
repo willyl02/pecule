@@ -1,4 +1,5 @@
-# Tests à chaque envoi sur main et à chaque demande de fusion, sous Linux et sous Windows.
+# Tests à chaque envoi sur main et à chaque demande de fusion, sous Linux, en parallèle (pytest-xdist). Windows est
+# essayé à la publication (windows.yml), inutile de le payer à chaque envoi.
 name: Tests
 
 on:
@@ -12,12 +13,8 @@ permissions:
 
 jobs:
   tests:
-    name: Tests (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    name: Tests (Linux)
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       PYTHONUTF8: "1"
@@ -26,12 +23,13 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
       - name: Bibliothèques
         run: uv sync --frozen --python 3.12
       - name: Navigateur du parcours complet
-        if: runner.os == 'Linux'
         run: uv run --frozen playwright install --with-deps chromium
       - name: Aucune donnée dans le dépôt
         run: uv run --frozen python scripts/verifier_donnees.py
       - name: Tests
-        run: uv run --frozen pytest -q -p no:cacheprovider
+        run: uv run --frozen pytest -q -p no:cacheprovider -n auto

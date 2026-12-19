@@ -69,15 +69,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
       - name: Bibliothèques
         run: uv sync --frozen
       - name: Aucune donnée dans le dépôt
         run: uv run --frozen python scripts/verifier_donnees.py
+      # Sans les parcours dans le navigateur : ils passent sous Linux à chaque envoi (tests.yml)
       - name: Tests
         run: |
           $ErrorActionPreference = "Continue"
           $env:PYTHONUTF8 = "1"
-          uv run --frozen pytest -q -p no:cacheprovider -rfE 2>&1 | Tee-Object -FilePath tests.log
+          uv run --frozen pytest -q -p no:cacheprovider -rfE -n auto --ignore=tests/e2e 2>&1 | Tee-Object -FilePath tests.log
           $code = $LASTEXITCODE
           if ($code -ne 0) {
             # Les journaux ne se lisent pas toujours de l'extérieur : le résumé part dans des annotations

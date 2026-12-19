@@ -36,6 +36,19 @@ def navigateur():
         lance.close()
 
 
+def _debordants(page):
+    """Les éléments qui dépassent à droite de l'écran hors d'un conteneur qui défile : de quoi corriger sans deviner."""
+    return page.evaluate("""() => [...document.querySelectorAll('body *')].filter((e) => {
+        const r = e.getBoundingClientRect();
+        if (!(r.width > 0 && r.right > document.documentElement.clientWidth)) return false;
+        for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) {
+          if (getComputedStyle(a).overflowX !== 'visible') return false;
+        }
+        return true; }).slice(-4).map((e) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${
+          [...e.classList].map((c) => '.' + c).join('')} (${Math.round(e.getBoundingClientRect().right)} px) « ${
+          (e.textContent || '').trim().slice(0, 50)} »`).join(' ; ')""")
+
+
 @pytest.fixture(autouse=True)
 def sans_github(monkeypatch):
     """L'alerte de mise à jour ne demande rien à GitHub pendant les tests : Pécule est à jour, sauf si un test dit
@@ -137,7 +150,7 @@ def ouvrir(navigateur, demo, tmp_path):
                 page.wait_for_timeout(250)
                 page.screenshot(path=captures / f"{nom}-{theme}-telephone.png", full_page=True)
                 largeur = page.evaluate("document.documentElement.scrollWidth")
-                assert largeur <= TELEPHONE["width"], f"{nom} : la page déborde sur téléphone ({largeur} px)"
+                assert largeur <= TELEPHONE["width"], f"{nom} : la page déborde sur téléphone ({largeur} px) : {_debordants(page)}"
                 page.set_viewport_size(PC)
             page.emulate_media(color_scheme="light")
 
