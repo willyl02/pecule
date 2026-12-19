@@ -481,6 +481,10 @@ def main(argv: list[str] | None = None, api: Api | None = None) -> int:
 
     lignes_csv, colonnes = [], Counter()
     for chemin in a.csv:
+        if not Path(chemin).is_file():
+            raise SystemExit(f"Fichier introuvable : {chemin}\nAstuce : tape --csv puis un espace, glisse le fichier "
+                             "CSV depuis l'Explorateur dans la fenêtre PowerShell (son chemin s'écrit tout seul), "
+                             "puis Entrée.")
         lues, cols = lire_releve(Path(chemin))
         lignes_csv += lues
         colonnes += cols
