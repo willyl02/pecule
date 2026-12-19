@@ -538,6 +538,10 @@ class Api:
 
     def appel(self, methode: str, chemin: str, **kw) -> dict:
         r = self._requests.request(methode, self.origine + chemin, headers=self._entetes(), timeout=60, **kw)
+        if r.status_code == 429:
+            raise SystemExit("\nLa banque refuse : trop de lectures aujourd'hui (limite de la DSP2 pour les accès sans "
+                             "connexion de ta part). Réessaie demain, ou relance sans --rafraichir pour réutiliser les "
+                             "opérations déjà enregistrées.")
         if r.status_code != 200:
             raise SystemExit(f"\nErreur {r.status_code} sur {methode} {chemin} :\n{r.text[:2000]}")
         return r.json()
@@ -620,6 +624,8 @@ def main(argv: list[str] | None = None, api: Api | None = None) -> int:
     p.add_argument("--jours", type=int, default=30, help="nombre de jours à récupérer (30 par défaut)")
     p.add_argument("--csv", action="append", default=[], help="un relevé CSV de la banque à comparer (répétable ; par défaut : tous les .csv du dossier courant)")
     p.add_argument("--base", help="la base de Pécule (par défaut : %%LOCALAPPDATA%%\\Pecule\\pecule.db)")
+    p.add_argument("--rafraichir", action="store_true",
+                   help="relire les opérations à la banque même si un essai précédent les a déjà enregistrées")
     p.add_argument("--sortie", default="essai_eb_sortie", help="dossier où écrire les résultats")
     a = p.parse_args(argv)
 
@@ -638,51 +644,60 @@ def main(argv: list[str] | None = None, api: Api | None = None) -> int:
         colonnes += cols
         print(f"Relevé {Path(chemin).name} : {len(lues)} opérations lues.")
 
-    if api is None:
-        cle = trouver_cle(a.cle)
-        api = Api(cle.read_bytes(), a.app or cle.stem)
     dossier = Path(a.sortie)
     dossier.mkdir(parents=True, exist_ok=True)
-
-    fichier_session = dossier / "session.txt"
-    if not a.session and fichier_session.is_file():
-        a.session = fichier_session.read_text(encoding="utf-8").strip() or None
-    session = None
-    if a.session:
-        try:
-            session = api.appel("GET", f"/sessions/{a.session}")
-            session["session_id"] = a.session
-            if session.get("status") not in (None, "AUTHORIZED"):
-                print(f"Session précédente : statut {session.get('status')}, nouvelle connexion.")
-                session = None
-            else:
-                print("Connexion précédente réutilisée (pas de Sécur'Pass à refaire).")
-        except SystemExit:
-            print("La connexion précédente a expiré : nouvelle connexion.")
-            session = None
-    if session is None:
-        session = ouvrir_session(api, choisir_banque(api, a.banque), a.redirection)
-        (dossier / "session.txt").write_text(session.get("session_id", ""), encoding="utf-8")
-    comptes = [c if isinstance(c, dict) else {"uid": c} for c in session.get("accounts") or []]
-    if not comptes:
-        raise SystemExit("La banque n'a renvoyé aucun compte. En mode restreint, relie d'abord tes comptes dans le "
-                         "panneau Enable Banking (« Link accounts »).")
-
     depuis = date.today() - timedelta(days=a.jours)
-    par_compte, soldes, ops = {}, {}, []
-    for n, compte in enumerate(comptes, start=1):
-        uid = compte.get("uid") or compte.get("account_uid")
-        iban = ((compte.get("account_id") or {}).get("iban")) or ""
-        print(f"Compte {n} ({compte.get('cash_account_type') or '?'} {masquer(iban)}) : lecture…", end=" ", flush=True)
-        try:
-            soldes[n] = sorted({s.get("balance_type", "?") for s in api.appel("GET", f"/accounts/{uid}/balances").get("balances", [])})
-        except SystemExit as e:
-            print(f"(soldes indisponibles : {str(e).strip().splitlines()[0]})", end=" ")
-            soldes[n] = []
-        par_compte[n] = transactions(api, uid, depuis)
-        ecrire_operations(dossier, n, par_compte[n])
-        ops += [operation(n, t) for t in par_compte[n]]
-        print(f"{len(par_compte[n])} opérations.")
+    caches = sorted(dossier.glob("api_compte_*.json"), key=lambda f: int(re.findall(r"\d+", f.stem)[-1]))
+    if caches and not a.rafraichir:
+        print(f"Opérations reprises du dernier essai ({len(caches)} comptes), sans appeler la banque "
+              "(--rafraichir pour les relire).")
+        comptes = [{} for _ in caches]
+        par_compte = {n: json.loads(f.read_text(encoding="utf-8")) for n, f in enumerate(caches, start=1)}
+        soldes = {n: [] for n in par_compte}
+        ops = [operation(n, t) for n, ts in par_compte.items() for t in ts]
+    else:
+        if api is None:
+            cle = trouver_cle(a.cle)
+            api = Api(cle.read_bytes(), a.app or cle.stem)
+
+        fichier_session = dossier / "session.txt"
+        if not a.session and fichier_session.is_file():
+            a.session = fichier_session.read_text(encoding="utf-8").strip() or None
+        session = None
+        if a.session:
+            try:
+                session = api.appel("GET", f"/sessions/{a.session}")
+                session["session_id"] = a.session
+                if session.get("status") not in (None, "AUTHORIZED"):
+                    print(f"Session précédente : statut {session.get('status')}, nouvelle connexion.")
+                    session = None
+                else:
+                    print("Connexion précédente réutilisée (pas de Sécur'Pass à refaire).")
+            except SystemExit:
+                print("La connexion précédente a expiré : nouvelle connexion.")
+                session = None
+        if session is None:
+            session = ouvrir_session(api, choisir_banque(api, a.banque), a.redirection)
+            (dossier / "session.txt").write_text(session.get("session_id", ""), encoding="utf-8")
+        comptes = [c if isinstance(c, dict) else {"uid": c} for c in session.get("accounts") or []]
+        if not comptes:
+            raise SystemExit("La banque n'a renvoyé aucun compte. En mode restreint, relie d'abord tes comptes dans le "
+                             "panneau Enable Banking (« Link accounts »).")
+
+        par_compte, soldes, ops = {}, {}, []
+        for n, compte in enumerate(comptes, start=1):
+            uid = compte.get("uid") or compte.get("account_uid")
+            iban = ((compte.get("account_id") or {}).get("iban")) or ""
+            print(f"Compte {n} ({compte.get('cash_account_type') or '?'} {masquer(iban)}) : lecture…", end=" ", flush=True)
+            try:
+                soldes[n] = sorted({s.get("balance_type", "?") for s in api.appel("GET", f"/accounts/{uid}/balances").get("balances", [])})
+            except SystemExit as e:
+                print(f"(soldes indisponibles : {str(e).strip().splitlines()[0]})", end=" ")
+                soldes[n] = []
+            par_compte[n] = transactions(api, uid, depuis)
+            ecrire_operations(dossier, n, par_compte[n])
+            ops += [operation(n, t) for t in par_compte[n]]
+            print(f"{len(par_compte[n])} opérations.")
 
     classeur = None
     base = base_pecule(a.base)
