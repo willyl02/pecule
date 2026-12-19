@@ -525,10 +525,14 @@ def main(argv: list[str] | None = None, api: Api | None = None) -> int:
     p.add_argument("--redirection", help="l'URL de redirection à utiliser (par défaut : la 1re de l'application)")
     p.add_argument("--session", help="réutiliser une session déjà ouverte (son identifiant, dans session.txt)")
     p.add_argument("--jours", type=int, default=30, help="nombre de jours à récupérer (30 par défaut)")
-    p.add_argument("--csv", action="append", default=[], help="un relevé CSV de la banque à comparer (répétable)")
+    p.add_argument("--csv", action="append", default=[], help="un relevé CSV de la banque à comparer (répétable ; par défaut : tous les .csv du dossier courant)")
     p.add_argument("--sortie", default="essai_eb_sortie", help="dossier où écrire les résultats")
     a = p.parse_args(argv)
 
+    if not a.csv:
+        a.csv = [str(c) for c in sorted(Path.cwd().glob("*.csv"))]
+        if a.csv:
+            print(f"Relevés trouvés dans le dossier : {len(a.csv)}")
     lignes_csv, colonnes = [], Counter()
     for chemin in a.csv:
         if not Path(chemin).is_file():
@@ -546,10 +550,23 @@ def main(argv: list[str] | None = None, api: Api | None = None) -> int:
     dossier = Path(a.sortie)
     dossier.mkdir(parents=True, exist_ok=True)
 
+    fichier_session = dossier / "session.txt"
+    if not a.session and fichier_session.is_file():
+        a.session = fichier_session.read_text(encoding="utf-8").strip() or None
+    session = None
     if a.session:
-        session = api.appel("GET", f"/sessions/{a.session}")
-        session["session_id"] = a.session
-    else:
+        try:
+            session = api.appel("GET", f"/sessions/{a.session}")
+            session["session_id"] = a.session
+            if session.get("status") not in (None, "AUTHORIZED"):
+                print(f"Session précédente : statut {session.get('status')}, nouvelle connexion.")
+                session = None
+            else:
+                print("Connexion précédente réutilisée (pas de Sécur'Pass à refaire).")
+        except SystemExit:
+            print("La connexion précédente a expiré : nouvelle connexion.")
+            session = None
+    if session is None:
         session = ouvrir_session(api, choisir_banque(api, a.banque), a.redirection)
         (dossier / "session.txt").write_text(session.get("session_id", ""), encoding="utf-8")
     comptes = [c if isinstance(c, dict) else {"uid": c} for c in session.get("accounts") or []]
