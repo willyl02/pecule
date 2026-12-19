@@ -21,6 +21,9 @@ def test_tableau_de_bord_s_affiche(ouvrir):
         _attendre(lambda: _dessine(page, graphique))
     assert "Point bas" in page.inner_text("#tb-projection")
     assert page.locator("#tb-a-venir li").count() >= 1
+    # La liste garde sa grille et ses libellés reviennent à la ligne (une autre classe du même nom les en empêchait)
+    assert page.evaluate("getComputedStyle(document.querySelector('#tb-a-venir')).display") == "grid"
+    assert page.evaluate("getComputedStyle(document.querySelector('#tb-a-venir .tb-lib')).whiteSpace") == "normal"
 
     # Rapprochement : un relevé décalé de 10 € donne un écart rouge, relu après rechargement
     rapprochement = page.locator("#tb-rapprochement")

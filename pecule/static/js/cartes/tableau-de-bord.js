@@ -76,7 +76,7 @@ function tuiles(ind, chiffres) {
 // ------------------------------------------------------------------ douze mois
 function tableauMois(dm, compte, { aVenir = true } = {}) {
   const attendus = (m) => (aVenir && m.revenus_a_venir > 0
-    ? `<small class="tb-a-venir" title="${echapper(m.a_venir.map((a) => `${a.libelle} : ${euros(a.montant)} le ${dateCourte(a.date)}`).join("\n"))}">+ ${
+    ? `<small class="tb-attendu" title="${echapper(m.a_venir.map((a) => `${a.libelle} : ${euros(a.montant)} le ${dateCourte(a.date)}`).join("\n"))}">+ ${
       euros(m.revenus_a_venir)} à venir</small>` : "");
   const ligne = (m) => `<tr>
       <td>${MOIS[m.mois - 1]}</td>

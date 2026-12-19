@@ -1,5 +1,11 @@
 # Historique des versions
 
+## 0.10.6 — 2026-12-19
+
+- Tableau de bord : la liste « à venir » de la Projection du mois retrouve ses colonnes et ses libellés reviennent à la
+  ligne (la mention « à venir » du tableau des douze mois, en 0.10.3, lui avait pris son nom de style).
+- Tests plus rapides : en parallèle, sous Linux à chaque envoi, sous Windows à la publication.
+
 ## 0.10.5 — 2026-12-19
 
 - Graphiques : deux réglages pour le **solde du compte jour par jour** de la tuile « Le rythme de l'année » : le solde
