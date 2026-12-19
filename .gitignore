@@ -18,3 +18,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .superpowers/
+
+# Essai Enable Banking : clé privée et résultats, jamais dans le dépôt
+*.pem
+essai_eb_sortie/
