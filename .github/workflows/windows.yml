@@ -80,7 +80,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Continue"
           $env:PYTHONUTF8 = "1"
-          uv run --frozen pytest -q -p no:cacheprovider -rfE -n auto --ignore=tests/e2e 2>&1 | Tee-Object -FilePath tests.log
+          uv run --frozen pytest -q -p no:cacheprovider -rfE -n auto --ignore=tests/e2e --durations=15 2>&1 | Tee-Object -FilePath tests.log
           $code = $LASTEXITCODE
           if ($code -ne 0) {
             # Les journaux ne se lisent pas toujours de l'extérieur : le résumé part dans des annotations
