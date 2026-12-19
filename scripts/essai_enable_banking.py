@@ -117,6 +117,8 @@ class LigneCsv:
     libelle: str
     montant: int
     detail: str = ""       # 3e colonne : « Libellé opération », plus long que le libellé simplifié
+    cat_banque: str = ""   # 7e et 8e colonnes : la catégorie de la banque, que Pécule sait traduire
+    sc_banque: str = ""
 
 
 COLONNES_CSV = {"libelle": "libellé simplifié (2e col.)", "detail": "libellé opération (3e col.)"}
@@ -155,7 +157,8 @@ def lire_releve(chemin: Path) -> tuple[list[LigneCsv], Counter]:
         montant = centimes(champs[8]) or centimes(champs[9])
         if not montant:
             continue
-        trouvees.append(LigneCsv(chemin.name, jour, lire_date(champs[11]), champs[1].strip(), montant, champs[2].strip()))
+        trouvees.append(LigneCsv(chemin.name, jour, lire_date(champs[11]), champs[1].strip(), montant, champs[2].strip(),
+                                  champs[6].strip(), champs[7].strip()))
     return trouvees, colonnes
 
 
@@ -220,6 +223,50 @@ def candidats(op: OperationApi) -> dict[str, str]:
     if code and op.libelle:
         sortie["code + remittance"] = f"{code} {op.libelle}"
     return {k: v for k, v in sortie.items() if v}
+
+
+class Classeur:
+    """Les règles de Pécule (mot-clé contenu dans le libellé, le plus long d'abord) et ses correspondances de
+    catégories de la banque, lues dans sa base sans la modifier."""
+
+    def __init__(self, base: Path):
+        import sqlite3
+        conn = sqlite3.connect(f"file:{base.as_posix()}?mode=ro", uri=True)
+        try:
+            regles = [(str(m).strip().upper(), c, sc) for m, c, sc in
+                      conn.execute("SELECT mot_cle, categorie, sous_categorie FROM regles") if str(m or "").strip()]
+            self.correspondances = {(str(cb or "").strip().upper(), str(sb or "").strip().upper()): (c, sc)
+                                    for cb, sb, c, sc in conn.execute(
+                                        "SELECT cat_banque, sc_banque, categorie, sous_categorie FROM correspondances")}
+        finally:
+            conn.close()
+        self.regles = sorted(regles, key=lambda r: (-len(r[0]), r[0]))
+
+    def regle(self, libelle: str) -> tuple[str, str, str] | None:
+        texte = (libelle or "").upper()
+        return next((r for r in self.regles if r[0] in texte), None)
+
+    def classer(self, libelle: str, cat_banque: str = "", sc_banque: str = "") -> tuple[str, tuple | None]:
+        """(« règle », « correspondance » ou « aucune », catégorie) comme Pécule à l'import."""
+        if r := self.regle(libelle):
+            return "règle", (r[1], r[2])
+        cb = cat_banque.strip().upper()
+        if cb:
+            c = self.correspondances.get((cb, sc_banque.strip().upper())) or self.correspondances.get((cb, ""))
+            if c:
+                return "correspondance", c
+        return "aucune", None
+
+
+def base_pecule(argument: str | None) -> Path | None:
+    if argument:
+        return Path(argument)
+    import os
+    for racine in (os.environ.get("PECULE_DATA"), os.environ.get("LOCALAPPDATA") and
+                   str(Path(os.environ["LOCALAPPDATA"]) / "Pecule")):
+        if racine and (Path(racine) / "pecule.db").is_file():
+            return Path(racine) / "pecule.db"
+    return None
 
 
 @dataclass
@@ -295,7 +342,7 @@ def champs_remplis(transactions: list[dict]) -> list[str]:
 
 def rapport(jours: int, comptes: list[dict], par_compte: dict[int, list[dict]], soldes: dict[int, list[str]],
             paires: list[Paire] | None, lignes_csv: list[LigneCsv], colonnes_csv: Counter,
-            fichiers_csv: int) -> str:
+            fichiers_csv: int, classeur: Classeur | None = None) -> str:
     r = ["Essai Enable Banking — rapport (structure et comptes seulement, aucune valeur)",
          f"Généré le {date.today():%Y-%m} · période demandée : {jours} jours", ""]
     r.append(f"Comptes renvoyés par la banque : {len(comptes)}")
@@ -381,7 +428,50 @@ def rapport(jours: int, comptes: list[dict], par_compte: dict[int, list[dict]], 
     r.append("  Longueur du libellé : " + ", ".join(f"{k} {v}" for k, v in longueur.most_common()))
     for f, i in numeros.items():
         du_fichier = [l for l in dans_periode if l.fichier == f]
-        r.append(f"  Fichier {i} : {len(du_fichier)} lignes dans la période, {sum(1 for l in du_fichier if id(l) in utilisees)} rapprochées")
+        orphelines = [l for l in du_fichier if id(l) not in utilisees]
+        r.append(f"  Fichier {i} : {len(du_fichier)} lignes dans la période, {len(du_fichier) - len(orphelines)} rapprochées"
+                 + (f" ; sans pendant : {', '.join(f'{k} {v}' for k, v in Counter(premier_mot(l.libelle) for l in orphelines).most_common())}"
+                    f" (dont « débit différé » : {sum(1 for l in orphelines if 'DEBIT DIFFERE' in plier(l.detail + ' ' + l.libelle))})"
+                    if orphelines else ""))
+
+    seules = [p for p in paires if not p.ligne]
+    if seules:
+        r.append("\nOpérations API sans pendant : la ligne CSV de même montant la plus proche en date")
+        for statut in sorted({p.op.statut for p in seules}):
+            du = [p for p in seules if p.op.statut == statut]
+            ecarts = Counter()
+            for p in du:
+                memes = [abs((l.date - p.op.date).days) for l in lignes_csv if l.montant == p.op.montant and p.op.date]
+                e = min(memes) if memes else None
+                ecarts["aucune" if e is None else "4–7 j" if e <= 7 else "8–31 j" if e <= 31 else "32–62 j" if e <= 62 else "> 62 j"] += 1
+            r.append(f"  statut {statut or '?'} ({len(du)}) : " + ", ".join(f"{k} {v}" for k, v in ecarts.most_common())
+                     + f" ; premiers mots : {', '.join(f'{k} {v}' for k, v in Counter(premier_mot(p.op.libelle) for p in du).most_common(4))}"
+                     + f" ; libellé avec date : {pct(sum(1 for p in du if _DATE_DANS_LIBELLE.search(p.op.libelle)), len(du))}")
+        avant = sum(1 for p in seules if p.op.date and lignes_csv and p.op.date < min(l.date for l in lignes_csv))
+        r.append(f"  dont datées avant la 1re ligne des CSV : {avant}")
+
+    if classeur is None:
+        r.append("\nClassement Pécule : base introuvable (--base), test sauté.")
+        return "\n".join(r) + "\n"
+    r.append(f"\nClassement avec tes règles Pécule ({len(classeur.regles)} règles, {len(classeur.correspondances)} correspondances)")
+    for statut in sorted({p.op.statut for p in rapprochees}):
+        du = [p for p in rapprochees if p.op.statut == statut]
+        issues = Counter()
+        par_csv = Counter()
+        for p in du:
+            par_c, cat_c = classeur.classer(p.ligne.libelle, p.ligne.cat_banque, p.ligne.sc_banque)
+            par_a, cat_a = classeur.classer(p.op.libelle)
+            par_csv[par_c] += 1
+            if cat_c == cat_a:
+                issues["même catégorie" if cat_c else "à classer des deux côtés"] += 1
+            elif cat_a is None:
+                issues["perdue avec l'API (CSV classé par " + par_c + ")"] += 1
+            elif cat_c is None:
+                issues["gagnée avec l'API"] += 1
+            else:
+                issues["catégorie différente"] += 1
+        r.append(f"  statut {statut or '?'} ({len(du)}) : " + ", ".join(f"{k} {v} ({pct(v, len(du))})" for k, v in issues.most_common()))
+        r.append(f"    côté CSV, classées par : {', '.join(f'{k} {v}' for k, v in par_csv.most_common())}")
     return "\n".join(r) + "\n"
 
 
@@ -414,15 +504,18 @@ def ecrire_operations(dossier: Path, n: int, ts: list[dict]) -> None:
     (dossier / f"api_compte_{n}.json").write_text(json.dumps(ts, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-def ecrire_comparaison(dossier: Path, paires: list[Paire]) -> None:
+def ecrire_comparaison(dossier: Path, paires: list[Paire], classeur: Classeur | None = None) -> None:
     ecrire_csv(dossier / "comparaison.csv",
                ["compte_api", "date_api", "date_csv", "montant", "libelle_api", "contrepartie_api", "libelle_csv", "libelle_operation_csv",
-                "verdict", "texte_api_le_plus_proche", "ressemblance", "fichier_csv", "statut_api"],
+                "verdict", "texte_api_le_plus_proche", "ressemblance", "fichier_csv", "statut_api"]
+               + (["categorie_csv", "categorie_api"] if classeur else []),
                [[p.op.compte, p.op.date or "", p.ligne.date if p.ligne else "", euros(p.op.montant), p.op.libelle,
                  p.op.contrepartie, p.ligne.libelle if p.ligne else "", p.ligne.detail if p.ligne else "",
                  verdict(p.op.libelle, p.libelle_csv) if p.ligne else "sans pendant", f"{p.source} / {COLONNES_CSV[p.colonne]}" if p.ligne else "",
                  f"{p.score:.2f}".replace(".", ",") if p.ligne else "", p.ligne.fichier if p.ligne else "",
-                 p.op.statut] for p in paires])
+                 p.op.statut] + ([" / ".join(classeur.classer(p.ligne.libelle, p.ligne.cat_banque, p.ligne.sc_banque)[1] or ("à classer",))
+                                  if p.ligne else "", " / ".join(classeur.classer(p.op.libelle)[1] or ("à classer",))]
+                                 if classeur else []) for p in paires])
 
 
 # ---------------------------------------------------------------- API Enable Banking
@@ -526,6 +619,7 @@ def main(argv: list[str] | None = None, api: Api | None = None) -> int:
     p.add_argument("--session", help="réutiliser une session déjà ouverte (son identifiant, dans session.txt)")
     p.add_argument("--jours", type=int, default=30, help="nombre de jours à récupérer (30 par défaut)")
     p.add_argument("--csv", action="append", default=[], help="un relevé CSV de la banque à comparer (répétable ; par défaut : tous les .csv du dossier courant)")
+    p.add_argument("--base", help="la base de Pécule (par défaut : %%LOCALAPPDATA%%\\Pecule\\pecule.db)")
     p.add_argument("--sortie", default="essai_eb_sortie", help="dossier où écrire les résultats")
     a = p.parse_args(argv)
 
@@ -590,11 +684,19 @@ def main(argv: list[str] | None = None, api: Api | None = None) -> int:
         ops += [operation(n, t) for t in par_compte[n]]
         print(f"{len(par_compte[n])} opérations.")
 
+    classeur = None
+    base = base_pecule(a.base)
+    if base and base.is_file():
+        try:
+            classeur = Classeur(base)
+            print(f"Règles Pécule lues ({len(classeur.regles)}).")
+        except Exception as e:  # base verrouillée ou d'un autre format : le test est sauté
+            print(f"Règles Pécule illisibles ({e}) : test du classement sauté.")
     paires = None
     if a.csv:
         paires = rapprocher(ops, [l for l in lignes_csv if l.date >= depuis - timedelta(days=ECART_JOURS)])
-        ecrire_comparaison(dossier, paires)
-    texte = rapport(a.jours, comptes, par_compte, soldes, paires, lignes_csv, colonnes, len(a.csv))
+        ecrire_comparaison(dossier, paires, classeur)
+    texte = rapport(a.jours, comptes, par_compte, soldes, paires, lignes_csv, colonnes, len(a.csv), classeur)
     (dossier / "rapport.txt").write_text(texte, encoding="utf-8")
     print(f"\nTerminé. Résultats dans {dossier.resolve()}")
     print("Ouvre comparaison.csv pour voir les libellés côte à côte. Seul rapport.txt est fait pour être partagé.\n")
