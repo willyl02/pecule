@@ -59,6 +59,37 @@ function rythme(el, solde, v, p, { aVenir = true } = {}) {
   });
 }
 
+// Le solde réel jour par jour : un point par journée, en fin de journée, jusqu'à la dernière date du journal. L'axe
+// ne nomme que les 1ers du mois ; le point bas de l'année est marqué.
+function soldeJour(el, v, p) {
+  const jours = v.solde_jour || [];
+  if (!jours.length) {
+    el.outerHTML = '<p class="tb-vide">Pas encore de journal pour cette année sur le compte suivi.</p>';
+    return;
+  }
+  // Toute l'année sur l'axe (365 ou 366 jours) : les jours pas encore relevés restent vides.
+  const annee = Number(jours[0].date.slice(0, 4));
+  const dates = [];
+  for (let d = new Date(Date.UTC(annee, 0, 1)); d.getUTCFullYear() === annee; d.setUTCDate(d.getUTCDate() + 1)) {
+    dates.push(d.toISOString().slice(0, 10));
+  }
+  const parDate = new Map(jours.map((j) => [j.date, j.solde]));
+  const titre = (d) => `${Number(d.slice(8, 10))} ${MOIS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+  const axe = G.axeCategories(p, dates);
+  axe.axisLabel = { ...axe.axisLabel, hideOverlap: false, interval: (i, d) => d.endsWith("-01"),
+    formatter: (d) => MOIS_COURTS[Number(d.slice(5, 7)) - 1] };
+  axe.boundaryGap = false;
+  G.monter(el, {
+    ...G.base(p), legend: { show: false }, grid: { ...grille, top: 22 },
+    tooltip: G.bulleEuros(p, { titre }),
+    xAxis: axe, yAxis: { ...G.axeEuros(p), scale: true },
+    series: [{ ...G.courbe(p.series[0], dates.map((d) => (parDate.has(d) ? parDate.get(d) : null)), { nom: "Solde en fin de journée", aire: true }),
+      markPoint: { symbol: "circle", symbolSize: 7, itemStyle: { color: p.sortie },
+        label: { position: "right", color: p.ink2, fontSize: 11.5, formatter: (x) => `point bas ${euros(x.value, { centimes: false })}` },
+        data: [{ type: "min", name: "Point bas" }] } }],
+  });
+}
+
 function cascade(el, v, p) {
   const marches = v.cascade;
   const couleur = (m, i) => {
@@ -104,12 +135,16 @@ enregistrer({
     const aVenir = ctx.reglages?.a_venir !== "masquer";
     const attendus = aVenir && v.rythme.some((m) => m.revenus_a_venir > 0);
     corps.innerHTML = `${lire(`Les revenus et les dépenses de chaque mois, côte à côte ; en dessous, le solde du compte suivi à la fin de chaque mois, sur sa propre échelle.
-      Les revenus à venir (revenus récurrents encore attendus, jusqu'au mois en cours) s'empilent sur les revenus d'une couleur à part ; le solde projeté du mois en cours est en pointillé.`)}
+      Les revenus à venir (revenus récurrents encore attendus, jusqu'au mois en cours) s'empilent sur les revenus d'une couleur à part ; le solde projeté du mois en cours est en pointillé.
+      Tout en bas, le solde réel du compte en fin de chaque journée, jusqu'à la dernière date du journal : on y voit les creux entre deux salaires, et le point bas de l'année.`)}
       ${legende([[p.entree, "Revenus"], ...(attendus ? [[p.series[2], "Revenus à venir"]] : []), [p.sortie, "Dépenses"]])}
       <div class="tb-graphique" id="gr-rythme"></div>
       <h3 class="tb-h3">Solde du compte en fin de mois</h3>
-      <div class="gr-panneau" id="gr-solde"></div>`;
+      <div class="gr-panneau" id="gr-solde"></div>
+      <h3 class="tb-h3">Solde du compte jour par jour</h3>
+      <div class="gr-panneau gr-jour" id="gr-jour" role="img" aria-label="Solde réel du compte en fin de chaque journée"></div>`;
     rythme(corps.querySelector("#gr-rythme"), corps.querySelector("#gr-solde"), v, p, { aVenir });
+    soldeJour(corps.querySelector("#gr-jour"), v, p);
   },
 });
 

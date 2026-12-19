@@ -63,5 +63,5 @@ def test_api_budget_regler_bloc(client, deux_personnes, base):
 def test_api_graphiques(client, deux_personnes, base):
     _preparer(base)
     r = client.get("/api/graphiques", params={"annee": 2026}).json()
-    assert set(r) == {"rythme", "cascade", "postes", "socle", "fixe_variable", "part_identifiee"}
+    assert set(r) == {"rythme", "cascade", "postes", "socle", "fixe_variable", "part_identifiee", "solde_jour"}
     assert r["cascade"][-1] == {"nom": "Solde de l'année", "montant": 160000, "debut": 0, "fin": 160000}

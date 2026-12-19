@@ -28,7 +28,8 @@ def _cascade(conn: sqlite3.Connection, annee: int, revenus: int, depenses: int) 
 
 
 def vues(conn: sqlite3.Connection, annee: int) -> dict:
-    douze = tableau_de_bord.douze_mois(conn, annee, tableau_de_bord.compte_suivi(conn))
+    compte = tableau_de_bord.compte_suivi(conn)
+    douze = tableau_de_bord.douze_mois(conn, annee, compte)
     mois = douze["mois"]
     synthese = recurrent.synthese(conn, annee)
     socle = diviser(synthese["total_annuel"], 12)
@@ -37,6 +38,7 @@ def vues(conn: sqlite3.Connection, annee: int) -> dict:
         "rythme": [{"mois": m["mois"], "revenus": m["revenus"], "depenses": m["depenses"],
                     "solde_compte": m["solde_compte"], "revenus_a_venir": m["revenus_a_venir"],
                     "solde_compte_projete": m["solde_compte_projete"]} for m in mois],
+        "solde_jour": tableau_de_bord.soldes_du_jour(conn, compte, annee),
         "cascade": _cascade(conn, annee, douze["total"]["revenus"], douze["total"]["depenses"]),
         "postes": [{"categorie": p["categorie"], "sous_categorie": p["sous_categorie"], "montant": p["montant"]}
                    for p in tendances.pareto(conn, annee)["postes"][:12]],

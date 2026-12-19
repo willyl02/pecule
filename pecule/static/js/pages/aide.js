@@ -177,7 +177,8 @@ const GUIDE = [
     un autre bloc.</p>`],
   ["bars", "Les graphiques",
    `<p><a href="#/graphiques">Graphiques</a> : l'année en sept graphiques. Le rythme des revenus et des dépenses et le
-    solde du compte en fin de mois, la cascade des revenus au solde, les 12 postes les plus lourds, le socle par
+    solde du compte en fin de mois puis jour par jour (un point par journée jusqu'à la dernière date du journal, avec le
+    point bas de l'année), la cascade des revenus au solde, les 12 postes les plus lourds, le socle par
     catégorie, la part fixe et variable des dépenses, et la part des dépenses identifiées (classées dans une catégorie
     qui a une nature).</p>`],
   ["card", "Les cartes à débit différé",

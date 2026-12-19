@@ -85,3 +85,13 @@ def test_vues_annee_vide(dix):
     assert [m["nom"] for m in v["cascade"]] == ["Revenus", "Solde de l'année"]
     assert v["cascade"][-1]["montant"] == 0 and v["postes"] == []
     assert all(m["depenses"] == 0 and m["identifiees"] == 0 for m in v["part_identifiee"])
+
+
+def test_vues_solde_jour_par_jour(dix):
+    from pecule import tableau_de_bord
+    compte = dix.execute("SELECT DISTINCT compte FROM operations").fetchone()[0]
+    dix.execute("INSERT OR IGNORE INTO comptes (nom, nature) VALUES (?, 'courant')", (compte,))
+    tableau_de_bord.enregistrer_rapprochement(dix, None, compte, 0, None)
+    jours = graphiques.vues(dix, 2026)["solde_jour"]
+    assert jours[0]["date"] == "2026-01-01" and jours[-1]["date"] == "2026-10-03"
+    assert jours[-1]["solde"] == -5500000

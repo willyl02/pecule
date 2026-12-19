@@ -90,3 +90,20 @@ def test_tableau_de_bord_sans_operations_ni_compte(conn):
     assert len(m["mois"]) == 12 and all(x["solde_compte"] is None for x in m["mois"])
     r = T.rapprochement(conn, None)
     assert r["compte"] is None and r["ecart"] is None and r["non_pointees"] == 0
+
+
+def test_soldes_du_jour_un_point_par_jour_jusqu_au_journal(conn, qui):
+    T.enregistrer_rapprochement(conn, qui, "Compte courant", 100000, None)
+    _op(conn, "2025-12-20", "Revenu", 10000)
+    _op(conn, "2026-01-03", "Dépense", 5000)
+    _op(conn, "2026-01-03", "Dépense", 1000, budget=0)
+    _op(conn, "2026-02-27", "Revenu", 245000)
+    _op(conn, "2026-01-10", "Dépense", 7000, compte="Carte 1111")      # pas le compte suivi
+    jours = T.soldes_du_jour(conn, "Compte courant", 2026)
+    assert len(jours) == 31 + 27                                        # jusqu'à la dernière date du journal
+    assert jours[0] == {"date": "2026-01-01", "solde": 110000}
+    assert jours[2] == {"date": "2026-01-03", "solde": 104000}          # en fin de journée
+    assert jours[-1] == {"date": "2026-02-27", "solde": 349000}
+    assert T.soldes_du_jour(conn, "Compte courant", 2027) == []
+    assert len(T.soldes_du_jour(conn, "Compte courant", 2025)) == 365
+    assert T.soldes_du_jour(conn, None, 2026) == []

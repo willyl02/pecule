@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 0.10.4 — 2026-12-19
+
+- Graphiques : « Le rythme de l'année » gagne une troisième section, le **solde du compte jour par jour** : le solde
+  réel du compte suivi en fin de chaque journée, un point par jour sur toute l'année (les jours pas encore relevés
+  restent vides), avec le point bas de l'année marqué. On y voit les creux entre deux salaires. La section suit la
+  carte quand elle est copiée sur le Tableau de bord.
+
 ## 0.10.3 — 2026-12-19
 
 - Tableau de bord et Graphiques : les **revenus à venir**. Tant que le journal n'est pas importé jusqu'à la fin du

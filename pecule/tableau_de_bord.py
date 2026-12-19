@@ -7,7 +7,7 @@ toutes les opérations du compte suivi, budget ou non (les règlements groupés 
 from __future__ import annotations
 
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 
 from . import actions, epargne, recurrent
 from .argent import diviser
@@ -35,6 +35,28 @@ def solde_au(conn: sqlite3.Connection, compte: str, jour: date) -> int:
     mouvements = conn.execute("SELECT coalesce(sum(CASE type WHEN 'Revenu' THEN montant ELSE -montant END), 0)"
                               " FROM operations WHERE compte = ? AND date < ?", (compte, jour.isoformat())).fetchone()[0]
     return _depart(conn, compte) + mouvements
+
+
+def soldes_du_jour(conn: sqlite3.Connection, compte: str | None, annee: int) -> list[dict]:
+    """Le solde réel du compte en fin de chaque journée de l'année, du 1er janvier à la dernière date du journal
+    (au plus le 31 décembre) : [{date, solde}], vide sans compte ni journal."""
+    from .journal import derniere_date   # journal lit les référentiels : import tardif, comme ailleurs
+    frontiere = derniere_date(conn)
+    if not compte or not frontiere:
+        return []
+    fin = min(date.fromisoformat(frontiere[:10]), date(annee, 12, 31))
+    debut = date(annee, 1, 1)
+    if fin < debut:
+        return []
+    mouvements = dict(conn.execute(
+        "SELECT date, sum(CASE type WHEN 'Revenu' THEN montant ELSE -montant END) FROM operations"
+        " WHERE compte = ? AND date >= ? AND date <= ? GROUP BY date", (compte, debut.isoformat(), fin.isoformat())))
+    solde, jours = solde_au(conn, compte, debut), []
+    for n in range((fin - debut).days + 1):
+        jour = (debut + timedelta(days=n)).isoformat()
+        solde += mouvements.get(jour, 0)
+        jours.append({"date": jour, "solde": solde})
+    return jours
 
 
 def _budget(conn: sqlite3.Connection, annee: int) -> dict[int, dict[str, int]]:

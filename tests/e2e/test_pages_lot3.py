@@ -165,7 +165,7 @@ def test_budget_bloc_force(ouvrir):
     assert erreurs == []
 
 
-GRAPHIQUES = ("#gr-rythme", "#gr-solde", "#gr-cascade", "#gr-postes", "#gr-socle", "#gr-fixe", "#gr-identifiees")
+GRAPHIQUES = ("#gr-rythme", "#gr-solde", "#gr-jour", "#gr-cascade", "#gr-postes", "#gr-socle", "#gr-fixe", "#gr-identifiees")
 
 
 def test_graphiques_s_affichent(ouvrir):
@@ -181,6 +181,11 @@ def test_graphiques_s_affichent(ouvrir):
     assert [s["nom"] for s in series(page, "#gr-rythme")] in (["Revenus", "Dépenses"],
                                                               ["Revenus", "Revenus à venir", "Dépenses"])
     assert {s["type"] for s in series(page, "#gr-solde")} == {"line"}
+    jour = series(page, "#gr-jour")                     # un point par jour de l'année, vides après le journal
+    assert [s["nom"] for s in jour] == ["Solde en fin de journée"] and jour[0]["valeurs"] == 365
+    remplis = page.evaluate("""() => echarts.getInstanceByDom(document.querySelector('#gr-jour')).getOption().series[0]
+        .data.filter((x) => x !== null).length""")
+    assert remplis == 334                               # du 1er janvier au 30 novembre 2026
     cascade = series(page, "#gr-cascade")
     assert [s["type"] for s in cascade] == ["custom"] and cascade[0]["valeurs"] >= 2
     assert 1 <= series(page, "#gr-postes")[0]["valeurs"] <= 12
