@@ -61,7 +61,7 @@ function rythme(el, solde, v, p, { aVenir = true } = {}) {
 
 // Le solde réel jour par jour : un point par journée, en fin de journée, jusqu'à la dernière date du journal. L'axe
 // ne nomme que les 1ers du mois ; le point bas de l'année est marqué.
-function soldeJour(el, v, p) {
+function soldeJour(el, v, p, { negatif = true, decouvert = true } = {}) {
   const jours = v.solde_jour || [];
   if (!jours.length) {
     el.outerHTML = '<p class="tb-vide">Pas encore de journal pour cette année sur le compte suivi.</p>';
@@ -74,6 +74,16 @@ function soldeJour(el, v, p) {
     dates.push(d.toISOString().slice(0, 10));
   }
   const parDate = new Map(jours.map((j) => [j.date, j.solde]));
+  const valeurs = dates.map((d) => (parDate.has(d) ? parDate.get(d) : null));
+  const remplies = jours.map((j) => j.solde);
+  const haut = Math.max(...remplies);
+  const bas = Math.min(...remplies);
+  let teinte = p.series[0];
+  if (negatif && bas < 0) {
+    const zero = haut <= 0 ? 0 : haut / (haut - bas);   // la part de la hauteur au-dessus de zéro
+    teinte = new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: haut > 0 ? p.series[0] : p.sortie },
+      { offset: zero, color: haut > 0 ? p.series[0] : p.sortie }, { offset: zero, color: p.sortie }, { offset: 1, color: p.sortie }]);
+  }
   const titre = (d) => `${Number(d.slice(8, 10))} ${MOIS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
   const axe = G.axeCategories(p, dates);
   axe.axisLabel = { ...axe.axisLabel, hideOverlap: false, interval: (i, d) => d.endsWith("-01"),
@@ -82,8 +92,18 @@ function soldeJour(el, v, p) {
   G.monter(el, {
     ...G.base(p), legend: { show: false }, grid: { ...grille, top: 22 },
     tooltip: G.bulleEuros(p, { titre }),
-    xAxis: axe, yAxis: { ...G.axeEuros(p), scale: true },
-    series: [{ ...G.courbe(p.series[0], dates.map((d) => (parDate.has(d) ? parDate.get(d) : null)), { nom: "Solde en fin de journée", aire: true }),
+    xAxis: axe, yAxis: { ...G.axeEuros(p), scale: true,
+      min: decouvert && v.decouvert > 0 ? (e) => Math.min(e.min, -v.decouvert) : undefined },
+    // En dessous de zéro, une autre couleur (réglage « Solde négatif ») : un dégradé net calé sur le zéro, de haut
+    // en bas de la courbe ; la limite du découvert autorisé du compte en pointillé (réglage « Découvert autorisé »).
+    series: [{ ...G.courbe(p.series[0], valeurs, { nom: "Solde en fin de journée", aire: true }),
+      lineStyle: { width: 2, cap: "round", join: "round", color: teinte },
+      itemStyle: { color: teinte },
+      areaStyle: { color: teinte, opacity: 0.08 },
+      markLine: decouvert && v.decouvert > 0 ? { silent: true, symbol: "none",
+        lineStyle: { color: p.bad, type: [5, 4], width: 1.5 },
+        label: { position: "insideEndTop", color: p.bad, fontSize: 11.5, formatter: () => `découvert autorisé −${euros(v.decouvert, { centimes: false })}` },
+        data: [{ yAxis: -v.decouvert }] } : undefined,
       markPoint: { symbol: "circle", symbolSize: 7, itemStyle: { color: p.sortie },
         label: { position: "right", color: p.ink2, fontSize: 11.5, formatter: (x) => `point bas ${euros(x.value, { centimes: false })}` },
         data: [{ type: "min", name: "Point bas" }] } }],
@@ -144,7 +164,8 @@ enregistrer({
       <h3 class="tb-h3">Solde du compte jour par jour</h3>
       <div class="gr-panneau gr-jour" id="gr-jour" role="img" aria-label="Solde réel du compte en fin de chaque journée"></div>`;
     rythme(corps.querySelector("#gr-rythme"), corps.querySelector("#gr-solde"), v, p, { aVenir });
-    soldeJour(corps.querySelector("#gr-jour"), v, p);
+    soldeJour(corps.querySelector("#gr-jour"), v, p, { negatif: ctx.reglages?.negatif !== "meme",
+      decouvert: ctx.reglages?.decouvert !== "masquer" });
   },
 });
 

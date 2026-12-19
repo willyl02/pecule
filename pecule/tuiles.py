@@ -71,8 +71,14 @@ for _carte in ("flux-compte", "excedent", "douze-mois", "rythme"):
     TYPES[_carte]["reglages"] = [_choix("a_venir", "Revenus à venir", [("montrer", "Les montrer, d'une couleur à part"),
                                                                        ("masquer", "Ne pas les montrer")], "montrer")]
 
+TYPES["rythme"]["reglages"] += [
+    _choix("negatif", "Solde négatif", [("couleur", "D'une autre couleur"), ("meme", "De la même couleur")], "couleur"),
+    _choix("decouvert", "Découvert autorisé", [("montrer", "Montrer sa limite"), ("masquer", "Ne pas la montrer")],
+           "montrer")]
+
 _ID = re.compile(r"^[0-9a-f]{8}$")
-_NOMS_CHOIX = {"style": "Style", "regroupement": "Regroupement", "periode": "Période", "a_venir": "Revenus à venir"}
+_NOMS_CHOIX = {"style": "Style", "regroupement": "Regroupement", "periode": "Période", "a_venir": "Revenus à venir",
+               "negatif": "Solde négatif", "decouvert": "Découvert autorisé"}
 
 
 def _entier(x) -> bool:

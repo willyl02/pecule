@@ -1,5 +1,10 @@
 # Historique des versions
 
+## 0.10.5 — 2026-12-19
+
+- Graphiques : deux réglages pour le **solde du compte jour par jour** de la tuile « Le rythme de l'année » : le solde
+  négatif d'une autre couleur (ou non), et la limite du découvert autorisé du compte en pointillé (ou non).
+
 ## 0.10.4 — 2026-12-19
 
 - Graphiques : « Le rythme de l'année » gagne une troisième section, le **solde du compte jour par jour** : le solde

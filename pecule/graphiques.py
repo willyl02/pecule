@@ -39,6 +39,8 @@ def vues(conn: sqlite3.Connection, annee: int) -> dict:
                     "solde_compte": m["solde_compte"], "revenus_a_venir": m["revenus_a_venir"],
                     "solde_compte_projete": m["solde_compte_projete"]} for m in mois],
         "solde_jour": tableau_de_bord.soldes_du_jour(conn, compte, annee),
+        "decouvert": (conn.execute("SELECT decouvert FROM comptes WHERE nom = ?", (compte,)).fetchone() or [0])[0]
+        if compte else 0,
         "cascade": _cascade(conn, annee, douze["total"]["revenus"], douze["total"]["depenses"]),
         "postes": [{"categorie": p["categorie"], "sous_categorie": p["sous_categorie"], "montant": p["montant"]}
                    for p in tendances.pareto(conn, annee)["postes"][:12]],

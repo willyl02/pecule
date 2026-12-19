@@ -18,8 +18,9 @@ def _noms(page, selecteur):
 
 
 def _vue(page, reglages):
-    tuiles = [{"type": t, "w": w, "h": 0, "reglages": reglages} for t, w in
-              (("flux-compte", 4), ("excedent", 4), ("douze-mois", 8), ("rythme", 12))]
+    propres = {"negatif", "decouvert"}                      # réglages du seul rythme
+    tuiles = [{"type": t, "w": w, "h": 0, "reglages": {k: v for k, v in reglages.items() if t == "rythme" or k not in propres}}
+              for t, w in (("flux-compte", 4), ("excedent", 4), ("douze-mois", 8), ("rythme", 12))]
     page.evaluate("""async (v) => { const r = await fetch('/api/preferences', {method: 'POST', headers: {'X-Pecule': '1',
         'Content-Type': 'application/json'}, body: JSON.stringify({cle: 'tableau_de_bord', valeur: v})});
         if (!r.ok) throw new Error(await r.text()); }""", json.dumps({"version": 2, "tuiles": tuiles}))
@@ -43,4 +44,32 @@ def test_revenus_a_venir_montres_puis_masques(ouvrir):
     assert "Revenus à venir" not in _noms(page, "#tb-g-flux") and "Solde projeté (fin du mois)" not in _noms(page, "#tb-g-flux")
     assert "Revenus à venir" not in _noms(page, "#gr-rythme")
     assert "à venir" not in page.inner_text("#tb-mois")
+    assert not erreurs
+
+
+def _option(page):
+    return page.evaluate("""() => { const o = echarts.getInstanceByDom(document.querySelector('#gr-jour')).getOption();
+        const s = o.series[0];
+        return {degrade: typeof s.lineStyle.color === 'object', decouvert: (s.markLine && s.markLine.data || []).map((d) => d.yAxis)}; }""")
+
+
+def test_solde_jour_negatif_en_couleur_et_decouvert_reglables(ouvrir):
+    page, erreurs, capturer = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
+    _vue(page, {})
+    assert _option(page) == {"degrade": False, "decouvert": [-50000]}     # par défaut : la limite ; jamais sous zéro
+    capturer("solde-jour-reglages")
+    _vue(page, {"negatif": "meme", "decouvert": "masquer"})
+    assert _option(page) == {"degrade": False, "decouvert": []}
+    # La démo ne passe jamais sous zéro : un solde qui plonge de 1 000 € l'y fait passer, la courbe change de couleur.
+    def plonger(route):
+        r = route.fetch()
+        v = r.json()
+        for j in v["solde_jour"]:
+            j["solde"] -= 100000
+        route.fulfill(response=r, json=v)
+    page.route("**/api/graphiques?*", plonger)
+    _vue(page, {})
+    assert _option(page) == {"degrade": True, "decouvert": [-50000]}
+    _vue(page, {"negatif": "meme"})
+    assert _option(page)["degrade"] is False
     assert not erreurs
