@@ -37,16 +37,15 @@ def navigateur():
 
 
 def _debordants(page):
-    """Les éléments qui dépassent à droite de l'écran hors d'un conteneur qui défile : de quoi corriger sans deviner."""
-    return page.evaluate("""() => [...document.querySelectorAll('body *')].filter((e) => {
-        const r = e.getBoundingClientRect();
-        if (!(r.width > 0 && r.right > document.documentElement.clientWidth)) return false;
-        for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) {
-          if (getComputedStyle(a).overflowX !== 'visible') return false;
-        }
-        return true; }).slice(-4).map((e) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${
-          [...e.classList].map((c) => '.' + c).join('')} (${Math.round(e.getBoundingClientRect().right)} px) « ${
-          (e.textContent || '').trim().slice(0, 50)} »`).join(' ; ')""")
+    """Les éléments les plus extérieurs qui dépassent à droite de l'écran : de quoi corriger sans deviner."""
+    return page.evaluate("""() => {
+        const bord = document.documentElement.clientWidth;
+        const dehors = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > bord + 0.5; };
+        const nom = (e) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${[...e.classList].map((c) => '.' + c).join('')}`;
+        const liste = [...document.querySelectorAll('body *')].filter((e) => dehors(e) && !(e.parentElement && dehors(e.parentElement)));
+        return `écran ${bord} px ; ` + liste.slice(0, 6).map((e) => `${nom(e)} (${Math.round(e.getBoundingClientRect().right)} px, ${
+          getComputedStyle(e).position}) dans ${nom(e.parentElement)} « ${(e.textContent || '').trim().slice(0, 40)} »`).join(' ; ');
+    }""")
 
 
 @pytest.fixture(autouse=True)
