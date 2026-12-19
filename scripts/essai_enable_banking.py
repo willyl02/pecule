@@ -128,6 +128,23 @@ MOTS_TYPE = {"CB", "CARTE", "PRLV", "PRELEVEMENT", "VIR", "VIREMENT", "INST", "S
 _DATE_DANS_LIBELLE = re.compile(r"\b\d{2}[/.-]\d{2}(?:[/.-]\d{2,4})?\b|\b\d{6}\b")
 
 
+def date_du_libelle(libelle: str, autour: date | None) -> date | None:
+    """La date écrite dans le libellé (JJMMAA, JJ/MM/AA ou JJ/MM), l'année prise près de `autour` si absente."""
+    t = plier(libelle)
+    for m in re.finditer(r"(?<!\d)(\d{2})[/.-]?(\d{2})[/.-]?(\d{2}|\d{4})?(?!\d)", t):
+        j, mo, a = m.groups()
+        annees = [2000 + int(a) if a and len(a) == 2 else int(a)] if a else \
+            [(autour or date.today()).year, (autour or date.today()).year - 1]
+        for an in annees:
+            try:
+                d = date(an, int(mo), int(j))
+            except ValueError:
+                continue
+            if autour is None or abs((d - autour).days) <= 62:
+                return d
+    return None
+
+
 def premier_mot(libelle: str) -> str:
     """Le premier mot du libellé s'il dit le type d'opération (CB, PRLV, VIR…), « autre » sinon : jamais un nom."""
     mots = re.findall(r"[A-Z]+", plier(libelle))
@@ -449,6 +466,37 @@ def rapport(jours: int, comptes: list[dict], par_compte: dict[int, list[dict]], 
                      + f" ; libellé avec date : {pct(sum(1 for p in du if _DATE_DANS_LIBELLE.search(p.op.libelle)), len(du))}")
         avant = sum(1 for p in seules if p.op.date and lignes_csv and p.op.date < min(l.date for l in lignes_csv))
         r.append(f"  dont datées avant la 1re ligne des CSV : {avant}")
+        libres = [l for l in lignes_csv if id(l) not in utilisees]
+        debut_csv = min((l.date for l in lignes_csv), default=None)
+        for statut in sorted({p.op.statut for p in seules}):
+            du = [p for p in seules if p.op.statut == statut]
+            dates = [(p, date_du_libelle(p.op.libelle, p.op.date)) for p in du]
+            avec = [(p, d) for p, d in dates if d]
+            ecarts = Counter(((p.op.date - d).days if p.op.date else None) for p, d in avec)
+            retrouvees = sum(1 for p, d in avec if any(l.montant == p.op.montant and abs((l.date - d).days) <= 1 for l in libres))
+            hors = sum(1 for p, d in avec if debut_csv and d < debut_csv)
+            r.append(f"  statut {statut or '?'} : date lisible dans le libellé {len(avec)}/{len(du)} ; "
+                     f"rapprochées avec cette date (±1 j) : {retrouvees} ; date du libellé avant le début des CSV : {hors} ; "
+                     f"écart date API − date du libellé : {', '.join(f'{k} j : {v}' for k, v in sorted(ecarts.items(), key=lambda e: (e[0] is None, e[0] or 0))[:8])}")
+    rapprochees_ok = [p for p in rapprochees]
+    dates_ok = [(p, date_du_libelle(p.op.libelle, p.op.date)) for p in rapprochees_ok]
+    for statut in sorted({p.op.statut for p in rapprochees_ok}):
+        du = [(p, d) for p, d in dates_ok if p.op.statut == statut]
+        egal = sum(1 for p, d in du if d and d == p.ligne.date)
+        r.append(f"  Rapprochées {statut or '?'} : date du libellé = date du CSV {egal}/{len(du)} ; "
+                 f"date du libellé lisible {sum(1 for _, d in du if d)}/{len(du)}")
+    cartes = {}
+    for f in sorted({l.fichier for l in lignes_csv}):
+        m = re.search(r"(?<!\d)(\d{4})(?!\d)", re.sub(r"\d{8}", "", f))
+        if m and any(mot in plier(f) for mot in ("FACTURETTE", "CARTE", "CB")):
+            cartes[f"carte du fichier {numeros.get(f, '?')}"] = m.group(1)
+    if cartes:
+        r.append("  Numéro de carte (4 chiffres) écrit dans le libellé API : " + ", ".join(
+            f"{nom} : BOOK {sum(1 for p in paires if p.op.statut == 'BOOK' and num in p.op.libelle)}, "
+            f"OTHR {sum(1 for p in paires if p.op.statut == 'OTHR' and num in p.op.libelle)}" for nom, num in cartes.items())
+            + " ; parmi les OTHR rapprochées, libellé avec le n° de SA carte : "
+            + str(sum(1 for p in rapprochees if p.op.statut == 'OTHR' and p.ligne and
+                      any(num in p.op.libelle for nom, num in cartes.items() if nom.endswith(str(numeros.get(p.ligne.fichier)))))))
 
     if classeur is None:
         r.append("\nClassement Pécule : base introuvable (--base), test sauté.")
