@@ -2,7 +2,8 @@
 // (docs/reference/analyse.md § 2). Vision budget, année choisie. Les trois sections sont des cartes
 // (pecule/static/js/cartes/tendances.js), les mêmes que celles copiées sur le Tableau de bord.
 import { euros } from "../format.js";
-import { afficherCartes, contexte } from "../cartes/index.js";
+import { contexte } from "../cartes/index.js";
+import { afficherZone, outilsVue } from "../cartes/vue.js";
 import { donneesTendances } from "../cartes/tendances.js";
 
 export async function afficher(conteneur, parametres) {
@@ -22,6 +23,7 @@ export async function afficher(conteneur, parametres) {
       <div class="tb-tuile"><span class="tb-titre">Mois au-dessus de la moyenne</span>
         <b class="tb-valeur">${nbAlertes}</b><small>de plus de 15 %</small></div>
     </div>
-    <div class="carte-grille an-pile" id="td-cartes"></div></div>`;
-  await afficherCartes(conteneur.querySelector("#td-cartes"), ["pareto", "moyenne-mobile", "regle-5030"], ctx);
+    <div class="carte-grille" id="td-cartes"></div></div>`;
+  outilsVue(conteneur, "tendances", () => afficher(conteneur, parametres));
+  await afficherZone(conteneur.querySelector("#td-cartes"), "tendances", ctx);
 }

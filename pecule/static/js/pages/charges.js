@@ -5,7 +5,8 @@ import { echapper, euros } from "../format.js";
 import * as G from "../graphiques.js";
 import { icone } from "../icones.js";
 import { afficherTable } from "./recurrent-table.js";
-import { afficherCartes, contexte } from "../cartes/index.js";
+import { contexte } from "../cartes/index.js";
+import { afficherZone, outilsVue } from "../cartes/vue.js";
 import "../cartes/charges.js";
 
 const lire = (texte) => `<details class="tb-lire"><summary>${icone("info")}Comment lire</summary>${texte}</details>`;
@@ -113,10 +114,11 @@ export async function afficher(conteneur, parametres) {
     haut.innerHTML = s.tuiles;
     bas.innerHTML = s.cartes;
     s.dessiner();
-    await afficherCartes(bas.querySelector("#rc-lourdes-carte"), ["charges-lourdes"], ctx);
+    afficherZone(bas.querySelector("#rc-lourdes-carte"), "charges-lourdes", ctx);   // sans l'attendre
   }
 
-  afficherCartes(conteneur.querySelector("#rc-cartes-haut"), ["calendrier"],
+  outilsVue(conteneur, "charges", () => afficher(conteneur, parametres));
+  afficherZone(conteneur.querySelector("#rc-cartes-haut"), "charges-haut",
     contexte({ annee, page: "charges", query: parametres.query }));
   const table = await afficherTable(conteneur.querySelector("#rc-tableau"), { quoi: "charges", texte: parametres.query.get("texte") || "", apresChangement: majSynthese });
   await majSynthese();

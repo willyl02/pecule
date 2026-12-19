@@ -7,11 +7,13 @@ from pecule import vues
 
 
 def test_catalogue():
-    assert len(vues.CARTES) == 22 and vues.CARTES["projets"] == "epargne"
+    assert len(vues.CARTES) == 25 and vues.CARTES["projets"] == "epargne"
     assert list(vues.CARTES)[:8] == list(vues.VUE_ORIGINE) == [
         "reste-a-vivre", "indicateurs", "douze-mois", "rapprochement", "flux-compte", "excedent", "socle-charges",
         "projection"]
-    assert {vues.CARTES[c] for c in ("rythme", "postes-lourds", "revenus-au-solde", "fixe-variable")} == {"graphiques"}
+    assert {vues.CARTES[c] for c in ("rythme", "postes-lourds", "revenus-au-solde", "fixe-variable", "socle-categorie",
+                                     "depenses-identifiees")} == {"graphiques"}
+    assert vues.CARTES["pareto"] == "tendances"
     assert (vues.CARTES["schema-flux"], vues.CARTES["calendrier"], vues.CARTES["analyse-claude"],
             vues.CARTES["patrimoine"], vues.CARTES["solde-cumule"]) == ("budget", "charges", "bilan", "epargne",
                                                                          "prevision")

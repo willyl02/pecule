@@ -32,8 +32,25 @@ LARGEUR_CARTE: dict[str, int] = {
     **{carte: 12 for carte in vues.CARTES},
     "douze-mois": 8,
     "rapprochement": 4, "flux-compte": 4, "excedent": 4, "socle-charges": 4,
-    "postes-lourds": 6, "fixe-variable": 6,
+    "postes-lourds": 6, "fixe-variable": 6, "socle-categorie": 6, "depenses-identifiees": 6,
 }
+
+# Les zones de tuiles des sections (0.10.7) : chaque section range ses cartes dans une ou deux zones, dont la vue
+# d'origine est celle de la page. La composition d'une zone est la préférence `vue_<zone>` de la personne, de la même
+# forme que celle du Tableau de bord.
+ZONES: dict[str, tuple[tuple[str, int], ...]] = {
+    "graphiques": (("rythme", 12), ("revenus-au-solde", 12), ("postes-lourds", 6), ("socle-categorie", 6),
+                   ("fixe-variable", 6), ("depenses-identifiees", 6)),
+    "budget": (("schema-flux", 12),),
+    "charges-haut": (("calendrier", 12),),
+    "charges-lourdes": (("charges-lourdes", 12),),
+    "tendances": (("pareto", 12), ("moyenne-mobile", 12), ("regle-5030", 12)),
+    "bilan-haut": (("analyse-claude", 12),),
+    "bilan-ecarts": (("ce-qui-a-bouge", 12),),
+    "epargne": (("projets", 12), ("patrimoine", 12)),
+    "prevision": (("solde-cumule", 12),),
+}
+TABLEAU_DE_BORD = "tableau-de-bord"
 
 CHIFFRES = ("revenus", "depenses", "solde", "taux_epargne", "charges_fixes", "part_charges_fixes",
             "reste_a_vivre", "epargne_estimee", "verse_epargne")
@@ -211,10 +228,11 @@ def valider(composition) -> dict:
     return {"version": 2, "tuiles": [_tuile_stricte(t, ids) for t in composition["tuiles"]]}
 
 
-def _depuis_cartes(cartes: list[str]) -> dict:
+def _depuis_cartes(cartes: list[str], largeurs: dict[str, int] | None = None) -> dict:
     """Des identifiants de cartes (forme du lot 7) en tuiles à leur largeur d'origine, aux identifiants fixes."""
+    largeurs = largeurs or LARGEUR_CARTE
     return {"version": 2, "tuiles": [
-        {"id": f"{i:08x}", "type": c, "w": LARGEUR_CARTE[c], "h": 0, "titre": "",
+        {"id": f"{i:08x}", "type": c, "w": largeurs[c], "h": 0, "titre": "",
          "reglages": {r["cle"]: copy.deepcopy(r["defaut"]) for r in TYPES[c]["reglages"]}}
         for i, c in enumerate(cartes, start=1)]}
 
@@ -222,10 +240,21 @@ def _depuis_cartes(cartes: list[str]) -> dict:
 ASSISTANT = {"id": "00000000", "type": "assistant", "w": 12, "h": 0, "titre": "", "reglages": {}}
 
 
-def origine() -> dict:
-    """La vue d'origine : la messagerie Claude en tête (0.9.3), puis les cartes de la vue du lot 7."""
-    vue = _depuis_cartes(list(vues.VUE_ORIGINE))
-    return {**vue, "tuiles": [copy.deepcopy(ASSISTANT), *vue["tuiles"]]}
+def origine(zone: str = TABLEAU_DE_BORD) -> dict:
+    """La vue d'origine d'une zone. Celle du Tableau de bord : la messagerie Claude en tête (0.9.3), puis les cartes de
+    la vue du lot 7 ; celle d'une section : ses cartes, à la largeur qu'elles ont dans la page."""
+    if zone == TABLEAU_DE_BORD:
+        vue = _depuis_cartes(list(vues.VUE_ORIGINE))
+        return {**vue, "tuiles": [copy.deepcopy(ASSISTANT), *vue["tuiles"]]}
+    if zone not in ZONES:
+        raise ValueError(f"Zone inconnue : {zone}.")
+    return _depuis_cartes([c for c, _ in ZONES[zone]], dict(ZONES[zone]))
+
+
+def zone_de_preference(cle: str) -> str | None:
+    """La zone dont `cle` est la préférence (« vue_graphiques » → « graphiques »), ou None."""
+    zone = cle.removeprefix("vue_")
+    return zone if cle.startswith("vue_") and zone in ZONES else None
 
 
 def depuis_liste(liste: list) -> dict:
@@ -272,20 +301,23 @@ def _tuile_indulgente(t, ids: set[str]) -> dict | None:
     return {"id": id_, "type": type_, "w": w, "h": h, "titre": titre, "reglages": reglages}
 
 
-def lire(valeur: str | None) -> dict:
-    """La composition enregistrée, réparée au besoin ; vide ou illisible : la vue d'origine."""
+def lire(valeur: str | None, zone: str = TABLEAU_DE_BORD) -> dict:
+    """La composition enregistrée, réparée au besoin ; vide ou illisible : la vue d'origine de la zone. Une section
+    dont on a retiré toutes les tuiles reste vide (son « Ajouter une tuile » la remplit) ; le Tableau de bord, jamais."""
     try:
         donnee = json.loads(valeur) if valeur else None
     except ValueError:
         donnee = None
     if isinstance(donnee, list):
         cartes = [c for c in donnee if isinstance(c, str) and c in vues.CARTES][:MAX_TUILES]
-        return _depuis_cartes(cartes) if cartes else origine()
+        return _depuis_cartes(cartes) if cartes else origine(zone)
     if not isinstance(donnee, dict) or not isinstance(donnee.get("tuiles"), list):
-        return origine()
+        return origine(zone)
+    if not donnee["tuiles"] and zone != TABLEAU_DE_BORD:
+        return {"version": 2, "tuiles": []}
     ids: set[str] = set()
     tuiles = [t for t in (_tuile_indulgente(x, ids) for x in donnee["tuiles"][:MAX_TUILES]) if t]
-    return {"version": 2, "tuiles": tuiles} if tuiles else origine()
+    return {"version": 2, "tuiles": tuiles} if tuiles else origine(zone)
 
 
 def catalogue() -> list[dict]:

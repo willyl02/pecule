@@ -3,7 +3,8 @@
 import * as api from "../api.js";
 import { dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
-import { afficherCartes, contexte } from "../cartes/index.js";
+import { contexte } from "../cartes/index.js";
+import { afficherZone, outilsVue } from "../cartes/vue.js";
 import "../cartes/projets.js";
 import "../cartes/epargne.js";
 
@@ -226,7 +227,8 @@ export async function afficher(conteneur, parametres) {
         ${controle(e, annee)}</section>
     </div>`;
 
-  await afficherCartes(conteneur.querySelector("#ep-cartes-haut"), ["projets", "patrimoine"],
+  outilsVue(conteneur, "epargne", redessiner);
+  afficherZone(conteneur.querySelector("#ep-cartes-haut"), "epargne",   // sans l'attendre : les livrets répondent tout de suite
     contexte({ annee, page: "epargne", recharger: redessiner }));
 
   // soldes saisis sur place

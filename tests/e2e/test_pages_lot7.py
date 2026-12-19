@@ -94,7 +94,7 @@ def test_cartes_des_autres_pages_enregistrees(ouvrir):
         page.goto(f"{base}#/{chemin}")
         page.wait_for_selector(f"[data-carte='{cartes[0][0]}']")
         for carte, graphique in cartes:
-            assert page.locator(f"[data-carte='{carte}']").count() == 1, carte
+            assert page.locator(f".carte-cadre[data-carte='{carte}']").count() == 1, carte   # la tuile porte aussi data-carte
             if graphique:
                 attendre(lambda g=graphique: dessine(page, g))
         assert page.locator(".carte-origine").count() == 0, chemin
@@ -179,7 +179,7 @@ def test_catalogue_une_carte_deja_posee_reste_proposee(ouvrir):
     page.click("#tb-modifier")
     page.click("#tb-ajouter")
     page.wait_for_selector("#tb-catalogue[open]")
-    assert page.locator("#tb-catalogue section:not(.tb-libres) [data-ajouter]").count() == 22
+    assert page.locator("#tb-catalogue section:not(.tb-libres) [data-ajouter]").count() == 25
     assert not page.is_disabled("#tb-catalogue [data-ajouter='projection']")
     assert "déjà sur le Tableau de bord" in page.inner_text("#tb-catalogue [data-ajouter='projection']")
     assert "déjà" not in page.inner_text("#tb-catalogue [data-ajouter='rythme']")

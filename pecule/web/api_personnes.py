@@ -97,7 +97,8 @@ def supprimer_personne(id: int, c: sqlite3.Connection = Depends(conn), qui: Pers
 @routeur.post("/preferences")
 def definir_preference(corps: PreferenceEnvoyee, c: sqlite3.Connection = Depends(conn),
                        qui: Personne = Depends(personne)) -> dict:
-    if corps.cle == vues.PREFERENCE:   # la composition du Tableau de bord (objet JSON), ou rien (vue d'origine)
+    # la composition du Tableau de bord ou d'une zone d'une section (objet JSON), ou rien (vue d'origine)
+    if corps.cle == vues.PREFERENCE or tuiles.zone_de_preference(corps.cle):
         if corps.valeur is None:
             c.execute("DELETE FROM preferences WHERE personne_id = ? AND cle = ?", (qui.id, corps.cle))
             return {"ok": True}

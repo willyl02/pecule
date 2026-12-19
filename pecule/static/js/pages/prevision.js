@@ -3,7 +3,8 @@
 import * as api from "../api.js";
 import { MOIS, echapper, euros, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
-import { afficherCartes, contexte } from "../cartes/index.js";
+import { contexte } from "../cartes/index.js";
+import { afficherZone, outilsVue } from "../cartes/vue.js";
 import "../cartes/prevision.js";
 
 const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
@@ -155,6 +156,7 @@ export async function afficher(conteneur, parametres) {
   const courante = annee === new Date().getFullYear();
   conteneur.innerHTML = `<div class="pv" id="pv"><div class="head"><div><h1>Prévision</h1>
       <div class="head-sub" id="pv-sous-titre"></div></div></div><div id="pv-corps"><p class="msg">Chargement…</p></div></div>`;
+  outilsVue(conteneur, "prevision", () => afficher(conteneur, parametres));
   const racine = conteneur.querySelector("#pv");
   const corps = racine.querySelector("#pv-corps");
   let d = null;
@@ -180,7 +182,7 @@ export async function afficher(conteneur, parametres) {
       <div class="carte-grille" id="pv-cartes"></div>`;
     const nouveau = corps.querySelector(".pv-defile");
     if (nouveau) nouveau.scrollLeft = defile;
-    await afficherCartes(corps.querySelector("#pv-cartes"), ["solde-cumule"], ctx);
+    await afficherZone(corps.querySelector("#pv-cartes"), "prevision", ctx);
   }
 
   async function envoyer(url, corpsRequete) {

@@ -1220,8 +1220,18 @@ body.installation .main { border-left: 0; }
 @media (max-width: 700px) {
   .tuile { grid-column: span 12; }
 }
-.tb-edition .tuile { outline: 1px dashed var(--accent); outline-offset: 3px; border-radius: 12px; }
-.tb-edition .tuile[draggable="true"] { cursor: grab; }
+.tb-edition .tuile, .vue-edition > .tuile { outline: 1px dashed var(--accent); outline-offset: 3px; border-radius: 12px; }
+.tb-edition .tuile[draggable="true"], .vue-edition > .tuile[draggable="true"] { cursor: grab; }
+/* La roue crantée de chaque tuile (0.10.7) : discrète dans le coin, nette au survol ; en édition, celle de la barre
+   d'outils la remplace. */
+.tuile-roue { position: absolute; top: 6px; right: 6px; z-index: 3; display: grid; place-items: center; width: 28px;
+  height: 28px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted);
+  cursor: pointer; opacity: 0.55; transition: opacity 0.15s, background 0.15s, border-color 0.15s; }
+.tuile-roue svg { width: 16px; height: 16px; }
+.tuile:hover > .tuile-roue, .tuile-roue:focus-visible { opacity: 1; background: var(--surface); border-color: var(--hair); color: var(--ink); }
+.tb-edition .tuile-roue, .vue-edition .tuile-roue { display: none; }
+.vue-zone:empty { display: none; }
+.vue-ajouter { grid-column: 1 / -1; justify-self: start; border-style: dashed; }
 .tuile-tenue { opacity: 0.45; }
 .tuile-avant { box-shadow: -4px 0 0 0 var(--accent); }
 .tuile-apres { box-shadow: 4px 0 0 0 var(--accent); }

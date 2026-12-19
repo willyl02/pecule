@@ -1,5 +1,14 @@
 # Historique des versions
 
+## 0.10.7 — 2026-12-19
+
+- Chaque tuile a sa **roue crantée**, en haut à droite : titre, réglages propres, largeur et hauteur, sans passer par
+  « Modifier la vue ».
+- Les sections Graphiques, Budget, Charges, Tendances, Bilan, Épargne et Prévision ont leur **« Modifier la vue »**,
+  comme le Tableau de bord : déplacer, élargir, rehausser, régler, retirer, ajouter une carte de n'importe quelle page
+  ou une tuile libre, revenir à la vue d'origine. Chaque section garde sa composition, par personne.
+- « Le socle par catégorie », « Dépenses identifiées » et « Pareto » peuvent aussi être posées sur le Tableau de bord.
+
 ## 0.10.6 — 2026-12-19
 
 - Tableau de bord : la liste « à venir » de la Projection du mois retrouve ses colonnes et ses libellés reviennent à la

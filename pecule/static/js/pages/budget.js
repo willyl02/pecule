@@ -3,7 +3,8 @@
 import * as api from "../api.js";
 import { echapper, euros } from "../format.js";
 import { icone } from "../icones.js";
-import { afficherCartes, contexte } from "../cartes/index.js";
+import { contexte } from "../cartes/index.js";
+import { afficherZone, outilsVue } from "../cartes/vue.js";
 import { NOMS, donneesBudget } from "../cartes/budget.js";
 
 const POURCENT = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -85,7 +86,8 @@ export async function afficher(conteneur, parametres) {
         ${tableau(f, natures)}
       </section>
     </div>`;
-  await afficherCartes(conteneur.querySelector("#bu-cartes"), ["schema-flux"], ctx);
+  outilsVue(conteneur, "budget", () => afficher(conteneur, parametres));
+  afficherZone(conteneur.querySelector("#bu-cartes"), "budget", ctx);   // sans l'attendre : le tableau répond tout de suite
   conteneur.querySelectorAll("#bu-table select[data-categorie]").forEach((choix) => choix.addEventListener("change", async () => {
     choix.disabled = true;
     try {

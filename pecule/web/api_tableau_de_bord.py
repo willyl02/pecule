@@ -37,6 +37,14 @@ def cartes(c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(person
             "vue": tuiles.lire(personnes.preference(c, qui.id, vues.PREFERENCE))}
 
 
+@routeur.get("/vues/{zone}")
+def vue_de_zone(zone: str, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    """Une zone de tuiles d'une section : les types de tuile, sa vue d'origine et la composition de la personne."""
+    origine = tuiles.origine(zone)   # ValueError (400) pour une zone inconnue
+    return {"types": tuiles.catalogue(), "vue": tuiles.lire(personnes.preference(c, qui.id, f"vue_{zone}"), zone),
+            "origine": origine}
+
+
 @routeur.get("/rapprochement")
 def lire_rapprochement(compte: str, c: sqlite3.Connection = Depends(conn)) -> dict:
     """Les soldes enregistrés d'un compte (la carte change de compte sans rien enregistrer)."""

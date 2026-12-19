@@ -225,3 +225,26 @@ def test_verifier(client, deux_personnes):
     assert r.json()["problemes"][0].startswith("Le texte est trop pâle sur les cartes")
     r = client.post("/api/apparence/verifier", json={"base": {**base, "ink": "rouge"}, "mode": "clair"}, headers=ECRIRE)
     assert r.status_code == 400
+
+
+def test_vue_d_une_section(client, deux_personnes):
+    """Les sections ont leurs tuiles comme le Tableau de bord : par personne, vérifiées, effaçables."""
+    import json
+
+    from pecule import tuiles
+    assert client.get("/api/vues/graphiques").json() == {"types": tuiles.catalogue(), "vue": tuiles.origine("graphiques"),
+                                                         "origine": tuiles.origine("graphiques")}
+    vue = {"version": 2, "tuiles": [{"id": "a1b2c3d4", "type": "fixe-variable", "w": 12, "h": 3, "titre": "Mon socle"}]}
+    r = client.post("/api/preferences", json={"cle": "vue_graphiques", "valeur": json.dumps(vue)}, headers=ECRIRE)
+    assert r.status_code == 200
+    lue = client.get("/api/vues/graphiques").json()["vue"]
+    assert [(t["type"], t["w"], t["h"], t["titre"]) for t in lue["tuiles"]] == [("fixe-variable", 12, 3, "Mon socle")]
+    b = {"Tailscale-User-Login": "b@exemple.fr"}
+    assert client.get("/api/vues/graphiques", headers=b).json()["vue"] == tuiles.origine("graphiques")
+    r = client.post("/api/preferences", json={"cle": "vue_graphiques", "valeur": '{"version":2,"tuiles":[{"type":"rythme","w":5,"h":0}]}'},
+                    headers=ECRIRE)
+    assert r.status_code == 400 and "Largeur refusée : 5" in r.text
+    client.post("/api/preferences", json={"cle": "vue_graphiques", "valeur": None}, headers=ECRIRE)
+    assert client.get("/api/vues/graphiques").json()["vue"] == tuiles.origine("graphiques")
+    assert client.get("/api/vues/nulle-part").status_code == 400
+    assert client.post("/api/preferences", json={"cle": "vue_nulle-part", "valeur": "[]"}, headers=ECRIRE).status_code == 400

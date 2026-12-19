@@ -4,7 +4,8 @@ import * as api from "../api.js";
 import { MOIS, dateCourte, echapper, euros } from "../format.js";
 import * as G from "../graphiques.js";
 import { icone } from "../icones.js";
-import { afficherCartes, contexte } from "../cartes/index.js";
+import { contexte } from "../cartes/index.js";
+import { afficherZone, outilsVue } from "../cartes/vue.js";
 import { donneesBilan } from "../cartes/bilan.js";
 
 const POURCENT = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -105,8 +106,9 @@ export async function afficher(conteneur, parametres) {
     ${tuiles(b)}
     <div class="an-pile"><div class="carte-grille" id="bi-cartes-ecarts"></div>${carteNatures(b, p)}${carteGrosses(b)}${cartePatrimoine(b)}</div></div>`;
   grapheNatures(conteneur.querySelector("#bi-g-natures"), b.natures, p);
-  await Promise.all([afficherCartes(conteneur.querySelector("#bi-cartes-haut"), ["analyse-claude"], ctx),
-    afficherCartes(conteneur.querySelector("#bi-cartes-ecarts"), ["ce-qui-a-bouge"], ctx)]);
+  outilsVue(conteneur, "bilan", () => afficher(conteneur, parametres));
+  Promise.all([afficherZone(conteneur.querySelector("#bi-cartes-haut"), "bilan-haut", ctx),
+    afficherZone(conteneur.querySelector("#bi-cartes-ecarts"), "bilan-ecarts", ctx)]);
   const page = conteneur.querySelector(".bi-page");
   const aller = (m) => { location.hash = `#/bilan?${new URLSearchParams({ mois: m })}`; };
   page.addEventListener("click", async (ev) => {

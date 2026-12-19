@@ -9,6 +9,7 @@
 //            tuile ajoute { tuile, reglages, titre, regler() } (regler : ouvre sa roue crantée).
 import * as api from "../api.js";
 import { echapper } from "../format.js";
+import { icone } from "../icones.js";
 
 const CARTES = new Map();
 const NOMS_PAGES = {
@@ -67,8 +68,11 @@ export async function afficherTuiles(conteneur, tuiles, ctx) {
   const liste = tuiles.filter((t) => carte(t.type));
   conteneur.innerHTML = liste.map((t) => {
     const c = carte(t.type);
+    // la roue crantée (0.10.7), posée tout de suite : elle répond avant que les cartes aient fini de se dessiner
+    const roue = ctx.regler ? `<button type="button" class="tuile-roue" data-roue aria-label="Régler la tuile « ${echapper(t.titre || c.titre)} »"
+      title="Régler la tuile (titre, réglages, largeur, hauteur)">${icone("settings")}</button>` : "";
     return `<div class="tuile${t.h ? " tuile-fixe" : ""}" data-tuile="${t.id}" data-carte="${t.type}" data-w="${t.w}" style="--w:${t.w};--h:${t.h}">${
-      cadre(c, { copie: c.page !== ctx.page, titre: t.titre })}</div>`;
+      cadre(c, { copie: c.page !== ctx.page, titre: t.titre })}${roue}</div>`;
   }).join("");
   await Promise.all(liste.map(async (t) => {
     const c = carte(t.type);

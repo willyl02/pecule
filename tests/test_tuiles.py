@@ -157,3 +157,35 @@ def test_revenus_a_venir_un_reglage_des_graphiques_du_mois():
     with pytest.raises(ValueError, match="Revenus à venir refusé : peut-être"):
         tuiles.valider({"version": 2, "tuiles": [{"type": "excedent", "w": 4, "h": 0,
                                                   "reglages": {"a_venir": "peut-être"}}]})
+
+
+def test_zones_des_pages():
+    """Chaque section a ses zones de tuiles ; leur vue d'origine est celle de la page, cartes à leur largeur."""
+    assert set(tuiles.ZONES) == {"graphiques", "budget", "charges-haut", "charges-lourdes", "tendances", "bilan-haut",
+                                 "bilan-ecarts", "epargne", "prevision"}
+    o = tuiles.origine("graphiques")
+    assert [(t["type"], t["w"], t["h"]) for t in o["tuiles"]] == [
+        ("rythme", 12, 0), ("revenus-au-solde", 12, 0), ("postes-lourds", 6, 0), ("socle-categorie", 6, 0),
+        ("fixe-variable", 6, 0), ("depenses-identifiees", 6, 0)]
+    assert o["tuiles"][0]["reglages"] == {"a_venir": "montrer", "negatif": "couleur", "decouvert": "montrer"}
+    assert [t["type"] for t in tuiles.origine("epargne")["tuiles"]] == ["projets", "patrimoine"]
+    assert tuiles.origine() == tuiles.origine("tableau-de-bord")
+    with pytest.raises(ValueError, match="Zone inconnue : nulle part."):
+        tuiles.origine("nulle part")
+
+
+def test_zone_lue_ou_videe():
+    vue = {"version": 2, "tuiles": [{"id": "a1b2c3d4", "type": "rythme", "w": 6, "h": 2.5, "titre": "",
+                                     "reglages": {"negatif": "meme"}}]}
+    lue = tuiles.lire(json.dumps(vue), zone="graphiques")
+    assert [(t["type"], t["w"], t["h"], t["reglages"]["negatif"]) for t in lue["tuiles"]] == [("rythme", 6, 2.5, "meme")]
+    assert tuiles.lire(None, zone="budget") == tuiles.origine("budget")
+    assert tuiles.lire("illisible", zone="budget") == tuiles.origine("budget")
+    # Une section dont on a retiré toutes les tuiles reste vide ; le Tableau de bord vide revient à son origine
+    assert tuiles.lire('{"version":2,"tuiles":[]}', zone="budget") == {"version": 2, "tuiles": []}
+    assert tuiles.lire('{"version":2,"tuiles":[]}') == tuiles.origine()
+
+
+def test_preference_de_zone():
+    assert tuiles.zone_de_preference("vue_graphiques") == "graphiques"
+    assert tuiles.zone_de_preference("vue_inconnue") is None and tuiles.zone_de_preference("theme") is None

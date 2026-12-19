@@ -109,6 +109,7 @@ def test_charges_edition_doublon_et_recurrences(ouvrir):
     charges = _api(page, "/api/charges")
     assert page.locator("#rc-table tbody tr[data-id]").count() == len(charges)
     _attendre(lambda: _dessine(page, "#rc-anneau"))
+    _attendre(lambda: page.locator("#rc-lourdes li").count() > 0)   # la zone lit sa vue avant de dessiner
     assert page.locator("#rc-lourdes li").count() == min(12, len(charges) + 2)   # + les deux échelonnés de l'année
     assert page.locator("#rc-table .tag.rc-sans-jour").count() == 1              # l'entretien de la chaudière
 
