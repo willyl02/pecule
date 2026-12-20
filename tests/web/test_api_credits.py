@@ -38,3 +38,20 @@ def test_api_remboursement_anticipe(client, deux_personnes):
     assert client.post(f"/api/credits/{i}/anticipes", json={"date": "2027-03-10", "montant": 1}).status_code == 403
     assert client.delete(f"/api/credits/anticipes/{a}", headers=ECRIRE).status_code == 200
     assert client.get("/api/credits").json()["credits"][0]["anticipes"] == []
+
+
+def test_api_utiliser_une_reserve_puis_annuler(client, deux_personnes):
+    i = client.post("/api/credits", json={"nom": "Réserve Exemple", "famille": "renouvelable", "plafond": 300000,
+                                          "restant_du": 0, "restant_au": "2026-12-01", "mensualite": 5000, "jour": 5},
+                    headers=ECRIRE).json()["id"]
+    assert client.post(f"/api/credits/{i}/reserve", json={"date": "2026-12-02", "montant": 1}).status_code == 403
+    r = client.post(f"/api/credits/{i}/reserve", json={"date": "2026-12-02", "montant": 1000}, headers=ECRIRE)
+    assert r.status_code == 400 and "durée" in r.json()["detail"]
+    r = client.post(f"/api/credits/{i}/reserve", json={"date": "2026-12-02", "montant": 60000, "duree_mois": 12},
+                    headers=ECRIRE)
+    assert r.status_code == 200 and r.json()["mode"] == "solde" and r.json()["mensualite"] == 5000
+    c = client.get("/api/credits").json()["credits"][0]
+    assert c["restant_du"] == 60000 and c["tirages"][0]["dernier"] is True
+    assert client.delete(f"/api/credits/tirages/{c['tirages'][0]['id']}", headers=ECRIRE).status_code == 200
+    c = client.get("/api/credits").json()["credits"][0]
+    assert (c["restant_du"], c["tirages"]) == (0, [])

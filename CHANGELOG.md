@@ -1,5 +1,18 @@
 # Historique des versions
 
+## 0.14.0 — 2026-12-20
+
+- Crédits : une **réserve** (crédit renouvelable, carte de crédit) a, sous la barre du plafond utilisé, une **barre verte
+  de ce qui est remboursé** : depuis la dernière utilisation, le capital emprunté donné dans la fiche, ou à défaut le
+  restant dû de la banque ; pour une réserve remboursée par ses achats en plusieurs fois, sur l'ensemble de ses achats.
+- Bouton **J'utilise ma réserve** : date, montant utilisé, et la mensualité choisie ou une durée de remboursement
+  (l'aperçu donne l'autre). Une réserve avec sa propre mensualité ajoute le montant à ce qui reste dû et prend la
+  nouvelle mensualité ; la dernière utilisation s'annule. Une réserve remboursée par ses achats en plusieurs fois en
+  reçoit un nouveau. La charge mensuelle qui paie la réserve prend la nouvelle mensualité (case à décocher).
+- Une réserve remboursée **reste ouverte** ; sa charge, si « Retirer à la fin du crédit » est cochée, passe en pause
+  (« crédit terminé ») et revient d'elle-même à la prochaine utilisation.
+- Bouton **Ajouter une réserve** en haut des pages de crédits (en premier sur « Organismes et cartes »).
+
 ## 0.13.0 — 2026-12-20
 
 - Crédits : la carte « Mes crédits » a un second graphique, **Mensualités par mois**, empilé par type de crédit : la

@@ -31,6 +31,7 @@ import sqlite3
 from datetime import date, timedelta
 
 from . import actions
+from .argent import en_euros
 from .db import en_lecture_seule, transaction
 from .echeancier import plus_mois
 
@@ -541,6 +542,7 @@ def _sortie(c, e: dict, journal: dict, aujourdhui: date) -> dict:
         "sans_taux": e["sans_taux"], "bloque": e["bloque"],
         "rembourse": max(c["capital_emprunte"] - estime, 0) if c["capital_emprunte"] else None,
         "progression": round(1 - estime / c["capital_emprunte"], 4) if c["capital_emprunte"] else None,
+        "base_remboursement": c["capital_emprunte"], "depuis": None,
         "disponible": max(c["plafond"] - estime, 0) if c["plafond"] is not None else None,
         "projection": _projection(e, aujourdhui),
     }
@@ -665,9 +667,9 @@ def _charges_liees(conn: sqlite3.Connection, aujourdhui: date) -> dict[int, dict
         sortie[charge] = {"id": c["id"], "nom": c["nom"], "credit_id": fiche["id"], "rubrique": fiche["rubrique"],
                           "echeances": e["mois_restants"] if prevues else None,
                           "derniere": e["lignes"][-1]["date"] if prevues else None,
-                          # soldé : rien à rembourser ; un crédit renouvelable vide reste ouvert, pas un de ses achats
-                          "termine": bool(mensualite) and e["restant_estime"] == 0
-                          and (c["famille"] not in A_PLAFOND or c["parent_id"] is not None)}
+                          # soldé : plus rien à rembourser. Une réserve remboursée reste ouverte (le crédit ne part
+                          # pas), mais sa charge peut partir ; « J'utilise ma réserve » la fait revenir.
+                          "termine": bool(mensualite) and e["restant_estime"] == 0}
     return sortie
 
 
@@ -686,6 +688,7 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
     lignes, enfants, cumule, raccords, paiements = _les_paiements(conn, aujourdhui)
     charges = _charges_par_credit(conn, lignes, raccords, paiements, aujourdhui)
     anticipes = les_anticipes(conn)
+    tirages = les_tirages(conn)
     fin_journal = _fin_du_journal(conn)
 
     sorties, effectifs = [], []
@@ -720,6 +723,14 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
         d["utilisations"] = utilisations
         d["charges"] = charges.get(c["id"], [])
         d["anticipes"] = _anticipes_sortie(conn, anticipes.get(c["id"], []), fin_journal)
+        siens_tirages = tirages.get(c["id"], [])
+        d["tirages"] = [{**t, "dernier": t is siens_tirages[-1] and t["date"] == c["restant_au"]} for t in siens_tirages]
+        if c["famille"] in A_PLAFOND:
+            base, depuis = _base_reserve(c, fils, siens_tirages, par_utilisations)
+            estime = e["restant_estime"]
+            d["calcul"].update(base_remboursement=base, depuis=depuis,
+                               rembourse=max(base - estime, 0) if base else None,
+                               progression=round(max(0.0, 1 - estime / base), 4) if base else None)
         sorties.append(d)
         effectifs.append((d, e, actuelle))
 
@@ -858,3 +869,152 @@ def _anticipes_sortie(conn: sqlite3.Connection, liste: list[dict], fin_journal: 
         sortie.append({"id": a["id"], "date": a["date"], "montant": a["montant"], "effet": a["effet"],
                        "surveiller": bool(a["surveiller"]), "operation": operation, "statut": statut})
     return sortie
+
+
+# ---------------------------------------------------------------------------------------------------- réserves
+
+def les_tirages(conn: sqlite3.Connection) -> dict[int, list[dict]]:
+    """Les utilisations de chaque réserve, de la plus ancienne à la plus récente."""
+    sortie: dict[int, list[dict]] = {}
+    for r in conn.execute("SELECT id, credit_id, date, montant, mensualite, duree_mois, total FROM credits_tirages"
+                          " ORDER BY date, id"):
+        sortie.setdefault(r["credit_id"], []).append({k: r[k] for k in ("id", "date", "montant", "mensualite",
+                                                                          "duree_mois", "total")})
+    return sortie
+
+
+def _base_reserve(c, fils: list, tirages: list[dict], par_utilisations: bool) -> tuple[int | None, str | None]:
+    """D'où part la barre « remboursé » d'une réserve, et depuis quand : tous ses achats en plusieurs fois ; sinon le
+    restant dû juste après la dernière utilisation, le capital emprunté donné, ou le restant dû de la banque."""
+    if par_utilisations:
+        return sum(u["capital_emprunte"] or u["restant_du"] for u in fils) or None, None
+    if tirages:
+        return tirages[-1]["total"], tirages[-1]["date"]
+    if c["capital_emprunte"]:
+        return c["capital_emprunte"], None
+    if c["restant_du"]:
+        return c["restant_du"], c["restant_au"]
+    return None, None
+
+
+def _date_fr(iso: str) -> str:
+    return f"{iso[8:10]}/{iso[5:7]}/{iso[:4]}"
+
+
+def utiliser_reserve(conn: sqlite3.Connection, personne_id: int | None, credit_id: int, *,
+                     aujourdhui: date | None = None, charges: bool = True, **champs) -> dict:
+    """« J'utilise ma réserve » : `date` (AAAA-MM-JJ, pas dans le futur), `montant` (centimes), la `mensualite`
+    choisie ou une `duree_mois` (la mensualité qui rembourse en autant d'échéances), un `nom` pour un achat.
+    Une réserve avec sa propre mensualité ajoute le montant à son restant dû de ce jour et prend la nouvelle mensualité
+    (mode « solde », annulable) ; une réserve sans mensualité propre reçoit un achat en plusieurs fois (mode « achat »).
+    `charges` : la charge mensuelle qui paie la réserve prend la nouvelle mensualité, et revient si elle était partie
+    à la fin du crédit. Rend le mode, la mensualité, l'achat créé et les charges mises à jour."""
+    aujourdhui = aujourdhui or date.today()
+    c = conn.execute("SELECT * FROM credits WHERE id = ?", (credit_id,)).fetchone()
+    if c is None:
+        raise ValueError("Ce crédit n'existe plus.")
+    if c["famille"] not in A_PLAFOND or c["parent_id"] is not None:
+        raise ValueError("Seule une réserve (crédit renouvelable ou carte de crédit) s'utilise ainsi.")
+    inconnus = set(champs) - {"date", "montant", "mensualite", "duree_mois", "nom"}
+    if inconnus:
+        raise ValueError(f"Champ inconnu : {', '.join(sorted(inconnus))}.")
+    jour = champs.get("date")
+    try:
+        le_jour = date.fromisoformat(jour)
+    except (TypeError, ValueError):
+        raise ValueError("La date de l'utilisation est à donner (AAAA-MM-JJ).") from None
+    if le_jour > aujourdhui:
+        raise ValueError("La date de l'utilisation ne peut pas être dans le futur : note-la le jour venu.")
+    if c["restant_au"] and jour < c["restant_au"]:
+        raise ValueError(f"La date de l'utilisation est avant le restant dû donné par la banque (le "
+                         f"{_date_fr(c['restant_au'])}) : mets plutôt le restant dû à jour dans la fiche.")
+    montant = champs.get("montant")
+    if not isinstance(montant, int) or isinstance(montant, bool) or montant <= 0:
+        raise ValueError("Le montant utilisé est un nombre de centimes positif.")
+    mensualite, duree = champs.get("mensualite"), champs.get("duree_mois")
+    if mensualite is not None and (not isinstance(mensualite, int) or mensualite <= 0):
+        raise ValueError("La mensualité choisie est un nombre de centimes positif.")
+    if duree is not None and (not isinstance(duree, int) or not 1 <= duree <= 600):
+        raise ValueError("La durée de remboursement se compte en mois, de 1 à 600.")
+    if mensualite is None and duree is None:
+        raise ValueError("Donne la mensualité ou une durée de remboursement.")
+    fiche = next(d for d in calculer(conn, aujourdhui)["credits"] if d["id"] == credit_id)
+    disponible = fiche["calcul"]["disponible"]
+    if disponible is not None and montant > disponible:
+        raise ValueError(f"Ça dépasse le disponible de la réserve ({en_euros(disponible)}).")
+    r, _ = _taux_mensuel(c)
+    mode = "solde" if c["mensualite"] > 0 else "achat"
+    total = (echeancier(c, le_jour, les_anticipes(conn).get(credit_id, []))["restant_estime"] + montant
+             if mode == "solde" else montant)
+    m = mensualite or _annuite(total, r, duree)
+    if m <= round(total * r):
+        raise ValueError(f"Cette mensualité ne couvre pas les intérêts du mois ({en_euros(round(total * r))}) : "
+                         "choisis-en une plus grande, ou une durée.")
+    jour_prelevement = c["jour"] or (int(c["prochaine_date"][8:10]) if c["prochaine_date"] else le_jour.day)
+    prochaine = _premiere_echeance({"prochaine_date": None, "jour": jour_prelevement}, le_jour)
+    utilisation_id = None
+    with transaction(conn):
+        if mode == "solde":
+            avant = {k: c[k] for k in ("restant_du", "restant_au", "mensualite", "prochaine_date", "prochain_montant")}
+            conn.execute(f"UPDATE credits SET restant_du = ?, restant_au = ?, mensualite = ?, prochaine_date = ?,"
+                         f" prochain_montant = NULL, modifie_par = ?, modifie_le = {MAINTENANT} WHERE id = ?",
+                         (total, jour, m, prochaine.isoformat(), personne_id, credit_id))
+            conn.execute("INSERT INTO credits_tirages (credit_id, date, montant, mensualite, duree_mois, total, avant,"
+                         " cree_par) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                         (credit_id, jour, montant, m, duree, total, json.dumps(avant), personne_id))
+        else:
+            nom = (champs.get("nom") or "").strip() or f"Utilisation du {_date_fr(jour)}"
+            base, n = nom, 2
+            while conn.execute("SELECT 1 FROM credits WHERE lower(nom) = lower(?)", (nom,)).fetchone():
+                nom, n = f"{base} ({n})", n + 1
+            utilisation_id = enregistrer(conn, personne_id, nom=nom, famille=c["famille"], parent_id=credit_id,
+                                         restant_du=montant, restant_au=jour, mensualite=m, taux=c["taux"],
+                                         taeg=c["taeg"], jour=jour_prelevement, capital_emprunte=montant, debut=jour,
+                                         duree_mois=duree, compte=c["compte"])
+        actions.noter(conn, personne_id, "réserve utilisée", f"{c['nom']} : {en_euros(montant)} le {jour}")
+        maj = _charges_de_la_reserve(conn, personne_id, credit_id, aujourdhui) if charges else []
+    return {"mode": mode, "mensualite": m, "utilisation_id": utilisation_id, "charges": maj}
+
+
+def _charges_de_la_reserve(conn: sqlite3.Connection, personne_id: int | None, credit_id: int,
+                           aujourdhui: date) -> list[str]:
+    """Les charges qui paient la réserve elle-même : une charge mensuelle prend sa nouvelle mensualité, et une charge
+    partie à la fin du crédit revient. Rend les libellés des charges changées."""
+    fiche = next(d for d in calculer(conn, aujourdhui)["credits"] if d["id"] == credit_id)
+    mensualite = fiche["calcul"]["mensualite_effective"]
+    changees = []
+    for charge, lien in charges_liees(conn, aujourdhui).items():
+        if lien["id"] != credit_id:
+            continue
+        ch = conn.execute("SELECT c.libelle, c.montant, c.suspendue_motif, p.occurrences FROM charges c"
+                          " LEFT JOIN periodicites p ON p.nom = c.periodicite WHERE c.id = ?", (charge,)).fetchone()
+        revient = ch["suspendue_motif"] == "credit"
+        montant = mensualite if ch["occurrences"] == 12 and mensualite else ch["montant"]
+        if not revient and montant == ch["montant"]:
+            continue
+        conn.execute(f"UPDATE charges SET montant = ?, suspendue_le = CASE WHEN ? THEN NULL ELSE suspendue_le END,"
+                     f" suspendue_motif = CASE WHEN ? THEN '' ELSE suspendue_motif END, modifie_par = ?,"
+                     f" modifie_le = {MAINTENANT} WHERE id = ?", (montant, revient, revient, personne_id, charge))
+        actions.noter(conn, personne_id, "charge mise à jour : réserve utilisée", ch["libelle"])
+        changees.append(ch["libelle"])
+    return changees
+
+
+def supprimer_tirage(conn: sqlite3.Connection, personne_id: int | None, id: int) -> None:
+    """Annule la dernière utilisation d'une réserve : le crédit reprend ce qu'il était juste avant. Seulement la
+    dernière, et tant que le crédit n'a pas été recalé depuis (restant dû mis à jour)."""
+    with transaction(conn):
+        t = conn.execute("SELECT t.*, c.nom, c.restant_au FROM credits_tirages t JOIN credits c ON c.id = t.credit_id"
+                         " WHERE t.id = ?", (id,)).fetchone()
+        if t is None:
+            return
+        dernier = conn.execute("SELECT id FROM credits_tirages WHERE credit_id = ? ORDER BY date DESC, id DESC LIMIT 1",
+                               (t["credit_id"],)).fetchone()[0]
+        if dernier != id or t["restant_au"] != t["date"]:
+            raise ValueError("Seule la dernière utilisation s'annule, tant que le restant dû n'a pas été mis à jour "
+                             "depuis : sinon, corrige le crédit dans sa fiche.")
+        avant = json.loads(t["avant"])
+        conn.execute(f"UPDATE credits SET {', '.join(f'{k} = ?' for k in avant)}, modifie_par = ?,"
+                     f" modifie_le = {MAINTENANT} WHERE id = ?", (*avant.values(), personne_id, t["credit_id"]))
+        conn.execute("DELETE FROM credits_tirages WHERE id = ?", (id,))
+        actions.noter(conn, personne_id, "utilisation de réserve annulée", f"{t['nom']} ({t['date']})")

@@ -185,3 +185,61 @@ def test_remboursement_anticipe_surveille(ouvrir):
     assert _credit(page, "Prêt auto")["calcul"]["mensualite_effective"] == auto["calcul"]["mensualite_effective"]
     assert page.locator(".toast.erreur").count() == 0
     assert not erreurs
+
+
+def test_reserves_barre_rembourse_utiliser_et_ajouter(ouvrir):
+    page, erreurs, capturer = ouvrir("credits-organismes", ".cr-credit")
+    # « Ajouter une réserve » passe devant sur la page des organismes
+    assert "btn-accent" in page.get_attribute("#cr-ajouter-reserve", "class")
+    assert "btn-accent" not in page.get_attribute("#cr-ajouter", "class")
+    reserve = _credit(page, "Réserve d'argent")
+    carte = f".cr-credit[data-id='{reserve['id']}']"
+    textes = page.locator(f"{carte} > .cr-corps .cr-barre-texte").all_inner_texts()
+    assert len(textes) == 2 and "du plafond utilisé" in textes[0] and "remboursé" in textes[1]
+
+    # une réserve par achats en plusieurs fois : l'utilisation devient un achat
+    page.click(f"{carte} [data-action=utiliser]")
+    page.wait_for_selector("#cr-form-reserve")
+    page.fill("#cr-form-reserve [name=montant]", "200")
+    page.fill("#cr-form-reserve [name=duree_mois]", "4")
+    assert "par mois pendant 4 mois" in page.inner_text("#cr-reserve-apercu")
+    page.click("#cr-form-reserve button[type=submit]")
+    page.wait_for_selector(f"{carte} .cr-utilisation h4:has-text('Utilisation du')")
+    capturer("credits-reserve")
+    neuf = next(u for u in _credit(page, "Réserve d'argent")["utilisations"] if u["nom"].startswith("Utilisation du"))
+    assert (neuf["restant_du"], neuf["capital_emprunte"]) == (20000, 20000)
+    page.click(f".cr-utilisation[data-id='{neuf['id']}'] [data-action=supprimer]")
+    page.wait_for_selector(f".cr-utilisation[data-id='{neuf['id']}']", state="detached")
+
+    # une réserve à mensualité propre : ajoutée, utilisée, puis l'utilisation annulée
+    page.click("#cr-ajouter-reserve")
+    page.wait_for_selector("#cr-form")
+    assert page.inner_text("#cr-form h2") == "Ajouter une réserve"
+    assert page.input_value("#cr-form [name=famille]") == "renouvelable"
+    page.fill("#cr-form [name=nom]", "Réserve test")
+    page.fill("#cr-form [name=plafond]", "1 000")
+    page.fill("#cr-form [name=restant_du]", "300")
+    page.fill("#cr-form [name=restant_au]", page.evaluate("new Date().toISOString().slice(0, 10)"))
+    page.fill("#cr-form [name=mensualite]", "30")
+    page.fill("#cr-form [name=jour]", "5")
+    page.click("#cr-form button[type=submit]")
+    attendre(lambda: any(c["nom"] == "Réserve test" for c in _api(page, "/api/credits")["credits"]))
+    test = _credit(page, "Réserve test")
+    carte = f".cr-credit[data-id='{test['id']}']"
+    page.wait_for_selector(f"{carte} [data-action=utiliser]")
+    page.click(f"{carte} [data-action=utiliser]")
+    page.wait_for_selector("#cr-form-reserve")
+    page.fill("#cr-form-reserve [name=montant]", "100")
+    page.fill("#cr-form-reserve [name=mensualite]", "40")
+    assert "échéances de 40,00" in page.inner_text("#cr-reserve-apercu")
+    page.click("#cr-form-reserve button[type=submit]")
+    page.wait_for_selector(f"{carte} .cr-tirages li")
+    assert _credit(page, "Réserve test")["restant_du"] == 40000
+    assert "% remboursé" in page.locator(f"{carte} > .cr-corps").inner_text()
+    page.click(f"{carte} [data-action=annuler-tirage]")
+    page.wait_for_selector(f"{carte} .cr-tirages", state="detached")
+    assert _credit(page, "Réserve test")["restant_du"] == 30000
+    page.click(f"{carte} [data-action=supprimer]")
+    page.wait_for_selector(carte, state="detached")
+    assert page.locator(".toast.erreur").count() == 0
+    assert not erreurs

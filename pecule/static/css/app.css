@@ -1617,3 +1617,8 @@ body.installation .main { border-left: 0; }
 .cr-surveiller input { margin-top: 3px; flex: none; }
 .cr-surveiller small { display: block; margin-top: 2px; }
 @media (max-width: 560px) { .cr-btn-anticipe { font-size: 0; gap: 0; } .cr-btn-anticipe svg { width: 18px; height: 18px; } }
+/* Réserves : barre « remboursé », J'utilise ma réserve (0.14.0) */
+.cr-barre-plafond + .cr-barre-texte { margin-bottom: 4px; }
+.cr-barre-rembourse { margin-top: 10px; }
+.cr-apercu { min-height: 1.3em; margin: 0 0 10px; color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
+.cr-tirages li .btn-danger { margin-left: auto; }

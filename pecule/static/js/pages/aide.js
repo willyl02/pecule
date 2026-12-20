@@ -321,6 +321,14 @@ const GUIDE = [
     montant (jusqu'à 7 % de plus pour les indemnités), de 10 jours avant à 2 mois après la date, et l'annonce dans le
     compte rendu de l'import ; passé deux mois, la fiche signale « pas retrouvé ». Un remboursement daté d'avant le
     « restant dû au » est déjà dans le chiffre de la banque : il ne change rien au calcul.</p>
+    <p>Une <b>réserve</b> (crédit renouvelable, carte de crédit) a deux barres : la part du plafond utilisée, et en vert ce
+    qui est déjà remboursé (depuis la dernière utilisation, le capital emprunté donné dans la fiche, ou à défaut le restant
+    dû de la banque). <b>J'utilise ma réserve</b> note une utilisation : date, montant, et la mensualité choisie ou une
+    durée (Pécule calcule l'autre). Une réserve avec sa propre mensualité ajoute le montant à ce qui reste dû et prend la
+    nouvelle mensualité (la dernière utilisation s'annule) ; une réserve remboursée par ses achats en plusieurs fois en
+    reçoit un nouveau. La charge qui paie la réserve prend la nouvelle mensualité. Remboursée, une réserve reste ouverte :
+    seule sa charge part, si « Retirer à la fin du crédit » est cochée, et elle revient à la prochaine utilisation.
+    <b>Ajouter une réserve</b>, en haut des pages de crédits, ouvre la fiche prête pour un crédit renouvelable.</p>
     <p>Pour en saisir plusieurs d'un coup : <b>Importer un fichier</b> (.json, réimporter met à jour sans doublon), ou
     demande à <b>Claude Desktop</b>, relié à Pécule, de les enregistrer d'après les captures de ton espace client
     (« enregistre ces crédits dans Pécule »).</p>`],

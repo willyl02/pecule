@@ -77,6 +77,33 @@ def raccorder_credit(id: int, corps: Libelle, c: sqlite3.Connection = Depends(co
     return {"ok": True}
 
 
+class Utilisation(BaseModel):
+    date: str
+    montant: int
+    mensualite: int | None = None
+    duree_mois: int | None = None
+    nom: str | None = None
+    charges: bool = True
+
+
+@routeur.post("/credits/{id}/reserve")
+def utiliser_reserve(id: int, corps: Utilisation, c: sqlite3.Connection = Depends(conn),
+                     qui: Personne = Depends(personne)) -> dict:
+    """« J'utilise ma réserve » : date, montant, la mensualité choisie ou une durée (mois) ; `charges` met à jour la
+    charge qui paie la réserve."""
+    champs = corps.model_dump()
+    charges = champs.pop("charges")
+    if not champs["nom"]:
+        champs.pop("nom")
+    return credits.utiliser_reserve(c, qui.id, id, charges=charges, **champs)
+
+
+@routeur.delete("/credits/tirages/{id}")
+def supprimer_tirage(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    credits.supprimer_tirage(c, qui.id, id)
+    return {"ok": True}
+
+
 @routeur.post("/credits/{id}/anticipes")
 def ajouter_anticipe(id: int, corps: Anticipe, c: sqlite3.Connection = Depends(conn),
                      qui: Personne = Depends(personne)) -> dict:
