@@ -247,3 +247,40 @@ def test_charge_en_pause_sort_des_calculs_et_revient(conn, qui):
     assert [a["quoi"] for a in actions.lister(conn)][:3] == ["charge réactivée", "charge modifiée", "charge mise en pause"]
     with pytest.raises(ValueError, match="n'existe plus"):
         recurrent.suspendre(conn, qui, 999, True)
+
+
+def test_charge_d_un_credit_ses_echeances_et_son_retrait_a_la_fin(conn, qui):
+    """Une charge qui paie un crédit montre ses échéances restantes ; cochée « retirer à la fin du crédit », elle sort
+    de l'échéancier après la dernière échéance, puis passe d'elle-même en pause quand le crédit est soldé."""
+    from pecule import credits, echeancier
+    from pecule.echeancier import plus_mois
+    aujourdhui = date.today()
+    debut = plus_mois(aujourdhui.replace(day=1), 1)
+    pret = credits.enregistrer(conn, None, nom="Prêt auto exemple", famille="auto", restant_du=30000,
+                               restant_au=aujourdhui.isoformat(), mensualite=10000, taux=0.0,
+                               prochaine_date=debut.replace(day=5).isoformat(), libelle_bancaire="PRET AUTO EXEMPLE")
+    i = _charge(conn, qui, libelle="Prêt auto", montant=10000, libelle_bancaire="PRET AUTO EXEMPLE",
+                fin_avec_credit=True)
+    ligne = {l["id"]: l for l in recurrent.lister(conn, "charges")}[i]
+    assert ligne["fin_avec_credit"] is True
+    assert (ligne["credit"]["id"], ligne["credit"]["echeances"], ligne["credit"]["termine"]) == (pret, 3, False)
+    assert ligne["credit"]["derniere"] == plus_mois(debut, 2).replace(day=5).isoformat()
+
+    def tombe(n):
+        m = plus_mois(debut, n)
+        return any(e.id == i for e in echeancier.du_au_mois(conn, m.year, m.month, quoi="charges", pour="prevision"))
+    assert tombe(2) and not tombe(3)                                  # plus rien après la dernière échéance
+    recurrent.enregistrer(conn, qui, "charges", id=i, champs={"fin_avec_credit": False})
+    assert tombe(3)                                                   # décochée : la charge continue
+
+    # Le crédit soldé : la charge cochée passe en pause, avec son motif ; une charge non cochée reste.
+    recurrent.enregistrer(conn, qui, "charges", id=i, champs={"fin_avec_credit": True})
+    credits.enregistrer(conn, None, id=pret, nom="Prêt auto exemple", famille="auto", restant_du=0,
+                        restant_au=aujourdhui.isoformat(), mensualite=10000, libelle_bancaire="PRET AUTO EXEMPLE")
+    ligne = {l["id"]: l for l in recurrent.lister(conn, "charges")}[i]
+    assert ligne["credit"]["termine"] is True
+    assert (ligne["suspendue_le"], ligne["suspendue_motif"]) == (aujourdhui.isoformat(), "credit")
+    assert actions.lister(conn)[0]["quoi"] == "charge retirée : crédit terminé"
+    recurrent.suspendre(conn, qui, i, False)                          # réactivée à la main : elle reste active
+    ligne = {l["id"]: l for l in recurrent.lister(conn, "charges")}[i]
+    assert (ligne["suspendue_le"], ligne["fin_avec_credit"]) == (None, False)

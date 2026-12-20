@@ -1098,6 +1098,9 @@ body.installation .main { border-left: 0; }
 .rc-pause-tag, .rc-reprise { display: inline-flex; align-items: center; gap: 4px; }
 .rc-pause-tag svg, .rc-reprise svg { width: 13px; height: 13px; }
 .rc-reprise { color: var(--warn); }
+.rc-echeances { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); }
+.rc-echeances svg { width: 13px; height: 13px; }
+.rc-solde { color: var(--good); }
 .rc-reactiver { margin-top: 4px; padding: 2px 8px; font-size: 13px; }
 .rc-reactiver svg { width: 13px; height: 13px; }
 

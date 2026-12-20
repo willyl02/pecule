@@ -97,6 +97,21 @@ def periodicites(conn: sqlite3.Connection) -> dict[str, dict]:
                                                      " FROM periodicites")}
 
 
+def _fins_de_credit(conn: sqlite3.Connection) -> dict[int, str]:
+    """Charge cochée « retirer à la fin du crédit » → le dernier mois (AAAA-MM) où elle tombe : celui de la dernière
+    échéance du crédit, le mois courant s'il est déjà soldé. Sans charge cochée, rien à calculer."""
+    if not conn.execute("SELECT 1 FROM charges WHERE fin_avec_credit = 1 AND suspendue_le IS NULL LIMIT 1").fetchone():
+        return {}
+    from . import credits         # credits lit l'échéancier : importé ici pour ne pas boucler
+    aujourdhui = date.today()
+    cochees = {r[0] for r in conn.execute("SELECT id FROM charges WHERE fin_avec_credit = 1")}
+    fins = {}
+    for charge, l in credits.charges_liees(conn, aujourdhui).items():
+        if charge in cochees and (l["termine"] or l["derniere"]):
+            fins[charge] = f"{aujourdhui:%Y-%m}" if l["termine"] else l["derniere"][:7]
+    return fins
+
+
 def du_au_mois(conn: sqlite3.Connection, annee: int, mois: int, *, quoi: str, pour: str) -> list[Echeance]:
     """Ce qui tombe au mois (`annee`, `mois`) : charges ou revenus dont la case `pour` (projection, prevision)
     n'est pas décochée et dont le montant n'est pas nul (hors charges en pause) ; pour les charges, aussi les échéances d'échelonnés ; pour un
@@ -119,9 +134,12 @@ def du_au_mois(conn: sqlite3.Connection, annee: int, mois: int, *, quoi: str, po
     premier = "premier_mois" if quoi == "charges" else "NULL AS premier_mois"
     origine = "charge" if quoi == "charges" else "revenu"
     resultat = []
+    fins = _fins_de_credit(conn) if quoi == "charges" else {}
     for r in conn.execute(f"SELECT id, libelle, categorie, sous_categorie, montant, periodicite, jour, {premier}"
                           f" FROM {quoi} WHERE {pour} <> 0 AND coalesce(montant, 0) > 0"
                           f"{' AND suspendue_le IS NULL' if quoi == 'charges' else ''} ORDER BY ordre, id"):
+        if r["id"] in fins and f"{annee:04d}-{mois:02d}" > fins[r["id"]]:
+            continue                 # après la dernière échéance du crédit qu'elle paie
         if du(rythme(connues.get(r["periodicite"]), r["premier_mois"]), mois):
             resultat.append(Echeance(origine, r["id"], r["libelle"], r["categorie"], r["sous_categorie"],
                                      r["montant"], r["jour"]))

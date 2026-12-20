@@ -17,14 +17,14 @@ QUOI = ("charges", "revenus")
 MAINTENANT = "strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
 CHAMPS = {
     "charges": ("libelle", "categorie", "sous_categorie", "montant", "periodicite", "jour", "commentaire", "projection",
-                "prevision", "libelle_bancaire", "premier_mois", "livret_id"),
+                "prevision", "libelle_bancaire", "premier_mois", "livret_id", "fin_avec_credit"),
     "revenus": ("libelle", "categorie", "sous_categorie", "montant", "periodicite", "jour", "commentaire",
                 "projection", "variable", "libelle_bancaire"),
 }
 # Ce qu'une ligne lue contient en plus de ses champs : renvoyé tel quel par l'interface, ignoré à l'écriture.
 LECTURE_SEULE = {"id", "doublon_verifie", "ordre", "cree_par", "cree_le", "modifie_par", "modifie_le", "cree_par_nom",
                  "modifie_par_nom", "occurrences", "cout_annuel", "cout_mensuel", "alertes", "mois_prevus", "credit",
-                 "suspendue_le", "reprise"}
+                 "suspendue_le", "reprise", "suspendue_motif"}
 _NOM = {"charges": ("charge", "La charge"), "revenus": ("revenu", "Le revenu")}
 
 
@@ -47,6 +47,8 @@ def lister(conn: sqlite3.Connection, quoi: str, *, annee: int | None = None) -> 
     connues = periodicites(conn)
     alertes = doublons.alertes(conn) if quoi == "charges" else {}
     liens = credits.charges_liees(conn, date.today()) if quoi == "charges" else {}
+    if quoi == "charges" and retirer_credits_termines(conn, liens):
+        liens = credits.charges_liees(conn, date.today())
     annee = annee or date.today().year
     prevus = mois_prevus(conn, annee) if quoi == "revenus" else {}
     reprises = _reprises(conn) if quoi == "charges" else {}
@@ -68,7 +70,7 @@ def lister(conn: sqlite3.Connection, quoi: str, *, annee: int | None = None) -> 
             ligne["alertes"] = alertes.get(ligne["id"], [])
             ligne["credit"] = liens.get(ligne["id"])
             ligne["reprise"] = reprises.get(ligne["id"])
-        for case in ("projection", "prevision", "doublon_verifie", "variable"):
+        for case in ("projection", "prevision", "doublon_verifie", "variable", "fin_avec_credit"):
             if case in ligne:
                 ligne[case] = bool(ligne[case])
         lignes.append(ligne)
@@ -91,15 +93,35 @@ def _reprises(conn: sqlite3.Connection) -> dict[int, dict]:
 
 def suspendre(conn: sqlite3.Connection, personne_id: int | None, id: int, pause: bool, *,
               aujourdhui: date | None = None) -> None:
-    """Met une charge en pause (elle sort des calculs, garde ses réglages) ou la réactive."""
+    """Met une charge en pause (elle sort des calculs, garde ses réglages) ou la réactive. Réactivée à la main, une
+    charge retirée à la fin de son crédit ne l'est plus d'elle-même (sinon elle repartirait aussitôt en pause)."""
     with transaction(conn):
         ligne = conn.execute("SELECT libelle FROM charges WHERE id = ?", (id,)).fetchone()
         if ligne is None:
             raise ValueError("La charge n'existe plus.")
         jour = (aujourdhui or date.today()).isoformat() if pause else None
-        conn.execute(f"UPDATE charges SET suspendue_le = ?, modifie_par = ?, modifie_le = {MAINTENANT} WHERE id = ?",
-                     (jour, personne_id, id))
+        conn.execute(f"UPDATE charges SET suspendue_le = ?, suspendue_motif = '',"
+                     f" fin_avec_credit = CASE WHEN ? THEN fin_avec_credit ELSE 0 END,"
+                     f" modifie_par = ?, modifie_le = {MAINTENANT} WHERE id = ?", (jour, pause, personne_id, id))
         actions.noter(conn, personne_id, "charge mise en pause" if pause else "charge réactivée", ligne["libelle"])
+
+
+def retirer_credits_termines(conn: sqlite3.Connection, liens: dict[int, dict], *,
+                             aujourdhui: date | None = None) -> int:
+    """Les charges cochées « retirer à la fin du crédit » dont le crédit est soldé passent en pause (motif
+    « credit ») : elles sortent des calculs et restent là, réactivables. Rend leur nombre."""
+    termines = [i for i, l in liens.items() if l.get("termine")]
+    if not termines:
+        return 0
+    jour = (aujourdhui or date.today()).isoformat()
+    n = 0
+    with transaction(conn):
+        for r in conn.execute(f"SELECT id, libelle FROM charges WHERE fin_avec_credit = 1 AND suspendue_le IS NULL"
+                              f" AND id IN ({', '.join('?' * len(termines))})", termines).fetchall():
+            conn.execute("UPDATE charges SET suspendue_le = ?, suspendue_motif = 'credit' WHERE id = ?", (jour, r["id"]))
+            actions.noter(conn, None, "charge retirée : crédit terminé", r["libelle"])
+            n += 1
+    return n
 
 
 def _entier(valeur, nom: str, bas: int, haut: int | None) -> int | None:
@@ -123,7 +145,7 @@ def _valider(conn: sqlite3.Connection, champ: str, valeur) -> object:
         return _entier(valeur, "jour de prélèvement", 1, 31)
     if champ == "premier_mois":
         return _entier(valeur, "1er mois", 1, 12)
-    if champ in ("projection", "prevision", "variable"):
+    if champ in ("projection", "prevision", "variable", "fin_avec_credit"):
         if not isinstance(valeur, bool) and valeur not in (0, 1):
             raise ValueError(f"« {champ.capitalize()} » vaut oui ou non.")
         return int(valeur)

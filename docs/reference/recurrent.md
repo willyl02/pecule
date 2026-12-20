@@ -36,6 +36,11 @@ calendrier), des versements prévus d'un livret, de la surveillance (attendues, 
 détection des récurrences la connaît toujours, pour ne pas la reproposer. Un prélèvement trouvé au journal après la
 date de la pause est signalé sur la ligne (« prélevée à nouveau le … »). Réactiver efface la date.
 
+**Charge d'un crédit** : une charge reliée à un crédit (voir `credits.charges_liees`) affiche ses échéances restantes
+et la date de la dernière. Cochée `fin_avec_credit`, elle ne tombe plus dans l'échéancier après le mois de la dernière
+échéance (le mois courant si le crédit est soldé) ; le crédit soldé, elle passe en pause avec `suspendue_motif =
+'credit'`. La réactiver à la main décoche `fin_avec_credit`, sans quoi elle repartirait aussitôt en pause.
+
 ## 2. Revenus récurrents (`tblRevenus`, *Revenus récurrents* A4:K24)
 
 Même forme que les charges sur A:J (libellé, catégorie, sous-catégorie, montant par échéance, périodicité, occ,

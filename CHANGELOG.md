@@ -1,5 +1,13 @@
 # Historique des versions
 
+## 0.12.3 — 2026-12-20
+
+- Charges : une charge qui paie un crédit (prêt, renouvelable, achat en plusieurs fois, carte) affiche **le nombre
+  d'échéances restantes** et la date de la dernière.
+- Nouvelle case **« Retirer à la fin du crédit »** dans ces charges : la prévision et le calendrier s'arrêtent à la
+  dernière échéance, et quand le crédit est soldé la charge passe d'elle-même dans « En pause », marquée « crédit
+  terminé ». Rien n'est effacé : on peut la supprimer ou la réactiver.
+
 ## 0.12.2 — 2026-12-20
 
 - Charges : **mettre une charge en pause** au lieu de la supprimer (un abonnement arrêté qu'on reprendra peut-être).

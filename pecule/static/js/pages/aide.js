@@ -138,7 +138,11 @@ const GUIDE = [
     <p>Un abonnement arrêté qu'on reprendra peut-être : plutôt que de le supprimer, ouvre la charge et <b>Mettre en
     pause</b>. Elle passe, grisée, dans le bloc « En pause » sous le tableau et ne compte plus nulle part (totaux,
     projection, prévision, calendrier, surveillance) ; ses réglages restent. Si le journal montre un nouveau
-    prélèvement, la ligne le signale ; <b>Réactiver</b> la remet en service telle quelle.</p>`],
+    prélèvement, la ligne le signale ; <b>Réactiver</b> la remet en service telle quelle.</p>
+    <p>Une charge qui paie un crédit (prêt, crédit renouvelable, achat en plusieurs fois, carte) affiche son nombre
+    d'<b>échéances restantes</b> et la date de la dernière. Coche <b>Retirer à la fin du crédit</b> dans la charge : la
+    prévision et le calendrier s'arrêtent à la dernière échéance, et quand le crédit est soldé la charge passe d'elle-même
+    dans « En pause » (« crédit terminé »). Rien n'est effacé : tu peux la supprimer, ou la réactiver.</p>`],
   ["income", "Les revenus",
    `<p>Les rentrées qui reviennent (salaires, allocations…), dans le même tableau que les charges. Elles alimentent la
     projection du mois et la prévision ; leur jour d'encaissement les place dans le mois.</p>

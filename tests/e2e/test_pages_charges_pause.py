@@ -38,3 +38,24 @@ def test_mettre_une_charge_en_pause_puis_la_reactiver(ouvrir):
     charge = next(c for c in _api(page, "/api/charges") if c["libelle"] == "Électricité")
     assert charge["suspendue_le"] is None and charge["montant"] == 9600 and charge["libelle_bancaire"] == "ENERGIE EXEMPLE"
     assert not erreurs
+
+
+def test_charge_d_un_credit_echeances_restantes_et_retrait_a_la_fin(ouvrir):
+    page, erreurs, capturer = ouvrir("charges", "#rc-table tbody tr[data-id]")
+    charge = next(c for c in _api(page, "/api/charges") if c["libelle"] == "Crédit immobilier")
+    assert charge["credit"]["echeances"] > 0 and not charge["credit"]["termine"]
+    ligne = page.locator("#rc-table tbody tr[data-id]", has_text="Crédit immobilier").first
+    assert f"{charge['credit']['echeances']} échéances restantes" in ligne.locator(".rc-echeances").inner_text()
+    ligne.click()
+    case = page.locator("#rc-table form.rc-form [name=fin_avec_credit]")
+    assert "dernière échéance le" in page.inner_text("#rc-table form.rc-form .rc-fin-credit")
+    case.check()
+    page.click("#rc-table form.rc-form [type=submit]")
+    attendre(lambda: next(c for c in _api(page, "/api/charges") if c["libelle"] == "Crédit immobilier")["fin_avec_credit"])
+    attendre(lambda: "retirée à la fin" in page.locator("#rc-table tbody tr[data-id]", has_text="Crédit immobilier")
+             .first.inner_text())
+    # une charge sans crédit n'a pas la case
+    page.locator("#rc-table tbody tr[data-id]", has_text="Électricité").first.click()
+    assert page.locator("#rc-table form.rc-form [name=fin_avec_credit]").count() == 0
+    capturer("charges-credit-echeances")
+    assert not erreurs

@@ -104,8 +104,16 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
   const PAGES_CREDITS = { immobilier: "credits-immobilier", banque: "credits-banque", organisme: "credits-organismes" };
   function creditTag(l) {
     const c = l.credit;
-    return c ? `<a class="tag rc-livret rc-credit" href="#/${PAGES_CREDITS[c.rubrique] || "credits"}?credit=${c.id}"
-      title="Ouvrir la fiche de ce crédit">${icone("bank")}crédit : ${echapper(c.nom)}</a>` : "";
+    if (!c) return "";
+    const lien = `<a class="tag rc-livret rc-credit" href="#/${PAGES_CREDITS[c.rubrique] || "credits"}?credit=${c.id}"
+      title="Ouvrir la fiche de ce crédit">${icone("bank")}crédit : ${echapper(c.nom)}</a>`;
+    let reste = "";
+    if (c.termine) reste = "crédit soldé";
+    else if (c.echeances) reste = `${c.echeances} échéance${c.echeances > 1 ? "s" : ""} restante${c.echeances > 1 ? "s" : ""}`;
+    const titre = c.derniere ? `Dernière échéance le ${dateCourte(c.derniere)}` : "";
+    const auto = l.fin_avec_credit && !l.suspendue_le ? " · retirée à la fin" : "";
+    return `${lien}${reste ? `<span class="tag rc-echeances${c.termine ? " rc-solde" : ""}" title="${titre}">${icone("clock")}${reste}${
+      c.derniere && !c.termine ? ` · dernière ${dateCourte(c.derniere)}` : ""}${auto}</span>` : ""}`;
   }
 
   /** En pause : depuis quand, et si le journal montre que l'abonnement a repris. */
@@ -113,6 +121,10 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
     if (!l.suspendue_le) return "";
     const reprise = l.reprise ? `<span class="tag rc-reprise" title="Un prélèvement de cette charge est revenu au journal après la pause">${
       icone("warning")}prélevée à nouveau le ${dateCourte(l.reprise.date)} (${euros(l.reprise.montant)}) : à réactiver ?</span>` : "";
+    if (l.suspendue_motif === "credit") {
+      return `<span class="tag rc-pause-tag" title="Cochée « Retirer à la fin du crédit » : le crédit est soldé">${
+        icone("check")}crédit terminé, retirée le ${dateCourte(l.suspendue_le)}</span>`;
+    }
     return `<span class="tag rc-pause-tag">${icone("pause")}en pause depuis le ${dateCourte(l.suspendue_le)}</span>${reprise}`;
   }
 
@@ -215,6 +227,8 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
         <label class="check"><input type="checkbox" name="projection" ${l.projection !== false ? "checked" : ""}>Compte dans la projection du mois</label>
         ${charge ? `<label class="check"><input type="checkbox" name="prevision" ${l.prevision !== false ? "checked" : ""}>Compte dans la prévision</label>`
     : `<label class="check"><input type="checkbox" name="variable" ${l.variable ? "checked" : ""}>Montant différent selon le mois (salaire irrégulier)</label>`}
+        ${charge && l.credit ? `<label class="check rc-fin-credit"><input type="checkbox" name="fin_avec_credit" ${l.fin_avec_credit ? "checked" : ""}>Retirer
+          à la fin du crédit${l.credit.derniere ? ` (dernière échéance le ${dateCourte(l.credit.derniere)})` : ""}</label>` : ""}
       </div>
       ${charge ? "" : grilleMois(l)}
       ${neuf ? "" : `<p class="j-histoire">${echapper(historique(l))}</p>`}
@@ -294,6 +308,7 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       Object.assign(champs, { prevision: form.prevision.checked, libelle_bancaire: f.get("libelle_bancaire"),
         premier_mois: f.get("premier_mois") ? Number(f.get("premier_mois")) : null,
         livret_id: f.get("livret_id") ? Number(f.get("livret_id")) : null });
+      if (form.fin_avec_credit) champs.fin_avec_credit = form.fin_avec_credit.checked;
     }
     return champs;
   }

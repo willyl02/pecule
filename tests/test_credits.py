@@ -230,6 +230,8 @@ def test_charges_reliees_a_leur_credit(conn):
     c_rien = charge("Électricité", "FOURNISSEUR", 9000)
     liens = credits.charges_liees(conn, AUJOURDHUI)
     assert {k: v["id"] for k, v in liens.items()} == {c_immo: immo, c_a: a, c_b: achat, c_ref: sans}
-    assert liens[c_b] == {"id": achat, "nom": "Achat B", "credit_id": b, "rubrique": "organisme"} and c_rien not in liens
+    assert liens[c_b] == {"id": achat, "nom": "Achat B", "credit_id": b, "rubrique": "organisme", "echeances": 8,
+                          "derniere": "2027-08-05", "termine": False} and c_rien not in liens
+    assert (liens[c_immo]["echeances"], liens[c_immo]["termine"]) == (2, False)
     assert _un(conn, "Maison")["charges"] == [{"id": c_immo, "libelle": "Crédit maison"}]
     assert _un(conn, "Réserve B")["utilisations"][0]["charges"] == [{"id": c_b, "libelle": "Achat B"}]

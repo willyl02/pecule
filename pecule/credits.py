@@ -551,18 +551,43 @@ def _liens(conn: sqlite3.Connection, lignes, raccords: dict, paiements: dict, au
     return liens
 
 
+# La dernière réponse de `charges_liees`, pour la connexion qui l'a demandée et tant qu'elle n'a rien écrit : la
+# prévision la redemande pour chacun de ses douze mois. La connexion est gardée (et non son id, qu'une autre
+# connexion pourrait reprendre une fois celle-ci fermée).
+_DERNIERES: list = [None, None, None]
+
+
 def charges_liees(conn: sqlite3.Connection, aujourdhui: date) -> dict[int, dict]:
     """Pour la page Charges : charge → le crédit qu'elle paie (id, nom, rubrique ; `credit_id` est celui de la fiche à
-    ouvrir : le crédit renouvelable pour un achat en plusieurs fois)."""
+    ouvrir : le crédit renouvelable pour un achat en plusieurs fois), ses échéances restantes, la date de la dernière
+    (None : pas d'échéance prévue, crédit renouvelable sans mensualité) et s'il est terminé (soldé)."""
+    cle = (conn.total_changes, aujourdhui)
+    if _DERNIERES[0] is conn and _DERNIERES[1] == cle:
+        return _DERNIERES[2]
+    sortie = _charges_liees(conn, aujourdhui)
+    _DERNIERES[:] = [conn, cle, sortie]
+    return sortie
+
+
+def _charges_liees(conn: sqlite3.Connection, aujourdhui: date) -> dict[int, dict]:
     if not conn.execute("SELECT 1 FROM credits LIMIT 1").fetchone():
         return {}
-    lignes, _, _, raccords, paiements = _les_paiements(conn, aujourdhui)
+    lignes, enfants, cumule, raccords, paiements = _les_paiements(conn, aujourdhui)
     par_id = {c["id"]: c for c in lignes}
     sortie = {}
     for charge, id in _liens(conn, lignes, raccords, paiements, aujourdhui).items():
         c = par_id[id]
         fiche = par_id[c["parent_id"]] if c["parent_id"] is not None else c
-        sortie[charge] = {"id": c["id"], "nom": c["nom"], "credit_id": fiche["id"], "rubrique": fiche["rubrique"]}
+        e = (_cumul([echeancier(u, aujourdhui) for u in enfants[c["id"]]], aujourdhui) if cumule.get(c["id"])
+             else echeancier(c, aujourdhui))
+        mensualite = c["mensualite"] or cumule.get(c["id"])
+        prevues = bool(e["lignes"]) and not e["bloque"]
+        sortie[charge] = {"id": c["id"], "nom": c["nom"], "credit_id": fiche["id"], "rubrique": fiche["rubrique"],
+                          "echeances": e["mois_restants"] if prevues else None,
+                          "derniere": e["lignes"][-1]["date"] if prevues else None,
+                          # soldé : rien à rembourser ; un crédit renouvelable vide reste ouvert, pas un de ses achats
+                          "termine": bool(mensualite) and e["restant_estime"] == 0
+                          and (c["famille"] not in A_PLAFOND or c["parent_id"] is not None)}
     return sortie
 
 
