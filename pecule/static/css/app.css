@@ -1549,3 +1549,29 @@ body.installation .main { border-left: 0; }
   .cr-corps { grid-template-columns: minmax(0, 1fr); }
   .cr-paiements li { grid-template-columns: 74px minmax(0, 1fr) auto; }
 }
+/* Crédits : synthèse, rubriques, répartition et frise (0.12.0) */
+.cr-h2 { margin: 24px 0 10px; font: 600 20px/1.25 var(--font-figures); }
+.cr-rubriques { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--gap); }
+.cr-rubrique { display: grid; gap: 4px; padding: 14px 16px; color: var(--ink); text-decoration: none; transition: box-shadow .15s; }
+.cr-rubrique:hover { box-shadow: inset 3px 0 0 var(--accent), 0 0 0 1px var(--hair), var(--shadow); }
+.cr-rubrique-titre { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); font-weight: 600; font-size: 14px; }
+.cr-rubrique-titre svg { width: 18px; height: 18px; color: var(--accent); }
+.cr-rubrique > b { font: 700 24px/1.2 var(--font-figures); }
+.cr-rubrique > span:not(.cr-rubrique-titre) { font-size: 13.5px; color: var(--ink-2); }
+.cr-rubrique small { color: var(--muted); font-size: 12.5px; }
+.cr-tableau td small { display: block; color: var(--muted); font-size: 12px; }
+.cr-tableau .cr-statut { font-size: 12px; padding: 2px 8px; }
+.cr-resume { padding: 14px 16px; margin-bottom: 18px; }
+.cr-resume .cr-ensemble { height: 240px; margin-top: 10px; }
+.cr-vise { box-shadow: inset 3px 0 0 var(--accent), 0 0 0 1px var(--hair), var(--shadow); }
+.cr-anneaux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 6px 0 10px; }
+.cr-anneaux figure { margin: 0; }
+.cr-anneaux figcaption { text-align: center; color: var(--ink-2); font-weight: 600; font-size: 13.5px; }
+.cr-anneau { height: 220px; }
+.cr-pastille { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 3px; background: var(--c); vertical-align: -1px; }
+.cr-repartition td small { color: var(--muted); }
+.cr-legende { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.cr-frise { min-height: 120px; }
+@media (max-width: 560px) {
+  .cr-anneaux { grid-template-columns: minmax(0, 1fr); }
+}

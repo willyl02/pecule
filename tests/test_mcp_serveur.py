@@ -14,8 +14,8 @@ from pecule import db, mcp_serveur, referentiels
 OUTILS = {"statut", "operations", "resume_periode", "tableau_de_bord", "prevision", "charges", "revenus", "echelonnes",
           "analyse", "detail_categorie", "tendances", "explorer", "budget", "categories", "cartes", "paypal",
           "surveillance", "epargne", "eau", "electricite", "fiscalite", "bilan_du_mois", "patrimoine", "projets_epargne",
-          "enregistrer_analyse"}
-ECRITURES = {"enregistrer_analyse"}
+          "credits", "enregistrer_analyse", "enregistrer_credits"}
+ECRITURES = {"enregistrer_analyse", "enregistrer_credits"}
 RACINE = Path(__file__).resolve().parents[1]
 
 
@@ -61,7 +61,7 @@ def base(tmp_path):
 
 def test_outils_en_lecture_seule_sauf_l_analyse(base):
     outils = _async(mcp_serveur.creer(base).list_tools())
-    assert {o.name for o in outils} == OUTILS and len(OUTILS) == 25
+    assert {o.name for o in outils} == OUTILS and len(OUTILS) == 27
     for o in outils:
         assert o.annotations.read_only_hint is (o.name not in ECRITURES), o.name
         assert o.annotations.open_world_hint is False and o.description, o.name
@@ -123,6 +123,7 @@ def test_chaque_outil_repond_sur_la_demo(tmp_path, monkeypatch):
         "paypal": {"annee": 2026, "nature": "Achat"}, "surveillance": {}, "epargne": {"annee": 2026},
         "eau": {}, "electricite": {}, "fiscalite": {"onglet": "impot"}, "bilan_du_mois": {}, "patrimoine": {},
         "projets_epargne": {},
+        "credits": {},
     }
     assert set(appels) == OUTILS - ECRITURES
     for nom, arguments in appels.items():
@@ -276,3 +277,24 @@ def test_lecture_sur_base_non_migree(base):
     conn.close()
     r = _appeler(mcp_serveur.creer(base), "prevision", annee=2026)
     assert r == {"erreur": mcp_serveur.BASE_NON_MIGREE}
+
+
+def test_credits_par_claude(base):
+    """Claude enregistre des crédits (d'après des captures, par exemple), puis les relit ; une erreur n'enregistre rien."""
+    serveur = mcp_serveur.creer(base)
+    pret = {"nom": "Prêt Exemple", "famille": "auto", "reference": "X1", "restant_du": 500000, "mensualite": 25000,
+            "taux": 0.03, "jour": 5, "restant_au": "2026-03-01"}
+    r = _appeler(serveur, "enregistrer_credits", credits=[pret, {"nom": "Réserve Exemple", "famille": "renouvelable",
+                                                                  "preteur": "Organisme Exemple", "plafond": 100000,
+                                                                  "utilisations": [{"nom": "Achat Exemple",
+                                                                                    "restant_du": 20000,
+                                                                                    "mensualite": 5000}]}])
+    assert r == {"ok": True, "crees": 3, "modifies": 0}
+    assert _appeler(serveur, "enregistrer_credits", credits=[{**pret, "restant_du": 480000}]) == {
+        "ok": True, "crees": 0, "modifies": 1}
+    lu = _appeler(serveur, "credits")
+    assert lu["montants"] == "centimes"
+    assert {c["nom"]: (c["rubrique"], c["restant_du"]) for c in lu["credits"]} == {
+        "Prêt Exemple": ("banque", 480000), "Réserve Exemple": ("organisme", 0)}
+    r = _appeler(serveur, "enregistrer_credits", credits=[{"nom": "Autre", "famille": "auto"}, {"nom": "?", "famille": "x"}])
+    assert "type de crédit" in r["erreur"] and len(_appeler(serveur, "credits")["credits"]) == 2

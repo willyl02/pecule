@@ -1,4 +1,6 @@
-"""Les crédits (0.11.0) : immobiliers, prêts personnels, crédits renouvelables et cartes de crédit.
+"""Les crédits (0.11.0, rubriques en 0.12.0) : immobiliers, prêts personnels, auto, travaux, études, crédits
+renouvelables et cartes de crédit, rangés en trois rubriques : l'immobilier, les crédits à la consommation de la
+banque, les organismes de crédit et cartes de magasin.
 
 Pour chaque crédit, Pécule part de ce qui reste dû à une date (le chiffre de la banque), de la mensualité et du taux
 annuel (le taux nominal, à défaut le TAEG) pour dérouler l'échéancier : chaque mois, les intérêts du mois sur le
@@ -12,7 +14,8 @@ mensualité, la sienne couvre tout, ses utilisations sont du détail. Les totaux
 
 Le libellé bancaire (un mot du prélèvement, souvent la référence du prêt) retrouve dans le journal les échéances
 payées : les dernières, le total de l'année, et si celle du mois est passée. Sans libellé, ou s'il ne trouve rien,
-Pécule propose les prélèvements du même montant.
+Pécule propose les prélèvements du même montant. Quand plusieurs crédits ont le même libellé (deux crédits du même
+organisme), chaque prélèvement va au crédit dont l'échéance attendue est la plus proche de son montant.
 """
 from __future__ import annotations
 
@@ -27,7 +30,9 @@ from .db import transaction
 from .echeancier import plus_mois
 
 MAINTENANT = "strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
-FAMILLES = ("immobilier", "consommation", "renouvelable", "carte")
+FAMILLES = ("immobilier", "consommation", "auto", "travaux", "etudes", "renouvelable", "carte", "autre")
+A_PLAFOND = ("renouvelable", "carte")          # les crédits qui peuvent porter des achats en plusieurs fois
+RUBRIQUES = ("immobilier", "banque", "organisme")
 NOM_MAX = 80
 MAX_ECHEANCES = 600
 MAX_DETAILS = 40
@@ -35,7 +40,7 @@ MONTANTS = ("capital_emprunte", "restant_du", "plafond", "mensualite", "prochain
 DATES = ("restant_au", "prochaine_date", "debut", "fin")
 TAUX = ("taux", "taeg")
 TEXTES = ("preteur", "reference", "titulaires", "compte", "libelle_bancaire")
-CHAMPS = ("nom", "famille", "parent_id", *TEXTES, *MONTANTS, *DATES, *TAUX, "jour", "duree_mois", "assurance",
+CHAMPS = ("nom", "famille", "rubrique", "parent_id", *TEXTES, *MONTANTS, *DATES, *TAUX, "jour", "duree_mois", "assurance",
           "details")
 _COLONNES = CHAMPS
 
@@ -106,6 +111,20 @@ def _details(valeur) -> str:
     return json.dumps(paires, ensure_ascii=False)
 
 
+def rubrique_par_defaut(conn: sqlite3.Connection, famille: str, preteur: str = "") -> str:
+    """La rubrique d'un crédit qui n'en dit pas. L'immobilier va à l'immobilier, une carte aux organismes. La banque du
+    foyer est le prêteur de ses crédits immobiliers : un crédit de ce prêteur va à la banque. Un crédit renouvelable
+    d'un autre prêteur (ou sans prêteur) va aux organismes de crédit ; le reste, à la banque."""
+    if famille == "immobilier":
+        return "immobilier"
+    if famille == "carte":
+        return "organisme"
+    if preteur and conn.execute("SELECT 1 FROM credits WHERE famille = 'immobilier' AND preteur <> ''"
+                                " AND lower(preteur) = lower(?)", (preteur,)).fetchone():
+        return "banque"
+    return "organisme" if famille == "renouvelable" else "banque"
+
+
 def _valider(conn: sqlite3.Connection, id: int | None, champs: dict) -> dict:
     inconnus = set(champs) - set(CHAMPS)
     if inconnus:
@@ -116,9 +135,12 @@ def _valider(conn: sqlite3.Connection, id: int | None, champs: dict) -> dict:
         raise ValueError("Donne un nom au crédit.")
     v["famille"] = champs.get("famille")
     if v["famille"] not in FAMILLES:
-        raise ValueError("Le type de crédit est immobilier, consommation, renouvelable ou carte.")
+        raise ValueError(f"Le type de crédit est l'un de : {', '.join(FAMILLES)}.")
     for c in TEXTES:
         v[c] = _texte(champs.get(c), c)
+    v["rubrique"] = champs.get("rubrique") or rubrique_par_defaut(conn, v["famille"], v["preteur"])
+    if v["rubrique"] not in RUBRIQUES:
+        raise ValueError("La rubrique est immobilier, banque ou organisme.")
     for c in MONTANTS:
         v[c] = _montant(champs.get(c), c)
     v["restant_du"] = v["restant_du"] or 0
@@ -136,13 +158,14 @@ def _valider(conn: sqlite3.Connection, id: int | None, champs: dict) -> dict:
     v["details"] = _details(champs.get("details"))
     parent = champs.get("parent_id")
     if parent is not None:
-        p = conn.execute("SELECT id, famille, parent_id FROM credits WHERE id = ?", (parent,)).fetchone()
+        p = conn.execute("SELECT id, famille, rubrique, parent_id FROM credits WHERE id = ?", (parent,)).fetchone()
         if p is None:
             raise ValueError("Le crédit renouvelable de cette utilisation n'existe plus.")
-        if p["parent_id"] is not None or p["famille"] not in ("renouvelable", "carte") or parent == id:
+        if p["parent_id"] is not None or p["famille"] not in A_PLAFOND or parent == id:
             raise ValueError("Une utilisation se rattache à un crédit renouvelable ou à une carte de crédit.")
         if id is not None and conn.execute("SELECT 1 FROM credits WHERE parent_id = ?", (id,)).fetchone():
             raise ValueError("Ce crédit a lui-même des utilisations : il ne peut pas en devenir une.")
+        v["rubrique"] = p["rubrique"]
     v["parent_id"] = parent
     return v
 
@@ -165,6 +188,7 @@ def enregistrer(conn: sqlite3.Connection, personne_id: int | None, *, id: int | 
             if not conn.execute(f"UPDATE credits SET {', '.join(f'{c} = ?' for c in _COLONNES)}, modifie_par = ?,"
                                 f" modifie_le = {MAINTENANT} WHERE id = ?", (*valeurs, personne_id, id)).rowcount:
                 raise ValueError("Ce crédit n'existe plus.")
+            conn.execute("UPDATE credits SET rubrique = ? WHERE parent_id = ?", (v["rubrique"], id))
             actions.noter(conn, personne_id, "crédit modifié", v["nom"])
     return id
 
@@ -351,23 +375,47 @@ def _fin_du_journal(conn: sqlite3.Connection) -> str | None:
     return conn.execute("SELECT max(date) FROM operations").fetchone()[0]
 
 
-def _journal(conn: sqlite3.Connection, c, aujourdhui: date, restant: int) -> dict:
-    mot = (c["libelle_bancaire"] or "").strip().upper()
+def _ecart(montant: int, attendus: set[int]) -> float:
+    return min((abs(montant - m) for m in attendus), default=float("inf"))
+
+
+def _paiements(conn: sqlite3.Connection, mot: str, aujourdhui: date, attendus: set[int],
+               rivaux: list[tuple[int, set[int]]], id: int) -> list[dict]:
+    """Les prélèvements du journal qui portent le mot, sur 400 jours. Si d'autres crédits ont le même mot (`rivaux` :
+    leur id et leurs montants attendus), un prélèvement ne va qu'au crédit dont le montant attendu est le plus proche
+    (à égalité, au premier créé)."""
+    if not mot:
+        return []
     depuis = (aujourdhui - timedelta(days=400)).isoformat()
-    paiements = [dict(r) for r in conn.execute(
+    lignes = [dict(r) for r in conn.execute(
         "SELECT id, date, libelle, montant, compte FROM operations WHERE type = 'Dépense' AND date >= ?"
-        " AND instr(upper(libelle), ?) > 0 ORDER BY date DESC, id DESC", (depuis, mot))] if mot else []
+        " AND instr(upper(libelle), ?) > 0 ORDER BY date DESC, id DESC", (depuis, mot))]
+    if not rivaux:
+        return lignes
+
+    def a_moi(p) -> bool:
+        mien = _ecart(p["montant"], attendus)
+        for autre_id, autres in rivaux:
+            leur = _ecart(p["montant"], autres)
+            if leur < mien or (leur == mien and autre_id < id):
+                return False
+        return True
+    return [p for p in lignes if a_moi(p)]
+
+
+def _journal(conn: sqlite3.Connection, c, aujourdhui: date, restant: int, paiements: list[dict], *,
+             raccorde: bool, mensualite: int) -> dict:
     annee = str(aujourdhui.year)
     du_mois = [p for p in paiements if p["date"][:7] == f"{aujourdhui:%Y-%m}"]
     attendu_le = None
     jour = c["jour"] or (int(c["prochaine_date"][8:10]) if c["prochaine_date"] else None)
     if jour:
         attendu_le = _le_jour(aujourdhui.year, aujourdhui.month, jour)
-    if restant == 0 and c["mensualite"] == 0:
-        statut = "soldé" if c["famille"] in ("immobilier", "consommation") else None
-    elif c["mensualite"] == 0:
+    if restant == 0 and mensualite == 0:
+        statut = "soldé" if c["famille"] not in A_PLAFOND else None
+    elif mensualite == 0:
         statut = None
-    elif not mot:
+    elif not raccorde:
         statut = "à raccorder"
     elif du_mois:
         statut = "prélevé"
@@ -381,7 +429,7 @@ def _journal(conn: sqlite3.Connection, c, aujourdhui: date, restant: int) -> dic
         statut = None
     suggestions = []
     recents = [p for p in paiements if p["date"] >= (aujourdhui - timedelta(days=100)).isoformat()]
-    montants = {m for m in (c["mensualite"], c["prochain_montant"]) if m}
+    montants = {m for m in (mensualite, c["prochain_montant"]) if m}
     if montants and not recents:
         vus = set()
         for r in conn.execute(
@@ -406,7 +454,7 @@ def _journal(conn: sqlite3.Connection, c, aujourdhui: date, restant: int) -> dic
 # ---------------------------------------------------------------------------------------------------- page
 
 def _sortie(c, e: dict, journal: dict, aujourdhui: date) -> dict:
-    d = {k: c[k] for k in ("id", "nom", "famille", "parent_id", *TEXTES, *MONTANTS, *DATES, *TAUX, "jour",
+    d = {k: c[k] for k in ("id", "nom", "famille", "rubrique", "parent_id", *TEXTES, *MONTANTS, *DATES, *TAUX, "jour",
                            "duree_mois")}
     d["assurance"] = None if c["assurance"] is None else bool(c["assurance"])
     d["details"] = json.loads(c["details"] or "[]")
@@ -424,48 +472,102 @@ def _sortie(c, e: dict, journal: dict, aujourdhui: date) -> dict:
     return d
 
 
+def _totaux(effectifs: list[tuple[dict, dict, int]]) -> dict:
+    fins = [e["fin_estimee"] for _, e, _ in effectifs if e["fin_estimee"]]
+    return {"restant": sum(e["restant_estime"] for _, e, _ in effectifs),
+            "mensualites": sum(m for _, e, m in effectifs if e["restant_estime"] > 0),
+            "interets_restants": sum(e["interets_restants"] for _, e, _ in effectifs),
+            "capital_emprunte": sum(d["capital_emprunte"] or 0 for d, _, _ in effectifs),
+            "fin": max(fins) if fins else None, "nombre": len(effectifs),
+            "en_cours": sum(1 for _, e, _ in effectifs if e["restant_estime"] > 0),
+            "plafonds": sum(d["plafond"] or 0 for d, _, _ in effectifs),
+            "disponible": sum(d["calcul"]["disponible"] or 0 for d, _, _ in effectifs)}
+
+
+def _raccords(lignes, enfants: dict, cumule: dict) -> dict[int, tuple[str, set[int]]]:
+    """Les crédits qui se retrouvent eux-mêmes dans le journal : leur mot et les montants qu'on attend d'eux. Un crédit
+    renouvelable payé par ses achats en plusieurs fois se retrouve par eux (sauf s'ils n'ont pas de libellé)."""
+    raccords = {}
+    for c in lignes:
+        mot = (c["libelle_bancaire"] or "").strip().upper()
+        if not mot:
+            continue
+        fils = enfants.get(c["id"], [])
+        if cumule.get(c["id"]):
+            if any((u["libelle_bancaire"] or "").strip() for u in fils):
+                continue
+            attendus = {u["mensualite"] for u in fils if u["mensualite"]} | {sum(u["mensualite"] for u in fils)}
+        else:
+            attendus = {c["mensualite"]}
+        raccords[c["id"]] = (mot, {m for m in (*attendus, c["prochain_montant"]) if m})
+    return raccords
+
+
 def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
-    """Les crédits par famille, chacun avec son calcul et son raccord au journal ; les totaux et la projection
-    de tous les crédits ensemble, mois par mois."""
+    """Les crédits, chacun avec son calcul et son raccord au journal ; les totaux de tous et de chaque rubrique, la
+    répartition par type et la projection de tous les crédits ensemble, mois par mois."""
     lignes = conn.execute("SELECT * FROM credits ORDER BY ordre, id").fetchall()
     enfants: dict[int, list] = {}
     for c in lignes:
         if c["parent_id"] is not None:
             enfants.setdefault(c["parent_id"], []).append(c)
+    cumule = {c["id"]: bool(enfants.get(c["id"])) and c["mensualite"] == 0 for c in lignes if c["parent_id"] is None}
+    raccords = _raccords(lignes, enfants, cumule)
+    paiements: dict[int, list[dict]] = {}
+    for id, (mot, attendus) in raccords.items():
+        rivaux = [(i, a) for i, (m, a) in raccords.items() if i != id and (m in mot or mot in m)]
+        paiements[id] = _paiements(conn, mot, aujourdhui, attendus, rivaux, id)
+
     sorties, effectifs = [], []
     for c in lignes:
         if c["parent_id"] is not None:
             continue
-        propres = echeancier(c, aujourdhui)
-        utilisations = []
-        ech_enfants = []
-        for u in enfants.get(c["id"], []):
+        fils = enfants.get(c["id"], [])
+        utilisations, ech_enfants = [], []
+        for u in fils:
             eu = echeancier(u, aujourdhui)
             ech_enfants.append(eu)
-            utilisations.append(_sortie(u, eu, _journal(conn, u, aujourdhui, eu["restant_estime"]), aujourdhui))
-        cumule = ech_enfants and c["mensualite"] == 0
-        e = _cumul(ech_enfants, aujourdhui) if cumule else propres
-        mensualite = sum(u["mensualite"] for u in enfants.get(c["id"], [])) if cumule else c["mensualite"]
-        d = _sortie(c, e, _journal(conn, c, aujourdhui, e["restant_estime"]), aujourdhui)
+            utilisations.append(_sortie(u, eu, _journal(conn, u, aujourdhui, eu["restant_estime"],
+                                                         paiements.get(u["id"], []), raccorde=u["id"] in raccords,
+                                                         mensualite=u["mensualite"]), aujourdhui))
+        par_utilisations = cumule[c["id"]]
+        e = _cumul(ech_enfants, aujourdhui) if par_utilisations else echeancier(c, aujourdhui)
+        mensualite = sum(u["mensualite"] for u in fils) if par_utilisations else c["mensualite"]
+        if c["id"] in raccords or not par_utilisations:
+            siens, raccorde = paiements.get(c["id"], []), c["id"] in raccords
+        else:                        # les prélèvements de ses achats en plusieurs fois
+            siens = sorted((p for u in fils for p in paiements.get(u["id"], [])),
+                           key=lambda p: (p["date"], p["id"]), reverse=True)
+            raccorde = any(u["id"] in raccords for u in fils)
+        d = _sortie(c, e, _journal(conn, c, aujourdhui, e["restant_estime"], siens, raccorde=raccorde,
+                                   mensualite=mensualite), aujourdhui)
         d["calcul"]["mensualite_effective"] = mensualite
-        d["calcul"]["par_utilisations"] = bool(cumule)
+        d["calcul"]["par_utilisations"] = par_utilisations
         d["utilisations"] = utilisations
         sorties.append(d)
         effectifs.append((d, e, mensualite))
+
     courant = f"{aujourdhui:%Y-%m}"
     fins = [e["fin_estimee"] for _, e, _ in effectifs if e["fin_estimee"]]
     mois = _mois_entre(courant, max(fins)) if fins else [courant]
     actifs = [(d, e) for d, e, _ in effectifs if e["restant_estime"] > 0]
     projection = {"mois": mois, "series": [{"id": d["id"], "nom": d["nom"], "famille": d["famille"],
+                                            "rubrique": d["rubrique"],
                                             "valeurs": [_restant_au_mois(e, m) for m in mois]} for d, e in actifs]}
-    totaux = {"restant": sum(e["restant_estime"] for _, e, _ in effectifs),
-              "mensualites": sum(m for d, e, m in effectifs if e["restant_estime"] > 0),
-              "interets_restants": sum(e["interets_restants"] for _, e, _ in effectifs),
-              "capital_emprunte": sum(d["capital_emprunte"] or 0 for d, _, _ in effectifs),
-              "fin": max(fins) if fins else None, "nombre": len(effectifs), "en_cours": len(actifs),
-              "plafonds": sum(d["plafond"] or 0 for d, _, _ in effectifs),
-              "disponible": sum(d["calcul"]["disponible"] or 0 for d, _, _ in effectifs)}
-    return {"familles": [{"famille": f, "credits": [d for d in sorties if d["famille"] == f]} for f in FAMILLES],
-            "totaux": totaux, "projection": projection,
-            "parents": [{"id": d["id"], "nom": d["nom"]} for d in sorties if d["famille"] in ("renouvelable", "carte")],
+    rubriques = []
+    for r in RUBRIQUES:
+        siens = [x for x in effectifs if x[0]["rubrique"] == r]
+        rubriques.append({"rubrique": r, "preteurs": sorted({d["preteur"] for d, _, _ in siens if d["preteur"]}),
+                          "totaux": _totaux(siens)})
+    repartition = []
+    for f in FAMILLES:
+        siens = [x for x in effectifs if x[0]["famille"] == f and x[1]["restant_estime"] > 0]
+        if siens:
+            repartition.append({"famille": f, "nombre": len(siens),
+                                "restant": sum(e["restant_estime"] for _, e, _ in siens),
+                                "mensualites": sum(m for _, _, m in siens)})
+    return {"credits": sorties, "rubriques": rubriques, "repartition": repartition, "totaux": _totaux(effectifs),
+            "projection": projection,
+            "parents": [{"id": d["id"], "nom": d["nom"], "rubrique": d["rubrique"]} for d in sorties
+                        if d["famille"] in A_PLAFOND],
             "comptes": [r[0] for r in conn.execute("SELECT nom FROM comptes ORDER BY ordre, id")]}

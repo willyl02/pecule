@@ -9,10 +9,10 @@ def test_api_credits(client, deux_personnes, base):
     assert r.status_code == 200, r.text
     id = r.json()["id"]
     d = client.get("/api/credits").json()
-    assert d["totaux"]["restant"] == 120000 and d["familles"][0]["credits"][0]["details"] == [["Type", "Exemple"]]
+    assert d["totaux"]["restant"] == 120000 and d["credits"][0]["details"] == [["Type", "Exemple"]]
     assert client.post(f"/api/credits/{id}/libelle", json={"libelle_bancaire": "PRET 1"}, headers=ECRIRE).status_code == 200
-    assert client.get("/api/credits").json()["familles"][0]["credits"][0]["libelle_bancaire"] == "PRET 1"
-    r = client.put(f"/api/credits/{id}", json={"nom": "Prêt Exemple", "famille": "auto"}, headers=ECRIRE)
+    assert client.get("/api/credits").json()["credits"][0]["libelle_bancaire"] == "PRET 1"
+    r = client.put(f"/api/credits/{id}", json={"nom": "Prêt Exemple", "famille": "voiture"}, headers=ECRIRE)
     assert r.status_code == 400 and "type de crédit" in r.json()["detail"]
     r = client.post("/api/credits/importer", json={"credits": [{"nom": "Prêt Exemple", "famille": "immobilier",
                                                                  "restant_du": 1000}]}, headers=ECRIRE)

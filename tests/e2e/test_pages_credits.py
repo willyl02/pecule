@@ -1,5 +1,5 @@
-"""Les Crédits (0.11.0) dans le navigateur, sur la démo : sous-sections par type, un graphique par crédit, la carte
-de synthèse, le raccord au journal, la saisie et l'import d'un fichier."""
+"""Les Crédits dans le navigateur, sur la démo : la synthèse (cartes, répartition, frise, rubriques, tableau), les
+pages de rubrique (un graphique par crédit, raccord au journal), la saisie et l'import d'un fichier."""
 import json
 
 from outils import attendre, dessine
@@ -9,32 +9,58 @@ def _api(page, url):
     return page.evaluate("async (u) => (await fetch(u)).json()", url)
 
 
-def test_credits_de_la_demo(ouvrir):
-    page, erreurs, capturer = ouvrir("credits", ".cr-credit")
-    d = _api(page, "/api/credits")
-    assert page.locator(".cr-famille h2").all_inner_texts() == [
-        "Crédits immobiliers", "Prêts personnels", "Crédits renouvelables", "Cartes de crédit"]
-    assert page.locator(".cr-credit h3").all_inner_texts() == ["Prêt immobilier", "Prêt auto", "Réserve d'argent",
-                                                               "Carte magasin"]
-    # un graphique de projection par crédit qui a des échéances à venir
-    immo = next(c for f in d["familles"] for c in f["credits"] if c["nom"] == "Prêt immobilier")
-    attendre(lambda: dessine(page, f"[data-graphique='{immo['id']}']"))
-    assert page.locator(f".cr-credit[data-id='{immo['id']}'] .cr-paiements li").count() > 0   # échéances du journal
-    assert "Voir au journal" in page.locator(f".cr-credit[data-id='{immo['id']}'] .cr-journal").inner_text()
-    # l'achat en plusieurs fois sous son crédit renouvelable
-    assert page.locator(".cr-utilisation h4").all_inner_texts() == ["Lave-linge en 10 fois"]
-    # la carte de synthèse en tête : tuiles et projection d'ensemble
+def _credit(page, nom):
+    return next(c for c in _api(page, "/api/credits")["credits"] if c["nom"] == nom)
+
+
+def test_synthese_des_credits(ouvrir):
+    page, erreurs, capturer = ouvrir("credits", "#cr-tableau")
+    # les trois cartes : mes crédits, la répartition en anneaux, la frise
     attendre(lambda: dessine(page, "#cr-ensemble"))
+    attendre(lambda: dessine(page, "#cr-anneau-restant") and dessine(page, "#cr-anneau-mensualites"))
+    attendre(lambda: dessine(page, "#cr-frise"))
     assert page.locator("#cr-tuiles .tb-tuile").count() == 5
-    capturer("credits")
+    types = page.locator("#cr-repartition tbody td:first-child").all_inner_texts()
+    assert [t.split(" (")[0] for t in types] == ["Immobilier", "Auto, moto", "Renouvelable"]
+    # une carte par rubrique, qui mène à sa page
+    assert page.locator(".cr-rubrique").evaluate_all("(l) => l.map((a) => a.getAttribute('href'))") == [
+        "#/credits-immobilier", "#/credits-banque", "#/credits-organismes"]
+    assert page.locator("#cr-tableau tbody tr").count() == 4
+    capturer("credits-synthese")
+    page.click("#cr-tableau a:has-text('Réserve d\\'argent')")
+    page.wait_for_selector(".cr-credit.cr-vise")
+    assert "Réserve d'argent" in page.inner_text(".cr-vise h3")
+    assert page.url.endswith("#/credits-organismes?credit=" + str(_credit(page, "Réserve d'argent")["id"]))
     assert not erreurs
 
 
-def test_ajouter_raccorder_supprimer_un_credit(ouvrir):
-    page, erreurs, _ = ouvrir("credits", ".cr-credit")
+def test_pages_de_rubrique(ouvrir):
+    page, erreurs, capturer = ouvrir("credits-immobilier", ".cr-credit")
+    immo = _credit(page, "Prêt immobilier")
+    attendre(lambda: dessine(page, f"[data-graphique='{immo['id']}']"))
+    assert page.locator(f".cr-credit[data-id='{immo['id']}'] .cr-paiements li").count() > 0   # échéances du journal
+    assert "Voir au journal" in page.locator(f".cr-credit[data-id='{immo['id']}'] .cr-journal").inner_text()
+    assert page.locator(".cr-famille h2").count() == 0                       # un seul type : pas de sous-titre
+    page.goto(page.url.split("#")[0] + "#/credits-organismes")
+    page.wait_for_selector(".cr-utilisation")
+    assert page.locator(".cr-famille h2").all_inner_texts() == ["Crédits renouvelables", "Cartes de crédit"]
+    assert page.locator(".cr-credit h3").all_inner_texts() == ["Réserve d'argent", "Carte magasin"]
+    assert page.locator(".cr-utilisation h4").all_inner_texts() == ["Lave-linge en 10 fois"]
+    assert page.locator("#cr-ensemble").count() == 0                       # un seul crédit en cours : sa courbe suffit
+    capturer("credits-organismes")
+    page.goto(page.url.split("#")[0] + "#/credits-banque")
+    page.wait_for_selector(".cr-credit")
+    assert page.inner_text("h1") == "Crédits à la consommation · Banque Exemple"
+    assert page.locator(".cr-credit h3").all_inner_texts() == ["Prêt auto"]
+    assert not erreurs
+
+
+def test_ajouter_modifier_supprimer_un_credit(ouvrir):
+    page, erreurs, _ = ouvrir("credits-banque", ".cr-credit")
     page.click("#cr-ajouter")
+    assert page.input_value("#cr-form [name=rubrique]") == "banque"
     page.fill("#cr-form [name=nom]", "Prêt travaux Exemple")
-    page.select_option("#cr-form [name=famille]", "consommation")
+    page.select_option("#cr-form [name=famille]", "travaux")
     assert not page.is_visible("#cr-form [data-parent]")
     page.fill("#cr-form [name=restant_du]", "5 000")
     page.fill("#cr-form [name=mensualite]", "250")
@@ -43,8 +69,9 @@ def test_ajouter_raccorder_supprimer_un_credit(ouvrir):
     page.fill("#cr-form [name=details]", "Type de contrat : Prêt travaux\nGarantie : Aucune")
     page.click("#cr-form button[type=submit]")
     attendre(lambda: "Prêt travaux Exemple" in page.locator(".cr-credit h3").all_inner_texts())
-    c = next(x for f in _api(page, "/api/credits")["familles"] for x in f["credits"] if x["nom"] == "Prêt travaux Exemple")
-    assert (c["restant_du"], c["mensualite"], c["taux"], c["jour"]) == (500000, 25000, 0.035, 12)
+    c = _credit(page, "Prêt travaux Exemple")
+    assert (c["restant_du"], c["mensualite"], c["taux"], c["jour"], c["famille"], c["rubrique"]) == (
+        500000, 25000, 0.035, 12, "travaux", "banque")
     assert c["details"] == [["Type de contrat", "Prêt travaux"], ["Garantie", "Aucune"]]
     carte = page.locator(f".cr-credit[data-id='{c['id']}']")
     assert "Type de contrat" in carte.locator(".cr-contrat").text_content()
@@ -54,27 +81,34 @@ def test_ajouter_raccorder_supprimer_un_credit(ouvrir):
     page.fill("#cr-form [name=taux]", "beaucoup")
     page.click("#cr-form button[type=submit]")
     attendre(lambda: "Taux nominal illisible" in page.inner_text("#cr-form .ma-erreur"))
-    page.click("#cr-form [data-action=fermer]")
-    carte.locator("[data-action=supprimer]").click()
+    # changer de rubrique : le crédit quitte la page
+    page.fill("#cr-form [name=taux]", "3,5")
+    page.select_option("#cr-form [name=rubrique]", "organisme")
+    page.click("#cr-form button[type=submit]")
+    attendre(lambda: page.locator(f".cr-credit[data-id='{c['id']}']").count() == 0)
+    assert _credit(page, "Prêt travaux Exemple")["rubrique"] == "organisme"
+    page.goto(page.url.split("#")[0] + "#/credits-organismes")
+    page.wait_for_selector(f".cr-credit[data-id='{c['id']}']")
+    page.locator(f".cr-credit[data-id='{c['id']}'] [data-action=supprimer]").click()
     attendre(lambda: page.locator(f".cr-credit[data-id='{c['id']}']").count() == 0)
     assert not erreurs
 
 
 def test_importer_un_fichier(ouvrir, tmp_path):
-    page, erreurs, _ = ouvrir("credits", ".cr-credit")
+    page, erreurs, _ = ouvrir("credits", "#cr-tableau")
     fichier = tmp_path / "credits.json"
     fichier.write_text(json.dumps({"credits": [
         {"nom": "Prêt importé Exemple", "famille": "immobilier", "reference": "IMP-1", "restant_du": 1000000,
          "restant_au": "2026-12-01", "mensualite": 50000, "taux": 0.01, "jour": 5},
-        {"nom": "Réserve importée", "famille": "renouvelable", "plafond": 200000, "restant_du": 30000,
+        {"nom": "Réserve importée", "famille": "renouvelable", "preteur": "Organisme Exemple", "plafond": 200000,
+         "restant_du": 30000,
          "utilisations": [{"nom": "Achat Exemple en 6 fois", "restant_du": 30000, "mensualite": 5000}]},
     ]}), encoding="utf-8")
     page.set_input_files("#cr-fichier", str(fichier))
-    attendre(lambda: "Prêt importé Exemple" in page.locator(".cr-credit h3").all_inner_texts())
-    assert "Achat Exemple en 6 fois" in page.locator(".cr-utilisation h4").all_inner_texts()
+    attendre(lambda: page.locator("#cr-tableau tbody tr", has_text="Prêt importé Exemple").count() == 1)
+    assert _credit(page, "Réserve importée")["rubrique"] == "organisme"
     # réimporter met à jour sans doublon
     page.set_input_files("#cr-fichier", str(fichier))
     page.wait_for_timeout(500)
-    assert page.locator(".cr-credit h3").all_inner_texts().count("Prêt importé Exemple") == 1
+    assert page.locator("#cr-tableau tbody tr", has_text="Prêt importé Exemple").count() == 1
     assert not erreurs
-

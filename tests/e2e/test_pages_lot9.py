@@ -162,7 +162,7 @@ def test_largeurs_par_defaut_identiques(ouvrir):
     js = dict(page.evaluate("() => import('/static/js/cartes/index.js').then((m) => m.toutes().map((c) => [c.id, c.largeur]))"))
     types = page.evaluate("async () => (await (await fetch('/api/tableau-de-bord/cartes')).json()).types")
     cartes = [t for t in types if t["page"]]
-    assert len(cartes) == 26
+    assert len(cartes) == 28
     for t in cartes:
         assert t["largeur"] == LARGEUR_JS[js[t["type"]]], t["type"]
     assert not erreurs

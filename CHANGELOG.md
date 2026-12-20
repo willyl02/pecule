@@ -1,5 +1,20 @@
 # Historique des versions
 
+## 0.12.0 — 2026-12-20
+
+- Crédits : **deux crédits du même organisme** (même libellé de prélèvement) ne se partagent plus leurs échéances :
+  chaque prélèvement va au crédit dont la mensualité est la plus proche de son montant. Un crédit renouvelable payé par
+  ses achats en plusieurs fois reprend leurs prélèvements.
+- Les Crédits deviennent une rubrique du menu : une **Synthèse** et trois pages, **Immobilier**, **Conso banque** (les
+  crédits à la consommation de la banque) et **Organismes et cartes** (organismes de crédit, cartes de magasin).
+  Pécule range chaque crédit d'après son prêteur ou son libellé ; « Rubrique » dans sa fiche le déplace.
+- La Synthèse : « Mes crédits » empilé par type, **la répartition** (anneaux du restant dû et des mensualités par
+  type, avec le tableau), **la frise** de chaque crédit de son début à sa dernière échéance, une carte par rubrique et
+  le tableau de tous les crédits. Les deux nouvelles cartes peuvent aller sur le Tableau de bord.
+- Types de crédit plus fins : prêt auto ou moto, prêt travaux, prêt étudiant, autre.
+- Connecteur Claude : `credits` lit les crédits, et **`enregistrer_credits`** permet à Claude Desktop de les saisir
+  (d'après des captures de l'espace client, par exemple), comme l'import d'un fichier.
+
 ## 0.11.0 — 2026-12-20
 
 - Nouvelle section **Crédits**, rangée par type : crédits immobiliers, prêts personnels, crédits renouvelables

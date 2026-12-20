@@ -15,8 +15,8 @@ import sys
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-OUTILS_ATTENDUS = 24
-ECRITURES = {"enregistrer_analyse"}    # la seule écriture du connecteur : l'analyse du bilan du mois
+OUTILS_ATTENDUS = 26
+ECRITURES = {"enregistrer_analyse", "enregistrer_credits"}    # les deux écritures : analyse du mois, crédits
 
 
 async def _verifier(python: str, env: dict) -> dict:
@@ -45,5 +45,5 @@ if __name__ == "__main__":
     if r["outils"] < OUTILS_ATTENDUS or not r["lecture_seule"] or "erreur" in r["statut"]:
         print(f"Réponse inattendue : {r}")
         sys.exit(1)
-    print(f"connecteur Claude : {r['outils']} outils, tous en lecture seule sauf l'analyse du mois ;"
+    print(f"connecteur Claude : {r['outils']} outils, tous en lecture seule sauf l'analyse du mois et les crédits ;"
           " « statut » répond")

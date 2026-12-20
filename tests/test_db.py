@@ -26,7 +26,7 @@ def _operation(conn, montant):
 
 def test_migrer_cree_les_tables(conn):
     assert _tables(conn) == TABLES
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 16
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 17
 
 
 def test_migration_0003_cree_les_blocs_du_budget(conn):
@@ -52,7 +52,7 @@ def test_migration_0002_cree_les_tables(conn):
 
 def test_migrer_est_idempotent(conn):
     _operation(conn, 100)
-    assert db.migrer(conn) == 16
+    assert db.migrer(conn) == 17
     assert _tables(conn) == TABLES
     assert conn.execute("SELECT count(*) FROM operations").fetchone()[0] == 1
 
@@ -202,7 +202,7 @@ def test_migration_0013_met_claude_en_tete_des_vues_enregistrees(tmp_path):
     for qui, valeur in vues.items():
         conn.execute("INSERT INTO preferences (personne_id, cle, valeur) VALUES (?, 'tableau_de_bord', ?)", (qui, valeur))
     conn.execute("INSERT INTO preferences (personne_id, cle, valeur) VALUES (1, 'theme', 'sombre')")
-    assert db.migrer(conn) == 16
+    assert db.migrer(conn) == 17
     lu = {r[0]: r[1] for r in conn.execute("SELECT personne_id, valeur FROM preferences WHERE cle = 'tableau_de_bord'")}
     premiere = json.loads(lu[1])
     assert [t["type"] for t in premiere["tuiles"]] == ["assistant", "indicateurs", "projection"]
@@ -242,3 +242,26 @@ def test_migration_0015_revenus_irreguliers(conn):
             conn.execute(mauvais)
     conn.execute("DELETE FROM revenus WHERE id = 1")
     assert conn.execute("SELECT count(*) FROM revenus_mois").fetchone()[0] == 0
+
+
+def test_migration_0017_range_les_credits_par_rubrique(tmp_path):
+    """Les crédits existants gardent tout et reçoivent leur rubrique : la banque est le prêteur des crédits
+    immobiliers ; une carte et un renouvelable d'un autre prêteur vont aux organismes ; un achat suit son crédit."""
+    conn = db.connecter(tmp_path / "b.db")
+    _jusqua(conn, 16)
+    lignes = [("Maison", "immobilier", None, "Banque Exemple"), ("Prêt perso", "consommation", None, "banque exemple"),
+              ("Réserve banque", "renouvelable", None, "Banque Exemple"), ("Réserve A", "renouvelable", None, ""),
+              ("Achat A", "renouvelable", 4, ""), ("Carte", "carte", None, "Magasin Exemple"),
+              ("Prêt ailleurs", "consommation", None, "")]
+    for nom, famille, parent, preteur in lignes:
+        conn.execute("INSERT INTO credits (nom, famille, parent_id, preteur, restant_du) VALUES (?, ?, ?, ?, 100)",
+                     (nom, famille, parent, preteur))
+    conn.commit()
+    assert db.migrer(conn) == 17
+    assert {r[0]: r[1] for r in conn.execute("SELECT nom, rubrique FROM credits")} == {
+        "Maison": "immobilier", "Prêt perso": "banque", "Réserve banque": "banque", "Réserve A": "organisme",
+        "Achat A": "organisme", "Carte": "organisme", "Prêt ailleurs": "banque"}
+    assert conn.execute("SELECT parent_id, restant_du FROM credits WHERE nom = 'Achat A'").fetchone()[:] == (4, 100)
+    conn.execute("DELETE FROM credits WHERE nom = 'Réserve A'")                  # la cascade tient toujours
+    assert conn.execute("SELECT count(*) FROM credits WHERE nom = 'Achat A'").fetchone()[0] == 0
+    assert "credits_ancien" not in {r[0] for r in conn.execute("SELECT name FROM sqlite_master")}

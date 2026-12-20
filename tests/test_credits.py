@@ -16,7 +16,7 @@ def _credit(conn, nom="Prêt Exemple", **champs):
 
 def _un(conn, nom="Prêt Exemple"):
     d = credits.calculer(conn, AUJOURDHUI)
-    return next(c for f in d["familles"] for c in f["credits"] if c["nom"] == nom)
+    return next(c for c in d["credits"] if c["nom"] == nom)
 
 
 def _operation(conn, jour, libelle, montant):
@@ -77,7 +77,7 @@ def test_utilisations_sans_double_compte(conn):
     assert d["totaux"]["restant"] == 180000 and d["totaux"]["mensualites"] == 20000
     assert [s["nom"] for s in d["projection"]["series"]] == ["Renouvelable Exemple", "Prêt Exemple"]
     assert d["projection"]["mois"][0] == "2026-12" and d["projection"]["mois"][-1] == "2027-12"
-    assert d["parents"] == [{"id": parent, "nom": "Renouvelable Exemple"}]
+    assert d["parents"] == [{"id": parent, "nom": "Renouvelable Exemple", "rubrique": "organisme"}]
 
 
 def test_raccord_au_journal(conn):
@@ -111,7 +111,7 @@ def test_suggestion_par_montant(conn):
 
 
 @pytest.mark.parametrize("champs, message", [
-    ({"famille": "voiture"}, "type de crédit"), ({"taux": 1.41}, "taux annuel"), ({"restant_du": -1}, "montant"),
+    ({"famille": "voiture"}, "type de crédit"), ({"rubrique": "ailleurs"}, "rubrique"), ({"taux": 1.41}, "taux annuel"), ({"restant_du": -1}, "montant"),
     ({"debut": "05/10/2016"}, "AAAA-MM-JJ"), ({"jour": 0}, "jour de prélèvement"), ({"couleur": "rouge"}, "Champ inconnu"),
     ({"details": [["Type"]]}, "paire"), ({"nom": " "}, "nom"),
 ])
@@ -156,3 +156,52 @@ def test_import_tout_ou_rien(conn):
     assert conn.execute("SELECT count(*) FROM credits").fetchone()[0] == 0
     with pytest.raises(ValueError, match="aucun crédit"):
         credits.importer(conn, None, {"credits": []})
+
+
+def test_meme_libelle_chaque_prelevement_au_credit_du_montant_le_plus_proche(conn):
+    """Deux crédits du même organisme (même libellé) : un prélèvement ne va qu'au crédit dont l'échéance attendue est
+    la plus proche de son montant ; un renouvelable payé par ses achats en plusieurs fois reprend les leurs."""
+    _credit(conn, "Réserve A", famille="renouvelable", plafond=100000, restant_du=50000, mensualite=2100,
+            libelle_bancaire="ORGANISME EXEMPLE", prochaine_date=None, jour=5)
+    parent = _credit(conn, "Réserve B", famille="renouvelable", plafond=300000, restant_du=90000, mensualite=0,
+                     prochaine_date=None, jour=5)
+    _credit(conn, "Achat B en 12 fois", famille="renouvelable", parent_id=parent, restant_du=90000, mensualite=15259,
+            libelle_bancaire="ORGANISME EXEMPLE", prochaine_date=None, jour=5)
+    for jour, montant in (("2026-12-07", 2100), ("2026-12-07", 15259), ("2026-11-06", 15259), ("2026-11-06", 2000)):
+        _operation(conn, jour, "PRLV ORGANISME EXEMPLE", montant)
+    a, b = _un(conn, "Réserve A"), _un(conn, "Réserve B")
+    assert [p["montant"] for p in a["journal"]["paiements"]] == [2100, 2000]
+    achat = b["utilisations"][0]
+    assert [p["montant"] for p in achat["journal"]["paiements"]] == [15259, 15259]
+    assert [p["montant"] for p in b["journal"]["paiements"]] == [15259, 15259]
+    assert (a["journal"]["statut"], achat["journal"]["statut"], b["journal"]["statut"]) == ("prélevé",) * 3
+    assert b["journal"]["total_annee"] == 30518
+
+
+def test_rubriques_et_repartition(conn):
+    _credit(conn, "Maison", preteur="Banque Exemple")
+    _credit(conn, "Prêt banque", famille="auto", preteur="banque exemple", mensualite=5000)
+    _credit(conn, "Réserve de la banque", famille="renouvelable", preteur="Banque Exemple", plafond=50000,
+            restant_du=0, mensualite=0)
+    _credit(conn, "Réserve", famille="renouvelable", libelle_bancaire="ORGANISME", plafond=100000, restant_du=30000,
+            mensualite=3000)
+    _credit(conn, "Carte magasin", famille="carte", plafond=100000, restant_du=0, mensualite=0)
+    _credit(conn, "Prêt choisi", famille="consommation", rubrique="organisme", mensualite=4000)
+    d = credits.calculer(conn, AUJOURDHUI)
+    assert {c["nom"]: c["rubrique"] for c in d["credits"]} == {
+        "Maison": "immobilier", "Prêt banque": "banque", "Réserve de la banque": "banque", "Réserve": "organisme",
+        "Carte magasin": "organisme", "Prêt choisi": "organisme"}
+    r = {x["rubrique"]: x["totaux"] for x in d["rubriques"]}
+    assert (r["immobilier"]["restant"], r["banque"]["restant"], r["organisme"]["restant"]) == (120000, 120000, 150000)
+    assert r["organisme"]["nombre"] == 3 and r["banque"]["nombre"] == 2 and r["organisme"]["en_cours"] == 2 and r["organisme"]["mensualites"] == 7000
+    assert [(x["famille"], x["restant"], x["mensualites"]) for x in d["repartition"]] == [
+        ("immobilier", 120000, 10000), ("consommation", 120000, 4000), ("auto", 120000, 5000),
+        ("renouvelable", 30000, 3000)]
+    # une utilisation suit la rubrique de son crédit, y compris quand il en change
+    parent = _un(conn, "Réserve")["id"]
+    _credit(conn, "Achat", famille="renouvelable", parent_id=parent, rubrique="banque")
+    assert _un(conn, "Réserve")["utilisations"][0]["rubrique"] == "organisme"
+    c = _un(conn, "Réserve")
+    credits.enregistrer(conn, None, id=parent, nom="Réserve", famille="renouvelable", rubrique="banque",
+                        libelle_bancaire="ORGANISME")
+    assert _un(conn, "Réserve")["utilisations"][0]["rubrique"] == "banque" and c

@@ -15,7 +15,10 @@ const LIBELLE_THEME = { auto: "Thème : automatique", clair: "Thème : clair", s
 const $ = (sel, racine = document) => racine.querySelector(sel);
 // Le fichier d'une page porte son nom, sauf quand les bloqueurs de publicité visent ce nom de script sur tous les
 // sites (la liste EasyPrivacy bloque « /analyse.js ») : tests/e2e/test_bloqueurs.py le vérifie.
-const FICHIERS = { analyse: "analyse-croisee", eau: "eau-electricite", electricite: "eau-electricite" };
+const FICHIERS = {
+  analyse: "analyse-croisee", eau: "eau-electricite", electricite: "eau-electricite",
+  "credits-immobilier": "credits", "credits-banque": "credits", "credits-organismes": "credits",
+};
 
 function stocker(cle, valeur) {
   try {

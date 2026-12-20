@@ -293,13 +293,28 @@ const GUIDE = [
     atteint au rythme du livret, « dans les temps » ou « en retard ». Plusieurs projets sur un même livret se servent dans
     leur ordre ; la flèche fait passer un projet avant le précédent. Sans livret, tape ce qui est déjà de côté. La carte se
     copie sur le Tableau de bord comme les autres.</p>`],
+  ["bank", "Les crédits",
+   `<p>La <a href="#/credits">Synthèse</a> des crédits résume tout : ce qui reste dû, les mensualités, les intérêts
+    encore à payer, le mois où tout sera remboursé, la répartition par type (anneaux du restant dû et des mensualités)
+    et la frise de chaque crédit jusqu'à sa dernière échéance. Trois pages détaillent les rubriques :
+    <a href="#/credits-immobilier">Immobilier</a>, <a href="#/credits-banque">Conso banque</a> (les crédits à la
+    consommation de ta banque) et <a href="#/credits-organismes">Organismes et cartes</a> (organismes spécialisés,
+    cartes de magasin…). Pécule range chaque crédit d'après son prêteur (la banque est celle du prêt immobilier) ; « Rubrique » dans sa fiche le déplace.</p>
+    <p>Pour chaque crédit, donne le restant dû d'après la banque et sa date, la mensualité et le taux : Pécule déroule
+    l'échéancier et trace ce qu'il reste à rembourser. Le <b>libellé bancaire</b> (un mot du prélèvement) retrouve les
+    échéances dans le journal ; deux crédits du même organisme peuvent avoir le même : chaque prélèvement va au crédit
+    dont l'échéance est la plus proche de son montant.</p>
+    <p>Pour en saisir plusieurs d'un coup : <b>Importer un fichier</b> (.json, réimporter met à jour sans doublon), ou
+    demande à <b>Claude Desktop</b>, relié à Pécule, de les enregistrer d'après les captures de ton espace client
+    (« enregistre ces crédits dans Pécule »).</p>`],
   ["calendar", "Le bilan du mois et l'analyse de Claude",
    `<p>La page <a href="#/bilan">Bilan</a> fait le point sur un mois (par défaut le dernier mois complet) : revenus,
     dépenses, solde et taux d'épargne face à « d'habitude » (la moyenne des douze mois d'avant), ce qui a bougé,
     besoins / envies / épargne, les plus grosses dépenses et le patrimoine.</p>
     <p>En tête, <b>l'analyse écrite par Claude</b>, pour vous deux. Pour la demander, dans Claude Desktop : bouton
     <b>+</b> → <b>Pécule</b> → <b>Bilan du mois</b> (ou « Fais le bilan de novembre avec Pécule et enregistre-le »).
-    Claude lit le bilan, écrit son analyse et la range dans Pécule : c'est <b>la seule chose qu'il peut écrire</b>.
+    Claude lit le bilan, écrit son analyse et la range dans Pécule (avec les crédits, c'est <b>tout ce qu'il peut
+    écrire</b>).
     « Supprimer l'analyse » l'efface ; il peut en écrire une nouvelle.</p>
     <p>Sans Claude Desktop, avec une clé d'API (rubrique suivante) : ${reglage("claude", "Claude")} →
     <b>Faire l'analyse maintenant</b>, ou laisse Pécule la faire tout seul : « Jamais d'elle-même », « Dès qu'un mois
@@ -321,7 +336,8 @@ const GUIDE = [
     avons-nous dépensé en courses ce trimestre ? », « quels postes ont le plus augmenté ? ». Pour le relier :
     ${reglage("claude", "Claude")} → « Relier à Claude Desktop » (Claude Desktop doit être fermé pendant l'opération :
     Pécule propose de le fermer), puis rouvre Claude Desktop.</p>
-    <p>Claude ne peut <b>rien modifier</b> dans Pécule, <b>sauf écrire l'analyse du bilan du mois</b> (page Bilan). Mais <b>ce qu'il lit pour répondre part dans la conversation</b>
+    <p>Claude ne peut <b>rien modifier</b> dans Pécule, <b>sauf écrire l'analyse du bilan du mois</b> (page Bilan) et
+    <b>enregistrer des crédits</b> (page Crédits) quand tu le lui demandes. Mais <b>ce qu'il lit pour répondre part dans la conversation</b>
     avec Claude : il ne lit que ce que la question demande. Pour arrêter, « Retirer » dans la même rubrique ; désinstaller
     Pécule le retire aussi.</p>`],
   ["archive", "Sauvegarder et restaurer",
@@ -376,7 +392,7 @@ export async function afficher(conteneur) {
       échelonnés, les pages pour comprendre (analyse, tendances, explorateur, budget, graphiques), les cartes et PayPal,
       la surveillance et l'épargne, et la maison : l'eau, l'électricité et la fiscalité (taxe foncière, fiscalité locale,
       impôt sur le revenu), et pour voir clair : le reste à vivre du mois, le calendrier des prélèvements, le patrimoine,
-      les projets d'épargne, les hypothèses « Et si… » et le bilan du mois, avec Claude qui lit tout sans rien modifier, sauf écrire l'analyse du bilan du mois. Voici les
+      les projets d'épargne, les hypothèses « Et si… », le bilan du mois et les crédits, avec Claude qui lit tout sans rien modifier, sauf écrire l'analyse du bilan du mois et enregistrer les crédits qu'on lui donne. Voici les
       gestes, pas à pas.</div></div></div>
     <div class="aide">
       <div class="cards aide-guide">${GUIDE.map(([ic, titre, texte], i) => `<details class="card"${i === 0 ? " open" : ""}>

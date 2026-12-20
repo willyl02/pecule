@@ -6,7 +6,7 @@
   --no-browser     ne pas ouvrir l'interface au démarrage
   --at-login       lancé à l'ouverture de session Windows (sans ouvrir l'interface)
   --after-update   relancé par l'installateur après une mise à jour
-  --mcp            le connecteur Claude : lecture seule, sauf l'analyse du bilan du mois (lancé par Claude Desktop)
+  --mcp            le connecteur Claude : lecture seule, sauf l'analyse du mois et les crédits (lancé par Claude Desktop)
   --retirer-claude retire Pécule de Claude Desktop (lancé par la désinstallation)
 """
 from __future__ import annotations
@@ -67,12 +67,13 @@ def _credits_demo(conn, personne_id: int) -> None:
          "prochaine_date": le_5.isoformat(), "debut": "2016-03-05", "duree_mois": 300, "assurance": True,
          "compte": "Compte courant", "libelle_bancaire": "CREDIT IMMO EXEMPLE",
          "details": [["Type de contrat", "Prêt à taux fixe"], ["Date de fin de déblocage", "2016-03-05"]]},
-        {"nom": "Prêt auto", "famille": "consommation", "preteur": "Organisme Exemple", "reference": "000222",
+        {"nom": "Prêt auto", "famille": "auto", "preteur": "Banque Exemple", "reference": "000222",
          "titulaires": "Personne B", "capital_emprunte": 1500000, "restant_du": 640000,
          "restant_au": debut_mois.isoformat(), "taeg": 0.049, "mensualite": 21000, "jour": 10,
          "debut": "2023-05-10", "duree_mois": 72, "assurance": False,
          "details": [["Reports d'échéance restants", "2 sur 12 mois"]]},
-        {"nom": "Réserve d'argent", "famille": "renouvelable", "preteur": "Organisme Exemple", "reference": "000333",
+        {"nom": "Réserve d'argent", "famille": "renouvelable", "rubrique": "organisme", "preteur": "Organisme Exemple",
+         "reference": "000333",
          "titulaires": "Personne A", "plafond": 300000, "restant_du": 45000, "restant_au": debut_mois.isoformat(),
          "taeg": 0.21, "mensualite": 0, "jour": 5,
          "utilisations": [{"nom": "Lave-linge en 10 fois", "restant_du": 45000, "restant_au": debut_mois.isoformat(),

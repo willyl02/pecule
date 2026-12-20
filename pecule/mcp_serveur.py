@@ -1,9 +1,10 @@
-"""Le connecteur Claude : un serveur MCP sur la base de Pécule, en lecture seule à une exception près.
+"""Le connecteur Claude : un serveur MCP sur la base de Pécule, en lecture seule à deux exceptions près.
 
 Claude Desktop lance « pecule --mcp » et dialogue avec lui par l'entrée et la sortie standard (rien d'autre ne doit
 y être écrit). Chaque outil de lecture ouvre une connexion de lecture (toute écriture y est refusée), calcule avec les
 mêmes fonctions que les pages de Pécule, ferme la connexion et rend un dictionnaire JSON. Les montants sont en
-centimes. La seule écriture est `enregistrer_analyse` : le texte de l'analyse du bilan d'un mois, rien d'autre.
+centimes. Deux écritures : `enregistrer_analyse` (le texte de l'analyse du bilan d'un mois) et
+`enregistrer_credits` (créer ou mettre à jour des crédits, comme l'import d'un fichier de la page Crédits).
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from mcp_types import ToolAnnotations
 from . import (__version__, analyse, bilan, budget, cartes, compteurs, db, echelonnes, epargne, explorateur, fiscalite,
                impot, journal, patrimoine, paypal, prevision, projets, recurrent, referentiels, surveillance, tableau_de_bord,
                tendances)
+from . import credits as les_credits
 from .projection import projeter
 
 INSTRUCTIONS = """\
@@ -28,9 +30,10 @@ compteurs d'eau et d'électricité et la fiscalité (taxe foncière, fiscalité 
 sont dans une base SQLite sur le PC du foyer.
 
 Repères :
-- Lecture seule, avec une exception : enregistrer_analyse, qui range dans Pécule ton analyse du bilan d'un mois ; ne
-  l'appelle que si on te demande le bilan du mois ou d'enregistrer une analyse. Pour tout le reste, l'utilisateur
-  passe par Pécule.
+- Lecture seule, avec deux exceptions : enregistrer_analyse, qui range dans Pécule ton analyse du bilan d'un mois ;
+  enregistrer_credits, qui crée ou met à jour des crédits (par exemple d'après des captures de l'espace client que
+  l'utilisateur te donne). Ne les appelle que si on te le demande. Pour tout le reste, l'utilisateur passe par
+  Pécule.
 - Montants en centimes, entiers et positifs : 123456 veut dire 1 234,56 €. Le type (« Dépense » ou « Revenu »)
   donne le sens. Écris les montants en euros dans tes réponses.
 - Dates au format AAAA-MM-JJ ; du et au sont inclus.
@@ -55,11 +58,15 @@ Repères :
   déjà mis de côté, à mettre de côté par mois, date estimée au rythme du livret). La prevision donne aussi les
   hypothèses « Et si… » du foyer (et_si) et la prévision qu'elles donneraient, à côté de la prévision elle-même. Le reste à vivre du mois est dans tableau_de_bord (projection → reste_a_vivre) :
   ce qu'on peut encore dépenser d'ici la fin du mois en gardant le solde voulu, daté du dernier relevé.
+- credits : les crédits du foyer par rubrique (immobilier, banque, organisme), chacun avec son restant dû estimé
+  aujourd'hui, sa mensualité, sa fin estimée, ses intérêts restants et ses échéances retrouvées dans le journal.
 """
 
 BASE_ABSENTE = "Pécule n'a pas encore de base : ouvre Pécule une première fois."
 LECTURE = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 ECRITURE_ANALYSE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True,
+                                   openWorldHint=False)
+ECRITURE_CREDITS = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True,
                                    openWorldHint=False)
 BASE_NON_MIGREE = "Ouvre Pécule une fois après sa mise à jour, puis recommence."
 COMMANDE_BILAN = """\
@@ -320,9 +327,45 @@ def creer(chemin: Path) -> MCPServer:
         (atteint_le, sans les intérêts) et le statut (atteint, passé, dans les temps, en retard)."""
         return lire(lambda c: projets.calculer(c, date.today()))
 
+    @serveur.tool(name="credits", annotations=LECTURE)
+    def lire_credits() -> dict[str, Any]:
+        """Les crédits du foyer : chaque crédit (type famille : immobilier, consommation, auto, travaux, etudes,
+        renouvelable, carte, autre ; rubrique : immobilier, banque ou organisme) avec ce qui reste dû d'après la banque
+        (restant_du à la date restant_au), le calcul (restant estimé aujourd'hui, mensualité, fin estimée AAAA-MM,
+        intérêts restants, disponible sur le plafond, projection mois par mois), les achats en plusieurs fois d'un
+        crédit renouvelable (utilisations) et le journal (échéances retrouvées avec le libellé bancaire, statut du
+        mois). Puis les totaux, ceux de chaque rubrique et la répartition par type."""
+        return lire(lambda c: les_credits.calculer(c, date.today()))
+
+    @serveur.tool(name="enregistrer_credits", annotations=ECRITURE_CREDITS)
+    def ecrire_credits(credits: list[dict[str, Any]]) -> dict[str, Any]:
+        """Crée ou met à jour des crédits dans Pécule, comme « Importer un fichier » de la page Crédits. Un crédit
+        déjà là (même référence, sinon même nom) est remplacé par ce que tu envoies : renvoie tous ses champs, pas
+        seulement ceux qui changent (lis-les d'abord avec l'outil credits). Tout ou rien : une erreur n'enregistre
+        rien. Chaque crédit : nom et famille (immobilier, consommation, auto, travaux, etudes, renouvelable, carte,
+        autre) obligatoires ; rubrique (immobilier, banque, organisme ; déduite si absente) ; preteur, reference,
+        titulaires, compte, libelle_bancaire (un mot du prélèvement) ; montants en centimes : capital_emprunte,
+        restant_du, plafond, mensualite, prochain_montant ; dates AAAA-MM-JJ : restant_au (la date du restant dû),
+        prochaine_date, debut, fin ; taux et taeg en fraction (1,41 % = 0.0141) ; jour (de prélèvement, 1 à 31),
+        duree_mois, assurance (vrai/faux) ; details : liste de paires [libellé, valeur] pour tout le reste du
+        contrat ; utilisations : les achats en plusieurs fois d'un crédit renouvelable ou d'une carte, de la même
+        forme. N'y mets jamais d'adresse postale."""
+        if not Path(chemin).is_file():
+            return {"erreur": BASE_ABSENTE}
+        conn = db.connecter(chemin)
+        try:
+            if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'credits'").fetchone():
+                return {"erreur": BASE_NON_MIGREE}
+            bilan_import = les_credits.importer(conn, None, {"credits": credits})
+        except ValueError as e:
+            return {"erreur": str(e)}
+        finally:
+            conn.close()
+        return {"ok": True, **bilan_import}
+
     @serveur.tool(name="enregistrer_analyse", annotations=ECRITURE_ANALYSE)
     def ecrire_analyse(mois: str, texte: str) -> dict[str, Any]:
-        """La seule écriture permise : range dans Pécule ton analyse du bilan d'un mois (AAAA-MM), qui remplace la
+        """Range dans Pécule ton analyse du bilan d'un mois (AAAA-MM), qui remplace la
         précédente et s'affiche en tête de la page Bilan. Texte simple en français, 4 000 caractères au plus. Ne
         l'appelle que si on te demande le bilan du mois ou d'enregistrer une analyse."""
         if not Path(chemin).is_file():

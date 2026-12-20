@@ -1,24 +1,38 @@
-// Crédits (0.11.0) : les crédits immobiliers, les prêts personnels, les crédits renouvelables et les cartes de
-// crédit. Chaque crédit a ses chiffres (restant dû estimé aujourd'hui, mensualité, taux, fin), la courbe de ce qu'il
-// reste à rembourser, ses échéances retrouvées dans le journal et tout son contrat. Un fichier .json les importe d'un
-// coup (réimporter met à jour, sans doublon).
+// Crédits (0.11.0, rubriques en 0.12.0). La synthèse (page « credits ») résume tous les crédits : ses cartes (Mes
+// crédits, la répartition par type, la frise), une carte par rubrique et le tableau de tous les crédits. Trois pages
+// détaillent chacune une rubrique : l'immobilier, les crédits à la consommation de la banque, les organismes de crédit
+// et cartes de magasin. Chaque crédit a ses chiffres (restant dû estimé aujourd'hui, mensualité, taux, fin), la courbe
+// de ce qu'il reste à rembourser, ses échéances retrouvées dans le journal et tout son contrat. Un fichier .json les
+// importe d'un coup (réimporter met à jour, sans doublon).
 import * as api from "../api.js";
 import * as G from "../graphiques.js";
 import { dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
 import { contexte } from "../cartes/index.js";
 import { afficherZone, outilsVue } from "../cartes/vue.js";
-import { nomMois } from "../cartes/credits.js";
+import { graphiqueEnsemble, nomMois, tuiles, TYPES } from "../cartes/credits.js";
 
 const echec = (err) => api.toast(err.message, "erreur");
 const POURCENT = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const FAMILLES = {
-  immobilier: ["Crédits immobiliers", "Les prêts de la maison : capital, taux fixe, jusqu'à la dernière échéance."],
-  consommation: ["Prêts personnels", "Les prêts à la consommation : un montant emprunté une fois, remboursé par mensualités fixes."],
-  renouvelable: ["Crédits renouvelables", "Une réserve d'argent à rembourser : ce qui est utilisé, ce qui reste disponible, et les achats en plusieurs fois."],
-  carte: ["Cartes de crédit", "Les cartes de magasin adossées à un crédit : le plafond, ce qui est utilisé et le prochain prélèvement."],
+const TITRES_TYPES = {
+  immobilier: "Crédits immobiliers", consommation: "Prêts personnels", auto: "Prêts auto et moto",
+  travaux: "Prêts travaux", etudes: "Prêts étudiants", renouvelable: "Crédits renouvelables",
+  carte: "Cartes de crédit", autre: "Autres crédits",
 };
-const NOMS_FAMILLES = { immobilier: "Crédit immobilier", consommation: "Prêt personnel", renouvelable: "Crédit renouvelable", carte: "Carte de crédit" };
+const NOMS_FAMILLES = {
+  immobilier: "Crédit immobilier", consommation: "Prêt personnel", auto: "Prêt auto ou moto", travaux: "Prêt travaux",
+  etudes: "Prêt étudiant", renouvelable: "Crédit renouvelable", carte: "Carte de crédit", autre: "Autre crédit",
+};
+/** Les rubriques : leur page, leur titre et ce qu'elles rangent. */
+export const RUBRIQUES = {
+  immobilier: { page: "credits-immobilier", titre: "Crédits immobiliers", court: "Immobilier", icone: "home",
+    texte: "Les prêts de la maison : capital, taux, jusqu'à la dernière échéance." },
+  banque: { page: "credits-banque", titre: "Crédits à la consommation de la banque", court: "Conso banque", icone: "bank",
+    texte: "Prêts personnels, auto, travaux et crédit renouvelable pris auprès de la banque." },
+  organisme: { page: "credits-organismes", titre: "Organismes de crédit et cartes de magasin", court: "Organismes et cartes",
+    icone: "store", texte: "Les crédits des organismes spécialisés et les cartes de magasin adossées à un crédit." },
+};
+const RUBRIQUE_DE_PAGE = Object.fromEntries(Object.entries(RUBRIQUES).map(([k, r]) => [r.page, k]));
 const STATUTS = {
   prélevé: ["cr-ok", "check", () => "Échéance du mois prélevée"],
   attendu: ["cr-neutre", "clock", (j) => `Attendue le ${dateCourte(j.attendu_le)}`],
@@ -183,15 +197,14 @@ function graphiqueCredit(el, c) {
   });
 }
 
-function section(f, credits) {
-  const [titre, texte] = FAMILLES[f];
-  return `<section class="cr-famille" id="cr-${f}" data-famille="${f}"><h2>${titre}</h2><p class="head-sub">${texte}</p>
+function section(f, credits, titre = true) {
+  return `<section class="cr-famille" id="cr-${f}" data-famille="${f}">${titre ? `<h2>${TITRES_TYPES[f] || f}</h2>` : ""}
     <div class="cr-liste">${credits.map(credit).join("")}</div></section>`;
 }
 
 // ------------------------------------------------------------------ saisie
 
-function formulaire(d, c = null) {
+function formulaire(d, c = null, rubrique = "") {
   const v = (k) => (c && c[k] !== null && c[k] !== undefined ? c[k] : "");
   const montant = (k) => (c && c[k] !== null && c[k] !== undefined ? pourChamp(c[k]) : "");
   const champ = (nom, libelle, contenu) => `<label class="field"><span>${libelle}</span>${contenu.replace("<input", `<input name="${nom}"`)}</label>`;
@@ -199,7 +212,11 @@ function formulaire(d, c = null) {
   const euro = (nom, libelle) => champ(nom, `${libelle} (€)`, `<input type="text" inputmode="decimal" autocomplete="off" value="${montant(nom)}">`);
   const jour = (nom, libelle) => champ(nom, libelle, `<input type="date" value="${v(nom)}">`);
   const pc = (nom, libelle) => champ(nom, `${libelle} (%)`, `<input type="text" inputmode="decimal" autocomplete="off" value="${tauxEnTexte(c?.[nom])}">`);
-  const familles = Object.entries(NOMS_FAMILLES).map(([k, n]) => `<option value="${k}"${(c?.famille || "immobilier") === k ? " selected" : ""}>${n}</option>`).join("");
+  const famille = c?.famille || (rubrique === "immobilier" || !rubrique ? "immobilier" : "consommation");
+  const familles = Object.entries(NOMS_FAMILLES).map(([k, n]) => `<option value="${k}"${famille === k ? " selected" : ""}>${n}</option>`).join("");
+  const choisie = c?.rubrique || rubrique;
+  const rubriques = [["", "Déduite (prêteur, type)"], ...Object.entries(RUBRIQUES).map(([k, r]) => [k, r.court])]
+    .map(([k, n]) => `<option value="${k}"${choisie === k ? " selected" : ""}>${n}</option>`).join("");
   const parents = d.parents.filter((x) => x.id !== c?.id).map((x) => `<option value="${x.id}"${c?.parent_id === x.id ? " selected" : ""}>${echapper(x.nom)}</option>`).join("");
   const comptes = d.comptes.map((n) => `<option value="${echapper(n)}"></option>`).join("");
   const details = (c?.details || []).map(([l, x]) => `${l} : ${x}`).join("\n");
@@ -207,6 +224,7 @@ function formulaire(d, c = null) {
     <div class="ma-champs">
       <label class="field"><span>Nom</span><input type="text" name="nom" required maxlength="80" autocomplete="off" value="${echapper(v("nom"))}" placeholder="ex. Prêt immobilier"></label>
       <label class="field"><span>Type</span><select name="famille">${familles}</select></label>
+      <label class="field"><span>Rubrique</span><select name="rubrique">${rubriques}</select></label>
       <label class="field" data-parent><span>Achat en plusieurs fois sur</span><select name="parent_id"><option value="">— (crédit à part entière)</option>${parents}</select></label>
       ${texte("preteur", "Organisme")}${texte("reference", "Référence du contrat")}${texte("titulaires", "Titulaire(s)")}
       ${euro("restant_du", "Restant dû")}${jour("restant_au", "Restant dû au")}${euro("mensualite", "Mensualité")}
@@ -246,7 +264,7 @@ function lireFormulaire(f) {
     return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""];
   });
   return {
-    nom: e.nom.value, famille: e.famille.value, parent_id: e.parent_id.value ? Number(e.parent_id.value) : null,
+    nom: e.nom.value, famille: e.famille.value, rubrique: e.rubrique.value || null, parent_id: e.parent_id.value ? Number(e.parent_id.value) : null,
     preteur: e.preteur.value, reference: e.reference.value, titulaires: e.titulaires.value,
     restant_du: centimes("restant_du", "Restant dû") ?? 0, restant_au: e.restant_au.value || null,
     mensualite: centimes("mensualite", "Mensualité") ?? 0, jour: entier("jour"),
@@ -260,15 +278,19 @@ function lireFormulaire(f) {
 }
 
 function tous(d) {
-  return d.familles.flatMap((f) => f.credits.flatMap((c) => [c, ...c.utilisations]));
+  return d.credits.flatMap((c) => [c, ...c.utilisations]);
 }
 
-function brancher(racine, d, redessiner) {
+function brancher(racine, d, redessiner, rubrique = "") {
   const dialogue = racine.querySelector("#cr-dialogue");
   const ouvrir = (c) => {
-    dialogue.innerHTML = formulaire(d, c);
+    dialogue.innerHTML = formulaire(d, c, rubrique);
     const f = dialogue.querySelector("#cr-form");
-    const montrer = () => { f.querySelector("[data-parent]").hidden = !["renouvelable", "carte"].includes(f.elements.famille.value) || !d.parents.length; };
+    const montrer = () => {
+      f.querySelector("[data-parent]").hidden = !["renouvelable", "carte"].includes(f.elements.famille.value) || !d.parents.length;
+      f.querySelector("[name=rubrique]").closest(".field").hidden = !!f.elements.parent_id.value;
+    };
+    f.elements.parent_id.addEventListener("change", montrer);
     f.elements.famille.addEventListener("change", montrer);
     montrer();
     f.addEventListener("submit", async (ev) => {
@@ -304,7 +326,7 @@ function brancher(racine, d, redessiner) {
   });
   racine.addEventListener("click", async (ev) => {
     const b = ev.target.closest("[data-action][data-id]");
-    if (!b || !racine.querySelector(".cr-familles")?.contains(b)) return;
+    if (!b || !b.closest(".cr-contenu")) return;
     const c = tous(d).find((x) => x.id === Number(b.dataset.id));
     try {
       if (b.dataset.action === "modifier") ouvrir(c);
@@ -321,41 +343,116 @@ function brancher(racine, d, redessiner) {
   });
 }
 
-export async function afficher(conteneur, parametres) {
-  const d = await api.get("/api/credits");
-  const redessiner = () => afficher(conteneur, parametres).catch(echec);
-  const t = d.totaux;
-  const familles = d.familles.filter((f) => f.credits.length);
-  conteneur.innerHTML = `
-    <div class="head"><div><h1>Crédits</h1>
-      <div class="head-sub">${t.nombre ? `${t.en_cours} crédit${t.en_cours > 1 ? "s" : ""} en cours : <b class="montant">${euros(t.restant)}</b> restant dû,
-        <b class="montant">${euros(t.mensualites)}</b> de mensualités par mois.` : "Déclare tes crédits pour suivre ce qu'il reste à rembourser."}</div></div>
+function entete(titre, sous) {
+  return `<div class="head"><div><h1>${titre}</h1><div class="head-sub">${sous}</div></div>
       <div class="head-tools"><button class="btn" type="button" id="cr-importer">${icone("upload")}Importer un fichier</button>
         <button class="btn btn-accent" type="button" id="cr-ajouter">${icone("plus")}Ajouter un crédit</button>
-        <input type="file" id="cr-fichier" accept=".json,application/json" hidden></div></div>
-    <details class="tb-lire cr-lire"><summary>${icone("info")}Comment lire</summary>
+        <input type="file" id="cr-fichier" accept=".json,application/json" hidden></div></div>`;
+}
+
+const LIRE = `<details class="tb-lire cr-lire"><summary>${icone("info")}Comment lire</summary>
       <p>Pour chaque crédit, donne ce qui reste dû d'après la banque et à quelle date, la mensualité et le taux (le
       taux nominal ; à défaut, le TAEG). Pécule déroule l'échéancier : chaque mois, les intérêts sur le capital
       restant, le reste de la mensualité rembourse le capital. Il en déduit le restant dû aujourd'hui, la dernière
       échéance et les intérêts encore à payer. Mets le restant dû à jour de temps en temps pour recaler le calcul.</p>
       <p>Le <b>libellé bancaire</b> (un mot du prélèvement, souvent la référence du prêt) retrouve les échéances
-      payées dans le journal et dit si celle du mois est passée. Sans libellé, Pécule propose les prélèvements du
-      même montant : « Raccorder » les relie.</p>
+      payées dans le journal et dit si celle du mois est passée. Deux crédits du même organisme peuvent avoir le même
+      libellé : chaque prélèvement va alors au crédit dont l'échéance est la plus proche de son montant. Sans libellé,
+      Pécule propose les prélèvements du même montant : « Raccorder » les relie.</p>
       <p>Un <b>achat en plusieurs fois</b> sur un crédit renouvelable ou une carte se rattache à lui : il a son propre
       échéancier, et compte dans le crédit renouvelable quand celui-ci n'a pas de mensualité à lui.</p>
+      <p>Chaque crédit se range dans une <b>rubrique</b> : l'immobilier, la banque, ou les organismes de crédit et
+      cartes de magasin. Pécule la déduit du prêteur ; elle se change dans la fiche du crédit.</p>
       <p><b>Importer un fichier</b> (.json) ajoute plusieurs crédits d'un coup ; le réimporter les met à jour sans
-      doublon. Le fichier ne sert plus après : tu peux le supprimer.</p></details>
-    <div class="carte-grille" id="cr-cartes-haut"></div>
-    ${familles.length ? `<div class="cr-familles">${familles.map((f) => section(f.famille, f.credits)).join("")}</div>`
-    : '<p class="tb-vide cr-familles" id="cr-vide">Aucun crédit : ajoute-en un, ou importe un fichier.</p>'}
-    <dialog class="ma-dialogue cr-dialogue" id="cr-dialogue"></dialog>`;
+      doublon. Avec le connecteur Claude, Claude Desktop peut aussi les saisir d'après des captures de l'espace
+      client.</p></details>`;
 
-  for (const c of familles.flatMap((f) => f.credits)) {
-    const el = conteneur.querySelector(`[data-graphique="${c.id}"]`);
-    if (el) graphiqueCredit(el, c);
-  }
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+function resume(t) {
+  return t.nombre ? `${pluriel(t.en_cours, "crédit")} en cours : <b class="montant">${euros(t.restant)}</b> restant dû,
+    <b class="montant">${euros(t.mensualites)}</b> de mensualités par mois.` : "";
+}
+
+function carteRubrique(r) {
+  const R = RUBRIQUES[r.rubrique];
+  const t = r.totaux;
+  return `<a class="card cr-rubrique" href="#/${R.page}" data-rubrique="${r.rubrique}">
+    <span class="cr-rubrique-titre">${icone(R.icone)}${R.court}</span>
+    ${t.nombre ? `<b class="montant">${euros(t.restant)}</b>
+      <span>${pluriel(t.en_cours, "crédit")} en cours · <span class="montant">${euros(t.mensualites)}</span> par mois</span>
+      <small>${t.fin ? `dernière échéance ${echapper(nomMois(t.fin, { long: true }))}` : "rien à rembourser"}${
+  r.preteurs.length ? ` · ${echapper(r.preteurs.join(", "))}` : ""}</small>` : '<span class="tb-vide">Aucun crédit</span>'}</a>`;
+}
+
+function tableau(d) {
+  const lignes = d.credits.map((c) => {
+    const k = c.calcul;
+    const s = STATUTS[c.journal.statut];
+    return `<tr data-id="${c.id}"><td><a href="#/${RUBRIQUES[c.rubrique].page}?credit=${c.id}">${echapper(c.nom)}</a>
+        ${c.preteur ? `<small>${echapper(c.preteur)}</small>` : ""}</td>
+      <td>${echapper(TYPES[c.famille] || c.famille)}</td><td>${RUBRIQUES[c.rubrique].court}</td>
+      <td class="num montant">${euros(k.restant_estime)}</td>
+      <td class="num montant">${euros(k.mensualite_effective ?? c.mensualite)}</td>
+      <td class="num">${taux(c.taux ?? c.taeg) ?? "–"}</td>
+      <td>${k.fin_estimee ? echapper(nomMois(k.fin_estimee)) : "–"}</td>
+      <td>${s ? `<span class="cr-statut ${s[0]}">${icone(s[1])}${echapper(s[2](c.journal))}</span>` : ""}</td></tr>`;
+  }).join("");
+  return `<div class="cp-defile"><table class="table cr-tableau" id="cr-tableau"><thead><tr><th>Crédit</th><th>Type</th>
+    <th>Rubrique</th><th class="num">Restant dû</th><th class="num">Mensualité</th><th class="num">Taux</th>
+    <th>Fin</th><th>Ce mois-ci</th></tr></thead><tbody>${lignes}</tbody></table></div>`;
+}
+
+async function synthese(conteneur, parametres, d, redessiner) {
+  conteneur.innerHTML = `${entete("Crédits", resume(d.totaux) || "Déclare tes crédits pour suivre ce qu'il reste à rembourser.")}
+    ${LIRE}
+    <div class="carte-grille" id="cr-cartes-haut"></div>
+    <section class="cr-contenu">
+      <h2 class="cr-h2">Par rubrique</h2>
+      <div class="cr-rubriques" id="cr-rubriques">${d.rubriques.map(carteRubrique).join("")}</div>
+      ${d.credits.length ? `<h2 class="cr-h2">Tous les crédits</h2>${tableau(d)}`
+    : '<p class="tb-vide" id="cr-vide">Aucun crédit : ajoute-en un, ou importe un fichier.</p>'}
+    </section>
+    <dialog class="ma-dialogue cr-dialogue" id="cr-dialogue"></dialog>`;
   brancher(conteneur, d, redessiner);
   outilsVue(conteneur, "credits", redessiner);
   afficherZone(conteneur.querySelector("#cr-cartes-haut"), "credits",
     contexte({ annee: parametres.annee, page: "credits", recharger: redessiner }));
+}
+
+function rubriquePage(conteneur, parametres, d, redessiner, rubrique) {
+  const R = RUBRIQUES[rubrique];
+  const r = d.rubriques.find((x) => x.rubrique === rubrique);
+  const credits = d.credits.filter((c) => c.rubrique === rubrique);
+  const types = [...new Set(credits.map((c) => c.famille))];
+  const series = d.projection.series.filter((x) => x.rubrique === rubrique);
+  const titre = rubrique === "banque" && r.preteurs.length === 1 ? `Crédits à la consommation · ${echapper(r.preteurs[0])}` : R.titre;
+  conteneur.innerHTML = `${entete(titre, resume(r.totaux) || R.texte)}
+    ${LIRE}
+    ${credits.length ? `<section class="card cr-resume">${tuiles(r.totaux)}
+      ${series.length > 1 ? `<div class="cr-ensemble" id="cr-ensemble" role="img" aria-label="Restant dû de la rubrique, mois par mois"></div>` : ""}</section>
+      <div class="cr-familles cr-contenu">${types.map((f) => section(f, credits.filter((c) => c.famille === f), types.length > 1)).join("")}</div>`
+    : `<p class="tb-vide cr-contenu" id="cr-vide">Aucun crédit dans cette rubrique. ${R.texte}</p>`}
+    <dialog class="ma-dialogue cr-dialogue" id="cr-dialogue"></dialog>`;
+  const ensemble = conteneur.querySelector("#cr-ensemble");
+  if (ensemble) graphiqueEnsemble(ensemble, { mois: d.projection.mois, series });
+  for (const c of credits) {
+    const el = conteneur.querySelector(`[data-graphique="${c.id}"]`);
+    if (el) graphiqueCredit(el, c);
+  }
+  brancher(conteneur, d, redessiner, rubrique);
+  const vise = parametres.query?.get("credit");
+  const article = vise && conteneur.querySelector(`.cr-credit[data-id="${CSS.escape(vise)}"]`);
+  if (article) {
+    article.classList.add("cr-vise");
+    article.scrollIntoView({ block: "start" });
+  }
+}
+
+export async function afficher(conteneur, parametres) {
+  const d = await api.get("/api/credits");
+  const redessiner = () => afficher(conteneur, parametres).catch(echec);
+  const rubrique = RUBRIQUE_DE_PAGE[parametres.page?.id];
+  if (rubrique) rubriquePage(conteneur, parametres, d, redessiner, rubrique);
+  else await synthese(conteneur, parametres, d, redessiner);
 }

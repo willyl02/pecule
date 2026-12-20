@@ -23,6 +23,7 @@ class Credit(BaseModel):
     preteur: str | None = None
     reference: str | None = None
     titulaires: str | None = None
+    rubrique: str | None = None
     capital_emprunte: int | None = None
     restant_du: int | None = None
     restant_au: str | None = None
