@@ -49,23 +49,25 @@ export function graphiqueEnsemble(el, projection, { types = false } = {}) {
   const p = G.palette();
   const series = types ? parType(projection.series) : regrouper(projection.series);
   const couleur = (s, i) => (types ? couleurType(s.famille, p) : p.series[i % p.series.length]);
-  G.monter(el, {
+  const option = {
     ...G.base(p),
     tooltip: G.bulleEuros(p, { titre: (m) => `Restant dû fin ${nomMois(m, { long: true })}` }),
     xAxis: G.axeCategories(p, projection.mois, { libelles: (m) => nomMois(m) }),
     yAxis: G.axeEuros(p, { min: 0 }),
     series: series.map((s, i) => ({ ...G.courbe(couleur(s, i), s.valeurs, { nom: s.nom }),
       stack: "restant", areaStyle: { color: couleur(s, i), opacity: 0.22 } })),
-  });
+  };
+  G.suivreLaLegende(G.monter(el, option), option);
 }
 
 /** Les mensualités payées chaque mois, empilées par type en marches : la pile descend à chaque crédit qui se termine. */
 export function graphiqueMensualites(el, projection) {
   const p = G.palette();
   const series = parType(projection.series.map((s) => ({ ...s, valeurs: s.mensualites || s.valeurs.map(() => 0) })));
-  G.monter(el, {
+  const option = {
     ...G.base(p),
     tooltip: G.bulleEuros(p, { titre: (m) => `Mensualités de ${nomMois(m, { long: true })}` }),
+    grid: { ...G.base(p).grid, right: 30 },                   // la dernière date tient (axe sans marge aux bords)
     xAxis: { ...G.axeCategories(p, projection.mois, { libelles: (m) => nomMois(m) }), boundaryGap: false },
     yAxis: G.axeEuros(p, { min: 0 }),
     series: series.map((s) => {
@@ -73,7 +75,8 @@ export function graphiqueMensualites(el, projection) {
       // Un type sans échéance ce mois-là ne trace rien (sinon son trait courrait sur le haut de la pile).
       return { ...G.courbe(c, s.valeurs.map((v) => v || null), { nom: s.nom, marches: true }), stack: "mensualites", areaStyle: { color: c, opacity: 0.35 } };
     }),
-  });
+  };
+  G.suivreLaLegende(G.monter(el, option), option);
 }
 
 export function tuiles(t) {
@@ -94,7 +97,8 @@ export function syntheseCredits(d) {
     (calculées avec le taux et la mensualité). La courbe empile ce qui reste dû par type de crédit (les couleurs de la
     répartition), fin de mois par fin de mois, jusqu'à la dernière échéance. Un crédit renouvelable sans mensualité fixe compte par ses achats en
     plusieurs fois.</p><p>Le second graphique montre ce que coûtent les crédits chaque mois : la pile baisse d'une marche à
-    chaque crédit qui se termine. Un remboursement anticipé raccourcit sa barre ou l'abaisse, selon son effet.</p></details>`;
+    chaque crédit qui se termine. Un remboursement anticipé raccourcit sa barre ou l'abaisse, selon son effet.</p>
+    <p>Un clic sur un type dans la légende le masque, et le graphique se resserre sur la durée des crédits qui restent.</p></details>`;
   if (!d.totaux.nombre) {
     return `${lire}<p class="tb-vide" id="cr-graphique-vide">Aucun crédit : ajoute-les dans <a href="#/credits">Crédits</a>.</p>`;
   }

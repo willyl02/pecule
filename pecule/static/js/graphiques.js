@@ -122,6 +122,26 @@ export function monter(el, option) {
   return graphique;
 }
 
+/** Un graphique dans le temps qui suit sa légende : masquer une série resserre l'axe des mois jusqu'au dernier mois où
+ * une série encore visible a une valeur (plus un, pour voir la dernière marche descendre à zéro). */
+export function suivreLaLegende(graphique, option) {
+  const mois = option.xAxis.data;
+  const donnees = option.series.map((s) => s.data);
+  const noms = option.series.map((s) => s.name);
+  const valeur = (v) => (v !== null && typeof v === "object" ? v.value : v);
+  const ajuster = (p) => {
+    const visibles = noms.map((n) => p.selected?.[n] !== false);
+    let dernier = -1;
+    donnees.forEach((d, i) => {
+      if (!visibles[i]) return;
+      for (let j = d.length - 1; j > dernier; j -= 1) if (valeur(d[j]) > 0) { dernier = j; break; }
+    });
+    const n = dernier < 0 ? mois.length : Math.min(mois.length, Math.max(dernier + 2, 2));
+    graphique.setOption({ xAxis: { data: mois.slice(0, n) }, series: donnees.map((d) => ({ data: d.slice(0, n) })) });
+  };
+  for (const evenement of ["legendselectchanged", "legendselected", "legendunselected"]) graphique.on(evenement, ajuster);
+}
+
 function demonter(lesquels = () => true) {
   for (const x of [...montes]) {
     if (!lesquels(x)) continue;

@@ -17,6 +17,16 @@ def test_synthese_des_credits(ouvrir):
     page, erreurs, capturer = ouvrir("credits", "#cr-tableau")
     # les trois cartes : mes crédits, la répartition en anneaux, la frise
     attendre(lambda: dessine(page, "#cr-ensemble") and dessine(page, "#cr-mensualites"))
+    # masquer un type dans une légende resserre l'axe du temps de ce graphique-là (l'immobilier court le plus loin)
+    longueur = """(id) => echarts.getInstanceByDom(document.querySelector(id)).getOption().xAxis[0].data.length"""
+    avant = page.evaluate(longueur, "#cr-mensualites")
+    page.evaluate("""() => echarts.getInstanceByDom(document.querySelector('#cr-mensualites'))
+        .dispatchAction({ type: 'legendToggleSelect', name: 'Immobilier' })""")
+    attendre(lambda: page.evaluate(longueur, "#cr-mensualites") < avant / 2)
+    assert page.evaluate(longueur, "#cr-ensemble") == avant              # l'autre graphique garde sa légende
+    page.evaluate("""() => echarts.getInstanceByDom(document.querySelector('#cr-mensualites'))
+        .dispatchAction({ type: 'legendToggleSelect', name: 'Immobilier' })""")
+    attendre(lambda: page.evaluate(longueur, "#cr-mensualites") == avant)
     attendre(lambda: dessine(page, "#cr-anneau-restant") and dessine(page, "#cr-anneau-mensualites"))
     attendre(lambda: dessine(page, "#cr-frise"))
     assert page.locator("#cr-tuiles .tb-tuile").count() == 5

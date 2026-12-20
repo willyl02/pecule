@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 0.14.1 — 2026-12-20
+
+- Crédits : dans les graphiques « Restant dû » et « Mensualités par mois », masquer un type de crédit en cliquant sur la
+  légende **resserre l'axe du temps** sur les crédits qui restent (chaque graphique suit sa propre légende). Sans le
+  long crédit immobilier, les marches des petits crédits se lisent en pleine largeur.
+- La dernière date du graphique des mensualités n'est plus coupée.
+
 ## 0.14.0 — 2026-12-20
 
 - Crédits : une **réserve** (crédit renouvelable, carte de crédit) a, sous la barre du plafond utilisé, une **barre verte
