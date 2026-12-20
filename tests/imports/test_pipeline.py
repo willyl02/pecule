@@ -158,3 +158,14 @@ def test_le_foyer_importe_mois_par_mois_retrouve_son_journal(conn, foyer, qui):
     obtenues = sorted(tuple(r) for r in conn.execute(f"SELECT {', '.join(champs)} FROM paypal"))
     assert obtenues == sorted(tuple(p[c] for c in champs) for p in foyer.paypal)
     assert conn.execute("SELECT count(*) FROM imports").fetchone()[0] == len(foyer.imports)
+
+
+def test_import_retrouve_un_remboursement_anticipe_surveille(conn, foyer, qui):
+    from pecule import credits
+    i = credits.enregistrer(conn, None, nom="Prêt Exemple", famille="consommation", restant_du=500000,
+                            restant_au="2026-02-01", mensualite=20000, prochaine_date="2026-02-10",
+                            libelle_bancaire="PRET EXEMPLE")
+    a = credits.ajouter_anticipe(conn, None, i, date="2026-03-15", montant=150000, effet="duree", surveiller=True)
+    lignes = dix_lignes() + [banque(date(2026, 3, 17), "REMB ANTICIPE PRET EXEMPLE", -150000)]
+    r = executer(conn, qui, preparer(conn, [csv_compte(NUMERO, *MARS, lignes)]).id)
+    assert [(x["anticipe_id"], x["credit"], x["montant"]) for x in r["anticipes"]] == [(a, "Prêt Exemple", 150000)]

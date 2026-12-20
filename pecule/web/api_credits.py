@@ -47,6 +47,13 @@ class Libelle(BaseModel):
     libelle_bancaire: str
 
 
+class Anticipe(BaseModel):
+    date: str
+    montant: int
+    effet: str = "duree"
+    surveiller: bool = True
+
+
 @routeur.get("/credits")
 def lire_credits(c: sqlite3.Connection = Depends(conn)) -> dict:
     return credits.calculer(c, date.today())
@@ -67,6 +74,19 @@ def modifier_credit(id: int, corps: Credit, c: sqlite3.Connection = Depends(conn
 def raccorder_credit(id: int, corps: Libelle, c: sqlite3.Connection = Depends(conn),
                      qui: Personne = Depends(personne)) -> dict:
     credits.regler_libelle(c, qui.id, id, corps.libelle_bancaire)
+    return {"ok": True}
+
+
+@routeur.post("/credits/{id}/anticipes")
+def ajouter_anticipe(id: int, corps: Anticipe, c: sqlite3.Connection = Depends(conn),
+                     qui: Personne = Depends(personne)) -> dict:
+    """Un remboursement anticipé : date, montant (centimes), effet (duree ou mensualite), surveiller au journal."""
+    return {"id": credits.ajouter_anticipe(c, qui.id, id, **corps.model_dump())}
+
+
+@routeur.delete("/credits/anticipes/{id}")
+def supprimer_anticipe(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    credits.supprimer_anticipe(c, qui.id, id)
     return {"ok": True}
 
 

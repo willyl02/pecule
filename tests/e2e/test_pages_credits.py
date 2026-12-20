@@ -16,7 +16,7 @@ def _credit(page, nom):
 def test_synthese_des_credits(ouvrir):
     page, erreurs, capturer = ouvrir("credits", "#cr-tableau")
     # les trois cartes : mes crédits, la répartition en anneaux, la frise
-    attendre(lambda: dessine(page, "#cr-ensemble"))
+    attendre(lambda: dessine(page, "#cr-ensemble") and dessine(page, "#cr-mensualites"))
     attendre(lambda: dessine(page, "#cr-anneau-restant") and dessine(page, "#cr-anneau-mensualites"))
     attendre(lambda: dessine(page, "#cr-frise"))
     assert page.locator("#cr-tuiles .tb-tuile").count() == 5
@@ -143,6 +143,8 @@ def test_renommer_un_credit_plusieurs_fois_et_apres_un_detour(ouvrir):
         attendre(lambda: any(c["nom"] == nom and c["id"] == reserve["id"]
                              for c in _api(page, "/api/credits")["credits"]))
         page.wait_for_selector("#cr-dialogue:not([open])", state="attached")
+        # le dessin suivant remplace la page : attendre qu'il montre le nouveau nom avant de cliquer à nouveau
+        attendre(lambda: page.locator(f".cr-credit[data-id='{reserve['id']}'] h3").inner_text() == nom)
     page.click("a[href='#/credits-banque']")
     page.wait_for_selector(".cr-credit")
     page.click("a[href='#/credits-organismes']")
@@ -153,5 +155,33 @@ def test_renommer_un_credit_plusieurs_fois_et_apres_un_detour(ouvrir):
     assert page.evaluate("""() => { const s = document.querySelector('#cr-form [name=parent_id]');
         return s.getBoundingClientRect().right <= s.closest('.field').getBoundingClientRect().right + 1; }""")
     page.click("#cr-form [data-action=fermer]")
+    assert page.locator(".toast.erreur").count() == 0
+    assert not erreurs
+
+
+def test_remboursement_anticipe_surveille(ouvrir):
+    page, erreurs, capturer = ouvrir("credits-banque", ".cr-credit")
+    auto = _credit(page, "Prêt auto")
+    carte = f".cr-credit[data-id='{auto['id']}']"
+    page.click(f"{carte} [data-action=anticiper]")
+    page.wait_for_selector("#cr-form-anticipe")
+    assert page.is_checked("#cr-form-anticipe [name=surveiller]")
+    page.fill("#cr-form-anticipe [name=montant]", "deux mille")
+    page.click("#cr-form-anticipe button[type=submit]")
+    assert "Montant illisible" in page.inner_text("#cr-form-anticipe .ma-erreur")
+    page.fill("#cr-form-anticipe [name=montant]", "1 000")
+    page.check("#cr-form-anticipe [name=effet][value=mensualite]")
+    page.click("#cr-form-anticipe button[type=submit]")
+    page.wait_for_selector(f"{carte} .cr-anticipes li")
+    ligne = page.locator(f"{carte} .cr-anticipes li").inner_text()
+    assert "1\u00a0000,00" in ligne and "réduit la mensualité" in ligne and "attendu au journal" in ligne
+    apres = _credit(page, "Prêt auto")
+    assert apres["calcul"]["mensualite_effective"] < auto["calcul"]["mensualite_effective"]   # même fin, mensualité plus basse
+    assert apres["calcul"]["fin_estimee"] == auto["calcul"]["fin_estimee"]
+    assert "après remboursement anticipé" in page.locator(f"{carte} .cr-chiffres").inner_text()
+    capturer("credits-anticipe")
+    page.click(f"{carte} [data-action=supprimer-anticipe]")
+    page.wait_for_selector(f"{carte} .cr-anticipes", state="detached")
+    assert _credit(page, "Prêt auto")["calcul"]["mensualite_effective"] == auto["calcul"]["mensualite_effective"]
     assert page.locator(".toast.erreur").count() == 0
     assert not erreurs

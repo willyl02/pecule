@@ -1,5 +1,19 @@
 # Historique des versions
 
+## 0.13.0 — 2026-12-20
+
+- Crédits : la carte « Mes crédits » a un second graphique, **Mensualités par mois**, empilé par type de crédit : la
+  pile descend d'une marche à chaque crédit qui se termine. Le mois en cours compte la mensualité de chaque crédit en
+  cours, même quand la banque a donné le restant dû après l'échéance du mois.
+- Chaque crédit (et chaque achat en plusieurs fois) a un bouton **Remboursement anticipé** : date, montant et effet
+  (réduire la durée, ou réduire la mensualité jusqu'à la même fin). Le restant dû, la dernière échéance, la mensualité,
+  les intérêts restants et les graphiques en tiennent compte. Un remboursement daté d'avant le « restant dû au » est
+  déjà dans le chiffre de la banque et ne change rien au calcul.
+- Option **Surveiller l'opération** : à chaque import de relevé, Pécule cherche la sortie d'argent du même montant
+  (jusqu'à 7 % de plus pour les indemnités), de 10 jours avant à 2 mois après la date. Le compte rendu de l'import
+  l'annonce, la fiche du crédit affiche « retrouvé le … » avec l'opération, ou « pas retrouvé » passé deux mois.
+- Le connecteur Claude lit aussi les remboursements anticipés et les mensualités mois par mois.
+
 ## 0.12.4 — 2026-12-20
 
 - Crédits : « Modifier » ouvrait une fenêtre en erreur (« Failed to execute 'showModal' … ») après un premier

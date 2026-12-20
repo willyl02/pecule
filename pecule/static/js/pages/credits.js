@@ -3,7 +3,8 @@
 // détaillent chacune une rubrique : l'immobilier, les crédits à la consommation de la banque, les organismes de crédit
 // et cartes de magasin. Chaque crédit a ses chiffres (restant dû estimé aujourd'hui, mensualité, taux, fin), la courbe
 // de ce qu'il reste à rembourser, ses échéances retrouvées dans le journal et tout son contrat. Un fichier .json les
-// importe d'un coup (réimporter met à jour, sans doublon).
+// importe d'un coup (réimporter met à jour, sans doublon). Chaque crédit note ses remboursements anticipés (0.13.0) :
+// l'échéancier en tient compte (durée ou mensualité réduite) et l'opération est guettée aux imports.
 import * as api from "../api.js";
 import * as G from "../graphiques.js";
 import { dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
@@ -66,8 +67,12 @@ function chiffres(c) {
   const lignes = [chiffre("Restant dû", `<b class="montant">${euros(k.restant_estime)}</b>`,
     c.restant_au && k.restant_estime !== c.restant_du ? `estimé aujourd'hui (<span class="montant">${euros(c.restant_du)}</span> au ${dateCourte(c.restant_au)})`
       : c.restant_au ? `au ${dateCourte(c.restant_au)}` : "")];
-  const mensualite = k.par_utilisations ? k.mensualite_effective : c.mensualite;
-  if (mensualite) lignes.push(chiffre("Mensualité", `<span class="montant">${euros(mensualite)}</span>`, k.par_utilisations ? "achats en plusieurs fois" : c.jour ? `le ${c.jour} du mois` : ""));
+  const allegee = !k.par_utilisations && k.mensualite_effective && c.mensualite && k.mensualite_effective !== c.mensualite;
+  const mensualite = k.par_utilisations || allegee ? k.mensualite_effective : c.mensualite;
+  if (mensualite) {
+    lignes.push(chiffre("Mensualité", `<span class="montant">${euros(mensualite)}</span>`, k.par_utilisations ? "achats en plusieurs fois"
+      : allegee ? `après remboursement anticipé (<span class="montant">${euros(c.mensualite)}</span> au contrat)` : c.jour ? `le ${c.jour} du mois` : ""));
+  }
   if (c.prochain_montant && c.prochaine_date) lignes.push(chiffre("Prochain prélèvement", `<span class="montant">${euros(c.prochain_montant)}</span>`, `le ${dateCourte(c.prochaine_date)}`));
   if (c.taux !== null || c.taeg !== null) {
     lignes.push(chiffre(c.taux !== null ? "Taux nominal" : "TAEG", taux(c.taux ?? c.taeg), c.taux !== null && c.taeg !== null ? `TAEG ${taux(c.taeg)}` : ""));
@@ -153,8 +158,34 @@ function contrat(c) {
 }
 
 function actions(c) {
-  return `<span class="cr-actions"><button type="button" class="btn btn-ghost btn-icone" data-action="modifier" data-id="${c.id}" title="Modifier">${icone("pencil", "Modifier")}</button>
+  return `<span class="cr-actions"><button type="button" class="btn btn-ghost cr-btn-anticipe" data-action="anticiper" data-id="${c.id}" title="Noter un remboursement anticipé">${icone("download")}Remboursement anticipé</button>
+    <button type="button" class="btn btn-ghost btn-icone" data-action="modifier" data-id="${c.id}" title="Modifier">${icone("pencil", "Modifier")}</button>
     <button type="button" class="btn btn-ghost btn-icone btn-danger" data-action="supprimer" data-id="${c.id}" title="Supprimer">${icone("trash", "Supprimer")}</button></span>`;
+}
+
+const EFFETS = { duree: "réduit la durée", mensualite: "réduit la mensualité" };
+
+/** Le suivi d'un remboursement anticipé surveillé : retrouvé au journal, encore attendu, ou pas vu deux mois après. */
+function suivi(a) {
+  if (a.statut === "retrouvé") {
+    return `<span class="cr-statut cr-ok" data-statut="retrouvé">${icone("check")}Retrouvé le ${dateCourte(a.operation.date)}</span>`;
+  }
+  if (a.statut === "attendu") return `<span class="cr-statut cr-neutre" data-statut="attendu">${icone("clock")}Surveillé : attendu au journal</span>`;
+  if (a.statut === "pas retrouvé") return `<span class="cr-statut cr-alerte" data-statut="pas retrouvé">${icone("warning")}Pas retrouvé au journal</span>`;
+  return "";
+}
+
+/** Les remboursements anticipés du crédit, du plus ancien au plus récent. */
+function anticipes(c) {
+  if (!c.anticipes?.length) return "";
+  return `<div class="cr-anticipes"><h4 class="cr-sous-titre">Remboursements anticipés</h4><ul>${c.anticipes.map((a) => {
+    const avant = c.restant_au && a.date <= c.restant_au;
+    return `<li data-anticipe="${a.id}"><span class="cr-anticipe-date">${dateCourte(a.date)}</span>
+      <b class="montant">${euros(a.montant)}</b>
+      <span class="cr-anticipe-effet">${avant ? `déjà compté dans le restant dû du ${dateCourte(c.restant_au)}` : EFFETS[a.effet]}</span>
+      ${suivi(a)}${a.operation ? `<small class="cr-libelle">${echapper(a.operation.libelle)} · <span class="montant">${euros(a.operation.montant)}</span></small>` : ""}
+      <button type="button" class="btn btn-ghost btn-icone btn-danger" data-action="supprimer-anticipe" data-id="${a.id}" title="Supprimer ce remboursement anticipé">${icone("trash", "Supprimer")}</button></li>`;
+  }).join("")}</ul></div>`;
 }
 
 function utilisation(u) {
@@ -164,7 +195,7 @@ function utilisation(u) {
     <p class="cr-ligne">reste <b class="montant">${euros(k.restant_estime)}</b>${u.mensualite ? ` · <span class="montant">${euros(u.mensualite)}</span> par mois` : ""}${
   k.fin_estimee ? ` · jusqu'en ${echapper(nomMois(k.fin_estimee, { long: true }))} (${k.mois_restants} échéance${k.mois_restants > 1 ? "s" : ""})` : ""}${
   u.taux !== null || u.taeg !== null ? ` · ${taux(u.taux ?? u.taeg)}` : ""}</p>
-    ${avertissements(u)}${journal(u)}${chargesLiees(u)}${contrat(u)}</li>`;
+    ${avertissements(u)}${anticipes(u)}${journal(u)}${chargesLiees(u)}${contrat(u)}</li>`;
 }
 
 function credit(c) {
@@ -176,7 +207,7 @@ function credit(c) {
       <div>${chiffres(c)}${barre(c)}${avertissements(c)}</div>
       ${graphique ? `<div class="cr-graphique" data-graphique="${c.id}" role="img" aria-label="${echapper(c.nom)} : restant dû mois par mois"></div>` : ""}
     </div>
-    ${journal(c)}${chargesLiees(c)}
+    ${anticipes(c)}${journal(c)}${chargesLiees(c)}
     ${c.utilisations.length ? `<h4 class="cr-sous-titre">Achats en plusieurs fois</h4><ul class="cr-utilisations">${c.utilisations.map(utilisation).join("")}</ul>` : ""}
     ${contrat(c)}
   </article>`;
@@ -253,6 +284,33 @@ function formulaire(d, c = null, rubrique = "") {
       <button class="btn btn-ghost" type="button" data-action="fermer">Annuler</button></div></form>`;
 }
 
+const aujourdhuiIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+function formulaireAnticipe(c) {
+  const note = c.restant_au ? `<p class="cr-aide">Un remboursement fait avant le ${dateCourte(c.restant_au)} est déjà dans le restant dû
+    donné par la banque : il ne change pas le calcul. Pense plutôt à mettre le restant dû à jour.</p>` : "";
+  return `<form class="ma-form cr-form" id="cr-form-anticipe" data-id="${c.id}"><h2>Remboursement anticipé</h2>
+    <p class="cr-aide">« ${echapper(c.nom)} » : reste <b class="montant">${euros(c.calcul.restant_estime)}</b> aujourd'hui.</p>
+    <div class="ma-champs">
+      <label class="field"><span>Date du remboursement</span><input type="date" name="date" required value="${aujourdhuiIso()}"></label>
+      <label class="field"><span>Montant remboursé (€)</span><input type="text" name="montant" inputmode="decimal" autocomplete="off" required placeholder="ex. 2 000"></label>
+    </div>
+    <fieldset class="cr-effet"><legend>Effet sur le crédit</legend>
+      <label><input type="radio" name="effet" value="duree" checked> Réduire la durée <small>(même mensualité, dernière échéance plus tôt)</small></label>
+      <label><input type="radio" name="effet" value="mensualite"> Réduire la mensualité <small>(même date de fin)</small></label>
+    </fieldset>
+    <label class="cr-surveiller"><input type="checkbox" name="surveiller" checked><span>Surveiller l'opération de remboursement anticipé
+      <small>À chaque import de relevé, Pécule cherche la sortie d'argent de ce montant (jusqu'à 7 % de plus pour les indemnités),
+      de 10 jours avant à 2 mois après la date.</small></span></label>
+    ${note}
+    <p class="ma-erreur" role="alert"></p>
+    <div class="inline-actions"><button class="btn btn-primary" type="submit">Enregistrer</button>
+      <button class="btn btn-ghost" type="button" data-action="fermer">Annuler</button></div></form>`;
+}
+
 function lireFormulaire(f) {
   const e = f.elements;
   const centimes = (nom, libelle) => {
@@ -320,6 +378,25 @@ function brancher(racine, d, redessiner, rubrique = "") {
     });
     dialogue.showModal();
   };
+  const anticiper = (c) => {
+    dialogue.innerHTML = formulaireAnticipe(c);
+    const f = dialogue.querySelector("#cr-form-anticipe");
+    f.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      try {
+        const montant = versCentimes(f.elements.montant.value);
+        if (!montant || Number.isNaN(montant) || montant <= 0) throw new Error("Montant illisible : écris par exemple 2 000 ou 1 234,56.");
+        await api.post(`/api/credits/${c.id}/anticipes`, { date: f.elements.date.value, montant,
+          effet: f.elements.effet.value, surveiller: f.elements.surveiller.checked });
+        dialogue.close();
+        api.toast(f.elements.surveiller.checked ? "Remboursement anticipé noté : il sera guetté à tes prochains imports." : "Remboursement anticipé noté.");
+        await redessiner();
+      } catch (err) {
+        f.querySelector(".ma-erreur").textContent = err.message;
+      }
+    });
+    dialogue.showModal();
+  };
   dialogue.addEventListener("click", (ev) => { if (ev.target.closest("[data-action=fermer]")) dialogue.close(); });
   racine.querySelector("#cr-ajouter").addEventListener("click", () => ouvrir(null));
   const fichier = racine.querySelector("#cr-fichier");
@@ -339,8 +416,14 @@ function brancher(racine, d, redessiner, rubrique = "") {
   racine.addEventListener("click", async (ev) => {
     const b = ev.target.closest("[data-action][data-id]");
     if (!b || !b.closest(".cr-contenu") || !dialogue.isConnected) return;
+    if (b.dataset.action === "supprimer-anticipe") {
+      if (!confirm("Supprimer ce remboursement anticipé ? Le calcul du crédit reviendra à son échéancier normal.")) return;
+      try { await api.del(`/api/credits/anticipes/${b.dataset.id}`); await redessiner(); } catch (err) { echec(err); }
+      return;
+    }
     const c = tous(d).find((x) => x.id === Number(b.dataset.id));
     try {
+      if (b.dataset.action === "anticiper") { anticiper(c); return; }
       if (b.dataset.action === "modifier") ouvrir(c);
       else if (b.dataset.action === "supprimer") {
         if (!confirm(`Supprimer « ${c.nom} »${c.utilisations?.length ? " et ses achats en plusieurs fois" : ""} ?`)) return;

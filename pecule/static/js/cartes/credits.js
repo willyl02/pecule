@@ -59,6 +59,23 @@ export function graphiqueEnsemble(el, projection, { types = false } = {}) {
   });
 }
 
+/** Les mensualités payées chaque mois, empilées par type en marches : la pile descend à chaque crédit qui se termine. */
+export function graphiqueMensualites(el, projection) {
+  const p = G.palette();
+  const series = parType(projection.series.map((s) => ({ ...s, valeurs: s.mensualites || s.valeurs.map(() => 0) })));
+  G.monter(el, {
+    ...G.base(p),
+    tooltip: G.bulleEuros(p, { titre: (m) => `Mensualités de ${nomMois(m, { long: true })}` }),
+    xAxis: { ...G.axeCategories(p, projection.mois, { libelles: (m) => nomMois(m) }), boundaryGap: false },
+    yAxis: G.axeEuros(p, { min: 0 }),
+    series: series.map((s) => {
+      const c = couleurType(s.famille, p);
+      // Un type sans échéance ce mois-là ne trace rien (sinon son trait courrait sur le haut de la pile).
+      return { ...G.courbe(c, s.valeurs.map((v) => v || null), { nom: s.nom, marches: true }), stack: "mensualites", areaStyle: { color: c, opacity: 0.35 } };
+    }),
+  });
+}
+
 export function tuiles(t) {
   const tuile = (titre, valeur, note, id) => `<div class="tb-tuile" id="${id}"><span class="tb-titre">${titre}</span>
     <b class="tb-valeur">${valeur}</b>${note ? `<small>${note}</small>` : ""}</div>`;
@@ -76,12 +93,16 @@ export function syntheseCredits(d) {
     <p>Le restant dû de chaque crédit est celui donné par la banque à une date, diminué des échéances passées depuis
     (calculées avec le taux et la mensualité). La courbe empile ce qui reste dû par type de crédit (les couleurs de la
     répartition), fin de mois par fin de mois, jusqu'à la dernière échéance. Un crédit renouvelable sans mensualité fixe compte par ses achats en
-    plusieurs fois.</p></details>`;
+    plusieurs fois.</p><p>Le second graphique montre ce que coûtent les crédits chaque mois : la pile baisse d'une marche à
+    chaque crédit qui se termine. Un remboursement anticipé raccourcit sa barre ou l'abaisse, selon son effet.</p></details>`;
   if (!d.totaux.nombre) {
     return `${lire}<p class="tb-vide" id="cr-graphique-vide">Aucun crédit : ajoute-les dans <a href="#/credits">Crédits</a>.</p>`;
   }
   return `${lire}${tuiles(d.totaux)}
-    ${d.projection.series.length ? `<div class="cr-ensemble" id="cr-ensemble" role="img" aria-label="Restant dû de tous les crédits, mois par mois"></div>`
+    ${d.projection.series.length ? `<h4 class="cr-graphe-titre">Restant dû</h4>
+      <div class="cr-ensemble" id="cr-ensemble" role="img" aria-label="Restant dû de tous les crédits, mois par mois"></div>
+      <h4 class="cr-graphe-titre">Mensualités par mois</h4>
+      <div class="cr-ensemble cr-mensualites" id="cr-mensualites" role="img" aria-label="Mensualités de tous les crédits, mois par mois"></div>`
     : '<p class="tb-vide">Tous les crédits sont remboursés.</p>'}`;
 }
 
@@ -244,5 +265,7 @@ enregistrer({
     corps.innerHTML = syntheseCredits(d);
     const el = corps.querySelector("#cr-ensemble");
     if (el) graphiqueEnsemble(el, d.projection, { types: true });
+    const m = corps.querySelector("#cr-mensualites");
+    if (m) graphiqueMensualites(m, d.projection);
   },
 });

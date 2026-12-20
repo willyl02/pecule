@@ -334,7 +334,9 @@ def creer(chemin: Path) -> MCPServer:
         (restant_du à la date restant_au), le calcul (restant estimé aujourd'hui, mensualité, fin estimée AAAA-MM,
         intérêts restants, disponible sur le plafond, projection mois par mois), les achats en plusieurs fois d'un
         crédit renouvelable (utilisations) et le journal (échéances retrouvées avec le libellé bancaire, statut du
-        mois). Puis les totaux, ceux de chaque rubrique et la répartition par type."""
+        mois), et ses remboursements anticipés (anticipes : date, montant, effet duree ou mensualite, statut du suivi
+        au journal). Puis les totaux, ceux de chaque rubrique, la répartition par type et la projection (restant dû et
+        mensualités de chaque crédit, mois par mois)."""
         return lire(lambda c: les_credits.calculer(c, date.today()))
 
     @serveur.tool(name="enregistrer_credits", annotations=ECRITURE_CREDITS)

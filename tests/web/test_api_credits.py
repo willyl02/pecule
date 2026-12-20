@@ -19,3 +19,22 @@ def test_api_credits(client, deux_personnes, base):
     assert r.json() == {"crees": 0, "modifies": 1}
     assert client.delete(f"/api/credits/{id}", headers=ECRIRE).status_code == 200
     assert client.get("/api/credits").json()["totaux"]["nombre"] == 0
+
+
+def test_api_remboursement_anticipe(client, deux_personnes):
+    i = client.post("/api/credits", json={"nom": "Prêt Exemple", "famille": "consommation", "restant_du": 120000,
+                                          "restant_au": "2026-12-01", "mensualite": 10000, "prochaine_date": "2027-01-05"},
+                    headers=ECRIRE).json()["id"]
+    r = client.post(f"/api/credits/{i}/anticipes", json={"date": "2027-03-10", "montant": 30000, "effet": "duree"},
+                    headers=ECRIRE)
+    assert r.status_code == 200
+    a = r.json()["id"]
+    c = client.get("/api/credits").json()["credits"][0]
+    assert c["anticipes"][0] | {"operation": None} == {"id": a, "date": "2027-03-10", "montant": 30000, "effet": "duree",
+                                                       "surveiller": True, "operation": None, "statut": "attendu"}
+    assert c["calcul"]["mois_restants"] < 12
+    assert client.post(f"/api/credits/{i}/anticipes", json={"date": "2027-03-10", "montant": 0},
+                       headers=ECRIRE).status_code == 400
+    assert client.post(f"/api/credits/{i}/anticipes", json={"date": "2027-03-10", "montant": 1}).status_code == 403
+    assert client.delete(f"/api/credits/anticipes/{a}", headers=ECRIRE).status_code == 200
+    assert client.get("/api/credits").json()["credits"][0]["anticipes"] == []

@@ -9,7 +9,7 @@ from datetime import date
 
 from . import actions, credits, doublons, surveillance
 from .argent import diviser
-from .db import sans_accents, transaction
+from .db import en_lecture_seule, sans_accents, transaction
 from .doublons import normaliser
 from .echeancier import echeances_echelonne, libelle_echelonne, mois_prevus, montant_revenu, periodicites
 
@@ -111,7 +111,7 @@ def retirer_credits_termines(conn: sqlite3.Connection, liens: dict[int, dict], *
     """Les charges cochées « retirer à la fin du crédit » dont le crédit est soldé passent en pause (motif
     « credit ») : elles sortent des calculs et restent là, réactivables. Rend leur nombre."""
     termines = [i for i, l in liens.items() if l.get("termine")]
-    if not termines:
+    if not termines or en_lecture_seule(conn):
         return 0
     jour = (aujourdhui or date.today()).isoformat()
     n = 0

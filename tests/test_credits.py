@@ -235,3 +235,140 @@ def test_charges_reliees_a_leur_credit(conn):
     assert (liens[c_immo]["echeances"], liens[c_immo]["termine"]) == (2, False)
     assert _un(conn, "Maison")["charges"] == [{"id": c_immo, "libelle": "Crédit maison"}]
     assert _un(conn, "Réserve B")["utilisations"][0]["charges"] == [{"id": c_b, "libelle": "Achat B"}]
+
+
+# ---------------------------------------------------------------------------------------------- remboursements anticipés
+
+def _anticipe(conn, credit, jour, montant, effet="duree", surveiller=True):
+    return credits.ajouter_anticipe(conn, None, credit, date=jour, montant=montant, effet=effet, surveiller=surveiller)
+
+
+def test_anticipe_reduit_la_duree(conn):
+    """1 200 € à 100 € par mois sans intérêts, 300 € remboursés en anticipé en mars : 9 échéances au lieu de 12."""
+    i = _credit(conn)
+    _anticipe(conn, i, "2027-03-10", 30000)
+    k = _un(conn)["calcul"]
+    assert (k["restant_estime"], k["mois_restants"], k["fin_estimee"]) == (120000, 9, "2027-09")
+    points = {p["mois"]: p for p in k["projection"]}
+    assert points["2027-03"]["restant"] == 60000                      # 900 € après l'échéance, 600 € après l'anticipé
+    assert (points["2027-03"]["capital"], points["2027-03"]["interets"]) == (10000, 0)   # l'anticipé n'est pas une échéance
+
+
+def test_anticipe_reduit_la_mensualite_meme_fin(conn):
+    i = _credit(conn)
+    _anticipe(conn, i, "2027-03-10", 30000, effet="mensualite")
+    e = credits.echeancier(conn.execute("SELECT * FROM credits").fetchone(), AUJOURDHUI,
+                           credits.les_anticipes(conn).get(i, []))
+    echeances = [l for l in e["lignes"] if not l["anticipe"]]
+    assert [l["paiement"] for l in echeances[:4]] == [10000, 10000, 10000, 6667]   # 600 € sur les 9 mois qui restent
+    assert (e["mois_restants"], e["fin_estimee"], echeances[-1]["restant"]) == (12, "2027-12", 0)
+    assert e["mensualite_actuelle"] == 10000                          # aujourd'hui, la mensualité n'a pas encore changé
+    plus_tard = credits.echeancier(conn.execute("SELECT * FROM credits").fetchone(), date(2027, 3, 20),
+                                   credits.les_anticipes(conn).get(i, []))
+    assert (plus_tard["restant_estime"], plus_tard["mensualite_actuelle"]) == (60000, 6667)
+
+
+def test_anticipe_avant_le_restant_du_est_deja_compte(conn):
+    """Un anticipé daté avant « restant dû au » est déjà dans le chiffre de la banque : il ne change rien."""
+    i = _credit(conn)
+    _anticipe(conn, i, "2026-11-20", 30000)
+    assert _un(conn)["calcul"]["mois_restants"] == 12
+
+
+def test_anticipe_plus_grand_que_le_restant_solde_le_credit(conn):
+    i = _credit(conn)
+    _anticipe(conn, i, "2027-02-01", 500000)
+    k = _un(conn)["calcul"]
+    assert (k["mois_restants"], k["fin_estimee"], k["projection"][-1]["restant"]) == (1, "2027-02", 0)
+
+
+def test_mensualites_par_mois_dans_la_projection(conn):
+    _credit(conn, "Court", restant_du=30000)                     # 3 × 100 € : janvier, février, mars
+    _credit(conn, "Long", famille="consommation", restant_du=50000, mensualite=5000)   # 10 × 50 €
+    p = credits.calculer(conn, AUJOURDHUI)["projection"]
+    par_nom = {s["nom"]: dict(zip(p["mois"], s["mensualites"])) for s in p["series"]}
+    assert par_nom["Court"]["2027-01"] == 10000 and par_nom["Court"]["2027-04"] == 0
+    assert par_nom["Long"]["2027-10"] == 5000 and par_nom["Long"]["2026-12"] == 5000
+    assert p["mois"][-1] == "2027-10"
+
+
+def test_mensualites_du_mois_en_cours_quand_l_echeance_est_avant_le_restant_du(conn):
+    """La banque donne le restant dû après l'échéance du mois : le mois en cours coûte quand même sa mensualité,
+    sauf pour un crédit qui commence ce mois-ci."""
+    _credit(conn, "Ancien", restant_au="2026-12-15", mensualite=8000, restant_du=80000)
+    _credit(conn, "Nouveau", famille="consommation", restant_au="2026-12-10", debut="2026-12-10", restant_du=40000)
+    p = credits.calculer(conn, AUJOURDHUI)["projection"]
+    par_nom = {s["nom"]: dict(zip(p["mois"], s["mensualites"])) for s in p["series"]}
+    assert par_nom["Ancien"]["2026-12"] == 8000 and par_nom["Ancien"]["2027-01"] == 8000
+    assert par_nom["Nouveau"]["2026-12"] == 0 and par_nom["Nouveau"]["2027-01"] == 10000
+
+
+def test_anticipe_surveille_retrouve_au_journal(conn):
+    i = _credit(conn, libelle_bancaire="PRET EXEMPLE")
+    a = _anticipe(conn, i, "2027-03-10", 30000)
+    b = _anticipe(conn, i, "2027-05-10", 20000, surveiller=False)
+    _operation(conn, "2027-01-05", "ECH PRET EXEMPLE", 10000)
+    assert credits.rapprocher_anticipes(conn) == []
+    anticipes = {x["id"]: x for x in _un(conn)["anticipes"]}
+    assert anticipes[a]["statut"] == "attendu" and anticipes[b]["statut"] is None
+    _operation(conn, "2027-03-12", "VIR AUTRE", 30000 * 2)            # pas le bon montant
+    _operation(conn, "2027-03-13", "REMB ANTICIPE PRET EXEMPLE", 30900)   # avec 3 % d'indemnités
+    _operation(conn, "2027-05-11", "REMB PRET EXEMPLE", 20000)         # pas surveillé : on ne le cherche pas
+    trouves = credits.rapprocher_anticipes(conn)
+    assert [(t["anticipe_id"], t["montant"], t["libelle"]) for t in trouves] == [(a, 30900, "REMB ANTICIPE PRET EXEMPLE")]
+    assert credits.rapprocher_anticipes(conn) == []        # déjà rapproché : rien de neuf
+    d = credits.calculer(conn, date(2027, 3, 20))
+    c = next(x for x in d["credits"] if x["id"] == i)
+    vu = next(x for x in c["anticipes"] if x["id"] == a)
+    assert (vu["statut"], vu["operation"]["date"]) == ("retrouvé", "2027-03-13")
+    # le remboursement anticipé n'est pas une échéance du mois
+    assert all(p["montant"] != 30900 for p in c["journal"]["paiements"])
+
+
+def test_anticipe_pas_retrouve_apres_deux_mois(conn):
+    i = _credit(conn, libelle_bancaire="PRET EXEMPLE")
+    a = _anticipe(conn, i, "2027-03-10", 30000)
+    _operation(conn, "2027-06-01", "AUTRE CHOSE", 1000)               # le journal va au-delà
+    d = credits.calculer(conn, date(2027, 6, 2))
+    assert next(x for x in d["credits"][0]["anticipes"] if x["id"] == a)["statut"] == "pas retrouvé"
+
+
+@pytest.mark.parametrize("champs, message", [
+    ({"montant": 0}, "montant"), ({"date": "demain"}, "date"), ({"effet": "magie"}, "effet"),
+])
+def test_anticipe_refuse_les_saisies_impossibles(conn, champs, message):
+    i = _credit(conn)
+    base = {"date": "2027-03-10", "montant": 30000, "effet": "duree", "surveiller": True} | champs
+    with pytest.raises(ValueError, match=message):
+        credits.ajouter_anticipe(conn, None, i, **base)
+
+
+def test_supprimer_un_anticipe_et_son_credit(conn):
+    i = _credit(conn)
+    a = _anticipe(conn, i, "2027-03-10", 30000)
+    credits.supprimer_anticipe(conn, None, a)
+    assert credits.les_anticipes(conn) == {}
+    _anticipe(conn, i, "2027-03-10", 30000)
+    credits.supprimer(conn, None, i)
+    assert conn.execute("SELECT count(*) FROM credits_anticipes").fetchone()[0] == 0
+    with pytest.raises(ValueError, match="n'existe plus"):
+        credits.ajouter_anticipe(conn, None, 999, date="2027-03-10", montant=1, effet="duree", surveiller=True)
+
+
+def test_lecture_seule_ne_tente_pas_d_ecrire(conn):
+    """Le connecteur Claude lit la base en lecture seule : ni le rapprochement des anticipés, ni le retrait des charges
+    d'un crédit soldé ne doivent y écrire."""
+    from pecule import config, db, recurrent
+    i = _credit(conn, libelle_bancaire="PRET EXEMPLE", restant_du=0)
+    _anticipe(conn, i, "2026-12-10", 30000)
+    _operation(conn, "2026-12-12", "REMB PRET EXEMPLE", 30000)
+    conn.execute("INSERT INTO charges (libelle, libelle_bancaire, montant, fin_avec_credit) VALUES"
+                 " ('Prêt', 'PRET EXEMPLE', 10000, 1)")
+    conn.commit()
+    lecture = db.connecter_lecture(config.chemin_base())
+    try:
+        assert credits.calculer(lecture, AUJOURDHUI)["credits"][0]["anticipes"][0]["statut"] == "attendu"
+        assert recurrent.lister(lecture, "charges")[0]["suspendue_le"] is None
+    finally:
+        lecture.close()
+    assert credits.calculer(conn, AUJOURDHUI)["credits"][0]["anticipes"][0]["statut"] == "retrouvé"

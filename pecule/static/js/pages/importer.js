@@ -62,6 +62,8 @@ function rapport(r) {
         <li>${r.neutralises ? `${pluriel(r.neutralises, "règlement de carte neutralisé", "règlements de carte neutralisés")} (hors budget : leurs achats y sont déjà)` : "Aucun nouveau règlement de carte à neutraliser"}</li>
         ${p.lignes ? `<li>PayPal : ${pluriel(p.appariees, "ligne bancaire retrouvée", "lignes bancaires retrouvées")} sur ${p.lignes}${
           p.classees ? `, ${pluriel(p.classees, "classée", "classées")} d'après le marchand` : ""}</li>` : ""}
+        ${(r.anticipes || []).map((a) => `<li>${icone("check")}Remboursement anticipé retrouvé pour <a href="#/credits">${echapper(a.credit)}</a> :
+          ${echapper(a.libelle)} le ${dateCourte(a.date)}, ${euros(a.montant)}${a.montant !== a.attendu ? ` (${euros(a.attendu)} prévus, le reste en indemnités)` : ""}</li>`).join("")}
       </ul>
       ${ecarts ? `<div class="im-ecarts"><p>${icone("warning")}<b>À vérifier</b> : un règlement ne correspond pas à ses achats
           (détail de carte manquant, ou achats pas encore prélevés).</p><ul>${ecarts}</ul></div>` : ""}

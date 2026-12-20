@@ -33,6 +33,12 @@ def connecter(chemin: Path) -> sqlite3.Connection:
     return conn
 
 
+def en_lecture_seule(conn: sqlite3.Connection) -> bool:
+    """Vrai pour une connexion de `connecter_lecture` : les calculs qui rangent au passage (rapprochements, retraits
+    automatiques) n'y écrivent pas."""
+    return bool(conn.execute("PRAGMA query_only").fetchone()[0])
+
+
 def connecter_lecture(chemin: Path) -> sqlite3.Connection:
     """Connexion en lecture seule, pour le connecteur Claude : la base doit exister (rien n'est créé), toute
     écriture est refusée. Une écriture en cours dans l'application ne bloque pas la lecture (journal WAL)."""

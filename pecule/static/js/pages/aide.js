@@ -313,6 +313,14 @@ const GUIDE = [
     échéances dans le journal ; deux crédits du même organisme peuvent avoir le même : chaque prélèvement va au crédit
     dont l'échéance est la plus proche de son montant. Dans <a href="#/charges">Charges</a>, la charge qui paie un
     crédit a un lien « crédit : … » vers sa fiche, et la fiche renvoie à la charge.</p>
+    <p>Sous la courbe du restant dû, <b>Mensualités par mois</b> empile ce que coûtent les crédits chaque mois : la pile
+    descend d'une marche à chaque crédit qui se termine.</p>
+    <p><b>Remboursement anticipé</b>, sur chaque crédit, note une somme remboursée en plus : sa date, son montant et son
+    effet (réduire la durée, ou réduire la mensualité jusqu'à la même date de fin). Le restant dû, la fin et les intérêts
+    en tiennent compte. Coche <b>Surveiller l'opération</b> : à chaque import, Pécule cherche la sortie d'argent du même
+    montant (jusqu'à 7 % de plus pour les indemnités), de 10 jours avant à 2 mois après la date, et l'annonce dans le
+    compte rendu de l'import ; passé deux mois, la fiche signale « pas retrouvé ». Un remboursement daté d'avant le
+    « restant dû au » est déjà dans le chiffre de la banque : il ne change rien au calcul.</p>
     <p>Pour en saisir plusieurs d'un coup : <b>Importer un fichier</b> (.json, réimporter met à jour sans doublon), ou
     demande à <b>Claude Desktop</b>, relié à Pécule, de les enregistrer d'après les captures de ton espace client
     (« enregistre ces crédits dans Pécule »).</p>`],
