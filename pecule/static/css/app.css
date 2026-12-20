@@ -1575,3 +1575,5 @@ body.installation .main { border-left: 0; }
 @media (max-width: 560px) {
   .cr-anneaux { grid-template-columns: minmax(0, 1fr); }
 }
+.cr-charges { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 10px 0 0; font-size: 13.5px; color: var(--ink-2); }
+.cr-charges svg { width: 15px; height: 15px; color: var(--muted); }

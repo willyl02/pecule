@@ -303,7 +303,8 @@ const GUIDE = [
     <p>Pour chaque crédit, donne le restant dû d'après la banque et sa date, la mensualité et le taux : Pécule déroule
     l'échéancier et trace ce qu'il reste à rembourser. Le <b>libellé bancaire</b> (un mot du prélèvement) retrouve les
     échéances dans le journal ; deux crédits du même organisme peuvent avoir le même : chaque prélèvement va au crédit
-    dont l'échéance est la plus proche de son montant.</p>
+    dont l'échéance est la plus proche de son montant. Dans <a href="#/charges">Charges</a>, la charge qui paie un
+    crédit a un lien « crédit : … » vers sa fiche, et la fiche renvoie à la charge.</p>
     <p>Pour en saisir plusieurs d'un coup : <b>Importer un fichier</b> (.json, réimporter met à jour sans doublon), ou
     demande à <b>Claude Desktop</b>, relié à Pécule, de les enregistrer d'après les captures de ton espace client
     (« enregistre ces crédits dans Pécule »).</p>`],

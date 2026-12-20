@@ -91,6 +91,14 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
     return x ? `<a class="tag rc-livret" href="#/livret?id=${x.id}" title="Ses prélèvements comptent comme versements de ce livret">${icone("piggy")}livret : ${echapper(nomLivret(x))}</a>` : "";
   }
 
+  /** Le crédit que paie une charge : un lien vers sa fiche, dans la page de sa rubrique. */
+  const PAGES_CREDITS = { immobilier: "credits-immobilier", banque: "credits-banque", organisme: "credits-organismes" };
+  function creditTag(l) {
+    const c = l.credit;
+    return c ? `<a class="tag rc-livret rc-credit" href="#/${PAGES_CREDITS[c.rubrique] || "credits"}?credit=${c.id}"
+      title="Ouvrir la fiche de ce crédit">${icone("bank")}crédit : ${echapper(c.nom)}</a>` : "";
+  }
+
   function ligne(l) {
     const alertes = (l.alertes || []).map((a) => `<span class="rc-alerte" title="Contrôle doublon">${icone("warning")}${
       echapper(a.verdict)} avec « ${echapper(a.autre_libelle)} »</span>`).join("");
@@ -99,6 +107,7 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       l.periodicite && !l.occurrences ? '<span class="tag hors">périodicité inconnue</span>' : "",
       l.doublon_verifie ? '<span class="tag" title="Alerte de doublon écartée">vérifiée</span>' : "",
       livretTag(l),
+      creditTag(l),
       l.variable ? '<span class="tag rc-irregulier" title="Montant prévu mois par mois">irrégulier</span>' : "",
     ].join("");
     const cellules = {

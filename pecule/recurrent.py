@@ -7,7 +7,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from . import actions, doublons
+from . import actions, credits, doublons
 from .argent import diviser
 from .db import sans_accents, transaction
 from .doublons import normaliser
@@ -45,6 +45,7 @@ def lister(conn: sqlite3.Connection, quoi: str, *, annee: int | None = None) -> 
     l'année `annee` (par défaut, l'année en cours) : le montant prévu du mois, ou à défaut le montant habituel."""
     connues = periodicites(conn)
     alertes = doublons.alertes(conn) if quoi == "charges" else {}
+    liens = credits.charges_liees(conn, date.today()) if quoi == "charges" else {}
     annee = annee or date.today().year
     prevus = mois_prevus(conn, annee) if quoi == "revenus" else {}
     lignes = []
@@ -63,6 +64,7 @@ def lister(conn: sqlite3.Connection, quoi: str, *, annee: int | None = None) -> 
         ligne["cout_mensuel"] = None if ligne["cout_annuel"] is None else diviser(ligne["cout_annuel"], 12)
         if quoi == "charges":
             ligne["alertes"] = alertes.get(ligne["id"], [])
+            ligne["credit"] = liens.get(ligne["id"])
         for case in ("projection", "prevision", "doublon_verifie", "variable"):
             if case in ligne:
                 ligne[case] = bool(ligne[case])

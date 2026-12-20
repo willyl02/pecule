@@ -102,6 +102,13 @@ function avertissements(c) {
   return a.map((t) => `<p class="cr-avertissement">${icone("warning")}${t}</p>`).join("");
 }
 
+/** Les charges qui paient ce crédit, chacune avec un lien vers la page Charges. */
+function chargesLiees(c) {
+  if (!c.charges?.length) return "";
+  return `<p class="cr-charges">${icone("repeat")}${c.charges.length > 1 ? "Charges" : "Charge"} : ${c.charges.map((x) =>
+    `<a href="#/charges?${new URLSearchParams({ texte: x.libelle })}">${echapper(x.libelle)}</a>`).join(", ")}</p>`;
+}
+
 function journal(c) {
   const j = c.journal;
   const lien = c.libelle_bancaire ? `#/journal?${new URLSearchParams({ texte: c.libelle_bancaire, annee: "toutes" })}` : "";
@@ -157,7 +164,7 @@ function utilisation(u) {
     <p class="cr-ligne">reste <b class="montant">${euros(k.restant_estime)}</b>${u.mensualite ? ` · <span class="montant">${euros(u.mensualite)}</span> par mois` : ""}${
   k.fin_estimee ? ` · jusqu'en ${echapper(nomMois(k.fin_estimee, { long: true }))} (${k.mois_restants} échéance${k.mois_restants > 1 ? "s" : ""})` : ""}${
   u.taux !== null || u.taeg !== null ? ` · ${taux(u.taux ?? u.taeg)}` : ""}</p>
-    ${avertissements(u)}${journal(u)}${contrat(u)}</li>`;
+    ${avertissements(u)}${journal(u)}${chargesLiees(u)}${contrat(u)}</li>`;
 }
 
 function credit(c) {
@@ -169,7 +176,7 @@ function credit(c) {
       <div>${chiffres(c)}${barre(c)}${avertissements(c)}</div>
       ${graphique ? `<div class="cr-graphique" data-graphique="${c.id}" role="img" aria-label="${echapper(c.nom)} : restant dû mois par mois"></div>` : ""}
     </div>
-    ${journal(c)}
+    ${journal(c)}${chargesLiees(c)}
     ${c.utilisations.length ? `<h4 class="cr-sous-titre">Achats en plusieurs fois</h4><ul class="cr-utilisations">${c.utilisations.map(utilisation).join("")}</ul>` : ""}
     ${contrat(c)}
   </article>`;
@@ -442,7 +449,7 @@ function rubriquePage(conteneur, parametres, d, redessiner, rubrique) {
   }
   brancher(conteneur, d, redessiner, rubrique);
   const vise = parametres.query?.get("credit");
-  const article = vise && conteneur.querySelector(`.cr-credit[data-id="${CSS.escape(vise)}"]`);
+  const article = vise && conteneur.querySelector(`.cr-credit[data-id="${CSS.escape(vise)}"], .cr-utilisation[data-id="${CSS.escape(vise)}"]`);
   if (article) {
     article.classList.add("cr-vise");
     article.scrollIntoView({ block: "start" });

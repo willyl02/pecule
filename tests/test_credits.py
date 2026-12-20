@@ -205,3 +205,31 @@ def test_rubriques_et_repartition(conn):
     credits.enregistrer(conn, None, id=parent, nom="Réserve", famille="renouvelable", rubrique="banque",
                         libelle_bancaire="ORGANISME")
     assert _un(conn, "Réserve")["utilisations"][0]["rubrique"] == "banque" and c
+
+
+def test_charges_reliees_a_leur_credit(conn):
+    """Une charge est reliée au crédit qu'elle paie : par les prélèvements du journal qu'ils retrouvent tous les deux,
+    au montant le plus proche quand deux crédits ont le même libellé ; sinon par le libellé ou la référence."""
+    def charge(libelle, libelle_bancaire, montant):
+        return conn.execute("INSERT INTO charges (libelle, libelle_bancaire, montant) VALUES (?, ?, ?)",
+                            (libelle, libelle_bancaire, montant)).lastrowid
+    immo = _credit(conn, "Maison", libelle_bancaire="PRET MAISON", mensualite=80000)
+    a = _credit(conn, "Réserve A", famille="renouvelable", mensualite=2100, libelle_bancaire="ORGANISME EXEMPLE")
+    b = _credit(conn, "Réserve B", famille="renouvelable", mensualite=0, prochaine_date=None)
+    achat = _credit(conn, "Achat B", famille="renouvelable", parent_id=b, mensualite=15259,
+                    libelle_bancaire="ORGANISME EXEMPLE")
+    sans = _credit(conn, "Prêt sans libellé", famille="auto", reference="REF-7788", mensualite=9000)
+    for jour, libelle, montant in (("2026-12-05", "ECH PRET MAISON", 80000), ("2026-12-07", "PRLV ORGANISME EXEMPLE", 2100),
+                                   ("2026-12-07", "PRLV ORGANISME EXEMPLE", 15259),
+                                   ("2026-11-07", "PRLV ORGANISME EXEMPLE", 15259)):
+        _operation(conn, jour, libelle, montant)
+    c_immo = charge("Crédit maison", "ECH PRET", 80000)
+    c_a = charge("Réserve A", "ORGANISME", 2100)
+    c_b = charge("Achat B", "ORGANISME", 15259)
+    c_ref = charge("Prêt auto", "PRLV REF-7788", 9000)
+    c_rien = charge("Électricité", "FOURNISSEUR", 9000)
+    liens = credits.charges_liees(conn, AUJOURDHUI)
+    assert {k: v["id"] for k, v in liens.items()} == {c_immo: immo, c_a: a, c_b: achat, c_ref: sans}
+    assert liens[c_b] == {"id": achat, "nom": "Achat B", "credit_id": b, "rubrique": "organisme"} and c_rien not in liens
+    assert _un(conn, "Maison")["charges"] == [{"id": c_immo, "libelle": "Crédit maison"}]
+    assert _un(conn, "Réserve B")["utilisations"][0]["charges"] == [{"id": c_b, "libelle": "Achat B"}]

@@ -1,5 +1,13 @@
 # Historique des versions
 
+## 0.12.1 — 2026-12-20
+
+- Charges : une charge qui paie un crédit (immobilier, prêt, renouvelable, achat en plusieurs fois, carte) a un lien
+  **« crédit : … »** qui ouvre directement la fiche du crédit. Le lien se fait tout seul, par les prélèvements que la
+  charge et le crédit retrouvent dans le journal (au montant le plus proche quand deux crédits ont le même libellé),
+  sinon par le libellé bancaire ou la référence du crédit.
+- Chaque fiche de crédit renvoie à sa charge.
+
 ## 0.12.0 — 2026-12-20
 
 - Crédits : **deux crédits du même organisme** (même libellé de prélèvement) ne se partagent plus leurs échéances :

@@ -503,9 +503,8 @@ def _raccords(lignes, enfants: dict, cumule: dict) -> dict[int, tuple[str, set[i
     return raccords
 
 
-def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
-    """Les crédits, chacun avec son calcul et son raccord au journal ; les totaux de tous et de chaque rubrique, la
-    répartition par type et la projection de tous les crédits ensemble, mois par mois."""
+def _les_paiements(conn: sqlite3.Connection, aujourdhui: date):
+    """Les crédits, leurs achats en plusieurs fois, et les prélèvements que chacun retrouve dans le journal."""
     lignes = conn.execute("SELECT * FROM credits ORDER BY ordre, id").fetchall()
     enfants: dict[int, list] = {}
     for c in lignes:
@@ -517,6 +516,69 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
     for id, (mot, attendus) in raccords.items():
         rivaux = [(i, a) for i, (m, a) in raccords.items() if i != id and (m in mot or mot in m)]
         paiements[id] = _paiements(conn, mot, aujourdhui, attendus, rivaux, id)
+    return lignes, enfants, cumule, raccords, paiements
+
+
+def _liens(conn: sqlite3.Connection, lignes, raccords: dict, paiements: dict, aujourdhui: date) -> dict[int, int]:
+    """Charge → crédit qu'elle paie. Les candidats : d'abord les crédits qui retrouvent dans le journal des prélèvements
+    de la charge ; sinon ceux dont le libellé bancaire contient celui de la charge (ou l'inverse), ou dont la référence
+    est dans le libellé de la charge. Parmi eux, la mensualité la plus proche du montant de la charge (deux crédits du
+    même organisme), puis le plus de prélèvements en commun."""
+    par_id = {c["id"]: c for c in lignes}
+    attendus = {id: a for id, (_, a) in raccords.items()}
+    depuis = (aujourdhui - timedelta(days=400)).isoformat()
+    liens = {}
+    for ch in conn.execute("SELECT id, libelle, libelle_bancaire, montant FROM charges"):
+        mot = (ch["libelle_bancaire"] or "").strip().upper()
+        ecart = lambda id: _ecart(ch["montant"] or 0, attendus.get(id) or {par_id[id]["mensualite"]})
+        candidats: dict[int, int] = {}
+        if mot:
+            siens = {r[0] for r in conn.execute("SELECT id FROM operations WHERE type = 'Dépense' AND date >= ?"
+                                                 " AND instr(upper(libelle), ?) > 0", (depuis, mot))}
+            for id, ps in paiements.items():
+                commun = len(siens & {p["id"] for p in ps})
+                if commun:
+                    candidats[id] = commun
+        if not candidats:
+            texte = f"{ch['libelle_bancaire']} {ch['libelle']}".upper()
+            for c in lignes:
+                leur = (c["libelle_bancaire"] or "").strip().upper()
+                ref = (c["reference"] or "").strip().upper()
+                if (mot and leur and (leur in mot or mot in leur)) or (len(ref) >= 4 and ref in texte):
+                    candidats[c["id"]] = 1
+        if candidats:
+            liens[ch["id"]] = min(candidats, key=lambda id: (ecart(id), -candidats[id], id))
+    return liens
+
+
+def charges_liees(conn: sqlite3.Connection, aujourdhui: date) -> dict[int, dict]:
+    """Pour la page Charges : charge → le crédit qu'elle paie (id, nom, rubrique ; `credit_id` est celui de la fiche à
+    ouvrir : le crédit renouvelable pour un achat en plusieurs fois)."""
+    if not conn.execute("SELECT 1 FROM credits LIMIT 1").fetchone():
+        return {}
+    lignes, _, _, raccords, paiements = _les_paiements(conn, aujourdhui)
+    par_id = {c["id"]: c for c in lignes}
+    sortie = {}
+    for charge, id in _liens(conn, lignes, raccords, paiements, aujourdhui).items():
+        c = par_id[id]
+        fiche = par_id[c["parent_id"]] if c["parent_id"] is not None else c
+        sortie[charge] = {"id": c["id"], "nom": c["nom"], "credit_id": fiche["id"], "rubrique": fiche["rubrique"]}
+    return sortie
+
+
+def _charges_par_credit(conn, lignes, raccords, paiements, aujourdhui: date) -> dict[int, list[dict]]:
+    noms = {r[0]: r[1] for r in conn.execute("SELECT id, libelle FROM charges")}
+    sortie: dict[int, list[dict]] = {}
+    for charge, id in _liens(conn, lignes, raccords, paiements, aujourdhui).items():
+        sortie.setdefault(id, []).append({"id": charge, "libelle": noms[charge]})
+    return sortie
+
+
+def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
+    """Les crédits, chacun avec son calcul et son raccord au journal ; les totaux de tous et de chaque rubrique, la
+    répartition par type et la projection de tous les crédits ensemble, mois par mois."""
+    lignes, enfants, cumule, raccords, paiements = _les_paiements(conn, aujourdhui)
+    charges = _charges_par_credit(conn, lignes, raccords, paiements, aujourdhui)
 
     sorties, effectifs = [], []
     for c in lignes:
@@ -530,6 +592,7 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
             utilisations.append(_sortie(u, eu, _journal(conn, u, aujourdhui, eu["restant_estime"],
                                                          paiements.get(u["id"], []), raccorde=u["id"] in raccords,
                                                          mensualite=u["mensualite"]), aujourdhui))
+            utilisations[-1]["charges"] = charges.get(u["id"], [])
         par_utilisations = cumule[c["id"]]
         e = _cumul(ech_enfants, aujourdhui) if par_utilisations else echeancier(c, aujourdhui)
         mensualite = sum(u["mensualite"] for u in fils) if par_utilisations else c["mensualite"]
@@ -544,6 +607,7 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
         d["calcul"]["mensualite_effective"] = mensualite
         d["calcul"]["par_utilisations"] = par_utilisations
         d["utilisations"] = utilisations
+        d["charges"] = charges.get(c["id"], [])
         sorties.append(d)
         effectifs.append((d, e, mensualite))
 

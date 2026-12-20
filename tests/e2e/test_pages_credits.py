@@ -112,3 +112,19 @@ def test_importer_un_fichier(ouvrir, tmp_path):
     page.wait_for_timeout(500)
     assert page.locator("#cr-tableau tbody tr", has_text="Prêt importé Exemple").count() == 1
     assert not erreurs
+
+
+def test_charge_reliee_a_son_credit(ouvrir):
+    """Dans Charges, la charge qui paie un crédit a un lien vers sa fiche ; la fiche renvoie à la charge."""
+    page, erreurs, _ = ouvrir("charges", "#rc-tableau tr[data-id]")
+    lien = page.locator("#rc-tableau tr[data-id]", has_text="Crédit immobilier").locator("a.rc-credit")
+    assert lien.inner_text().strip() == "crédit : Prêt immobilier"
+    assert page.locator("#rc-tableau a.rc-credit").count() == 1
+    lien.click()
+    page.wait_for_selector(".cr-credit.cr-vise")
+    assert page.inner_text(".cr-vise h3") == "Prêt immobilier"
+    assert "#/credits-immobilier?credit=" in page.url
+    page.click(".cr-vise .cr-charges a")
+    page.wait_for_selector("#rc-tableau tr[data-id]")
+    assert "#/charges?texte=" in page.url
+    assert not erreurs
