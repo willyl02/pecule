@@ -862,7 +862,7 @@ wheels = [
 
 [[package]]
 name = "pecule"
-version = "0.12.3"
+version = "0.12.4"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },

@@ -1015,7 +1015,7 @@ body.installation .main { border-left: 0; }
 .ma-dialogue::backdrop { background: rgba(0, 0, 0, 0.45); }
 .ma-form h2 { margin: 0 0 16px; font: 600 22px/1.2 var(--font-figures); }
 .ma-champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 12px; }
-.ma-champs input { width: 100%; min-width: 0; }
+.ma-champs input, .ma-champs select { width: 100%; min-width: 0; }
 .ma-form > .check { margin: 0 0 14px; }
 .ma-form > .field input { width: 100%; }
 .ma-erreur { min-height: 1.3em; margin: 4px 0 10px; color: var(--bad); font-weight: 500; }

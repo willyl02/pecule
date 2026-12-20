@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 0.12.4 — 2026-12-20
+
+- Crédits : « Modifier » ouvrait une fenêtre en erreur (« Failed to execute 'showModal' … ») après un premier
+  enregistrement ou un passage sur une autre page de crédits, avec un message par page déjà affichée. Corrigé : on peut
+  renommer un crédit autant de fois qu'on veut.
+- Dans la fiche d'un crédit, la liste « Achat en plusieurs fois sur » ne dépasse plus de sa case.
+
 ## 0.12.3 — 2026-12-20
 
 - Charges : une charge qui paie un crédit (prêt, renouvelable, achat en plusieurs fois, carte) affiche **le nombre

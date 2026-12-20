@@ -289,6 +289,11 @@ function tous(d) {
 }
 
 function brancher(racine, d, redessiner, rubrique = "") {
+  // `racine` reste le même élément d'un dessin à l'autre : on débranche l'écouteur du dessin précédent, qui viserait
+  // une fenêtre disparue (« showModal » en erreur, une fois par dessin).
+  racine._crBranche?.abort();
+  const branche = new AbortController();
+  racine._crBranche = branche;
   const dialogue = racine.querySelector("#cr-dialogue");
   const ouvrir = (c) => {
     dialogue.innerHTML = formulaire(d, c, rubrique);
@@ -333,7 +338,7 @@ function brancher(racine, d, redessiner, rubrique = "") {
   });
   racine.addEventListener("click", async (ev) => {
     const b = ev.target.closest("[data-action][data-id]");
-    if (!b || !b.closest(".cr-contenu")) return;
+    if (!b || !b.closest(".cr-contenu") || !dialogue.isConnected) return;
     const c = tous(d).find((x) => x.id === Number(b.dataset.id));
     try {
       if (b.dataset.action === "modifier") ouvrir(c);
@@ -347,7 +352,7 @@ function brancher(racine, d, redessiner, rubrique = "") {
         await redessiner();
       }
     } catch (err) { echec(err); }
-  });
+  }, { signal: branche.signal });
 }
 
 function entete(titre, sous) {

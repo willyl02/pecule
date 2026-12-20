@@ -128,3 +128,30 @@ def test_charge_reliee_a_son_credit(ouvrir):
     page.wait_for_selector("#rc-tableau tr[data-id]")
     assert "#/charges?texte=" in page.url
     assert not erreurs
+
+
+def test_renommer_un_credit_plusieurs_fois_et_apres_un_detour(ouvrir):
+    """Chaque dessin de la page rebranchait les boutons sans débrancher les anciens : après un enregistrement ou un
+    passage sur une autre page de crédits, « Modifier » visait une fenêtre disparue (« showModal » en erreur)."""
+    page, erreurs, _ = ouvrir("credits-organismes", ".cr-credit")
+    reserve = _credit(page, "Réserve d'argent")
+    for nom in ("Réserve du quotidien", "Réserve d'argent"):
+        page.locator(f".cr-credit[data-id='{reserve['id']}'] [data-action=modifier]").first.click()
+        page.wait_for_selector("#cr-dialogue[open]")
+        page.fill("#cr-form [name=nom]", nom)
+        page.click("#cr-form button[type=submit]")
+        attendre(lambda: any(c["nom"] == nom and c["id"] == reserve["id"]
+                             for c in _api(page, "/api/credits")["credits"]))
+        page.wait_for_selector("#cr-dialogue:not([open])", state="attached")
+    page.click("a[href='#/credits-banque']")
+    page.wait_for_selector(".cr-credit")
+    page.click("a[href='#/credits-organismes']")
+    page.wait_for_selector(f".cr-credit[data-id='{reserve['id']}']")
+    page.locator(f".cr-credit[data-id='{reserve['id']}'] [data-action=modifier]").first.click()
+    page.wait_for_selector("#cr-dialogue[open]")
+    # le choix « achat en plusieurs fois sur » tient dans la fenêtre
+    assert page.evaluate("""() => { const s = document.querySelector('#cr-form [name=parent_id]');
+        return s.getBoundingClientRect().right <= s.closest('.field').getBoundingClientRect().right + 1; }""")
+    page.click("#cr-form [data-action=fermer]")
+    assert page.locator(".toast.erreur").count() == 0
+    assert not erreurs
