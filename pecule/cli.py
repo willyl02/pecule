@@ -49,6 +49,42 @@ def _projets_demo(conn, personne_id: int) -> None:
     projets.enregistrer(conn, personne_id, id=None, nom="Vélo", cible=90000, echeance="2027-04", mis_de_cote=30000)
 
 
+def _credits_demo(conn, personne_id: int) -> None:
+    """Des crédits fictifs : le crédit immobilier des charges de la démo (raccordé au journal), un prêt personnel
+    à raccorder, un crédit renouvelable avec un achat en plusieurs fois et une carte de magasin."""
+    from datetime import date
+
+    from . import credits
+    from .echeancier import plus_mois
+
+    aujourdhui = date.today()
+    debut_mois = aujourdhui.replace(day=1)
+    le_5 = debut_mois.replace(day=5) if aujourdhui.day < 5 else plus_mois(debut_mois.replace(day=5), 1)
+    credits.importer(conn, personne_id, {"credits": [
+        {"nom": "Prêt immobilier", "famille": "immobilier", "preteur": "Banque Exemple", "reference": "000111",
+         "titulaires": "Personne A et Personne B", "capital_emprunte": 18000000, "restant_du": 9850000,
+         "restant_au": debut_mois.isoformat(), "taux": 0.013, "mensualite": 84512, "jour": 5,
+         "prochaine_date": le_5.isoformat(), "debut": "2016-03-05", "duree_mois": 300, "assurance": True,
+         "compte": "Compte courant", "libelle_bancaire": "CREDIT IMMO EXEMPLE",
+         "details": [["Type de contrat", "Prêt à taux fixe"], ["Date de fin de déblocage", "2016-03-05"]]},
+        {"nom": "Prêt auto", "famille": "consommation", "preteur": "Organisme Exemple", "reference": "000222",
+         "titulaires": "Personne B", "capital_emprunte": 1500000, "restant_du": 640000,
+         "restant_au": debut_mois.isoformat(), "taeg": 0.049, "mensualite": 21000, "jour": 10,
+         "debut": "2023-05-10", "duree_mois": 72, "assurance": False,
+         "details": [["Reports d'échéance restants", "2 sur 12 mois"]]},
+        {"nom": "Réserve d'argent", "famille": "renouvelable", "preteur": "Organisme Exemple", "reference": "000333",
+         "titulaires": "Personne A", "plafond": 300000, "restant_du": 45000, "restant_au": debut_mois.isoformat(),
+         "taeg": 0.21, "mensualite": 0, "jour": 5,
+         "utilisations": [{"nom": "Lave-linge en 10 fois", "restant_du": 45000, "restant_au": debut_mois.isoformat(),
+                           "mensualite": 5000, "taux": 0.0, "jour": 5,
+                           "details": [["Montant financé", "500,00 €"]]}]},
+        {"nom": "Carte magasin", "famille": "carte", "preteur": "Magasin Exemple", "titulaires": "Personne B",
+         "plafond": 150000, "restant_du": 0, "restant_au": debut_mois.isoformat(), "mensualite": 0,
+         "prochain_montant": 12000, "prochaine_date": plus_mois(debut_mois.replace(day=21), 0).isoformat(),
+         "details": [["Mode de paiement", "Débit différé"]]},
+    ]})
+
+
 def preparer_demo(dossier: Path | None = None) -> Path:
     """Une base de démonstration : le foyer fictif repris comme un classeur, deux personnes. Rien n'est écrit
     ailleurs que dans ce dossier (effacé en quittant s'il est temporaire)."""
@@ -78,6 +114,7 @@ def preparer_demo(dossier: Path | None = None) -> Path:
         fabriquer(classeur, foyer, valeurs_calculees=valeurs_de_la_demo(foyer, 2026))
         appliquer.remplacer_tout(conn, a, lire(classeur))
         _projets_demo(conn, a)
+        _credits_demo(conn, a)
     finally:
         conn.close()
     return dossier

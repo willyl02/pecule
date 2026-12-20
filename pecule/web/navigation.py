@@ -27,6 +27,7 @@ MENU: list[dict] = [
                                     _p("electricite", "Électricité", 5, "bolt"),
                                     _p("fiscalite", "Fiscalité", 5, "receipt")]},
     {"groupe": "", "pages": [_p("epargne", "Épargne", 4, "piggy"),
+                             _p("credits", "Crédits", 4, "bank"),
                              _p("surveillance", "Surveillance", 4, "eye")]},
     {"groupe": "", "pages": [_p("reglages", "Réglages", 1, "settings"),
                              _p("aide", "Aide", 1, "help")]},

@@ -11,7 +11,7 @@ TABLES = {"personnes", "identites", "preferences", "meta", "comptes", "categorie
           "prevision_saisies", "rapprochements", "budget_blocs", "livrets", "livrets_soldes",
           "compteurs", "factures", "taxe_fonciere", "dechets", "impot_revenu", "livrets_soldes_dates",
           "patrimoine_elements", "patrimoine_valeurs", "analyses", "assistant_messages",
-          "projets", "prevision_et_si", "revenus_mois"}
+          "projets", "prevision_et_si", "revenus_mois", "credits"}
 
 
 def _tables(conn):
@@ -26,7 +26,7 @@ def _operation(conn, montant):
 
 def test_migrer_cree_les_tables(conn):
     assert _tables(conn) == TABLES
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 15
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 16
 
 
 def test_migration_0003_cree_les_blocs_du_budget(conn):
@@ -52,7 +52,7 @@ def test_migration_0002_cree_les_tables(conn):
 
 def test_migrer_est_idempotent(conn):
     _operation(conn, 100)
-    assert db.migrer(conn) == 15
+    assert db.migrer(conn) == 16
     assert _tables(conn) == TABLES
     assert conn.execute("SELECT count(*) FROM operations").fetchone()[0] == 1
 
@@ -202,7 +202,7 @@ def test_migration_0013_met_claude_en_tete_des_vues_enregistrees(tmp_path):
     for qui, valeur in vues.items():
         conn.execute("INSERT INTO preferences (personne_id, cle, valeur) VALUES (?, 'tableau_de_bord', ?)", (qui, valeur))
     conn.execute("INSERT INTO preferences (personne_id, cle, valeur) VALUES (1, 'theme', 'sombre')")
-    assert db.migrer(conn) == 15
+    assert db.migrer(conn) == 16
     lu = {r[0]: r[1] for r in conn.execute("SELECT personne_id, valeur FROM preferences WHERE cle = 'tableau_de_bord'")}
     premiere = json.loads(lu[1])
     assert [t["type"] for t in premiere["tuiles"]] == ["assistant", "indicateurs", "projection"]

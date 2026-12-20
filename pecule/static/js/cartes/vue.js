@@ -17,6 +17,7 @@ import "./bilan.js";
 import "./epargne.js";
 import "./projets.js";
 import "./prevision.js";
+import "./credits.js";
 import "./libres.js";
 import "./assistant.js";
 
@@ -26,12 +27,12 @@ const RANGEE = 120;   // px, comme .tuile-fixe dans app.css
 const POURCENTS = { 3: "25 %", 4: "33 %", 6: "50 %", 8: "66 %", 9: "75 %", 12: "100 %" };
 const TITRES_PAGES = {
   "tableau-de-bord": "Tableau de bord", graphiques: "Graphiques", budget: "Budget", charges: "Charges",
-  tendances: "Tendances", bilan: "Bilan", epargne: "Épargne", prevision: "Prévision",
+  tendances: "Tendances", bilan: "Bilan", epargne: "Épargne", prevision: "Prévision", credits: "Crédits",
 };
 /** Les zones de tuiles de chaque section (pecule/tuiles.py, ZONES). */
 export const ZONES_DES_PAGES = {
   graphiques: ["graphiques"], budget: ["budget"], charges: ["charges-haut", "charges-lourdes"], tendances: ["tendances"],
-  bilan: ["bilan-haut", "bilan-ecarts"], epargne: ["epargne"], prevision: ["prevision"],
+  bilan: ["bilan-haut", "bilan-ecarts"], epargne: ["epargne"], prevision: ["prevision"], credits: ["credits"],
 };
 
 /** La hauteur écrite à la française : « 2,4 », « Auto » pour 0. */

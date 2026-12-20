@@ -13,7 +13,7 @@ def test_menu_conforme_a_la_spec():
         ("Récurrent", ["Charges", "Revenus", "Échelonnés"]),
         ("Comprendre", ["Bilan", "Analyse", "Tendances", "Explorateur", "Budget", "Graphiques"]),
         ("Maison", ["Eau", "Électricité", "Fiscalité"]),
-        ("", ["Épargne", "Surveillance"]),
+        ("", ["Épargne", "Crédits", "Surveillance"]),
         ("", ["Réglages", "Aide"])]
 
 

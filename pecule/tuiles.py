@@ -49,6 +49,7 @@ ZONES: dict[str, tuple[tuple[str, int], ...]] = {
     "bilan-ecarts": (("ce-qui-a-bouge", 12),),
     "epargne": (("projets", 12), ("patrimoine", 12)),
     "prevision": (("solde-cumule", 12),),
+    "credits": (("credits", 12),),
 }
 TABLEAU_DE_BORD = "tableau-de-bord"
 

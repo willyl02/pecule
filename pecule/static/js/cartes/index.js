@@ -14,7 +14,7 @@ import { icone } from "../icones.js";
 const CARTES = new Map();
 const NOMS_PAGES = {
   "tableau-de-bord": "le Tableau de bord", graphiques: "Graphiques", budget: "Budget", charges: "Charges",
-  tendances: "Tendances", bilan: "le Bilan", epargne: "Épargne", prevision: "la Prévision",
+  tendances: "Tendances", bilan: "le Bilan", epargne: "Épargne", prevision: "la Prévision", credits: "Crédits",
 };
 
 export function enregistrer(carte) {

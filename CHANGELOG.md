@@ -1,5 +1,19 @@
 # Historique des versions
 
+## 0.11.0 — 2026-12-20
+
+- Nouvelle section **Crédits**, rangée par type : crédits immobiliers, prêts personnels, crédits renouvelables
+  (avec leurs achats en plusieurs fois) et cartes de crédit.
+- Chaque crédit montre son restant dû estimé aujourd'hui, sa mensualité, son taux, sa dernière échéance, les intérêts
+  qu'il reste à payer, ce qui est remboursé (ou le plafond utilisé), tout le contrat, et **le graphique de ce qu'il
+  reste à rembourser** mois par mois jusqu'à la fin.
+- **Raccord au journal** : avec le libellé bancaire du prélèvement, les échéances payées sont retrouvées dans les
+  opérations et chaque crédit dit si celle du mois est passée ; sans libellé, Pécule propose les prélèvements du même
+  montant.
+- La carte « Mes crédits » : le total restant dû, les mensualités, les intérêts restants, le mois où tout est
+  remboursé et la projection de tous les crédits ensemble. Elle peut aussi aller sur le Tableau de bord.
+- **Importer un fichier** (.json) ajoute ses crédits d'un coup ; le réimporter les met à jour, sans doublon.
+
 ## 0.10.7 — 2026-12-19
 
 - Chaque tuile a sa **roue crantée**, en haut à droite : titre, réglages propres, largeur et hauteur, sans passer par

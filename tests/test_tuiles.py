@@ -162,7 +162,7 @@ def test_revenus_a_venir_un_reglage_des_graphiques_du_mois():
 def test_zones_des_pages():
     """Chaque section a ses zones de tuiles ; leur vue d'origine est celle de la page, cartes à leur largeur."""
     assert set(tuiles.ZONES) == {"graphiques", "budget", "charges-haut", "charges-lourdes", "tendances", "bilan-haut",
-                                 "bilan-ecarts", "epargne", "prevision"}
+                                 "bilan-ecarts", "epargne", "prevision", "credits"}
     o = tuiles.origine("graphiques")
     assert [(t["type"], t["w"], t["h"]) for t in o["tuiles"]] == [
         ("rythme", 12, 0), ("revenus-au-solde", 12, 0), ("postes-lourds", 6, 0), ("socle-categorie", 6, 0),

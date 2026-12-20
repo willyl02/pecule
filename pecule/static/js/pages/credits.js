@@ -1,0 +1,361 @@
+// Crédits (0.11.0) : les crédits immobiliers, les prêts personnels, les crédits renouvelables et les cartes de
+// crédit. Chaque crédit a ses chiffres (restant dû estimé aujourd'hui, mensualité, taux, fin), la courbe de ce qu'il
+// reste à rembourser, ses échéances retrouvées dans le journal et tout son contrat. Un fichier .json les importe d'un
+// coup (réimporter met à jour, sans doublon).
+import * as api from "../api.js";
+import * as G from "../graphiques.js";
+import { dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
+import { icone } from "../icones.js";
+import { contexte } from "../cartes/index.js";
+import { afficherZone, outilsVue } from "../cartes/vue.js";
+import { nomMois } from "../cartes/credits.js";
+
+const echec = (err) => api.toast(err.message, "erreur");
+const POURCENT = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const FAMILLES = {
+  immobilier: ["Crédits immobiliers", "Les prêts de la maison : capital, taux fixe, jusqu'à la dernière échéance."],
+  consommation: ["Prêts personnels", "Les prêts à la consommation : un montant emprunté une fois, remboursé par mensualités fixes."],
+  renouvelable: ["Crédits renouvelables", "Une réserve d'argent à rembourser : ce qui est utilisé, ce qui reste disponible, et les achats en plusieurs fois."],
+  carte: ["Cartes de crédit", "Les cartes de magasin adossées à un crédit : le plafond, ce qui est utilisé et le prochain prélèvement."],
+};
+const NOMS_FAMILLES = { immobilier: "Crédit immobilier", consommation: "Prêt personnel", renouvelable: "Crédit renouvelable", carte: "Carte de crédit" };
+const STATUTS = {
+  prélevé: ["cr-ok", "check", () => "Échéance du mois prélevée"],
+  attendu: ["cr-neutre", "clock", (j) => `Attendue le ${dateCourte(j.attendu_le)}`],
+  "à importer": ["cr-neutre", "info", () => "Relevé du mois pas encore importé"],
+  "pas vu": ["cr-alerte", "warning", (j) => `Pas vue au journal (attendue le ${dateCourte(j.attendu_le)})`],
+  "à raccorder": ["cr-alerte", "warning", () => "À raccorder au journal"],
+  soldé: ["cr-ok", "check", () => "Soldé"],
+};
+const taux = (t) => (t === null || t === undefined ? null : POURCENT.format(t).replace(/\s/g, " "));
+const tauxEnTexte = (t) => (t === null || t === undefined ? "" : String(Number((t * 100).toFixed(4))).replace(".", ","));
+
+/** « 1,41 » ou « 1,41 % » → 0.0141 ; vide → null ; illisible → NaN. */
+function versTaux(texte) {
+  const propre = (texte || "").replace(/[\s%]/g, "").replace(",", ".");
+  if (!propre) return null;
+  const v = Number(propre);
+  return Number.isFinite(v) ? Number((v / 100).toFixed(6)) : NaN;
+}
+
+function statut(c) {
+  const s = STATUTS[c.journal.statut];
+  return s ? `<span class="cr-statut ${s[0]}" data-statut="${echapper(c.journal.statut)}">${icone(s[1])}${echapper(s[2](c.journal))}</span>` : "";
+}
+
+function chiffre(titre, valeur, note = "") {
+  return `<div><dt>${titre}</dt><dd>${valeur}</dd>${note ? `<small>${note}</small>` : ""}</div>`;
+}
+
+function chiffres(c) {
+  const k = c.calcul;
+  const lignes = [chiffre("Restant dû", `<b class="montant">${euros(k.restant_estime)}</b>`,
+    c.restant_au && k.restant_estime !== c.restant_du ? `estimé aujourd'hui (<span class="montant">${euros(c.restant_du)}</span> au ${dateCourte(c.restant_au)})`
+      : c.restant_au ? `au ${dateCourte(c.restant_au)}` : "")];
+  const mensualite = k.par_utilisations ? k.mensualite_effective : c.mensualite;
+  if (mensualite) lignes.push(chiffre("Mensualité", `<span class="montant">${euros(mensualite)}</span>`, k.par_utilisations ? "achats en plusieurs fois" : c.jour ? `le ${c.jour} du mois` : ""));
+  if (c.prochain_montant && c.prochaine_date) lignes.push(chiffre("Prochain prélèvement", `<span class="montant">${euros(c.prochain_montant)}</span>`, `le ${dateCourte(c.prochaine_date)}`));
+  if (c.taux !== null || c.taeg !== null) {
+    lignes.push(chiffre(c.taux !== null ? "Taux nominal" : "TAEG", taux(c.taux ?? c.taeg), c.taux !== null && c.taeg !== null ? `TAEG ${taux(c.taeg)}` : ""));
+  }
+  if (k.fin_estimee) lignes.push(chiffre("Dernière échéance", echapper(nomMois(k.fin_estimee, { long: true })), c.fin && c.fin.slice(0, 7) !== k.fin_estimee ? `la banque annonce ${dateCourte(c.fin)}` : `${k.mois_restants} échéance${k.mois_restants > 1 ? "s" : ""} restante${k.mois_restants > 1 ? "s" : ""}`));
+  if (k.interets_restants) lignes.push(chiffre("Intérêts restants", `<span class="montant">${euros(k.interets_restants)}</span>`, `coût restant <span class="montant">${euros(k.cout_restant)}</span>`));
+  if (c.plafond !== null) lignes.push(chiffre("Disponible", `<span class="montant">${euros(k.disponible)}</span>`, `sur <span class="montant">${euros(c.plafond)}</span> de plafond`));
+  if (c.capital_emprunte) lignes.push(chiffre("Capital emprunté", `<span class="montant">${euros(c.capital_emprunte)}</span>`, c.debut ? `le ${dateCourte(c.debut)}` : ""));
+  return `<dl class="cr-chiffres">${lignes.join("")}</dl>`;
+}
+
+function barre(c) {
+  const k = c.calcul;
+  let part; let texte;
+  if (c.plafond) {
+    part = Math.min(1, k.restant_estime / c.plafond);
+    texte = `${Math.round(part * 100)} % du plafond utilisé`;
+  } else if (k.progression !== null) {
+    part = Math.max(0, k.progression);
+    texte = `${Math.round(part * 100)} % remboursé (<span class="montant">${euros(k.rembourse)}</span>)`;
+  } else return "";
+  const pc = Math.round(part * 100);
+  return `<div class="cr-barre${c.plafond ? " cr-barre-plafond" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"
+    aria-label="${echapper(c.nom)} : ${pc} %"><span style="width:${pc}%"></span></div><p class="cr-barre-texte">${texte}</p>`;
+}
+
+function avertissements(c) {
+  const k = c.calcul;
+  const a = [];
+  if (k.bloque) a.push("La mensualité ne couvre pas les intérêts du mois : pas de fin en vue à ce rythme.");
+  if (k.sans_taux) a.push("Sans taux, la projection ne compte pas d'intérêts : ajoute le taux (ou le TAEG) pour l'affiner.");
+  return a.map((t) => `<p class="cr-avertissement">${icone("warning")}${t}</p>`).join("");
+}
+
+function journal(c) {
+  const j = c.journal;
+  const lien = c.libelle_bancaire ? `#/journal?${new URLSearchParams({ texte: c.libelle_bancaire, annee: "toutes" })}` : "";
+  let corps = "";
+  if (j.nombre) {
+    corps = `<p>${j.nombre} échéance${j.nombre > 1 ? "s" : ""} trouvée${j.nombre > 1 ? "s" : ""} au journal avec « ${echapper(c.libelle_bancaire)} »${
+      j.echeances_annee ? ` · cette année : <b class="montant">${euros(j.total_annee)}</b> en ${j.echeances_annee} fois` : ""}.
+      <a href="${lien}">Voir au journal</a></p>
+      <ul class="cr-paiements">${j.paiements.slice(0, 4).map((p) => `<li><span>${dateCourte(p.date)}</span><span class="cr-libelle">${echapper(p.libelle)}</span>
+        <span class="montant">${euros(p.montant)}</span></li>`).join("")}</ul>`;
+  } else if (c.libelle_bancaire) {
+    corps = `<p>Aucun prélèvement « ${echapper(c.libelle_bancaire)} » au journal depuis un an.</p>`;
+  } else if (c.mensualite || c.prochain_montant) {
+    corps = "<p>Donne le libellé bancaire du prélèvement (un mot, souvent la référence du prêt) pour retrouver les échéances payées.</p>";
+  }
+  if (j.suggestions.length) {
+    corps += `<div class="cr-suggestions"><p>${icone("search")}Prélèvements du même montant au journal :</p><ul>${j.suggestions.map((s) => `<li>
+      <span>${dateCourte(s.date)} · ${echapper(s.libelle)} · <span class="montant">${euros(s.montant)}</span></span>
+      <button type="button" class="btn btn-ghost" data-action="raccorder" data-id="${c.id}" data-mot="${echapper(s.mot)}">Raccorder avec « ${echapper(s.mot)} »</button></li>`).join("")}</ul></div>`;
+  }
+  return corps ? `<div class="cr-journal">${corps}</div>` : "";
+}
+
+function contrat(c) {
+  const lignes = [];
+  const ajouter = (libelle, valeur) => { if (valeur !== null && valeur !== undefined && valeur !== "") lignes.push([libelle, valeur]); };
+  ajouter("Organisme", c.preteur);
+  ajouter("Référence", c.reference);
+  ajouter("Titulaire(s)", c.titulaires);
+  ajouter("Souscrit le", c.debut && dateCourte(c.debut));
+  ajouter("Dernière échéance (banque)", c.fin && dateCourte(c.fin));
+  ajouter("Durée", c.duree_mois && `${c.duree_mois} mois`);
+  ajouter("Taux nominal", taux(c.taux));
+  ajouter("TAEG", taux(c.taeg));
+  ajouter("Assurance", c.assurance === null ? null : c.assurance ? "Oui" : "Non");
+  ajouter("Compte prélevé", c.compte);
+  ajouter("Jour de prélèvement", c.jour && `le ${c.jour}`);
+  ajouter("Libellé bancaire", c.libelle_bancaire);
+  const tout = [...lignes, ...c.details];
+  if (!tout.length) return "";
+  return `<details class="cr-contrat"><summary>Tout le contrat</summary><dl>${tout.map(([l, v]) => `<div><dt>${echapper(l)}</dt><dd>${echapper(String(v))}</dd></div>`).join("")}</dl></details>`;
+}
+
+function actions(c) {
+  return `<span class="cr-actions"><button type="button" class="btn btn-ghost btn-icone" data-action="modifier" data-id="${c.id}" title="Modifier">${icone("pencil", "Modifier")}</button>
+    <button type="button" class="btn btn-ghost btn-icone btn-danger" data-action="supprimer" data-id="${c.id}" title="Supprimer">${icone("trash", "Supprimer")}</button></span>`;
+}
+
+function utilisation(u) {
+  const k = u.calcul;
+  return `<li class="cr-utilisation" data-id="${u.id}">
+    <div class="cr-tete"><div><h4>${echapper(u.nom)}</h4></div>${statut(u)}${actions(u)}</div>
+    <p class="cr-ligne">reste <b class="montant">${euros(k.restant_estime)}</b>${u.mensualite ? ` · <span class="montant">${euros(u.mensualite)}</span> par mois` : ""}${
+  k.fin_estimee ? ` · jusqu'en ${echapper(nomMois(k.fin_estimee, { long: true }))} (${k.mois_restants} échéance${k.mois_restants > 1 ? "s" : ""})` : ""}${
+  u.taux !== null || u.taeg !== null ? ` · ${taux(u.taux ?? u.taeg)}` : ""}</p>
+    ${avertissements(u)}${journal(u)}${contrat(u)}</li>`;
+}
+
+function credit(c) {
+  const sous = [c.preteur, c.reference && `n° ${c.reference}`, c.titulaires].filter(Boolean).map(echapper).join(" · ");
+  const graphique = c.calcul.projection.length > 1;
+  return `<article class="card cr-credit" data-id="${c.id}">
+    <div class="cr-tete"><div><h3>${echapper(c.nom)}</h3>${sous ? `<small>${sous}</small>` : ""}</div>${statut(c)}${actions(c)}</div>
+    <div class="cr-corps${graphique ? "" : " cr-sans-graphique"}">
+      <div>${chiffres(c)}${barre(c)}${avertissements(c)}</div>
+      ${graphique ? `<div class="cr-graphique" data-graphique="${c.id}" role="img" aria-label="${echapper(c.nom)} : restant dû mois par mois"></div>` : ""}
+    </div>
+    ${journal(c)}
+    ${c.utilisations.length ? `<h4 class="cr-sous-titre">Achats en plusieurs fois</h4><ul class="cr-utilisations">${c.utilisations.map(utilisation).join("")}</ul>` : ""}
+    ${contrat(c)}
+  </article>`;
+}
+
+function graphiqueCredit(el, c) {
+  const p = G.palette();
+  const points = c.calcul.projection;
+  const bulle = G.bulleEuros(p, { titre: (m) => `Fin ${nomMois(m, { long: true })}` });
+  G.monter(el, {
+    ...G.base(p),
+    legend: { show: false },
+    grid: { left: 6, right: 14, top: 12, bottom: 4, containLabel: true },
+    tooltip: { ...bulle, formatter: (liste) => {
+      const x = [].concat(liste)[0];
+      if (!x) return "";
+      const pt = points[x.dataIndex];
+      const detail = pt.capital || pt.interets ? `<div style="margin-top:4px;opacity:.8">échéance : ${echapper(euros(pt.capital))} de capital${pt.interets ? `, ${echapper(euros(pt.interets))} d'intérêts` : ""}</div>` : "";
+      return `<div style="font-size:12.5px;opacity:.75;margin-bottom:4px">${echapper(`Fin ${nomMois(pt.mois, { long: true })}`)}</div>
+        <div><b>${echapper(euros(pt.restant))}</b> restant dû</div>${detail}`;
+    } },
+    xAxis: G.axeCategories(p, points.map((x) => x.mois), { libelles: (m) => nomMois(m) }),
+    yAxis: G.axeEuros(p, { min: 0 }),
+    series: [G.courbe(p.series[0], points.map((x) => x.restant), { nom: "Restant dû", aire: true })],
+  });
+}
+
+function section(f, credits) {
+  const [titre, texte] = FAMILLES[f];
+  return `<section class="cr-famille" id="cr-${f}" data-famille="${f}"><h2>${titre}</h2><p class="head-sub">${texte}</p>
+    <div class="cr-liste">${credits.map(credit).join("")}</div></section>`;
+}
+
+// ------------------------------------------------------------------ saisie
+
+function formulaire(d, c = null) {
+  const v = (k) => (c && c[k] !== null && c[k] !== undefined ? c[k] : "");
+  const montant = (k) => (c && c[k] !== null && c[k] !== undefined ? pourChamp(c[k]) : "");
+  const champ = (nom, libelle, contenu) => `<label class="field"><span>${libelle}</span>${contenu.replace("<input", `<input name="${nom}"`)}</label>`;
+  const texte = (nom, libelle, aide = "") => champ(nom, libelle, `<input type="text" autocomplete="off" value="${echapper(String(v(nom)))}" placeholder="${aide}">`);
+  const euro = (nom, libelle) => champ(nom, `${libelle} (€)`, `<input type="text" inputmode="decimal" autocomplete="off" value="${montant(nom)}">`);
+  const jour = (nom, libelle) => champ(nom, libelle, `<input type="date" value="${v(nom)}">`);
+  const pc = (nom, libelle) => champ(nom, `${libelle} (%)`, `<input type="text" inputmode="decimal" autocomplete="off" value="${tauxEnTexte(c?.[nom])}">`);
+  const familles = Object.entries(NOMS_FAMILLES).map(([k, n]) => `<option value="${k}"${(c?.famille || "immobilier") === k ? " selected" : ""}>${n}</option>`).join("");
+  const parents = d.parents.filter((x) => x.id !== c?.id).map((x) => `<option value="${x.id}"${c?.parent_id === x.id ? " selected" : ""}>${echapper(x.nom)}</option>`).join("");
+  const comptes = d.comptes.map((n) => `<option value="${echapper(n)}"></option>`).join("");
+  const details = (c?.details || []).map(([l, x]) => `${l} : ${x}`).join("\n");
+  return `<form class="ma-form cr-form" id="cr-form"${c ? ` data-id="${c.id}"` : ""}><h2>${c ? `Modifier « ${echapper(c.nom)} »` : "Ajouter un crédit"}</h2>
+    <div class="ma-champs">
+      <label class="field"><span>Nom</span><input type="text" name="nom" required maxlength="80" autocomplete="off" value="${echapper(v("nom"))}" placeholder="ex. Prêt immobilier"></label>
+      <label class="field"><span>Type</span><select name="famille">${familles}</select></label>
+      <label class="field" data-parent><span>Achat en plusieurs fois sur</span><select name="parent_id"><option value="">— (crédit à part entière)</option>${parents}</select></label>
+      ${texte("preteur", "Organisme")}${texte("reference", "Référence du contrat")}${texte("titulaires", "Titulaire(s)")}
+      ${euro("restant_du", "Restant dû")}${jour("restant_au", "Restant dû au")}${euro("mensualite", "Mensualité")}
+      ${champ("jour", "Jour de prélèvement", `<input type="number" min="1" max="31" value="${v("jour")}">`)}
+      ${jour("prochaine_date", "Prochaine échéance")}${euro("prochain_montant", "Montant du prochain prélèvement")}
+      ${pc("taux", "Taux nominal")}${pc("taeg", "TAEG")}${euro("capital_emprunte", "Capital emprunté")}${euro("plafond", "Plafond")}
+      ${jour("debut", "Souscrit le")}${jour("fin", "Dernière échéance")}
+      ${champ("duree_mois", "Durée (mois)", `<input type="number" min="1" max="600" value="${v("duree_mois")}">`)}
+      <label class="field"><span>Assurance</span><select name="assurance"><option value="">—</option>
+        <option value="oui"${c?.assurance === true ? " selected" : ""}>Oui</option><option value="non"${c?.assurance === false ? " selected" : ""}>Non</option></select></label>
+      ${champ("compte", "Compte prélevé", `<input type="text" list="cr-comptes" autocomplete="off" value="${echapper(v("compte"))}">`)}
+      ${texte("libelle_bancaire", "Libellé bancaire", "un mot du prélèvement")}
+    </div>
+    <datalist id="cr-comptes">${comptes}</datalist>
+    <label class="field"><span>Autres informations du contrat, une par ligne : « libellé : valeur »</span>
+      <textarea name="details" rows="4" placeholder="Type de contrat : Prêt à taux fixe">${echapper(details)}</textarea></label>
+    <p class="ma-erreur" role="alert"></p>
+    <div class="inline-actions"><button class="btn btn-primary" type="submit">Enregistrer</button>
+      <button class="btn btn-ghost" type="button" data-action="fermer">Annuler</button></div></form>`;
+}
+
+function lireFormulaire(f) {
+  const e = f.elements;
+  const centimes = (nom, libelle) => {
+    const x = versCentimes(e[nom].value);
+    if (Number.isNaN(x)) throw new Error(`${libelle} illisible : écris par exemple 1 234,56.`);
+    return x;
+  };
+  const pc = (nom, libelle) => {
+    const x = versTaux(e[nom].value);
+    if (Number.isNaN(x)) throw new Error(`${libelle} illisible : écris par exemple 1,41.`);
+    return x;
+  };
+  const entier = (nom) => (e[nom].value ? Number(e[nom].value) : null);
+  const details = e.details.value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+    const i = l.indexOf(":");
+    return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""];
+  });
+  return {
+    nom: e.nom.value, famille: e.famille.value, parent_id: e.parent_id.value ? Number(e.parent_id.value) : null,
+    preteur: e.preteur.value, reference: e.reference.value, titulaires: e.titulaires.value,
+    restant_du: centimes("restant_du", "Restant dû") ?? 0, restant_au: e.restant_au.value || null,
+    mensualite: centimes("mensualite", "Mensualité") ?? 0, jour: entier("jour"),
+    prochaine_date: e.prochaine_date.value || null, prochain_montant: centimes("prochain_montant", "Montant du prochain prélèvement"),
+    taux: pc("taux", "Taux nominal"), taeg: pc("taeg", "TAEG"),
+    capital_emprunte: centimes("capital_emprunte", "Capital emprunté"), plafond: centimes("plafond", "Plafond"),
+    debut: e.debut.value || null, fin: e.fin.value || null, duree_mois: entier("duree_mois"),
+    assurance: e.assurance.value ? e.assurance.value === "oui" : null,
+    compte: e.compte.value, libelle_bancaire: e.libelle_bancaire.value, details,
+  };
+}
+
+function tous(d) {
+  return d.familles.flatMap((f) => f.credits.flatMap((c) => [c, ...c.utilisations]));
+}
+
+function brancher(racine, d, redessiner) {
+  const dialogue = racine.querySelector("#cr-dialogue");
+  const ouvrir = (c) => {
+    dialogue.innerHTML = formulaire(d, c);
+    const f = dialogue.querySelector("#cr-form");
+    const montrer = () => { f.querySelector("[data-parent]").hidden = !["renouvelable", "carte"].includes(f.elements.famille.value) || !d.parents.length; };
+    f.elements.famille.addEventListener("change", montrer);
+    montrer();
+    f.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      try {
+        const corps = lireFormulaire(f);
+        if (f.dataset.id) await api.put(`/api/credits/${f.dataset.id}`, corps);
+        else await api.post("/api/credits", corps);
+        dialogue.close();
+        api.toast("Crédit enregistré.");
+        await redessiner();
+      } catch (err) {
+        f.querySelector(".ma-erreur").textContent = err.message;
+      }
+    });
+    dialogue.showModal();
+  };
+  dialogue.addEventListener("click", (ev) => { if (ev.target.closest("[data-action=fermer]")) dialogue.close(); });
+  racine.querySelector("#cr-ajouter").addEventListener("click", () => ouvrir(null));
+  const fichier = racine.querySelector("#cr-fichier");
+  racine.querySelector("#cr-importer").addEventListener("click", () => fichier.click());
+  fichier.addEventListener("change", async () => {
+    const f = fichier.files[0];
+    fichier.value = "";
+    if (!f) return;
+    try {
+      let donnees;
+      try { donnees = JSON.parse(await f.text()); } catch { throw new Error("Ce fichier n'est pas un fichier de crédits (.json) lisible."); }
+      const r = await api.post("/api/credits/importer", donnees);
+      api.toast(`${r.crees} crédit${r.crees > 1 ? "s" : ""} ajouté${r.crees > 1 ? "s" : ""}, ${r.modifies} mis à jour. Tu peux supprimer le fichier.`);
+      await redessiner();
+    } catch (err) { echec(err); }
+  });
+  racine.addEventListener("click", async (ev) => {
+    const b = ev.target.closest("[data-action][data-id]");
+    if (!b || !racine.querySelector(".cr-familles")?.contains(b)) return;
+    const c = tous(d).find((x) => x.id === Number(b.dataset.id));
+    try {
+      if (b.dataset.action === "modifier") ouvrir(c);
+      else if (b.dataset.action === "supprimer") {
+        if (!confirm(`Supprimer « ${c.nom} »${c.utilisations?.length ? " et ses achats en plusieurs fois" : ""} ?`)) return;
+        await api.del(`/api/credits/${c.id}`);
+        await redessiner();
+      } else if (b.dataset.action === "raccorder") {
+        await api.post(`/api/credits/${c.id}/libelle`, { libelle_bancaire: b.dataset.mot });
+        api.toast(`« ${c.nom} » est raccordé au journal.`);
+        await redessiner();
+      }
+    } catch (err) { echec(err); }
+  });
+}
+
+export async function afficher(conteneur, parametres) {
+  const d = await api.get("/api/credits");
+  const redessiner = () => afficher(conteneur, parametres).catch(echec);
+  const t = d.totaux;
+  const familles = d.familles.filter((f) => f.credits.length);
+  conteneur.innerHTML = `
+    <div class="head"><div><h1>Crédits</h1>
+      <div class="head-sub">${t.nombre ? `${t.en_cours} crédit${t.en_cours > 1 ? "s" : ""} en cours : <b class="montant">${euros(t.restant)}</b> restant dû,
+        <b class="montant">${euros(t.mensualites)}</b> de mensualités par mois.` : "Déclare tes crédits pour suivre ce qu'il reste à rembourser."}</div></div>
+      <div class="head-tools"><button class="btn" type="button" id="cr-importer">${icone("upload")}Importer un fichier</button>
+        <button class="btn btn-accent" type="button" id="cr-ajouter">${icone("plus")}Ajouter un crédit</button>
+        <input type="file" id="cr-fichier" accept=".json,application/json" hidden></div></div>
+    <details class="tb-lire cr-lire"><summary>${icone("info")}Comment lire</summary>
+      <p>Pour chaque crédit, donne ce qui reste dû d'après la banque et à quelle date, la mensualité et le taux (le
+      taux nominal ; à défaut, le TAEG). Pécule déroule l'échéancier : chaque mois, les intérêts sur le capital
+      restant, le reste de la mensualité rembourse le capital. Il en déduit le restant dû aujourd'hui, la dernière
+      échéance et les intérêts encore à payer. Mets le restant dû à jour de temps en temps pour recaler le calcul.</p>
+      <p>Le <b>libellé bancaire</b> (un mot du prélèvement, souvent la référence du prêt) retrouve les échéances
+      payées dans le journal et dit si celle du mois est passée. Sans libellé, Pécule propose les prélèvements du
+      même montant : « Raccorder » les relie.</p>
+      <p>Un <b>achat en plusieurs fois</b> sur un crédit renouvelable ou une carte se rattache à lui : il a son propre
+      échéancier, et compte dans le crédit renouvelable quand celui-ci n'a pas de mensualité à lui.</p>
+      <p><b>Importer un fichier</b> (.json) ajoute plusieurs crédits d'un coup ; le réimporter les met à jour sans
+      doublon. Le fichier ne sert plus après : tu peux le supprimer.</p></details>
+    <div class="carte-grille" id="cr-cartes-haut"></div>
+    ${familles.length ? `<div class="cr-familles">${familles.map((f) => section(f.famille, f.credits)).join("")}</div>`
+    : '<p class="tb-vide cr-familles" id="cr-vide">Aucun crédit : ajoute-en un, ou importe un fichier.</p>'}
+    <dialog class="ma-dialogue cr-dialogue" id="cr-dialogue"></dialog>`;
+
+  for (const c of familles.flatMap((f) => f.credits)) {
+    const el = conteneur.querySelector(`[data-graphique="${c.id}"]`);
+    if (el) graphiqueCredit(el, c);
+  }
+  brancher(conteneur, d, redessiner);
+  outilsVue(conteneur, "credits", redessiner);
+  afficherZone(conteneur.querySelector("#cr-cartes-haut"), "credits",
+    contexte({ annee: parametres.annee, page: "credits", recharger: redessiner }));
+}

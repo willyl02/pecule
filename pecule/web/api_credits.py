@@ -1,0 +1,81 @@
+"""API de la page Crédits (0.11.0) : le calcul de tous les crédits, leur saisie, l'import d'un fichier et le
+raccord au journal. Montants en centimes, taux en fraction. Une erreur de saisie (`ValueError`) devient une
+réponse 400 avec son message."""
+from __future__ import annotations
+
+import sqlite3
+from datetime import date
+
+from fastapi import APIRouter, Body, Depends
+from pydantic import BaseModel
+
+from .. import credits
+from ..personnes import Personne
+from .securite import conn, personne
+
+routeur = APIRouter(dependencies=[Depends(personne)])
+
+
+class Credit(BaseModel):
+    nom: str
+    famille: str
+    parent_id: int | None = None
+    preteur: str | None = None
+    reference: str | None = None
+    titulaires: str | None = None
+    capital_emprunte: int | None = None
+    restant_du: int | None = None
+    restant_au: str | None = None
+    plafond: int | None = None
+    taux: float | None = None
+    taeg: float | None = None
+    mensualite: int | None = None
+    jour: int | None = None
+    prochaine_date: str | None = None
+    prochain_montant: int | None = None
+    debut: str | None = None
+    fin: str | None = None
+    duree_mois: int | None = None
+    assurance: bool | None = None
+    compte: str | None = None
+    libelle_bancaire: str | None = None
+    details: list[list[str]] | None = None
+
+
+class Libelle(BaseModel):
+    libelle_bancaire: str
+
+
+@routeur.get("/credits")
+def lire_credits(c: sqlite3.Connection = Depends(conn)) -> dict:
+    return credits.calculer(c, date.today())
+
+
+@routeur.post("/credits")
+def creer_credit(corps: Credit, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    return {"id": credits.enregistrer(c, qui.id, id=None, **corps.model_dump())}
+
+
+@routeur.put("/credits/{id}")
+def modifier_credit(id: int, corps: Credit, c: sqlite3.Connection = Depends(conn),
+                    qui: Personne = Depends(personne)) -> dict:
+    return {"id": credits.enregistrer(c, qui.id, id=id, **corps.model_dump())}
+
+
+@routeur.post("/credits/{id}/libelle")
+def raccorder_credit(id: int, corps: Libelle, c: sqlite3.Connection = Depends(conn),
+                     qui: Personne = Depends(personne)) -> dict:
+    credits.regler_libelle(c, qui.id, id, corps.libelle_bancaire)
+    return {"ok": True}
+
+
+@routeur.delete("/credits/{id}")
+def supprimer_credit(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    credits.supprimer(c, qui.id, id)
+    return {"ok": True}
+
+
+@routeur.post("/credits/importer")
+def importer_credits(donnees: dict | list = Body(...), c: sqlite3.Connection = Depends(conn),
+                     qui: Personne = Depends(personne)) -> dict:
+    return credits.importer(c, qui.id, donnees)
