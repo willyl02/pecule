@@ -88,7 +88,7 @@ def test_calendrier_navigation(ouvrir):
     page, erreurs, _ = ouvrir("charges?mois=2026-11", "#rc-calendrier .rc-cal-grille")
     page.click("#rc-calendrier [data-mois='2026-10']")
     attendre(lambda: "octobre 2026" in page.inner_text("#rc-calendrier h2"))
-    assert "mois=2026-10" in page.url and page.locator("#rc-tableau table").count() == 1   # la page n'est pas rechargée
+    assert "mois=2026-10" in page.url and page.locator("#rc-tableau #rc-table").count() == 1   # la page n'est pas rechargée
     page.click("#rc-calendrier [data-mois='2026-11']")
     attendre(lambda: "novembre 2026" in page.inner_text("#rc-calendrier h2"))
     assert not erreurs

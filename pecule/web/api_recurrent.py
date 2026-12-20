@@ -57,6 +57,18 @@ def c_est_voulu(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = 
     return {"ok": True}
 
 
+class Pause(BaseModel):
+    pause: bool
+
+
+@routeur.post("/charges/{id}/pause")
+def mettre_en_pause(id: int, corps: Pause, c: sqlite3.Connection = Depends(conn),
+                    qui: Personne = Depends(personne)) -> dict:
+    """Met la charge en pause (elle sort des calculs, garde ses réglages) ou la réactive."""
+    recurrent.suspendre(c, qui.id, id, corps.pause)
+    return {"ok": True}
+
+
 @routeur.get("/echelonnes")
 def lister_echelonnes(c: sqlite3.Connection = Depends(conn)) -> dict:
     return echelonnes.lister(c, date.today())

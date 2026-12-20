@@ -42,6 +42,18 @@ def test_api_c_est_voulu_et_reafficher(client, deux_personnes, periodicites):
     assert client.get("/api/charges").json()[1]["alertes"][0]["autre_id"] == ids[0]
 
 
+def test_api_mettre_en_pause_puis_reactiver(client, deux_personnes, periodicites):
+    i = client.post("/api/charges", json={"libelle": "Abonnement exemple", "montant": 1000, "periodicite": "Mensuel"},
+                    headers=ECRIRE).json()["id"]
+    assert client.post(f"/api/charges/{i}/pause", json={"pause": True}, headers=ECRIRE).status_code == 200
+    assert client.get("/api/charges").json()[0]["suspendue_le"]
+    assert client.get("/api/charges/synthese", params={"annee": 2026}).json()["total_annuel"] == 0
+    assert client.post(f"/api/charges/{i}/pause", json={"pause": False}, headers=ECRIRE).status_code == 200
+    assert client.get("/api/charges").json()[0]["suspendue_le"] is None
+    assert client.post(f"/api/charges/{i}/pause", json={"pause": True}).status_code == 403   # sans X-Pecule
+    assert client.post("/api/charges/999/pause", json={"pause": True}, headers=ECRIRE).status_code == 400
+
+
 def test_api_plan_puis_appliquer(client, deux_personnes, periodicites, base):
     for jour in ("2026-01-08", "2026-02-08", "2026-03-08"):
         base.execute("INSERT INTO operations (date, type, categorie, libelle, montant) VALUES"

@@ -67,7 +67,7 @@ def _attendues(conn, au: date, rattaches) -> list[dict]:
     mois = au.isoformat()[:7]
     resultat = []
     for c in conn.execute("SELECT id, libelle, categorie, montant, jour, periodicite, premier_mois, projection,"
-                          " libelle_bancaire FROM charges WHERE projection = 1 AND jour IS NOT NULL"
+                          " libelle_bancaire FROM charges WHERE projection = 1 AND jour IS NOT NULL AND suspendue_le IS NULL"
                           " ORDER BY ordre, id"):
         if min(c["jour"], dernier_jour) > au.day:
             continue
@@ -89,7 +89,8 @@ def _attendues(conn, au: date, rattaches) -> list[dict]:
 
 def _ecarts(conn, rattaches) -> list[dict]:
     resultat = []
-    for c in conn.execute("SELECT id, libelle, montant FROM charges WHERE montant > 0 ORDER BY ordre, id"):
+    for c in conn.execute("SELECT id, libelle, montant FROM charges WHERE montant > 0 AND suspendue_le IS NULL"
+                          " ORDER BY ordre, id"):
         prelevements = rattaches.get(c["id"], [])
         if len(prelevements) < 3:
             continue

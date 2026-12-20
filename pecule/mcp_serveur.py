@@ -178,7 +178,7 @@ def creer(chemin: Path) -> MCPServer:
     @outil
     def charges() -> dict[str, Any]:
         """Les charges récurrentes (montant, périodicité, mois, catégorie) et leur synthèse de l'année en
-        cours."""
+        cours. Une charge dont `suspendue_le` est rempli est en pause (abonnement arrêté) : elle ne compte pas."""
         return lire(lambda c: {"charges": recurrent.lister(c, "charges"),
                                "synthese": recurrent.synthese(c, date.today().year)})
 

@@ -1,6 +1,7 @@
 // Le tableau commun des charges et des revenus récurrents : trié au clic sur l'en-tête, filtré (texte, catégorie),
 // une ligne cliquée se déplie en formulaire ; « Ajouter » ouvre le même formulaire, vide. Les charges y ajoutent
-// leurs colonnes (Prévision, libellé bancaire, 1er mois) et leurs alertes de doublon.
+// leurs colonnes (Prévision, libellé bancaire, 1er mois) et leurs alertes de doublon ; une charge mise en pause
+// (abonnement arrêté, qu'on reprendra peut-être) passe, grisée, dans le bloc « En pause » sous le tableau.
 import * as api from "../api.js";
 import { MOIS, dateCourte, echapper, euros, plier, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
@@ -47,10 +48,18 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       <button class="btn btn-accent" type="button" id="rc-ajouter">${icone("plus")}Ajouter ${noms.une}</button>
     </form>
     <div class="j-tableau cp-defile"><table class="table rc-table" id="rc-table"></table></div>
+    ${quoi === "charges" ? `<details class="rc-pauses" id="rc-pauses" hidden><summary></summary>
+      <p class="rc-pauses-aide">Une charge en pause garde tous ses réglages mais ne compte plus nulle part : ni dans les
+        totaux, ni dans la projection, la prévision ou le calendrier, ni dans la surveillance. « Réactiver » la remet
+        en service telle quelle.</p>
+      <div class="j-tableau cp-defile"><table class="table rc-table rc-table-pause" id="rc-table-pause"></table></div>
+    </details>` : ""}
   </div>`;
   const table = boite.querySelector("#rc-table");
   const nouveau = boite.querySelector("#rc-nouveau");
   const filtres = boite.querySelector("#rc-filtres");
+  const pauses = boite.querySelector("#rc-pauses");
+  const tablePause = boite.querySelector("#rc-table-pause");
 
   // ------------------------------------------------------------ lecture
   async function recharger() {
@@ -99,6 +108,14 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       title="Ouvrir la fiche de ce crédit">${icone("bank")}crédit : ${echapper(c.nom)}</a>` : "";
   }
 
+  /** En pause : depuis quand, et si le journal montre que l'abonnement a repris. */
+  function pauseTags(l) {
+    if (!l.suspendue_le) return "";
+    const reprise = l.reprise ? `<span class="tag rc-reprise" title="Un prélèvement de cette charge est revenu au journal après la pause">${
+      icone("warning")}prélevée à nouveau le ${dateCourte(l.reprise.date)} (${euros(l.reprise.montant)}) : à réactiver ?</span>` : "";
+    return `<span class="tag rc-pause-tag">${icone("pause")}en pause depuis le ${dateCourte(l.suspendue_le)}</span>${reprise}`;
+  }
+
   function ligne(l) {
     const alertes = (l.alertes || []).map((a) => `<span class="rc-alerte" title="Contrôle doublon">${icone("warning")}${
       echapper(a.verdict)} avec « ${echapper(a.autre_libelle)} »</span>`).join("");
@@ -109,10 +126,13 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       livretTag(l),
       creditTag(l),
       l.variable ? '<span class="tag rc-irregulier" title="Montant prévu mois par mois">irrégulier</span>' : "",
+      pauseTags(l),
     ].join("");
+    const reactiver = l.suspendue_le ? `<button class="btn btn-ghost rc-reactiver" type="button" data-pause="${l.id}" data-valeur="0">${
+      icone("play")}Réactiver</button>` : "";
     const cellules = {
       libelle: `<td class="rc-lib"><span>${echapper(l.libelle)}</span>${l.commentaire ? `<small>${echapper(l.commentaire)}</small>` : ""}
-        ${tags ? `<span class="rc-tags">${tags}</span>` : ""}
+        ${tags ? `<span class="rc-tags">${tags}</span>` : ""}${reactiver}
         ${alertes ? `<span class="rc-alertes">${alertes}<button class="btn btn-ghost rc-voulu" type="button" data-voulu="${l.id}">C'est voulu</button></span>` : ""}</td>`,
       categorie: `<td class="rc-cat">${echapper(l.categorie || "")}${l.sous_categorie ? `<small>${echapper(l.sous_categorie)}</small>` : ""}</td>`,
       montant: `<td class="num montant">${euros(l.montant)}</td>`,
@@ -123,21 +143,33 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       projection: `<td class="rc-case">${coche(l.projection)}</td>`,
       prevision: `<td class="rc-case">${coche(l.prevision)}</td>`,
     };
-    return `<tr data-id="${l.id}" data-annuel="${l.cout_annuel ?? ""}" class="${l.alertes?.length ? "rc-a-verifier" : ""}" tabindex="0"
+    return `<tr data-id="${l.id}" data-annuel="${l.cout_annuel ?? ""}" class="${l.alertes?.length ? "rc-a-verifier" : ""}${l.suspendue_le ? " rc-en-pause" : ""}" tabindex="0"
         title="${echapper(historique(l))}">${cols.map(([c]) => cellules[c]).join("")}</tr>
       ${etat.ouverte === l.id ? `<tr class="rc-edition"><td colspan="${cols.length}">${formulaire(l)}</td></tr>` : ""}`;
   }
 
   function dessiner() {
-    const l = visibles();
+    const tout = visibles();
+    const enPause = tout.filter((x) => x.suspendue_le);
+    const l = tout.filter((x) => !x.suspendue_le);
+    if (pauses) {
+      const total = etat.lignes.filter((x) => x.suspendue_le).length;
+      pauses.hidden = !total;
+      pauses.querySelector("summary").innerHTML = `${icone("pause")}En pause <span class="rc-compte">${
+        enPause.length === total ? total : `${enPause.length} / ${total}`}</span><small>hors des totaux et des calculs</small>`;
+      // Une recherche qui ne trouve qu'une charge en pause l'affiche, plutôt que de la laisser repliée.
+      if (enPause.length && (etat.texte.trim() || enPause.some((x) => x.id === etat.ouverte))) pauses.open = true;
+      tablePause.innerHTML = `<thead><tr>${cols.map(([, titre, num]) => `<th class="${num ? "num" : ""}">${titre}</th>`).join("")}</tr></thead>
+        <tbody>${enPause.length ? enPause.map(ligne).join("") : `<tr class="j-vide"><td colspan="${cols.length}">Aucune charge en pause ne correspond aux filtres.</td></tr>`}</tbody>`;
+    }
     const annuel = l.reduce((s, x) => s + (x.cout_annuel || 0), 0);
     const mensuel = l.reduce((s, x) => s + (x.cout_mensuel || 0), 0);
     const filtre = etat.texte || etat.categorie;
     const fleche = (c) => (etat.tri === c ? (etat.sens > 0 ? " ↑" : " ↓") : "");
     table.innerHTML = `<thead><tr>${cols.map(([c, titre, num]) => `<th class="${num ? "num" : ""}" aria-sort="${
       etat.tri === c ? (etat.sens > 0 ? "ascending" : "descending") : "none"}"><button class="j-tri" type="button" data-tri="${c}">${titre}${fleche(c)}</button></th>`).join("")}</tr></thead>
-      <tbody>${l.length ? l.map(ligne).join("") : `<tr class="j-vide"><td colspan="${cols.length}">${etat.lignes.length
-    ? "Aucune ligne ne correspond aux filtres." : `Pas encore de ${noms.un} : « Ajouter » en crée ${noms.une === "une charge" ? "une" : "un"}.`}</td></tr>`}</tbody>
+      <tbody>${l.length ? l.map(ligne).join("") : `<tr class="j-vide"><td colspan="${cols.length}">${etat.lignes.some((x) => !x.suspendue_le)
+    ? "Aucune ligne ne correspond aux filtres." : etat.lignes.length ? "Toutes les charges sont en pause." : `Pas encore de ${noms.un} : « Ajouter » en crée ${noms.une === "une charge" ? "une" : "un"}.`}</td></tr>`}</tbody>
       <tfoot><tr><td colspan="5">${filtre ? `Total des ${l.length} lignes affichées` : "Total"}</td>
         <td class="num montant" data-total data-valeur="${annuel}">${euros(annuel)}</td><td class="num montant">${euros(mensuel)}</td>
         <td colspan="${cols.length - 7}"></td></tr></tfoot>`;
@@ -189,6 +221,10 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       <div class="inline-actions">
         <button class="btn btn-primary" type="submit">${neuf ? "Ajouter" : "Enregistrer"}</button>
         <button class="btn" type="button" data-annuler>Annuler</button>
+        ${neuf || !charge ? "" : l.suspendue_le
+    ? `<button class="btn" type="button" data-pause="${l.id}" data-valeur="0">${icone("play")}Réactiver</button>`
+    : `<button class="btn btn-ghost" type="button" data-pause="${l.id}" data-valeur="1" title="Abonnement arrêté : la charge sort des calculs mais garde ses réglages">${
+      icone("pause")}Mettre en pause</button>`}
         ${neuf ? "" : `<button class="btn btn-ghost btn-danger" type="button" data-supprimer="${l.id}">${icone("trash")}Supprimer</button>`}
       </div>
     </form>`;
@@ -298,6 +334,18 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       } catch (err) { api.toast(err.message, "erreur"); }
       return;
     }
+    const pause = e.target.closest("[data-pause]");
+    if (pause) {
+      const l = etat.lignes.find((x) => x.id === Number(pause.dataset.pause));
+      const oui = pause.dataset.valeur === "1";
+      try {
+        await api.post(`/api/charges/${pause.dataset.pause}/pause`, { pause: oui });
+        etat.ouverte = null;
+        await apresEcriture(oui ? `« ${l?.libelle} » mise en pause : elle ne compte plus dans les calculs.`
+          : `« ${l?.libelle} » réactivée.`);
+      } catch (err) { api.toast(err.message, "erreur"); }
+      return;
+    }
     if (e.target.closest("[data-reel]")) {
       await reprendreReel(e.target.closest(".rc-form"));
       return;
@@ -309,7 +357,9 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
     const supprimer = e.target.closest("[data-supprimer]");
     if (supprimer) {
       const l = etat.lignes.find((x) => x.id === Number(supprimer.dataset.supprimer));
-      if (!confirm(`Supprimer « ${l?.libelle} » ? L'échéancier, la projection et la prévision ne la compteront plus.`)) return;
+      const conseil = quoi === "charges" && !l?.suspendue_le
+        ? "\n\nUn abonnement arrêté qu'on reprendra peut-être ? « Mettre en pause » le garde de côté." : "";
+      if (!confirm(`Supprimer « ${l?.libelle} » ? L'échéancier, la projection et la prévision ne la compteront plus.${conseil}`)) return;
       try {
         await api.del(`/api/${quoi}/${supprimer.dataset.supprimer}`);
         etat.ouverte = null;
@@ -322,7 +372,7 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       const id = Number(tr.dataset.id);
       etat.ouverte = etat.ouverte === id ? null : id;
       dessiner();
-      table.querySelector(".rc-edition [name=libelle]")?.focus();
+      boite.querySelector(".rc-edition [name=libelle]")?.focus();
     }
   });
   boite.addEventListener("keydown", (e) => {

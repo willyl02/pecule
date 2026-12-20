@@ -35,9 +35,10 @@ def verdict(a: dict, b: dict) -> str | None:
 
 
 def alertes(conn: sqlite3.Connection) -> dict[int, list[dict]]:
-    """Charge → [{autre_id, autre_libelle, verdict}], entre charges qui ne sont pas « voulues »."""
+    """Charge → [{autre_id, autre_libelle, verdict}], entre charges qui ne sont pas « voulues » ni en pause."""
     charges = [dict(r) for r in conn.execute("SELECT id, libelle, montant, periodicite, categorie FROM charges"
-                                             " WHERE doublon_verifie = 0 ORDER BY ordre, id")]
+                                             " WHERE doublon_verifie = 0 AND suspendue_le IS NULL"
+                                             " ORDER BY ordre, id")]
     resultat: dict[int, list[dict]] = {}
     for i, a in enumerate(charges):
         for b in charges[i + 1:]:

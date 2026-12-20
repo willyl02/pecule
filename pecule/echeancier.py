@@ -99,7 +99,7 @@ def periodicites(conn: sqlite3.Connection) -> dict[str, dict]:
 
 def du_au_mois(conn: sqlite3.Connection, annee: int, mois: int, *, quoi: str, pour: str) -> list[Echeance]:
     """Ce qui tombe au mois (`annee`, `mois`) : charges ou revenus dont la case `pour` (projection, prevision)
-    n'est pas décochée et dont le montant n'est pas nul ; pour les charges, aussi les échéances d'échelonnés ; pour un
+    n'est pas décochée et dont le montant n'est pas nul (hors charges en pause) ; pour les charges, aussi les échéances d'échelonnés ; pour un
     revenu irrégulier, le montant prévu du mois."""
     if quoi not in ("charges", "revenus") or pour not in ("projection", "prevision"):
         raise ValueError("Échéancier : quoi = charges ou revenus, pour = projection ou prevision.")
@@ -120,7 +120,8 @@ def du_au_mois(conn: sqlite3.Connection, annee: int, mois: int, *, quoi: str, po
     origine = "charge" if quoi == "charges" else "revenu"
     resultat = []
     for r in conn.execute(f"SELECT id, libelle, categorie, sous_categorie, montant, periodicite, jour, {premier}"
-                          f" FROM {quoi} WHERE {pour} <> 0 AND coalesce(montant, 0) > 0 ORDER BY ordre, id"):
+                          f" FROM {quoi} WHERE {pour} <> 0 AND coalesce(montant, 0) > 0"
+                          f"{' AND suspendue_le IS NULL' if quoi == 'charges' else ''} ORDER BY ordre, id"):
         if du(rythme(connues.get(r["periodicite"]), r["premier_mois"]), mois):
             resultat.append(Echeance(origine, r["id"], r["libelle"], r["categorie"], r["sous_categorie"],
                                      r["montant"], r["jour"]))

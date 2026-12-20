@@ -7,7 +7,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from . import actions, credits, doublons
+from . import actions, credits, doublons, surveillance
 from .argent import diviser
 from .db import sans_accents, transaction
 from .doublons import normaliser
@@ -23,7 +23,8 @@ CHAMPS = {
 }
 # Ce qu'une ligne lue contient en plus de ses champs : renvoyé tel quel par l'interface, ignoré à l'écriture.
 LECTURE_SEULE = {"id", "doublon_verifie", "ordre", "cree_par", "cree_le", "modifie_par", "modifie_le", "cree_par_nom",
-                 "modifie_par_nom", "occurrences", "cout_annuel", "cout_mensuel", "alertes", "mois_prevus"}
+                 "modifie_par_nom", "occurrences", "cout_annuel", "cout_mensuel", "alertes", "mois_prevus", "credit",
+                 "suspendue_le", "reprise"}
 _NOM = {"charges": ("charge", "La charge"), "revenus": ("revenu", "Le revenu")}
 
 
@@ -48,6 +49,7 @@ def lister(conn: sqlite3.Connection, quoi: str, *, annee: int | None = None) -> 
     liens = credits.charges_liees(conn, date.today()) if quoi == "charges" else {}
     annee = annee or date.today().year
     prevus = mois_prevus(conn, annee) if quoi == "revenus" else {}
+    reprises = _reprises(conn) if quoi == "charges" else {}
     lignes = []
     for r in conn.execute(f"SELECT t.*, pc.nom AS cree_par_nom, pm.nom AS modifie_par_nom FROM {_quoi(quoi)} t"
                           " LEFT JOIN personnes pc ON pc.id = t.cree_par LEFT JOIN personnes pm ON pm.id = t.modifie_par"
@@ -65,11 +67,39 @@ def lister(conn: sqlite3.Connection, quoi: str, *, annee: int | None = None) -> 
         if quoi == "charges":
             ligne["alertes"] = alertes.get(ligne["id"], [])
             ligne["credit"] = liens.get(ligne["id"])
+            ligne["reprise"] = reprises.get(ligne["id"])
         for case in ("projection", "prevision", "doublon_verifie", "variable"):
             if case in ligne:
                 ligne[case] = bool(ligne[case])
         lignes.append(ligne)
     return lignes
+
+
+def _reprises(conn: sqlite3.Connection) -> dict[int, dict]:
+    """Charge en pause → son dernier prélèvement trouvé au journal après la date de la pause (l'abonnement a repris :
+    il est temps de la réactiver). Rien à chercher sans charge en pause."""
+    pauses = dict(conn.execute("SELECT id, suspendue_le FROM charges WHERE suspendue_le IS NOT NULL").fetchall())
+    if not pauses:
+        return {}
+    resultat = {}
+    for charge_id, prelevements in surveillance.rattacher(conn).items():
+        apres = [p for p in prelevements if charge_id in pauses and p["date"] > pauses[charge_id]]
+        if apres:
+            resultat[charge_id] = {"date": apres[-1]["date"], "montant": apres[-1]["montant"]}
+    return resultat
+
+
+def suspendre(conn: sqlite3.Connection, personne_id: int | None, id: int, pause: bool, *,
+              aujourdhui: date | None = None) -> None:
+    """Met une charge en pause (elle sort des calculs, garde ses réglages) ou la réactive."""
+    with transaction(conn):
+        ligne = conn.execute("SELECT libelle FROM charges WHERE id = ?", (id,)).fetchone()
+        if ligne is None:
+            raise ValueError("La charge n'existe plus.")
+        jour = (aujourdhui or date.today()).isoformat() if pause else None
+        conn.execute(f"UPDATE charges SET suspendue_le = ?, modifie_par = ?, modifie_le = {MAINTENANT} WHERE id = ?",
+                     (jour, personne_id, id))
+        actions.noter(conn, personne_id, "charge mise en pause" if pause else "charge réactivée", ligne["libelle"])
 
 
 def _entier(valeur, nom: str, bas: int, haut: int | None) -> int | None:
@@ -154,9 +184,9 @@ def supprimer(conn: sqlite3.Connection, personne_id: int | None, quoi: str, id: 
 
 def synthese(conn: sqlite3.Connection, annee: int) -> dict:
     """Le socle des charges de l'année : coût annuel des charges, plus les échéances d'échelonnés qui tombent dans
-    l'année ; par catégorie (décroissant) et les douze plus lourdes."""
+    l'année ; par catégorie (décroissant) et les douze plus lourdes. Les charges en pause n'y comptent pas."""
     postes = [{"libelle": c["libelle"], "categorie": c["categorie"], "annuel": c["cout_annuel"] or 0,
-               "origine": "charge"} for c in lister(conn, "charges")]
+               "origine": "charge"} for c in lister(conn, "charges") if not c["suspendue_le"]]
     for e in conn.execute("SELECT * FROM echelonnes ORDER BY premiere_echeance, id"):
         annuel = sum(m for jour, m in echeances_echelonne(dict(e)) if jour.year == annee)
         if annuel:

@@ -30,6 +30,12 @@ Exemple inventé : abonnement 15 € mensuel → 180 €/an, 15 €/mois ; assur
 **Cas limites** : la table a 39 lignes ; une ligne vide de A n'est pas une charge même si d'autres colonnes sont
 remplies. Une charge sans périodicité connue a un coût annuel vide (comptée 0).
 
+**Charge en pause** (Pécule, sans équivalent dans le classeur) : `suspendue_le` porte la date de la pause. Une charge
+en pause garde tous ses champs mais sort de la synthèse et des totaux, de l'échéancier (projection, prévision,
+calendrier), des versements prévus d'un livret, de la surveillance (attendues, écarts) et du contrôle doublon ; la
+détection des récurrences la connaît toujours, pour ne pas la reproposer. Un prélèvement trouvé au journal après la
+date de la pause est signalé sur la ligne (« prélevée à nouveau le … »). Réactiver efface la date.
+
 ## 2. Revenus récurrents (`tblRevenus`, *Revenus récurrents* A4:K24)
 
 Même forme que les charges sur A:J (libellé, catégorie, sous-catégorie, montant par échéance, périodicité, occ,

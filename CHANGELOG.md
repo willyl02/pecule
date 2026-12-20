@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 0.12.2 — 2026-12-20
+
+- Charges : **mettre une charge en pause** au lieu de la supprimer (un abonnement arrêté qu'on reprendra peut-être).
+  Elle passe, grisée, dans le bloc « En pause » sous le tableau et ne compte plus nulle part : totaux, synthèse,
+  projection, prévision, calendrier, surveillance, contrôle doublon. Ses réglages restent ; **Réactiver** la remet en
+  service telle quelle. Si un prélèvement revient au journal après la pause, la ligne le signale.
+
 ## 0.12.1 — 2026-12-20
 
 - Charges : une charge qui paie un crédit (immobilier, prêt, renouvelable, achat en plusieurs fois, carte) a un lien

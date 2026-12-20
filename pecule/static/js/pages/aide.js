@@ -134,7 +134,11 @@ const GUIDE = [
     projection du mois.</p>
     <p>Une alerte <b>doublon</b> signale deux charges qui se ressemblent : « C'est voulu » l'écarte. <b>Récurrences
     détectées</b> cherche dans le journal les dépenses revenues au moins trois fois ; coche ce que tu veux reprendre, puis
-    « Appliquer ». Les règlements de carte, hors budget, ne sont pas cochés : leurs achats sont déjà comptés un par un.</p>`],
+    « Appliquer ». Les règlements de carte, hors budget, ne sont pas cochés : leurs achats sont déjà comptés un par un.</p>
+    <p>Un abonnement arrêté qu'on reprendra peut-être : plutôt que de le supprimer, ouvre la charge et <b>Mettre en
+    pause</b>. Elle passe, grisée, dans le bloc « En pause » sous le tableau et ne compte plus nulle part (totaux,
+    projection, prévision, calendrier, surveillance) ; ses réglages restent. Si le journal montre un nouveau
+    prélèvement, la ligne le signale ; <b>Réactiver</b> la remet en service telle quelle.</p>`],
   ["income", "Les revenus",
    `<p>Les rentrées qui reviennent (salaires, allocations…), dans le même tableau que les charges. Elles alimentent la
     projection du mois et la prévision ; leur jour d'encaissement les place dans le mois.</p>

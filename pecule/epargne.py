@@ -368,7 +368,7 @@ def _versements_prevus(conn: sqlite3.Connection, livret_id: int, aujourdhui: dat
     connues = echeancier.periodicites(conn)
     prevus = []
     for c in conn.execute("SELECT id, libelle, montant, periodicite, jour, premier_mois FROM charges"
-                          " WHERE livret_id = ? ORDER BY ordre, id", (livret_id,)):
+                          " WHERE livret_id = ? AND suspendue_le IS NULL ORDER BY ordre, id", (livret_id,)):
         periodicite = connues.get(c["periodicite"])
         annuel = recurrent.cout_annuel(c["montant"], periodicite["occurrences"] if periodicite else None)
         rythme = echeancier.rythme(periodicite, c["premier_mois"])

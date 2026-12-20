@@ -212,3 +212,38 @@ def test_reprendre_le_reel_devine_le_libelle_quand_la_categorie_est_partagee(con
     conn.execute("DELETE FROM operations")
     with pytest.raises(ValueError, match="libellé bancaire"):
         recurrent.reel_du_revenu(conn, a, 2026, date(2026, 7, 2))
+
+
+def test_charge_en_pause_sort_des_calculs_et_revient(conn, qui):
+    from pecule import doublons, echeancier, surveillance
+    i = _charge(conn, qui, libelle="Abonnement annuel exemple", montant=12000, periodicite="Annuel", jour=10,
+                libelle_bancaire="EXEMPLE ABO")
+    _charge(conn, qui, libelle="Abonnement annuel bis", montant=12000, periodicite="Annuel")   # même montant
+    conn.execute("INSERT INTO operations (date, type, libelle, montant, categorie, compte) VALUES"
+                 " ('2026-03-10', 'Dépense', 'PRLV EXEMPLE ABO', 12000, 'Loisirs', 'Compte courant')")
+    assert doublons.alertes(conn).get(i)
+    recurrent.suspendre(conn, qui, i, True, aujourdhui=date(2026, 6, 1))
+    ligne = {l["id"]: l for l in recurrent.lister(conn, "charges")}[i]
+    assert ligne["suspendue_le"] == "2026-06-01" and ligne["reprise"] is None
+    assert recurrent.synthese(conn, 2026)["total_annuel"] == 12000                 # seulement la « bis »
+    assert all(e.id != i for m in range(1, 13)
+               for e in echeancier.du_au_mois(conn, 2026, m, quoi="charges", pour="projection"))
+    assert all(e.id != i for m in range(1, 13)
+               for e in echeancier.du_au_mois(conn, 2026, m, quoi="charges", pour="prevision"))
+    assert i not in doublons.alertes(conn)
+    conn.execute("INSERT INTO operations (date, type, libelle, montant, categorie, compte) VALUES"
+                 " ('2026-12-15', 'Dépense', 'PRLV EXEMPLE ABO', 13000, 'Loisirs', 'Compte courant')")
+    s = surveillance.calculer(conn)
+    assert all(a["charge_id"] != i for a in s["attendues"] + s["ecarts"])
+    # Prélevée à nouveau après la pause : la ligne le signale.
+    ligne = {l["id"]: l for l in recurrent.lister(conn, "charges")}[i]
+    assert ligne["reprise"] == {"date": "2026-12-15", "montant": 13000}
+    recurrent.enregistrer(conn, qui, "charges", id=i, champs={"suspendue_le": None, "montant": 12000})
+    assert {l["id"]: l for l in recurrent.lister(conn, "charges")}[i]["suspendue_le"] == "2026-06-01"   # lecture seule
+    recurrent.suspendre(conn, qui, i, False)
+    ligne = {l["id"]: l for l in recurrent.lister(conn, "charges")}[i]
+    assert ligne["suspendue_le"] is None and ligne["reprise"] is None
+    assert recurrent.synthese(conn, 2026)["total_annuel"] == 24000
+    assert [a["quoi"] for a in actions.lister(conn)][:3] == ["charge réactivée", "charge modifiée", "charge mise en pause"]
+    with pytest.raises(ValueError, match="n'existe plus"):
+        recurrent.suspendre(conn, qui, 999, True)

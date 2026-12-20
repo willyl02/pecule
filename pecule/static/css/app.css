@@ -1083,6 +1083,24 @@ body.installation .main { border-left: 0; }
 .rc-livret { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
 .rc-livret svg { width: 13px; height: 13px; }
 
+/* 0.12.2 : les charges en pause, grisées, rangées sous le tableau */
+.rc-pauses { margin-top: var(--gap); }
+.rc-pauses > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; cursor: pointer; padding: 6px 2px;
+  font-weight: 600; color: var(--ink-2); }
+.rc-pauses > summary svg { width: 16px; height: 16px; }
+.rc-pauses > summary small { font-weight: 400; color: var(--muted); font-size: 13px; }
+.rc-compte { display: inline-block; min-width: 22px; padding: 0 6px; border-radius: 10px; background: var(--surface-2);
+  text-align: center; font-size: 13px; }
+.rc-pauses-aide { margin: 4px 0 10px; color: var(--muted); font-size: 13.5px; max-width: 80ch; }
+.rc-table tr.rc-en-pause > td { color: var(--muted); }
+.rc-table tr.rc-en-pause .rc-lib > span:first-child { text-decoration: line-through; text-decoration-color: var(--hair); }
+.rc-table tr.rc-en-pause .rc-oui { color: var(--muted); }
+.rc-pause-tag, .rc-reprise { display: inline-flex; align-items: center; gap: 4px; }
+.rc-pause-tag svg, .rc-reprise svg { width: 13px; height: 13px; }
+.rc-reprise { color: var(--warn); }
+.rc-reactiver { margin-top: 4px; padding: 2px 8px; font-size: 13px; }
+.rc-reactiver svg { width: 13px; height: 13px; }
+
 /* Lot 6 : le reste à vivre du mois (Tableau de bord) */
 .tb-reste { margin-bottom: var(--gap); }
 .tb-reste h2 { margin: 0 0 4px; font: 600 15px/1.3 var(--font); color: var(--ink-2); }
