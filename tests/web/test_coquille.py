@@ -10,10 +10,10 @@ def test_menu_conforme_a_la_spec():
     assert [(g["groupe"], [p["titre"] for p in g["pages"]]) for g in MENU] == [
         ("Aujourd'hui", ["Tableau de bord", "Prévision"]),
         ("Opérations", ["Journal", "Importer", "Cartes & PayPal"]),
-        ("Récurrent", ["Charges", "Revenus", "Échelonnés"]),
+        ("Récurrent", ["Charges", "Revenus"]),
         ("Comprendre", ["Bilan", "Analyse", "Tendances", "Explorateur", "Budget", "Graphiques"]),
         ("Maison", ["Eau", "Électricité", "Fiscalité"]),
-        ("Crédits", ["Synthèse", "Immobilier", "Conso banque", "Organismes et cartes"]),
+        ("Crédits", ["Synthèse", "Immobilier", "Conso banque", "Organismes et cartes", "En plusieurs fois"]),
         ("", ["Épargne", "Surveillance"]),
         ("", ["Réglages", "Aide"])]
 

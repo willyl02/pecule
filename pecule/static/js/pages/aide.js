@@ -174,12 +174,6 @@ const GUIDE = [
     l'année suivante.</p>
     <p>Dans <a href="#/prevision">la Prévision</a>, le poste d'une catégorie qui contient un salaire irrégulier suit ces
     montants mois par mois (la colonne Réglage affiche « revenus ») ; une saisie par-dessus un mois reste possible.</p>`],
-  ["card", "Les paiements échelonnés",
-   `<p>Un achat payé en plusieurs fois : indique le marchand, le montant total, le nombre d'échéances (2 à 24) et la date de
-    la première. L'aperçu donne le montant par échéance et la date de la dernière ; « Ajouter » reste grisé tant qu'un
-    contrôle échoue.</p>
-    <p>Chaque paiement compte dans l'échéancier et dans les charges jusqu'à sa dernière échéance, puis passe dans
-    « Terminés » tout seul.</p>`],
   ["chart", "L'analyse",
    `<p><a href="#/analyse">Analyse</a> : chaque catégorie mois par mois, avec son total, sa moyenne, sa part de l'année et
     sa petite courbe ; Dépenses, Revenus ou Tous en haut. La carte de chaleur montre d'un coup d'œil les mois lourds.</p>
@@ -361,6 +355,13 @@ const GUIDE = [
     <p>Pour en saisir plusieurs d'un coup : <b>Importer un fichier</b> (.json, réimporter met à jour sans doublon), ou
     demande à <b>Claude Desktop</b>, relié à Pécule, de les enregistrer d'après les captures de ton espace client
     (« enregistre ces crédits dans Pécule »).</p>`],
+  ["split", "Les paiements en plusieurs fois",
+   `<p>Dans le groupe Crédits du menu, <a href="#/echelonnes">En plusieurs fois</a> : un achat payé en plusieurs fois,
+    un petit crédit à durée fixe. Indique le marchand, le montant total, le nombre d'échéances (2 à 24) et la date de
+    la première. L'aperçu donne le montant par échéance et la date de la dernière ; « Ajouter » reste grisé tant qu'un
+    contrôle échoue.</p>
+    <p>Chaque paiement compte dans l'échéancier et dans les charges jusqu'à sa dernière échéance, puis passe dans
+    « Terminés » tout seul.</p>`],
   ["calendar", "Le bilan du mois et l'analyse de Claude",
    `<p>La page <a href="#/bilan">Bilan</a> fait le point sur un mois (par défaut le dernier mois complet) : revenus,
     dépenses, solde et taux d'épargne face à « d'habitude » (la moyenne des douze mois d'avant), ce qui a bougé,

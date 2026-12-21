@@ -51,7 +51,7 @@ function carte(p) {
 }
 
 export async function afficher(conteneur) {
-  conteneur.innerHTML = `<div class="head"><div><h1>Échelonnés</h1>
+  conteneur.innerHTML = `<div class="head"><div><h1>En plusieurs fois</h1>
       <div class="head-sub">Les paiements en plusieurs fois : chacun compte dans l'échéancier jusqu'à sa dernière échéance,
         puis en sort tout seul.</div></div></div>
     <section class="tb-tuiles" id="ec-totaux" aria-label="Totaux"></section>

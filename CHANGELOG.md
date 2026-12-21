@@ -1,5 +1,11 @@
 # Historique des versions
 
+## 0.20.1 — « En plusieurs fois » rejoint les crédits
+
+- La page Échelonnés devient **En plusieurs fois** et passe du groupe Récurrent au groupe **Crédits** du menu, après
+  « Organismes et cartes » : un paiement en plusieurs fois est un petit crédit à durée fixe. Rien d'autre ne change
+  (adresse de la page, prévision, calendrier, taux de charges fixes) ; l'aide suit.
+
 ## 0.20.0 — Trois lectures du taux de charges
 
 - Taux de charges fixes : à côté du chiffre, un sélecteur **Lissé · Hors primes · Pire mois**. « Hors primes » écarte

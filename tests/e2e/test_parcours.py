@@ -247,7 +247,7 @@ def test_parcours_complet(navigateur, appli, tmp_path):
                                                            "électricité", "fiscalité"))
     assert page.locator(".aide-guide details").count() >= 28
     titres = [t.strip() for t in page.locator(".aide-guide summary").all_inner_texts()]
-    for titre in ("Le tableau de bord", "La prévision", "Les charges", "Les revenus", "Les paiements échelonnés",
+    for titre in ("Le tableau de bord", "La prévision", "Les charges", "Les revenus", "Les paiements en plusieurs fois",
                   "L'analyse", "Les tendances", "L'explorateur", "Le budget", "Les graphiques",
                   "Les cartes à débit différé", "Le relevé PayPal", "La surveillance", "L'épargne",
                   "Eau et électricité", "La taxe foncière et la fiscalité locale", "L'impôt sur le revenu",
