@@ -101,28 +101,70 @@ function tableauMois(dm, compte, { aVenir = true } = {}) {
 
 function axesMois(dm) {
   const p = G.palette();
-  const mois = dm.mois.map((m) => MOIS_COURTS[m.mois - 1]);
-  const titre = (court) => MOIS[MOIS_COURTS.indexOf(court)] || court;
-  return { p, mois, titre, axes: { xAxis: G.axeCategories(p, mois), yAxis: G.axeEuros(p), tooltip: G.bulleEuros(p, { titre }) } };
+  // Une fenêtre glissante (mois avec leur année) : chaque mois a sa clé AAAA-MM ; l'année s'affiche sur le premier
+  // mois et sur janvier.
+  const glissante = dm.mois.length && dm.mois[0].cle;
+  const mois = dm.mois.map((m) => (glissante ? m.cle : MOIS_COURTS[m.mois - 1]));
+  const court = (v) => {
+    if (!/^\d{4}-\d{2}$/.test(v)) return v;
+    const m = Number(v.slice(5, 7));
+    return v === mois[0] || m === 1 ? `${MOIS_COURTS[m - 1]} ${v.slice(2, 4)}` : MOIS_COURTS[m - 1];
+  };
+  const titre = (v) => (/^\d{4}-\d{2}$/.test(v) ? `${MOIS[Number(v.slice(5, 7)) - 1]} ${v.slice(0, 4)}`
+    : MOIS[MOIS_COURTS.indexOf(v)] || v);
+  const xAxis = G.axeCategories(p, mois, { libelles: court });
+  return { p, mois, titre, xAxis, axes: { xAxis, yAxis: G.axeEuros(p), tooltip: G.bulleEuros(p, { titre }) } };
+}
+
+// Les mois prévus d'une fenêtre glissante : barres estompées et une bande « Prévision » derrière.
+const ESTOMPE = 0.42;
+function estomper(serie, dm) {
+  if (!dm.mois.some((m) => m.prevu)) return serie;
+  return { ...serie, data: serie.data.map((v, i) => {
+    if (!dm.mois[i].prevu || v === null || v === undefined) return v;
+    const objet = typeof v === "object" ? v : { value: v };
+    return { ...objet, itemStyle: { ...(objet.itemStyle || {}), opacity: ESTOMPE } };
+  }) };
+}
+function bandePrevision(p, dm, { libelle = true } = {}) {
+  const prevus = dm.mois.filter((m) => m.prevu);
+  if (!prevus.length) return undefined;
+  return { silent: true, itemStyle: { color: p.hair, opacity: 0.35 },
+    label: { show: libelle, position: "insideTop", formatter: "Prévision", color: p.muted, fontSize: 11.5 },
+    data: [[{ xAxis: prevus[0].cle }, { xAxis: prevus[prevus.length - 1].cle }]] };
+}
+// Le solde du compte en fin des mois prévus (et du mois en cours), en pointillé depuis le dernier solde réel.
+function soldeProjeteFenetre(p, dm, aVenir) {
+  if (!dm.mois.some((m) => m.prevu)) return G.soldeProjete(p, dm.mois, p.accent, { aVenir });
+  const projetes = dm.mois.map((m) => (m.prevu ? m.solde_compte
+    : aVenir && m.solde_compte_projete !== null && m.solde_compte_projete !== undefined ? m.solde_compte_projete : null));
+  const premier = projetes.findIndex((v) => v !== null);
+  const donnees = projetes.map((v, j) => (v !== null ? v : j === premier - 1 ? dm.mois[j].solde_compte : null));
+  return { ...G.courbe(p.accent, donnees, { nom: "Solde projeté", pointille: true }), symbol: "circle", symbolSize: 5,
+    showSymbol: true, tooltip: { show: true } };
 }
 
 // Deux panneaux sur le même axe des mois : le solde du compte (des milliers d'euros) en haut, les flux du mois en
 // bas. Une seule échelle par panneau : un second axe inventerait une corrélation entre les deux.
 function graphiqueFlux(el, dm, { aVenir = true } = {}) {
-  const { p, mois, titre } = axesMois(dm);
-  const projete = G.soldeProjete(p, dm.mois, p.accent, { aVenir });
+  const { p, xAxis, titre } = axesMois(dm);
+  const projete = soldeProjeteFenetre(p, dm, aVenir);
   G.monter(el, {
     ...G.base(p),
     axisPointer: { link: [{ xAxisIndex: "all" }] },
     grid: [{ left: 6, right: 14, top: 30, height: "30%", containLabel: true },
       { left: 6, right: 14, top: "50%", bottom: 4, containLabel: true }],
-    xAxis: [{ ...G.axeCategories(p, mois), gridIndex: 0, axisLabel: { show: false } }, { ...G.axeCategories(p, mois), gridIndex: 1 }],
+    xAxis: [{ ...xAxis, gridIndex: 0, axisLabel: { show: false } }, { ...xAxis, gridIndex: 1 }],
     yAxis: [{ ...G.axeEuros(p), gridIndex: 0, splitNumber: 2, scale: true }, { ...G.axeEuros(p), gridIndex: 1, splitNumber: 3 }],
     tooltip: G.bulleEuros(p, { titre }),
-    series: [{ ...G.courbe(p.accent, dm.mois.map((m) => m.solde_compte), { nom: "Solde du compte" }), xAxisIndex: 0, yAxisIndex: 0 },
+    // Sur une fenêtre qui va au-delà du mois en cours, le mois en cours (pas fini) passe au pointillé du projeté.
+    series: [{ ...G.courbe(p.accent, dm.mois.map((m) => (m.prevu || (dm.mois.some((x) => x.prevu) && aVenir
+      && m.solde_compte_projete !== null && m.solde_compte_projete !== undefined) ? null : m.solde_compte)), { nom: "Solde du compte" }),
+      xAxisIndex: 0, yAxisIndex: 0, markArea: bandePrevision(p, dm) },
       ...(projete ? [{ ...projete, xAxisIndex: 0, yAxisIndex: 0 }] : []),
-      ...G.revenusEtAVenir(p, dm.mois, { aVenir }).map((s) => ({ ...s, xAxisIndex: 1, yAxisIndex: 1 })),
-      { ...G.barres(p.sortie, dm.mois.map((m) => m.depenses), { nom: "Dépenses" }), xAxisIndex: 1, yAxisIndex: 1 }],
+      ...G.revenusEtAVenir(p, dm.mois, { aVenir }).map((s) => ({ ...estomper(s, dm), xAxisIndex: 1, yAxisIndex: 1 })),
+      { ...estomper(G.barres(p.sortie, dm.mois.map((m) => m.depenses), { nom: "Dépenses" }), dm), xAxisIndex: 1, yAxisIndex: 1,
+        markArea: bandePrevision(p, dm, { libelle: false }) }],
   });
 }
 
@@ -130,8 +172,9 @@ function graphiqueExcedent(el, dm, { aVenir = true } = {}) {
   const { p, axes } = axesMois(dm);
   // Avec les revenus à venir : une barre d'une couleur à part, derrière celle du mois, jusqu'où irait le solde.
   const avec = dm.mois.map((m) => (aVenir && m.revenus_a_venir > 0 ? m.solde + m.revenus_a_venir : null));
-  const series = [{ ...G.barres(p.entree, dm.mois.map((m) => ({ value: m.solde, itemStyle: { color: m.solde < 0 ? p.sortie : p.entree,
-    borderRadius: m.solde < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0] } })), { nom: "Excédent ou déficit" }), z: 3 }];
+  const series = [{ ...estomper(G.barres(p.entree, dm.mois.map((m) => ({ value: m.solde, itemStyle: { color: m.solde < 0 ? p.sortie : p.entree,
+    borderRadius: m.solde < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0] } })), { nom: "Excédent ou déficit" }), dm), z: 3,
+    markArea: bandePrevision(p, dm) }];
   if (avec.some((x) => x !== null)) {
     series.push({ ...G.barres(p.series[2], avec.map((v) => (v === null ? null : { value: v, itemStyle: { color: p.series[2], opacity: 0.55,
       borderRadius: v < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0] } })), { nom: "Avec les revenus à venir" }), barGap: "-100%", z: 2 });
@@ -238,30 +281,43 @@ function brancherReste(conteneur, pr, recharger) {
   });
 }
 
+/** Remplace l'élément d'un graphique par un neuf (ECharts garde sinon l'ancien dessin). */
+function remplacer(corps, selecteur) {
+  const ancien = corps.querySelector(selecteur);
+  const neuf = ancien.cloneNode(false);
+  ancien.replaceWith(neuf);
+  return neuf;
+}
+
 // ------------------------------------------------------------------ projection
 function carteProjection(pr) {
   if (!pr) return '<p class="tb-vide">Aucun compte à suivre : ajoute un compte dans Réglages → Référentiels.</p>';
   const debut = pr.debut;
   const sousDecouvert = pr.point_bas < -pr.decouvert;
   const genre = { revenu: "Revenu", charge: "Charge", debit_differe: "Débit carte" };
+  const passe = pr.statut === "réalisé", prevu = pr.statut === "prévu";
   const aVenir = pr.a_venir.length
     ? `<ul class="tb-a-venir" id="tb-a-venir">${pr.a_venir.map((a) => `<li>
         <span class="tb-date">${jourLong(a.date)}</span>
         <span class="tb-lib">${echapper(a.libelle)}<small>${genre[a.genre]}</small></span>
         <b class="montant ${a.genre === "revenu" ? "revenu" : ""}">${euros(a.genre === "revenu" ? a.montant : -a.montant, { signe: true })}</b>
       </li>`).join("")}</ul>`
-    : '<p class="tb-vide" id="tb-a-venir">Rien d\'autre n\'est prévu d\'ici la fin du mois.</p>';
-  return `<p class="tb-intro">${pr.frontiere
-    ? `Réel jusqu'au ${dateCourte(pr.frontiere)} (la dernière date du journal), projeté ensuite.`
-    : "Le journal est vide : tout le mois est projeté."} Compte suivi : <b>${echapper(pr.compte)}</b>.</p>
+    : `<p class="tb-vide" id="tb-a-venir">${passe ? "Mois terminé : tout est au journal." : "Rien d'autre n'est prévu d'ici la fin du mois."}</p>`;
+  const intro = passe ? "Mois passé : tout vient du journal."
+    : prevu ? `Mois à venir, tout projeté : il part du solde prévu fin ${MOIS[(Number(debut.slice(5, 7)) + 10) % 12]}, avec les
+      revenus récurrents, les charges et les budgets de la Prévision.`
+      : pr.frontiere ? `Réel jusqu'au ${dateCourte(pr.frontiere)} (la dernière date du journal), projeté ensuite.`
+        : "Le journal est vide : tout le mois est projeté.";
+  return `<p class="tb-intro">${intro} Compte suivi : <b>${echapper(pr.compte)}</b>.</p>
     <div class="tb-proj">
       <div class="tb-graphique tb-g-projection" id="tb-g-projection" role="img" aria-label="Solde du compte jour par jour"></div>
       <dl class="tb-chiffres">
         <div><dt>Solde au 1<sup>er</sup> ${MOIS[Number(debut.slice(5, 7)) - 1]}</dt><dd class="montant">${euros(pr.solde_debut)}</dd></div>
-        <div><dt>Mouvements enregistrés</dt><dd class="montant ${signeClasse(pr.enregistre)}">${euros(pr.enregistre, { signe: true })}</dd></div>
+        ${prevu ? "" : `<div><dt>Mouvements enregistrés</dt><dd class="montant ${signeClasse(pr.enregistre)}">${euros(pr.enregistre, { signe: true })}</dd></div>`}
         <div><dt>Revenus à venir</dt><dd class="montant revenu">${euros(pr.revenus_a_venir, { signe: true })}</dd></div>
         <div><dt>Charges à prélever</dt><dd class="montant">${euros(-pr.charges_a_venir, { signe: true })}</dd></div>
         <div><dt>Débits différés des cartes</dt><dd class="montant">${euros(-pr.debits_a_venir, { signe: true })}</dd></div>
+        ${pr.budgets_a_venir ? `<div><dt>Dépenses courantes prévues</dt><dd class="montant">${euros(-pr.budgets_a_venir, { signe: true })}</dd></div>` : ""}
         <div class="tb-fort"><dt>Solde en fin de mois</dt><dd class="montant ${signeClasse(pr.fin_de_mois)}">${euros(pr.fin_de_mois)}</dd></div>
         <div class="tb-fort ${sousDecouvert ? "tb-alerte" : ""}"><dt>Point bas</dt>
           <dd><span class="montant">${euros(pr.point_bas)}</span> <small>le ${jourLong(pr.point_bas_le)}</small></dd></div>
@@ -291,11 +347,15 @@ function graphiqueProjection(pr) {
     lignes.push({ xAxis: dernierReel - 1, lineStyle: { color: p.base, type: "solid", width: 1 },
       label: { formatter: "Journal à jour", color: p.muted, position: "insideEndTop", fontSize: 11.5 } });
   }
+  const base = G.base(p);
+  const noms = [...(dernierReel > 0 ? ["Réel"] : []), ...(pr.statut === "réalisé" ? [] : ["Projeté"])];
   G.monter(el, {
-    ...G.base(p),
+    ...base,
+    legend: { ...(base.legend || {}), data: noms },
     xAxis: G.axeCategories(p, jours),
     yAxis: G.axeEuros(p),
     tooltip: G.bulleEuros(p, { titre: (j) => `${j} ${mois}` }),
+    // Un mois passé n'a que du réel, un mois à venir que du projeté : la légende ne garde que ce qui est tracé.
     series: [
       { ...G.courbe(p.accent, reel, { nom: "Réel" }),
         markLine: { silent: true, symbol: "none", data: lignes } },
@@ -338,6 +398,74 @@ function brancherRapprochement(conteneur, comptes, recharger) {
 
 // ------------------------------------------------------------------ les cartes
 const donnees = (ctx) => ctx.charger(`/api/tableau-de-bord?annee=${ctx.annee}`);
+
+// ------------------------------------------------------------------ flèches ‹ › des tuiles qui glissent de mois en mois
+const cle = (a, m) => `${a}-${String(m).padStart(2, "0")}`;
+function decaler(texte, n) {
+  const total = Number(texte.slice(0, 4)) * 12 + Number(texte.slice(5, 7)) - 1 + n;
+  return cle(Math.floor(total / 12), (total % 12) + 1);
+}
+const moisCourant = () => { const t = new Date(); return cle(t.getFullYear(), t.getMonth() + 1); };
+const nomMois = (texte) => `${MOIS[Number(texte.slice(5, 7)) - 1]} ${texte.slice(0, 4)}`;
+
+/** Met (ou remet) les flèches dans le titre de la tuile : `aller(n)` est appelé avec -1 ou +1. */
+function navigation(corps, { libelle, precedent, suivant, retour = null }, aller) {
+  const titre = corps.closest(".carte-cadre")?.querySelector("h2");
+  if (!titre) return;
+  titre.classList.add("tb-titre-nav");
+  let nav = titre.querySelector(".tb-nav");
+  if (!nav) {
+    titre.innerHTML = `<span class="tb-titre-texte">${titre.innerHTML}</span><span class="tb-nav">
+      <button type="button" class="tb-nav-btn" data-nav="-1" aria-label="Mois précédent">${icone("left")}</button>
+      <span class="tb-nav-libelle" aria-live="polite"></span>
+      <button type="button" class="tb-nav-btn" data-nav="1" aria-label="Mois suivant">${icone("right")}</button>
+      <button type="button" class="tb-nav-retour" data-nav="0" hidden>Aujourd'hui</button></span>`;
+    nav = titre.querySelector(".tb-nav");
+  }
+  nav.querySelector(".tb-nav-libelle").textContent = libelle;
+  nav.querySelector("[data-nav='-1']").disabled = !precedent;
+  nav.querySelector("[data-nav='1']").disabled = !suivant;
+  nav.querySelector("[data-nav='0']").hidden = !retour;
+  nav.onclick = (e) => {
+    const b = e.target.closest("button[data-nav]");
+    if (b && !b.disabled) aller(Number(b.dataset.nav));
+  };
+}
+
+// Les douze mois finissant à `fin` : par défaut ceux de l'année choisie (projetés après le mois en cours).
+function finParDefaut(ctx) {
+  const limite = decaler(moisCourant(), 12);
+  const fin = cle(ctx.annee, 12);
+  return fin > limite ? limite : fin;
+}
+const fenetre = (ctx, fin) => ctx.charger(`/api/tableau-de-bord/fenetre?fin=${fin}`);
+const libelleFenetre = (f) => {
+  const a = f.mois[0], b = f.mois[f.mois.length - 1];
+  return a.annee === b.annee ? `${MOIS_COURTS[a.mois - 1]} – ${MOIS_COURTS[b.mois - 1]} ${b.annee}`
+    : `${MOIS_COURTS[a.mois - 1]} ${a.annee} – ${MOIS_COURTS[b.mois - 1]} ${b.annee}`;
+};
+
+/** Une tuile annuelle qui glisse : dessine la fenêtre, puis la redessine à chaque flèche. */
+async function tuileGlissante(corps, ctx, dessiner) {
+  const depart = finParDefaut(ctx);
+  let fin = depart;
+  const montrer = async () => {
+    // Les flèches d'abord (désactivées le temps du chargement) : la tuile ne change plus de hauteur ensuite.
+    const debut = decaler(fin, -11);
+    navigation(corps, { libelle: libelleFenetre({ mois: [debut, fin].map((x) => ({ annee: Number(x.slice(0, 4)),
+      mois: Number(x.slice(5, 7)) })) }), precedent: false, suivant: false, retour: fin !== depart }, () => {});
+    let f;
+    try {
+      f = await fenetre(ctx, fin);
+    } catch {
+      return;
+    }
+    navigation(corps, { libelle: libelleFenetre(f), precedent: f.precedent, suivant: f.suivant, retour: fin !== depart },
+      (n) => { fin = n === 0 ? depart : decaler(fin, n); montrer(); });
+    dessiner(f);
+  };
+  await montrer();
+}
 
 enregistrer({
   id: "reste-a-vivre", titre: "Reste à vivre ce mois-ci", page: "tableau-de-bord", cadre: false,
@@ -390,8 +518,13 @@ enregistrer({
       ${lire(`<p>Ce qui entre et ce qui sort chaque mois, avec au-dessus le solde du compte en fin de mois (sa propre échelle).</p>
         <p>Les <b>revenus à venir</b> (en vert, sur les revenus) sont les revenus récurrents encore attendus : ceux qui
         tombent après la dernière date du journal, jusqu'au mois en cours, salaires irréguliers compris. En pointillé, le
-        <b>solde projeté</b> en fin de mois, comme la Projection du mois. La roue crantée de la tuile les masque.</p>`)}`;
-    graphiqueFlux(corps.querySelector("#tb-g-flux"), d.douze_mois, { aVenir: ctx.reglages?.a_venir !== "masquer" });
+        <b>solde projeté</b> en fin de mois, comme la Projection du mois. La roue crantée de la tuile les masque.</p>
+        <p>Les flèches ‹ › font glisser les douze mois d'un mois : vers le passé, ou jusqu'à douze mois devant. Les mois
+        à venir (bande « Prévision », barres estompées) sont projetés comme la Projection du mois : revenus récurrents,
+        charges et budgets de la Prévision.</p>`)}`;
+    const aVenir = ctx.reglages?.a_venir !== "masquer";
+    await tuileGlissante(corps, ctx, (f) => graphiqueFlux(remplacer(corps, "#tb-g-flux"), f, { aVenir }))
+      .catch(() => graphiqueFlux(corps.querySelector("#tb-g-flux"), d.douze_mois, { aVenir }));
   },
 });
 
@@ -401,8 +534,12 @@ enregistrer({
     const d = await donnees(ctx);
     corps.innerHTML = `<div class="tb-graphique" id="tb-g-solde" role="img" aria-label="Solde de chaque mois"></div>
       ${lire(`<p>L'excédent (en bleu, au-dessus de zéro) ou le déficit (en orange, en dessous) de chaque mois. En vert
-        derrière, le même mois avec les <b>revenus à venir</b> (revenus récurrents encore attendus).</p>`)}`;
-    graphiqueExcedent(corps.querySelector("#tb-g-solde"), d.douze_mois, { aVenir: ctx.reglages?.a_venir !== "masquer" });
+        derrière, le même mois avec les <b>revenus à venir</b> (revenus récurrents encore attendus).</p>
+        <p>Les flèches ‹ › font glisser les douze mois d'un mois ; les mois à venir (bande « Prévision ») sont projetés :
+        revenus récurrents moins charges et budgets de la Prévision.</p>`)}`;
+    const aVenir = ctx.reglages?.a_venir !== "masquer";
+    await tuileGlissante(corps, ctx, (f) => graphiqueExcedent(remplacer(corps, "#tb-g-solde"), f, { aVenir }))
+      .catch(() => graphiqueExcedent(corps.querySelector("#tb-g-solde"), d.douze_mois, { aVenir }));
   },
 });
 
@@ -420,17 +557,39 @@ enregistrer({
   id: "projection", titre: "Projection du mois", page: "tableau-de-bord",
   async afficher(corps, ctx) {
     const d = await donnees(ctx);
-    const pr = d.projection;
-    if (pr) corps.closest(".carte-cadre").querySelector("h2").textContent = `Projection du mois — ${MOIS[Number(pr.debut.slice(5, 7)) - 1]} ${pr.debut.slice(0, 4)}`;
     corps.closest(".carte-cadre").id = "tb-projection";
-    corps.innerHTML = `${carteProjection(pr)}
-      ${lire(`<p>Jour par jour, le solde du compte suivi jusqu'à la fin du mois en cours. Il est <b>réel</b> jusqu'à la
+    const aide = lire(`<p>Jour par jour, le solde du compte suivi jusqu'à la fin du mois. Il est <b>réel</b> jusqu'à la
         dernière date du journal, pas jusqu'à aujourd'hui : un prélèvement déjà passé mais pas encore importé reste
         projeté. Au-delà, on ajoute les revenus récurrents attendus, les charges cochées Projection et les débits
         différés des cartes. Le <b>point bas</b> est le moment le plus serré du mois.</p>
+        <p>Les flèches ‹ › changent de mois. Un mois passé est tout réel. Un mois à venir (jusqu'à douze mois devant)
+        part du solde prévu en fin du mois d'avant et compte aussi les <b>dépenses courantes prévues</b> : les budgets
+        de la Prévision, répartis jour par jour.</p>
         <p>Le <b>reste à vivre ce mois-ci</b> en découle : le solde en fin de mois moins le solde que tu veux garder sur
         le compte (« Modifier » dans sa carte, ou Réglages → Hypothèses), et par jour d'ici la fin du mois. Comme la
-        projection, il est daté du dernier relevé importé.</p>`)}`;
-    graphiqueProjection(pr);
+        projection, il est daté du dernier relevé importé.</p>`);
+    const dessiner = (pr) => {
+      corps.innerHTML = `${carteProjection(pr)}${aide}`;
+      graphiqueProjection(pr);
+    };
+    const courant = d.projection;
+    if (!courant) return dessiner(null);
+    const ici = courant.debut.slice(0, 7);
+    let mois = ici;
+    const montrer = async () => {
+      let pr = courant;
+      if (mois !== ici) {
+        try {
+          pr = await ctx.charger(`/api/tableau-de-bord/projection?mois=${mois}`);
+        } catch {
+          mois = ici;
+          pr = courant;
+        }
+      }
+      navigation(corps, { libelle: nomMois(mois), precedent: pr.precedent, suivant: pr.suivant, retour: mois !== ici },
+        (n) => { mois = n === 0 ? ici : decaler(mois, n); montrer(); });
+      dessiner(pr);
+    };
+    await montrer();
   },
 });

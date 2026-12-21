@@ -215,3 +215,53 @@ def test_douze_mois_porte_les_revenus_a_venir_et_le_solde_projete(conn, qui):
     assert dec["revenus_a_venir"] == 245000 and dec["revenus"] == 0
     assert dec["solde_compte"] == 50000 and dec["solde_compte_projete"] == 50000 + 245000 - 70000
     assert d["mois"][10]["solde_compte_projete"] is None and d["total"]["revenus_a_venir"] == 245000
+
+
+# --- Naviguer de mois en mois (0.15.0) ---------------------------------------------------------------------------------
+
+def _septembre(conn):
+    """Le mois de l'exemple : 2 250 € en fin de mois, un salaire le 28, un loyer le 15, des courses à 300 €/mois."""
+    from pecule import prevision
+    conn.execute("INSERT INTO rapprochements (compte, solde_depart) VALUES (?, 80000)", (COMPTE,))
+    _op(conn, "2026-08-20", "Dépense", 5000)
+    _op(conn, "2026-09-03", "Dépense", 40000)
+    _op(conn, "2026-09-10", "Revenu", 10000)
+    _revenu(conn, "Salaire Exemple", 245000, 28)
+    _charge(conn, "Loyer Exemple", 70000, 15)
+    conn.execute("INSERT INTO categories (nom, type, budget_variable, ordre) VALUES ('Courses', 'Dépense', 1, 1)")
+    prevision.regler_poste(conn, None, 2026, "budget", "Courses", 30000)
+
+
+def test_projeter_un_mois_passe_est_tout_reel(conn, qui):
+    _septembre(conn)
+    p = projeter(conn, COMPTE, date(2026, 9, 12), mois=(2026, 8))
+    assert (p["debut"], p["statut"], p["solde_debut"], p["fin_de_mois"]) == ("2026-08-01", "réalisé", 80000, 75000)
+    assert (p["a_venir"], p["revenus_a_venir"], p["budgets_a_venir"]) == ([], 0, 0)    # le salaire d'août est passé
+    assert (p["precedent"], p["suivant"]) == (None, "2026-09")                     # le journal commence en août
+
+
+def test_projeter_le_mois_prochain_enchaine_et_compte_les_budgets(conn, qui):
+    _septembre(conn)
+    sept = projeter(conn, COMPTE, date(2026, 9, 12))
+    assert (sept["statut"], sept["fin_de_mois"], sept["budgets_a_venir"]) == ("en cours", 220000, 0)
+    assert (sept["precedent"], sept["suivant"]) == ("2026-08", "2026-10")
+    octo = projeter(conn, COMPTE, date(2026, 9, 12), mois=(2026, 10))
+    assert (octo["statut"], octo["solde_debut"], octo["budgets_a_venir"]) == ("prévu", 220000, 30000)
+    assert octo["fin_de_mois"] == 220000 + 245000 - 70000 - 30000
+    assert _jour(octo, 1)["budgets_prevus"] == 30000 // 31 and sum(j["budgets_prevus"] for j in octo["jours"]) == 30000
+    assert [a["libelle"] for a in octo["a_venir"]] == ["Loyer Exemple", "Salaire Exemple"]
+    assert octo["reste_a_vivre"]["montant"] == octo["fin_de_mois"]
+
+
+def test_l_annee_suivante_reprend_les_budgets_de_la_derniere_annee_reglee(conn, qui):
+    _septembre(conn)
+    janv = projeter(conn, COMPTE, date(2026, 9, 12), mois=(2027, 1))
+    assert janv["budgets_a_venir"] == 30000                             # 2027 pas encore réglée : ceux de 2026
+    assert janv["solde_debut"] == 220000 + 3 * (245000 - 70000 - 30000)
+
+
+def test_projeter_jusqu_a_douze_mois(conn, qui):
+    _septembre(conn)
+    assert projeter(conn, COMPTE, date(2026, 9, 12), mois=(2027, 9))["suivant"] is None
+    with pytest.raises(ValueError, match="douze mois"):
+        projeter(conn, COMPTE, date(2026, 9, 12), mois=(2027, 10))

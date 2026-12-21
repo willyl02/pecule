@@ -1,5 +1,5 @@
 """Lot 9 « Mes tuiles » dans le navigateur, sur la démo : l'Apparence, puis les tuiles du Tableau de bord."""
-from outils import attendre
+from outils import attendre, dessine
 
 from pecule import apparence, palettes
 
@@ -222,6 +222,8 @@ def test_glisser_deposer(ouvrir):
     page.wait_for_selector("#tb-cartes > [data-carte='flux-compte']")
     page.click("#tb-modifier")
     page.wait_for_selector("#tb-cartes > [data-carte='rythme'] .tuile-outils")
+    # les tuiles finies de dessiner : la mise en page ne bouge plus sous la souris
+    attendre(lambda: dessine(page, "#tb-g-flux") and dessine(page, "#tb-g-solde") and dessine(page, "#gr-rythme"))
     cible = page.locator("#tb-cartes > [data-carte='excedent']").bounding_box()
     page.drag_and_drop("#tb-cartes > [data-carte='flux-compte'] .tuile-outils", "#tb-cartes > [data-carte='excedent']",
                        target_position={"x": 10, "y": cible["height"] / 2})

@@ -65,7 +65,11 @@ const GUIDE = [
     <p><b>Rapprocher un compte</b> : choisis le compte, saisis le solde de départ et le solde de ton dernier relevé.
     L'écart doit tomber à zéro ; sinon, « Voir les opérations non pointées » ouvre le journal sur ce qu'il reste à pointer.</p>
     <p><b>Projection du mois</b> : le solde du compte suivi jusqu'à la fin du mois, avec les charges et les revenus encore à
-    venir. Pécule signale le point bas et un éventuel découvert ; une charge sans jour n'y figure pas.</p>
+    venir. Pécule signale le point bas et un éventuel découvert ; une charge sans jour n'y figure pas. Les flèches ‹ › en
+    haut changent de mois : un mois passé est tout réel ; un mois à venir (jusqu'à douze mois devant) part du solde
+    prévu en fin du mois d'avant et compte aussi les dépenses courantes prévues (les budgets de la Prévision).
+    « Aujourd'hui » revient au mois en cours. « Revenus, dépenses et solde du compte » et « Excédent ou déficit » ont les
+    mêmes flèches : leurs douze mois glissent d'un mois à chaque clic, les mois à venir sous une bande « Prévision ».</p>
     <p><b>Revenus à venir</b> : tant que le journal n'est pas importé jusqu'à la fin du mois, les salaires du mois manquent
     aux graphiques. « Revenus, dépenses et solde du compte », « Excédent ou déficit », « Les douze mois » et « Le rythme
     de l'année » montrent donc, en vert, les revenus récurrents encore attendus (après la dernière date du journal,

@@ -111,6 +111,46 @@ def douze_mois(conn: sqlite3.Connection, annee: int, compte: str | None, aujourd
                                     "revenus_a_venir": sum(x["revenus_a_venir"] for x in mois)}}
 
 
+def fenetre(conn: sqlite3.Connection, annee: int, mois: int, compte: str | None,
+            aujourd_hui: date | None = None) -> dict:
+    """Les douze mois qui finissent au mois choisi, pour les tuiles qui glissent de mois en mois : réels jusqu'au mois
+    en cours (comme douze_mois), projetés au-delà (revenus récurrents, charges et budgets de la Prévision, comme la
+    projection du mois), au plus douze mois après le mois en cours."""
+    from .journal import derniere_date
+    from .projection import _mois_plus, _projeter, budgets_prevus, premier_mois, projeter   # import tardif
+    aujourd_hui = aujourd_hui or date.today()
+    courant = (aujourd_hui.year, aujourd_hui.month)
+    limite = _mois_plus(*courant, 12)
+    if (annee, mois) > limite:
+        raise ValueError("Les tuiles vont jusqu'à douze mois après le mois en cours.")
+    annees: dict[int, dict] = {}
+    resultat, pr = [], None
+    for i in range(-11, 1):
+        a, m = _mois_plus(annee, mois, i)
+        base = {"annee": a, "mois": m, "cle": f"{a:04d}-{m:02d}"}
+        if (a, m) <= courant:
+            if a not in annees:
+                annees[a] = douze_mois(conn, a, compte, aujourd_hui)
+            resultat.append({**annees[a]["mois"][m - 1], **base, "prevu": False})
+            continue
+        if not compte:
+            resultat.append({**base, "revenus": 0, "depenses": 0, "solde": 0, "taux": None, "solde_compte": None,
+                             "revenus_a_venir": 0, "a_venir": [], "solde_compte_projete": None, "prevu": True})
+            continue
+        if pr is None:   # le premier mois à venir enchaîne depuis le mois en cours, les suivants depuis lui
+            pr = projeter(conn, compte, aujourd_hui, (a, m))
+        else:
+            pr = _projeter(conn, compte, a, m, derniere_date(conn), pr["fin_de_mois"], budgets_prevus(conn, a, m))
+        revenus = pr["revenus_a_venir"]
+        depenses = pr["charges_a_venir"] + pr["budgets_a_venir"] + pr["debits_a_venir"]
+        resultat.append({**base, "revenus": revenus, "depenses": depenses, "solde": revenus - depenses,
+                         "taux": _taux(revenus - depenses, revenus), "solde_compte": pr["fin_de_mois"],
+                         "revenus_a_venir": 0, "a_venir": [], "solde_compte_projete": None, "prevu": True})
+    premier = premier_mois(conn)
+    return {"mois": resultat, "precedent": bool(premier and (annee, mois) > premier),
+            "suivant": (annee, mois) < limite}
+
+
 def rapprochement(conn: sqlite3.Connection, compte: str | None) -> dict:
     """Sur tout le journal : les lignes pointées reconstituent-elles le solde du relevé ?"""
     if not compte:

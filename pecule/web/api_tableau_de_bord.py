@@ -30,6 +30,27 @@ def tableau_de_bord(annee: int, c: sqlite3.Connection = Depends(conn)) -> dict:
             "rapprochement": T.rapprochement(c, compte), "projection": projeter(c, compte, date.today())}
 
 
+def _mois(texte: str) -> tuple[int, int]:
+    try:
+        annee, mois = (int(x) for x in texte.split("-"))
+        date(annee, mois, 1)
+    except ValueError:
+        raise ValueError(f"Mois invalide : « {texte} » (AAAA-MM).") from None
+    return annee, mois
+
+
+@routeur.get("/tableau-de-bord/projection")
+def projection_du_mois(mois: str, c: sqlite3.Connection = Depends(conn)) -> dict | None:
+    """La projection d'un autre mois que le mois en cours (passé : réel ; à venir : projeté)."""
+    return projeter(c, T.compte_suivi(c), date.today(), _mois(mois))
+
+
+@routeur.get("/tableau-de-bord/fenetre")
+def fenetre(fin: str, c: sqlite3.Connection = Depends(conn)) -> dict:
+    """Les douze mois finissant au mois `fin` (AAAA-MM), projetés après le mois en cours."""
+    return T.fenetre(c, *_mois(fin), T.compte_suivi(c))
+
+
 @routeur.get("/tableau-de-bord/cartes")
 def cartes(c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
     """Les types de tuile, la vue d'origine et la composition de la personne."""

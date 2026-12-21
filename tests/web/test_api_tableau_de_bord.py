@@ -38,3 +38,21 @@ def test_api_rapprochement_d_un_autre_compte(client, deux_personnes, base):
     assert client.get("/api/tableau-de-bord", params={"annee": 2026}).json()["compte"] == "Compte courant"
     r = client.get("/api/rapprochement", params={"compte": "Nulle part"})
     assert r.status_code == 400 and "Compte inconnu" in r.json()["detail"]
+
+
+def test_api_projection_d_un_autre_mois_et_fenetre(client, deux_personnes, base):
+    """Les flèches des tuiles : la projection d'un mois choisi et les douze mois finissant au mois choisi."""
+    from datetime import date
+    base.execute("INSERT INTO comptes (nom, nature) VALUES ('Compte courant', 'courant')")
+    base.execute("INSERT INTO operations (date, type, libelle, montant, compte) VALUES"
+                 " ('2026-02-27', 'Revenu', 'SALAIRE', 245000, 'Compte courant')")
+    aujourd_hui = date.today()
+    suivant = f"{aujourd_hui.year + (aujourd_hui.month == 12)}-{aujourd_hui.month % 12 + 1:02d}"
+    r = client.get("/api/tableau-de-bord/projection", params={"mois": suivant})
+    assert r.status_code == 200 and r.json()["statut"] == "prévu" and r.json()["debut"] == f"{suivant}-01"
+    r = client.get("/api/tableau-de-bord/fenetre", params={"fin": suivant})
+    assert r.status_code == 200 and len(r.json()["mois"]) == 12 and r.json()["mois"][-1]["prevu"] is True
+    r = client.get("/api/tableau-de-bord/projection", params={"mois": "2026-13"})
+    assert r.status_code == 400 and "Mois invalide" in r.json()["detail"]
+    r = client.get("/api/tableau-de-bord/fenetre", params={"fin": f"{aujourd_hui.year + 2}-01"})
+    assert r.status_code == 400 and "douze mois" in r.json()["detail"]

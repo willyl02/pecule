@@ -107,3 +107,30 @@ def test_soldes_du_jour_un_point_par_jour_jusqu_au_journal(conn, qui):
     assert T.soldes_du_jour(conn, "Compte courant", 2027) == []
     assert len(T.soldes_du_jour(conn, "Compte courant", 2025)) == 365
     assert T.soldes_du_jour(conn, None, 2026) == []
+
+
+def test_fenetre_de_douze_mois_avec_la_suite_projetee(conn):
+    """Les tuiles annuelles glissent : douze mois finissant au mois choisi ; après le mois en cours, la projection
+    (revenus récurrents, charges, budgets de la Prévision)."""
+    from datetime import date
+
+    from pecule import prevision
+    from pecule.tableau_de_bord import fenetre
+    conn.execute("INSERT INTO comptes (nom, nature) VALUES ('Compte courant', 'courant')")
+    conn.execute("INSERT INTO periodicites (nom, occurrences, mois_consecutifs) VALUES ('Mensuel', 12, 1)")
+    conn.execute("INSERT INTO rapprochements (compte, solde_depart) VALUES ('Compte courant', 80000)")
+    conn.execute("INSERT INTO operations (date, type, libelle, montant, compte) VALUES"
+                 " ('2026-03-03', 'Dépense', 'X', 40000, 'Compte courant'), ('2026-09-10', 'Revenu', 'X', 10000, 'Compte courant')")
+    conn.execute("INSERT INTO revenus (libelle, montant, periodicite, jour) VALUES ('Salaire Exemple', 245000, 'Mensuel', 28)")
+    conn.execute("INSERT INTO charges (libelle, montant, periodicite, jour) VALUES ('Loyer Exemple', 70000, 'Mensuel', 15)")
+    conn.execute("INSERT INTO categories (nom, type, budget_variable, ordre) VALUES ('Courses', 'Dépense', 1, 1)")
+    prevision.regler_poste(conn, None, 2026, "budget", "Courses", 30000)
+    f = fenetre(conn, 2027, 1, "Compte courant", date(2026, 9, 12))
+    assert [m["cle"] for m in f["mois"]][:2] == ["2026-02", "2026-03"] and f["mois"][-1]["cle"] == "2027-01"
+    assert [m["prevu"] for m in f["mois"]] == [False] * 8 + [True] * 4
+    octo = f["mois"][8]
+    assert (octo["revenus"], octo["depenses"], octo["solde"]) == (245000, 100000, 145000)
+    assert f["mois"][7]["solde_compte_projete"] == 225000 and octo["solde_compte"] == 370000
+    assert (f["precedent"], f["suivant"]) == (True, True)
+    assert fenetre(conn, 2026, 3, "Compte courant", date(2026, 9, 12))["precedent"] is False   # le journal commence en mars
+    assert fenetre(conn, 2027, 9, "Compte courant", date(2026, 9, 12))["suivant"] is False

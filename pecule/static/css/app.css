@@ -617,7 +617,23 @@ body.installation .main { border-left: 0; }
 .tb-lib { min-width: 0; overflow-wrap: anywhere; }
 .tb-lib small { display: block; color: var(--muted); font-size: 12px; }
 .tb-vide { color: var(--muted); font-size: 14px; }
-#tb-projection { margin-top: var(--gap); }
+/* Hors d'une tuile seulement : dans une tuile, la marge décollait la carte de sa roue crantée. */
+:not(.tuile) > #tb-projection { margin-top: var(--gap); }
+/* Les flèches ‹ › des tuiles qui glissent de mois en mois, à gauche de la roue crantée. */
+.tb-titre-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-right: 30px; }
+.tb-titre-texte { flex: 1 1 auto; min-width: 0; }
+.tb-nav { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.tb-nav-libelle { min-width: 7.5em; text-align: center; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tb-nav-btn { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--hair);
+  border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.tb-nav-btn svg { width: 14px; height: 14px; }
+.tb-nav-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.tb-nav-btn:disabled { opacity: 0.35; cursor: default; }
+.tb-nav-retour { margin-left: 4px; padding: 2px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--accent);
+  font: inherit; font-size: 12.5px; cursor: pointer; }
+.tb-nav-retour:hover { text-decoration: underline; }
+/* En modifiant la vue, les flèches s'effacent comme la roue : la tuile se déplace, elle ne navigue pas. */
+.tb-edition .tb-nav, .vue-edition .tb-nav { display: none; }
 @media (max-width: 1100px) {
   .tb-grille, .tb-proj { grid-template-columns: minmax(0, 1fr); }
 }

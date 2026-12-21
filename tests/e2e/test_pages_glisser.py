@@ -1,0 +1,61 @@
+"""Les tuiles qui glissent de mois en mois (0.15.0), sur la démo (journal à jour fin novembre, décembre en cours) :
+les flèches ‹ › de la Projection du mois (mois passé réel, mois à venir projeté) et des deux tuiles annuelles (douze
+mois qui glissent, les mois à venir en bande « Prévision ») ; la roue crantée reste dans le coin de sa tuile."""
+from datetime import date
+
+import pytest
+
+from outils import attendre, dessine, series
+
+pytestmark = pytest.mark.skipif(date.today() < date(2026, 12, 1) or date.today() >= date(2027, 1, 1),
+                                reason="la démo est relevée jusqu'à fin novembre 2026 : décembre 2026 doit être en cours")
+
+
+def _libelle(page, carte):
+    return page.inner_text(f"[data-carte='{carte}'] .tb-nav-libelle").strip()
+
+
+def _cliquer(page, carte, sens):
+    page.click(f"[data-carte='{carte}'] .tb-nav-btn[data-nav='{sens}']")
+
+
+def test_projection_et_tuiles_glissent_de_mois_en_mois(ouvrir):
+    page, erreurs, capturer = ouvrir("tableau-de-bord", "[data-carte='projection'] .tb-nav-libelle")
+    attendre(lambda: dessine(page, "#tb-g-projection") and dessine(page, "#tb-g-flux") and dessine(page, "#tb-g-solde"))
+
+    # La roue crantée dans le coin de la carte, à droite des flèches
+    tuile = page.locator(".tuile", has=page.locator("[data-carte='projection']"))
+    carte = tuile.locator(".carte-cadre").bounding_box()
+    roue = tuile.locator(".tuile-roue").bounding_box()
+    fleche = tuile.locator(".tb-nav-btn[data-nav='1']").bounding_box()
+    assert carte["y"] <= roue["y"] <= carte["y"] + 12 and fleche["x"] + fleche["width"] <= roue["x"]
+
+    # Projection : décembre en cours, janvier à venir, novembre passé, « Aujourd'hui » revient
+    assert _libelle(page, "projection") == "décembre 2026"
+    _cliquer(page, "projection", 1)
+    attendre(lambda: _libelle(page, "projection") == "janvier 2027")
+    assert "Mois à venir" in page.inner_text("#tb-projection")
+    attendre(lambda: dessine(page, "#tb-g-projection"))
+    _cliquer(page, "projection", -1)
+    attendre(lambda: _libelle(page, "projection") == "décembre 2026")
+    _cliquer(page, "projection", -1)
+    attendre(lambda: _libelle(page, "projection") == "novembre 2026")
+    assert "Mois passé" in page.inner_text("#tb-projection")
+    assert "Mois terminé" in page.inner_text("#tb-a-venir")
+    page.click("[data-carte='projection'] .tb-nav-retour")
+    attendre(lambda: _libelle(page, "projection") == "décembre 2026")
+    assert page.locator("[data-carte='projection'] .tb-nav-retour").is_hidden()
+
+    # Revenus, dépenses et solde : l'année choisie, puis un mois de plus (janvier 2027 prévu)
+    assert _libelle(page, "flux-compte") == "janv. – déc. 2026"
+    _cliquer(page, "flux-compte", 1)
+    attendre(lambda: _libelle(page, "flux-compte") == "févr. 2026 – janv. 2027")
+    attendre(lambda: dessine(page, "#tb-g-flux") and "Solde projeté" in [s["nom"] for s in series(page, "#tb-g-flux")])
+    zone = page.evaluate("""() => echarts.getInstanceByDom(document.querySelector('#tb-g-flux')).getOption()
+        .series[0].markArea.data[0].map((d) => d.xAxis)""")
+    assert zone == ["2027-01", "2027-01"]
+    assert _libelle(page, "excedent") == "janv. – déc. 2026"     # chaque tuile glisse seule
+    _cliquer(page, "excedent", -1)
+    attendre(lambda: _libelle(page, "excedent") == "déc. 2025 – nov. 2026")
+    assert not erreurs
+    capturer("tuiles-glissantes")   # le changement de thème redessine les tuiles : en dernier

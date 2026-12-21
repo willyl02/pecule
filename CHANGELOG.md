@@ -1,5 +1,16 @@
 # Historique des versions
 
+## 0.15.0 — Glisser de mois en mois
+
+- **Projection du mois** : des flèches ‹ › en haut de la tuile changent de mois. Un mois passé est tout réel ; un mois
+  à venir (jusqu'à douze mois devant) part du solde prévu en fin du mois d'avant, avec les revenus récurrents, les
+  charges et une nouvelle ligne « Dépenses courantes prévues » (les budgets de la Prévision, répartis jour par jour).
+  « Aujourd'hui » revient au mois en cours.
+- **Revenus, dépenses et solde du compte** et **Excédent ou déficit** : les mêmes flèches font glisser les douze mois
+  d'un mois à la fois, vers le passé ou jusqu'à douze mois devant. Les mois à venir sont projetés, sous une bande
+  « Prévision », barres estompées et solde en pointillé.
+- Correctif : la roue crantée de la tuile « Projection du mois » restait au-dessus de la carte, décalée.
+
 ## 0.14.1 — 2026-12-20
 
 - Crédits : dans les graphiques « Restant dû » et « Mensualités par mois », masquer un type de crédit en cliquant sur la

@@ -1,4 +1,4 @@
-"""Projection du mois en cours (docs/reference/tableau-de-bord.md § 4) : jour par jour, le solde du compte suivi
+"""Projection du mois (docs/reference/tableau-de-bord.md § 4) : jour par jour, le solde du compte suivi
 jusqu'à la fin du mois calendaire, réel jusqu'à la dernière date du journal (la frontière), projeté au-delà avec
 l'échéancier des charges et des revenus et les débits différés des cartes.
 """
@@ -43,14 +43,65 @@ def reste_a_vivre(pr: dict, plancher: int) -> dict:
             "jusqu_au": fin.isoformat()}
 
 
-def projeter(conn: sqlite3.Connection, compte: str | None, aujourd_hui: date) -> dict | None:
+def _mois_plus(annee: int, mois: int, n: int) -> tuple[int, int]:
+    total = annee * 12 + mois - 1 + n
+    return total // 12, total % 12 + 1
+
+
+def premier_mois(conn: sqlite3.Connection) -> tuple[int, int] | None:
+    """Le mois de la plus ancienne opération du journal (None sans journal)."""
+    debut = conn.execute("SELECT min(date) FROM operations").fetchone()[0]
+    return (int(debut[:4]), int(debut[5:7])) if debut else None
+
+
+def budgets_prevus(conn: sqlite3.Connection, annee: int, mois: int) -> int:
+    """Les dépenses courantes prévues d'un mois à venir : les budgets de la Prévision (la saisie du mois, sinon le
+    réglage de l'année ; une année pas encore réglée reprend ceux de la dernière année réglée)."""
+    from .prevision import postes   # prevision lit le tableau de bord : import tardif
+    total = 0
+    for p in postes(conn):
+        if p.poste != "budget":
+            continue
+        saisie = conn.execute("SELECT valeur FROM prevision_saisies WHERE annee = ? AND poste = 'budget'"
+                              " AND categorie = ? AND mois = ?", (annee, p.categorie, mois)).fetchone()
+        if saisie is None:
+            saisie = conn.execute("SELECT valeur FROM prevision_reglages WHERE poste = 'budget' AND categorie = ?"
+                                  " AND annee <= ? ORDER BY annee DESC LIMIT 1", (p.categorie, annee)).fetchone()
+        total += (saisie[0] or 0) if saisie else 0
+    return total
+
+
+def projeter(conn: sqlite3.Connection, compte: str | None, aujourd_hui: date,
+             mois: tuple[int, int] | None = None) -> dict | None:
+    """Le mois en cours, ou un autre : passé, il est réel ; à venir (jusqu'à douze mois), il part du solde projeté
+    en fin du mois précédent et compte, en plus de l'échéancier, les budgets de la Prévision répartis jour par jour."""
     if not compte:
         return None
-    annee, mois = aujourd_hui.year, aujourd_hui.month
+    courant = (aujourd_hui.year, aujourd_hui.month)
+    cible = mois or courant
+    limite = _mois_plus(*courant, 12)
+    if cible > limite:
+        raise ValueError("La projection va jusqu'à douze mois après le mois en cours.")
+    frontiere = derniere_date(conn)
+    if cible <= courant:
+        resultat = _projeter(conn, compte, *cible, frontiere, solde_au(conn, compte, date(*cible, 1)), 0)
+    else:
+        resultat = _projeter(conn, compte, *courant, frontiere, solde_au(conn, compte, date(*courant, 1)), 0)
+        a, m = courant
+        while (a, m) < cible:
+            a, m = _mois_plus(a, m, 1)
+            resultat = _projeter(conn, compte, a, m, frontiere, resultat["fin_de_mois"], budgets_prevus(conn, a, m))
+    premier = premier_mois(conn)
+    resultat["statut"] = "réalisé" if cible < courant else ("en cours" if cible == courant else "prévu")
+    resultat["precedent"] = "%04d-%02d" % _mois_plus(*cible, -1) if premier and cible > premier else None
+    resultat["suivant"] = "%04d-%02d" % _mois_plus(*cible, 1) if cible < limite else None
+    return resultat
+
+
+def _projeter(conn: sqlite3.Connection, compte: str, annee: int, mois: int, frontiere: str | None, solde_debut: int,
+              budgets: int) -> dict:
     dernier = calendar.monthrange(annee, mois)[1]
     debut, fin = date(annee, mois, 1), date(annee, mois, dernier)
-    frontiere = derniere_date(conn)
-    solde_debut = solde_au(conn, compte, debut)
 
     def projete(jour: date) -> bool:
         return frontiere is None or jour.isoformat() > frontiere
@@ -91,8 +142,10 @@ def projeter(conn: sqlite3.Connection, compte: str | None, aujourd_hui: date) ->
         reel = not projete(jour)
         ligne = {"jour": n, "date": jour.isoformat(), "enregistre": enregistres.get(n, 0) if reel else 0,
                  "revenus_prevus": prevus[n]["revenu"], "charges_prevues": prevus[n]["charge"],
-                 "debits_differes": differes.get(n, 0)}
-        solde += ligne["enregistre"] + ligne["revenus_prevus"] - ligne["charges_prevues"] - ligne["debits_differes"]
+                 "debits_differes": differes.get(n, 0),
+                 "budgets_prevus": budgets * n // dernier - budgets * (n - 1) // dernier}
+        solde += (ligne["enregistre"] + ligne["revenus_prevus"] - ligne["charges_prevues"] - ligne["debits_differes"]
+                  - ligne["budgets_prevus"])
         jours.append({**ligne, "solde": solde})
 
     def somme(cle: str) -> int:
@@ -104,6 +157,7 @@ def projeter(conn: sqlite3.Connection, compte: str | None, aujourd_hui: date) ->
     resultat = {"compte": compte, "debut": debut.isoformat(), "solde_debut": solde_debut, "frontiere": frontiere,
             "jours": jours, "enregistre": somme("enregistre"), "revenus_a_venir": somme("revenus_prevus"),
             "charges_a_venir": somme("charges_prevues"), "debits_a_venir": somme("debits_differes"),
+            "budgets_a_venir": somme("budgets_prevus"),
             "fin_de_mois": solde, "point_bas": bas["solde"], "point_bas_le": bas["date"],
             "decouvert": decouvert[0] if decouvert else 0, "a_venir": a_venir, "sans_jour": sans_jour}
     resultat["reste_a_vivre"] = reste_a_vivre(resultat, plancher(conn))

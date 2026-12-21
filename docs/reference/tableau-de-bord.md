@@ -86,6 +86,16 @@ pointée est fausse ou manquante.
 **Entrées** : journal ; échéancier des charges et des revenus (voir [echeancier.md](echeancier.md)) ; solde de
 fin du mois précédent.
 
+**Autres mois (0.15.0)** : les flèches ‹ › de la tuile changent de mois. Un mois passé suit les mêmes règles (la
+frontière est après lui : tout est réel). Un mois à venir, jusqu'à douze mois après le mois en cours, part du solde
+projeté en fin du mois précédent (enchaîné depuis le mois en cours) ; tout y est projeté, et une colonne de plus
+retranche les **dépenses courantes prévues** : la somme des budgets de la Prévision du mois (saisie du mois, sinon
+réglage de l'année ; une année pas encore réglée reprend la dernière année réglée), répartie jour par jour
+(`b × n ÷ dernier − b × (n − 1) ÷ dernier`, arrondi vers le bas). Les tuiles « Revenus, dépenses et solde du compte » et
+« Excédent ou déficit » montrent douze mois glissants : réels jusqu'au mois en cours, projetés au-delà avec ce même
+calcul (revenus = revenus récurrents, dépenses = charges + budgets + débits différés, solde du compte = fin de mois
+projetée).
+
 | Cellule | Règle |
 |---|---|
 | C48 | 1er jour du mois en cours |
