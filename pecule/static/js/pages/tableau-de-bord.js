@@ -5,11 +5,11 @@
 // « Modifier la vue » : déplacer (boutons ou glisser-déposer), élargir, rehausser, régler (roue crantée), retirer,
 // ajouter, revenir à la vue d'origine ; chaque changement est enregistré aussitôt (préférence `tableau_de_bord`).
 import * as api from "../api.js";
-import { echapper } from "../format.js";
+import { MOIS, echapper, euros } from "../format.js";
 import { icone } from "../icones.js";
 import { carte, contexte } from "../cartes/index.js";
 import { catalogue, defauts, monterVue, regler } from "../cartes/vue.js";
-import "../cartes/tableau-de-bord.js";
+import { allerAuMois } from "../cartes/tableau-de-bord.js";
 import "../cartes/graphiques.js";
 import "../cartes/budget.js";
 import "../cartes/charges.js";
@@ -64,6 +64,19 @@ function brancherImports(page) {
   });
 }
 
+// Découvert à venir : le premier mois où le solde projeté passerait sous zéro, et un bouton qui y envoie la Projection.
+function bandeauAlerte(zone, a) {
+  const mois = `${MOIS[Number(a.mois.slice(5, 7)) - 1]} ${a.mois.slice(0, 4)}`;
+  const jour = (iso) => `${Number(iso.slice(8, 10))} ${MOIS[Number(iso.slice(5, 7)) - 1]}`;
+  zone.innerHTML = `<div class="tb-alerte-decouvert${a.depasse ? " tb-alerte-forte" : ""}" role="alert">${icone("warning")}
+    <p>Découvert prévu : le compte passerait sous zéro le <b>${jour(a.date)} ${a.date.slice(0, 4)}</b>, jusqu'à
+      <b class="montant">${euros(a.point_bas)}</b> le ${jour(a.point_bas_le)}${a.depasse ? ", au-delà du découvert autorisé" : ""}.</p>
+    <button type="button" class="btn" data-mois="${a.mois}">Voir ${mois}</button></div>`;
+  zone.querySelector("button").addEventListener("click", () => {
+    if (!allerAuMois(a.mois)) api.toast("Ajoute la tuile « Projection du mois » (Modifier la vue) pour voir ce mois.", "info");
+  });
+}
+
 let edition = false;   // le mode « Modifier la vue » survit au redessin de la page
 
 export async function afficher(conteneur, parametres) {
@@ -78,6 +91,7 @@ export async function afficher(conteneur, parametres) {
       <button type="button" class="btn btn-primary" id="tb-terminer">${icone("check")}Terminer</button>
       <span class="tb-compte" id="tb-compte"></span>`
     : `<button type="button" class="btn" id="tb-modifier">${icone("pencil")}Modifier la vue</button>`}</div></div>
+    <div id="tb-alerte"></div>
     <div class="tuile-grille" id="tb-cartes"></div>
     <dialog class="ma-dialogue" id="tb-catalogue" aria-label="Ajouter une tuile"></dialog>
     <dialog class="ma-dialogue" id="tb-reglage" aria-label="Régler la tuile"></dialog></div>`;
@@ -138,5 +152,6 @@ export async function afficher(conteneur, parametres) {
   const ctx = contexte({ annee, page: "tableau-de-bord", recharger: redessiner });
   await monterVue(grille, { tuiles, types, ctx, edition, enregistrer, dialogueReglage });
   const d = await ctx.charger(`/api/tableau-de-bord?annee=${annee}`).catch(() => null);
+  if (d?.alerte) bandeauAlerte(racine.querySelector("#tb-alerte"), d.alerte);
   if (d?.compte) racine.querySelector("#tb-sous-titre").innerHTML = `L'année ${annee} en vision budget ; le solde du compte suit <b>${echapper(d.compte)}</b>.`;
 }

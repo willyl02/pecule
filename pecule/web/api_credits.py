@@ -6,7 +6,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Query
 from pydantic import BaseModel
 
 from .. import credits
@@ -102,6 +102,13 @@ def utiliser_reserve(id: int, corps: Utilisation, c: sqlite3.Connection = Depend
 def supprimer_tirage(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
     credits.supprimer_tirage(c, qui.id, id)
     return {"ok": True}
+
+
+@routeur.get("/credits/{id}/simulation")
+def simuler_anticipe(id: int, montant: int, date_: str | None = Query(None, alias="date"),
+                     c: sqlite3.Connection = Depends(conn)) -> dict:
+    """« Et si je remboursais en avance ? » : rien n'est enregistré."""
+    return credits.simuler_anticipe(c, id, montant=montant, date=date_, aujourdhui=date.today())
 
 
 @routeur.post("/credits/{id}/anticipes")

@@ -148,12 +148,14 @@ def test_catalogue():
 
 
 def test_revenus_a_venir_un_reglage_des_graphiques_du_mois():
-    for type_ in ("flux-compte", "excedent", "douze-mois"):
-        assert [r["cle"] for r in tuiles.TYPES[type_]["reglages"]] == ["a_venir"]
+    for type_ in ("flux-compte", "excedent"):
+        assert [r["cle"] for r in tuiles.TYPES[type_]["reglages"]] == ["a_venir", "an_dernier"]
+    assert [r["cle"] for r in tuiles.TYPES["douze-mois"]["reglages"]] == ["a_venir"]
+    assert [r["cle"] for r in tuiles.TYPES["projection"]["reglages"]] == ["an_dernier"]
     assert [r["cle"] for r in tuiles.TYPES["rythme"]["reglages"]] == ["a_venir", "negatif", "decouvert"]
     v = tuiles.valider({"version": 2, "tuiles": [{"type": "flux-compte", "w": 4, "h": 0,
                                                   "reglages": {"a_venir": "masquer"}}]})
-    assert v["tuiles"][0]["reglages"] == {"a_venir": "masquer"}
+    assert v["tuiles"][0]["reglages"] == {"a_venir": "masquer", "an_dernier": "montrer"}
     with pytest.raises(ValueError, match="Revenus à venir refusé : peut-être"):
         tuiles.valider({"version": 2, "tuiles": [{"type": "excedent", "w": 4, "h": 0,
                                                   "reglages": {"a_venir": "peut-être"}}]})

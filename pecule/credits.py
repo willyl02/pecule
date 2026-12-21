@@ -546,8 +546,73 @@ def _sortie(c, e: dict, journal: dict, aujourdhui: date) -> dict:
         "disponible": max(c["plafond"] - estime, 0) if c["plafond"] is not None else None,
         "projection": _projection(e, aujourdhui),
     }
+    if c["plafond"]:
+        part = round(d["calcul"]["disponible"] / c["plafond"], 4)
+        d["calcul"].update(part_disponible=part, alerte_disponible=part < SEUIL_DISPONIBLE)
+    else:
+        d["calcul"].update(part_disponible=None, alerte_disponible=False)
+    d["calcul"]["interets_payes"] = _interets_payes(c, estime, aujourdhui)
     d["journal"] = journal
     return d
+
+
+SEUIL_DISPONIBLE = 0.2              # une réserve dont il reste moins de 20 % du plafond est signalée
+SEUIL_ENDETTEMENT = 0.35             # le repère du taux d'endettement
+
+
+def _interets_payes(c, estime: int, aujourdhui: date) -> int | None:
+    """Les intérêts déjà payés, estimés : les échéances versées depuis la souscription (une par mois, la première un
+    mois après) et les remboursements anticipés, moins le capital remboursé. None sans capital, date ou mensualité."""
+    if not (c["capital_emprunte"] and c["debut"] and c["mensualite"]) or c["famille"] in A_PLAFOND:
+        return None
+    debut = date.fromisoformat(c["debut"])
+    versees = 0
+    while plus_mois(debut, versees + 1) <= aujourdhui and versees < (c["duree_mois"] or MAX_ECHEANCES):
+        versees += 1
+    return max(versees * c["mensualite"] - max(c["capital_emprunte"] - estime, 0), 0)
+
+
+def _revenus_mensuels(conn: sqlite3.Connection, aujourdhui: date) -> tuple[int, str]:
+    """Les revenus d'un mois moyen : les revenus récurrents des douze mois qui viennent ; à défaut, les revenus du
+    journal sur les douze derniers mois complets."""
+    from .echeancier import du_au_mois   # l'échéancier lit les crédits (charges liées) : import tardif
+    total = 0
+    for k in range(12):
+        m = plus_mois(date(aujourdhui.year, aujourdhui.month, 1), k)
+        total += sum(e.montant for e in du_au_mois(conn, m.year, m.month, quoi="revenus", pour="projection"))
+    if total:
+        return round(total / 12), "revenus"
+    fin = date(aujourdhui.year, aujourdhui.month, 1)
+    debut = plus_mois(fin, -12)
+    journal = conn.execute("SELECT coalesce(sum(montant), 0) FROM operations WHERE type = 'Revenu' AND date >= ?"
+                           " AND date < ?", (debut.isoformat(), fin.isoformat())).fetchone()[0]
+    return round(journal / 12), "journal"
+
+
+def endettement(conn: sqlite3.Connection, mensualites: int, aujourdhui: date) -> dict:
+    revenus, source = _revenus_mensuels(conn, aujourdhui)
+    return {"mensualites": mensualites, "revenus": revenus, "source": source, "seuil": SEUIL_ENDETTEMENT,
+            "taux": round(mensualites / revenus, 4) if revenus else None}
+
+
+def _liberations(effectifs: list[tuple[dict, dict, int]]) -> list[dict]:
+    """Les fins de crédit à venir et la mensualité qu'elles libèrent, mois par mois, avec le cumul. Un crédit
+    renouvelable payé par ses achats en plusieurs fois libère chaque achat à sa propre fin."""
+    par_mois: dict[str, list[dict]] = {}
+    for d, e, actuelle in effectifs:
+        morceaux = ([(u, u["calcul"]["fin_estimee"], u["calcul"].get("mensualite_effective") or u["mensualite"])
+                     for u in d["utilisations"] if u["calcul"]["restant_estime"] > 0]
+                    if d["calcul"]["par_utilisations"] else
+                    [(d, e["fin_estimee"], actuelle)] if e["restant_estime"] > 0 else [])
+        for x, fin, mensualite in morceaux:
+            if fin and mensualite:
+                par_mois.setdefault(fin, []).append({"id": x["id"], "nom": x["nom"], "mensualite": mensualite})
+    cumul, sortie = 0, []
+    for mois in sorted(par_mois):
+        montant = sum(x["mensualite"] for x in par_mois[mois])
+        cumul += montant
+        sortie.append({"mois": mois, "credits": par_mois[mois], "montant": montant, "cumul": cumul})
+    return sortie
 
 
 def _totaux(effectifs: list[tuple[dict, dict, int]]) -> dict:
@@ -754,8 +819,10 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
             repartition.append({"famille": f, "nombre": len(siens),
                                 "restant": sum(e["restant_estime"] for _, e, _ in siens),
                                 "mensualites": sum(m for _, _, m in siens)})
-    return {"credits": sorties, "rubriques": rubriques, "repartition": repartition, "totaux": _totaux(effectifs),
-            "projection": projection,
+    totaux = _totaux(effectifs)
+    return {"credits": sorties, "rubriques": rubriques, "repartition": repartition, "totaux": totaux,
+            "projection": projection, "liberations": _liberations(effectifs),
+            "endettement": endettement(conn, totaux["mensualites"], aujourdhui),
             "parents": [{"id": d["id"], "nom": d["nom"], "rubrique": d["rubrique"]} for d in sorties
                         if d["famille"] in A_PLAFOND],
             "comptes": [r[0] for r in conn.execute("SELECT nom FROM comptes ORDER BY ordre, id")]}
@@ -872,6 +939,40 @@ def _anticipes_sortie(conn: sqlite3.Connection, liste: list[dict], fin_journal: 
 
 
 # ---------------------------------------------------------------------------------------------------- réserves
+
+def simuler_anticipe(conn: sqlite3.Connection, credit_id: int, *, aujourdhui: date | None = None, **champs) -> dict:
+    """« Et si je remboursais `montant` en avance le `date` ? » Rien n'est enregistré : l'échéancier d'aujourd'hui
+    (avant) face aux deux choix, durée raccourcie ou mensualité baissée, avec les intérêts économisés."""
+    aujourdhui = aujourdhui or date.today()
+    c = conn.execute("SELECT * FROM credits WHERE id = ?", (credit_id,)).fetchone()
+    if c is None:
+        raise ValueError("Crédit inconnu.")
+    montant = _montant(champs.get("montant"), "Le montant")
+    if not montant:
+        raise ValueError("Le montant du remboursement anticipé doit être positif.")
+    jour = _date(champs.get("date"), "La date") or aujourdhui.isoformat()
+    if jour < aujourdhui.isoformat():
+        raise ValueError("La date d'une simulation ne peut pas être dans le passé.")
+    if not c["mensualite"]:
+        raise ValueError("Ce crédit n'a pas de mensualité : simule sur un de ses achats en plusieurs fois.")
+    existants = les_anticipes(conn).get(credit_id, [])
+    avant = echeancier(c, aujourdhui, existants)
+
+    def resume(e: dict) -> dict:
+        prochaine = next((l for l in e["lignes"] if not l["anticipe"] and l["date"] > jour), None)
+        return {"fin": e["fin_estimee"], "mois_restants": e["mois_restants"], "interets": e["interets_restants"],
+                "cout": e["cout_restant"], "mensualite": prochaine["mensualite"] if prochaine else 0}
+
+    sortie = {"montant": montant, "date": jour, "avant": resume(avant), "sans_taux": avant["sans_taux"]}
+    for effet in EFFETS:
+        hypothese = {"id": 0, "date": jour, "montant": montant, "effet": effet}
+        r = resume(echeancier(c, aujourdhui, [*existants, hypothese]))
+        r.update(economie_interets=sortie["avant"]["interets"] - r["interets"],
+                 mois_gagnes=sortie["avant"]["mois_restants"] - r["mois_restants"],
+                 baisse=sortie["avant"]["mensualite"] - r["mensualite"] if r["mensualite"] else 0)
+        sortie[effet] = r
+    return sortie
+
 
 def les_tirages(conn: sqlite3.Connection) -> dict[int, list[dict]]:
     """Les utilisations de chaque réserve, de la plus ancienne à la plus récente."""

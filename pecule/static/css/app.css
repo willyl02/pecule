@@ -1638,3 +1638,79 @@ body.installation .main { border-left: 0; }
 .cr-barre-rembourse { margin-top: 10px; }
 .cr-apercu { min-height: 1.3em; margin: 0 0 10px; color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
 .cr-tirages li .btn-danger { margin-left: auto; }
+
+/* 0.16.0 — Crédits : taux d'endettement, fins de crédit, anneau par crédit, frise des utilisations, simulateur. */
+.cr-endettement { margin: 4px 0 14px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 10px; }
+.cr-endet-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; color: var(--ink-2); }
+.cr-endet-tete b { font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cr-endet-jauge { position: relative; height: 10px; margin: 8px 0 6px; border-radius: 6px; background: var(--hair); }
+.cr-endet-rempli { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: var(--good); }
+.cr-endet-limite .cr-endet-rempli { background: var(--warn); }
+.cr-endet-haut .cr-endet-rempli { background: var(--bad); }
+.cr-endet-repere { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
+.cr-endettement small { color: var(--muted); font-size: 12.5px; }
+.cr-endettement-vide { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13.5px; }
+.cr-endettement-vide svg { width: 16px; height: 16px; flex: none; }
+
+.cr-fins { list-style: none; margin: 4px 0 0; padding: 0; }
+.cr-fins li { position: relative; display: grid; grid-template-columns: 9.5em minmax(0, 1fr) auto auto; gap: 4px 14px;
+  align-items: center; padding: 10px 0 10px 22px; border-bottom: 1px solid var(--hair); }
+.cr-fins li::before { content: ""; position: absolute; left: 5px; top: 0; bottom: 0; width: 2px; background: var(--hair); }
+.cr-fins li:first-child::before { top: 50%; }
+.cr-fins li:last-child::before { bottom: 50%; }
+.cr-fins-point { position: absolute; left: 0; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--good); }
+.cr-fins-quand { display: flex; flex-direction: column; }
+.cr-fins-quand a { font-size: 12px; }
+.cr-fins-quoi { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.cr-fins-quoi span { padding: 1px 8px; border-radius: 999px; background: var(--hair); font-size: 12.5px; overflow-wrap: anywhere; }
+.cr-fins-montant, .cr-fins-cumul { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
+.cr-fins small { color: var(--muted); font-size: 11.5px; }
+.cr-fins-cumul { color: var(--ink-2); font-size: 13px; }
+@media (max-width: 600px) {
+  .cr-fins li { grid-template-columns: minmax(0, 1fr) auto; }
+  .cr-fins-quoi { grid-column: 1 / -1; grid-row: 2; }
+  .cr-fins-cumul { display: none; }
+}
+
+.cr-anneau-credit { display: flex; align-items: center; gap: 12px; margin: 12px 0 0; }
+.cr-anneau-mini { width: 104px; height: 104px; flex: none; }
+.cr-anneau-legende { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; color: var(--ink-2); }
+.cr-anneau-legende li { display: flex; align-items: center; gap: 6px; }
+.cr-anneau-legende b { margin-left: auto; padding-left: 10px; color: var(--ink); font-weight: 600; }
+
+.cr-frise-util { margin: 12px 0 0; }
+.cr-frise-util h4 small { margin-left: 8px; color: var(--muted); font-weight: 400; }
+.cr-frise-util ol { position: relative; display: flex; gap: 6px; margin: 6px 0 0; padding: 0 0 4px; list-style: none; overflow-x: auto; }
+.cr-frise-util ol::before { content: ""; position: absolute; left: 6px; right: 6px; top: 6px; height: 2px; background: var(--hair); }
+.cr-frise-util li { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 88px; gap: 2px;
+  padding-top: 18px; font-size: 12.5px; }
+.cr-frise-util-point { position: absolute; top: 1px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent);
+  border: 2px solid var(--surface); }
+.cr-frise-util-date { color: var(--muted); }
+
+.cr-simulation { min-height: 4em; }
+.cr-sim-avant { margin: 0 0 10px; color: var(--ink-2); font-size: 14px; }
+.cr-sim-choix { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cr-sim-choix section { padding: 10px 12px; border: 1px solid var(--hair); border-radius: 10px; }
+.cr-sim-choix h3 { display: flex; gap: 6px; align-items: center; margin: 0 0 6px; font-size: 14.5px; }
+.cr-sim-choix h3 svg { width: 16px; height: 16px; color: var(--accent); }
+.cr-sim-choix p { margin: 4px 0; font-size: 13.5px; }
+.cr-sim-note { color: var(--muted); font-size: 12.5px !important; }
+@media (max-width: 600px) { .cr-sim-choix { grid-template-columns: minmax(0, 1fr); } }
+
+/* 0.16.0 — Tableau de bord : tuiles synchronisées, découvert à venir */
+.tb-nav-lien { display: grid; place-items: center; width: 26px; height: 26px; margin-left: 4px; padding: 0; border: 1px solid transparent;
+  border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.tb-nav-lien svg { width: 14px; height: 14px; }
+.tb-nav-lien:hover { color: var(--accent); }
+.tb-nav-lien[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.tb-alerte-decouvert { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 9%, var(--surface)); }
+.tb-alerte-decouvert > svg { flex: none; width: 20px; height: 20px; color: var(--warn); }
+.tb-alerte-decouvert p { flex: 1; margin: 0; }
+.tb-alerte-decouvert .btn { flex: none; }
+.tb-alerte-forte { border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 8%, var(--surface)); }
+.tb-alerte-forte > svg { color: var(--bad); }
+@media (max-width: 640px) { .tb-alerte-decouvert { flex-wrap: wrap; } .tb-alerte-decouvert p { flex-basis: calc(100% - 32px); }
+  .tb-alerte-decouvert .btn { margin-left: 32px; } }

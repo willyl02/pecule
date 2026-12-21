@@ -192,6 +192,12 @@ async function router() {
   rafraichirLivrets();
   $("#rail").classList.remove("open");
   document.title = `${page.titre} — Pécule`;
+  // Un lien peut choisir l'année (« #/prevision?annee=2027 ») : elle devient l'année affichée.
+  const demandee = Number(new URLSearchParams(requete || "").get("annee"));
+  if (etat.moi.annees.includes(demandee) && demandee !== annee()) {
+    stocker("pecule-annee", String(demandee));
+    peindreBarre();
+  }
   const passage = ++etat.passage;
   const conteneur = $("#page");
   const parametres = {

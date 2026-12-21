@@ -69,7 +69,12 @@ const GUIDE = [
     haut changent de mois : un mois passé est tout réel ; un mois à venir (jusqu'à douze mois devant) part du solde
     prévu en fin du mois d'avant et compte aussi les dépenses courantes prévues (les budgets de la Prévision).
     « Aujourd'hui » revient au mois en cours. « Revenus, dépenses et solde du compte » et « Excédent ou déficit » ont les
-    mêmes flèches : leurs douze mois glissent d'un mois à chaque clic, les mois à venir sous une bande « Prévision ».</p>
+    mêmes flèches : leurs douze mois glissent d'un mois à chaque clic, les mois à venir sous une bande « Prévision ».
+    Sur téléphone, glisse du doigt sur la tuile. Le bouton en forme de maillon, à côté des flèches, <b>synchronise</b> ces
+    tuiles : elles changent alors de mois ensemble. En gris, le même mois <b>il y a un an</b> pour comparer (la roue
+    crantée le masque).</p>
+    <p><b>Découvert à venir</b> : si le solde projeté passe sous zéro d'ici douze mois, un bandeau le dit en haut du
+    Tableau de bord, avec la date et le point bas ; « Voir » amène la Projection du mois sur ce mois.</p>
     <p><b>Revenus à venir</b> : tant que le journal n'est pas importé jusqu'à la fin du mois, les salaires du mois manquent
     aux graphiques. « Revenus, dépenses et solde du compte », « Excédent ou déficit », « Les douze mois » et « Le rythme
     de l'année » montrent donc, en vert, les revenus récurrents encore attendus (après la dernière date du journal,
@@ -333,6 +338,16 @@ const GUIDE = [
     reçoit un nouveau. La charge qui paie la réserve prend la nouvelle mensualité. Remboursée, une réserve reste ouverte :
     seule sa charge part, si « Retirer à la fin du crédit » est cochée, et elle revient à la prochaine utilisation.
     <b>Ajouter une réserve</b>, en haut des pages de crédits, ouvre la fiche prête pour un crédit renouvelable.</p>
+    <p><b>Simuler</b>, sur chaque crédit, répond à « et si je remboursais X € en avance ? » : la nouvelle date de fin et
+    les intérêts économisés en gardant la mensualité, ou la nouvelle mensualité en gardant la fin. Rien n'est
+    enregistré ; « Noter ce remboursement anticipé » ouvre la fiche remplie. L'<b>anneau</b> de chaque prêt montre ce qui
+    est remboursé, les intérêts déjà payés (estimés), le restant dû et les intérêts à venir. Une réserve dont le
+    disponible passe sous 20 % du plafond est signalée, et son <b>historique des utilisations</b> s'aligne sur une frise.</p>
+    <p>La Synthèse donne le <b>taux d'endettement</b> : les mensualités divisées par les revenus récurrents du mois (à
+    défaut, la moyenne des revenus du journal sur douze mois), avec le repère de 35 % des banques. La carte <b>Fins de
+    crédit et argent libéré</b> liste, mois par mois, les crédits qui se terminent et ce qu'ils libèrent (« août 2029 :
+    +210 € par mois »), avec un lien vers la Prévision de l'année ; ajoute-la au Tableau de bord par « Modifier la
+    vue → Ajouter une tuile ».</p>
     <p>Pour en saisir plusieurs d'un coup : <b>Importer un fichier</b> (.json, réimporter met à jour sans doublon), ou
     demande à <b>Claude Desktop</b>, relié à Pécule, de les enregistrer d'après les captures de ton espace client
     (« enregistre ces crédits dans Pécule »).</p>`],

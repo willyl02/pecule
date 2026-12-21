@@ -128,6 +128,14 @@ loyer).
   C49 lit le mauvais solde. Pécule calcule le solde au 1er du mois réel directement.
 - Les débits différés ne regardent que les achats dont le compte **n'est pas** le compte rapproché.
 
+**Il y a un an et découvert à venir (Pécule)**
+- La projection porte le solde réel, jour par jour, du même mois un an plus tôt (jusqu'à la dernière date du
+  journal), et rien si le journal ne remonte pas jusque-là. Les tuiles qui glissent portent, pour chaque mois, le
+  solde du compte en fin du même mois un an plus tôt et son excédent ou déficit (vision budget).
+- Découvert à venir : du mois en cours à douze mois devant, chaînés comme la projection, le premier mois où un
+  jour **projeté** (après la frontière) passe sous zéro ; on donne ce premier jour, le point bas du mois et si le
+  découvert autorisé est dépassé. Les jours déjà au journal ne déclenchent rien.
+
 ## 5. Ce que le tableau de bord ne calcule pas
 
 Les liens « ► » de la colonne I sont un menu vers les autres feuilles : ils deviennent la barre latérale de

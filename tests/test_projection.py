@@ -265,3 +265,46 @@ def test_projeter_jusqu_a_douze_mois(conn, qui):
     assert projeter(conn, COMPTE, date(2026, 9, 12), mois=(2027, 9))["suivant"] is None
     with pytest.raises(ValueError, match="douze mois"):
         projeter(conn, COMPTE, date(2026, 9, 12), mois=(2027, 10))
+
+
+def test_projection_porte_le_meme_mois_un_an_plus_tot(conn, qui):
+    """Une courbe grise : le solde réel, jour par jour, du même mois l'an dernier."""
+    conn.execute("INSERT INTO rapprochements (compte, solde_depart) VALUES (?, 80000)", (COMPTE,))
+    _op(conn, "2025-09-05", "Dépense", 10000)
+    _op(conn, "2025-09-20", "Revenu", 5000)
+    _op(conn, "2026-09-10", "Revenu", 1000)
+    p = projeter(conn, COMPTE, date(2026, 9, 12))
+    an = p["an_dernier"]
+    assert an["mois"] == "2025-09" and len(an["soldes"]) == 30
+    assert (an["soldes"][0], an["soldes"][4], an["soldes"][19], an["soldes"][29]) == (80000, 70000, 75000, 75000)
+    # Le journal commence en septembre 2025 : rien un an avant.
+    assert projeter(conn, COMPTE, date(2026, 9, 12), (2025, 9))["an_dernier"] is None
+
+
+def test_alerte_decouvert_au_premier_jour_projete_sous_zero(conn, qui):
+    from pecule.projection import alerte_decouvert
+    conn.execute("INSERT INTO rapprochements (compte, solde_depart) VALUES (?, 10000)", (COMPTE,))
+    _op(conn, "2026-09-05", "Dépense", 1000)
+    _charge(conn, "Loyer Exemple", 70000, 15)
+    _revenu(conn, "Salaire Exemple", 65000, 28)
+    a = alerte_decouvert(conn, COMPTE, date(2026, 9, 12))
+    assert a == {"mois": "2026-09", "date": "2026-09-15", "point_bas": -61000, "point_bas_le": "2026-09-15",
+                 "decouvert": 50000, "depasse": True}
+
+
+def test_alerte_decouvert_ignore_le_reel_et_regarde_les_mois_suivants(conn, qui):
+    from pecule.projection import alerte_decouvert
+    conn.execute("INSERT INTO rapprochements (compte, solde_depart) VALUES (?, 12000)", (COMPTE,))
+    _op(conn, "2026-09-02", "Dépense", 20000)    # passé sous zéro, mais c'est du réel
+    _op(conn, "2026-09-12", "Revenu", 21000)
+    _charge(conn, "Abonnement Exemple", 5000, 10)
+    a = alerte_decouvert(conn, COMPTE, date(2026, 9, 12))
+    assert (a["mois"], a["date"], a["point_bas"], a["depasse"]) == ("2026-12", "2026-12-10", -2000, False)
+
+
+def test_pas_d_alerte_sans_decouvert_prevu(conn, qui):
+    from pecule.projection import alerte_decouvert
+    conn.execute("INSERT INTO rapprochements (compte, solde_depart) VALUES (?, 10000)", (COMPTE,))
+    _op(conn, "2026-09-05", "Revenu", 1000)
+    assert alerte_decouvert(conn, COMPTE, date(2026, 9, 12)) is None
+    assert alerte_decouvert(conn, None, date(2026, 9, 12)) is None

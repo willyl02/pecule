@@ -144,11 +144,20 @@ function soldeProjeteFenetre(p, dm, aVenir) {
     showSymbol: true, tooltip: { show: true } };
 }
 
+// Le même mois un an plus tôt : un trait gris fin, derrière, pour comparer.
+const AN_DERNIER = "Il y a un an";
+function courbeAnDernier(p, donnees) {
+  return { ...G.courbe(p.muted, donnees, { nom: AN_DERNIER }), z: 1, lineStyle: { width: 1.5, color: p.muted, opacity: 0.7, type: "solid" },
+    symbol: "circle", symbolSize: 4, showSymbol: true, itemStyle: { color: p.muted, opacity: 0.7 } };
+}
+const aDesValeurs = (liste) => liste.some((v) => v !== null && v !== undefined);
+
 // Deux panneaux sur le même axe des mois : le solde du compte (des milliers d'euros) en haut, les flux du mois en
 // bas. Une seule échelle par panneau : un second axe inventerait une corrélation entre les deux.
-function graphiqueFlux(el, dm, { aVenir = true } = {}) {
+function graphiqueFlux(el, dm, { aVenir = true, anDernier = true } = {}) {
   const { p, xAxis, titre } = axesMois(dm);
   const projete = soldeProjeteFenetre(p, dm, aVenir);
+  const an = dm.mois.map((m) => m.solde_compte_an_dernier ?? null);
   G.monter(el, {
     ...G.base(p),
     axisPointer: { link: [{ xAxisIndex: "all" }] },
@@ -162,13 +171,14 @@ function graphiqueFlux(el, dm, { aVenir = true } = {}) {
       && m.solde_compte_projete !== null && m.solde_compte_projete !== undefined) ? null : m.solde_compte)), { nom: "Solde du compte" }),
       xAxisIndex: 0, yAxisIndex: 0, markArea: bandePrevision(p, dm) },
       ...(projete ? [{ ...projete, xAxisIndex: 0, yAxisIndex: 0 }] : []),
+      ...(anDernier && aDesValeurs(an) ? [{ ...courbeAnDernier(p, an), name: `Solde ${AN_DERNIER.toLowerCase()}`, xAxisIndex: 0, yAxisIndex: 0 }] : []),
       ...G.revenusEtAVenir(p, dm.mois, { aVenir }).map((s) => ({ ...estomper(s, dm), xAxisIndex: 1, yAxisIndex: 1 })),
       { ...estomper(G.barres(p.sortie, dm.mois.map((m) => m.depenses), { nom: "Dépenses" }), dm), xAxisIndex: 1, yAxisIndex: 1,
         markArea: bandePrevision(p, dm, { libelle: false }) }],
   });
 }
 
-function graphiqueExcedent(el, dm, { aVenir = true } = {}) {
+function graphiqueExcedent(el, dm, { aVenir = true, anDernier = true } = {}) {
   const { p, axes } = axesMois(dm);
   // Avec les revenus à venir : une barre d'une couleur à part, derrière celle du mois, jusqu'où irait le solde.
   const avec = dm.mois.map((m) => (aVenir && m.revenus_a_venir > 0 ? m.solde + m.revenus_a_venir : null));
@@ -179,7 +189,9 @@ function graphiqueExcedent(el, dm, { aVenir = true } = {}) {
     series.push({ ...G.barres(p.series[2], avec.map((v) => (v === null ? null : { value: v, itemStyle: { color: p.series[2], opacity: 0.55,
       borderRadius: v < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0] } })), { nom: "Avec les revenus à venir" }), barGap: "-100%", z: 2 });
   }
-  G.monter(el, { ...G.base(p), ...axes, legend: { show: avec.some((x) => x !== null) }, series });
+  const an = dm.mois.map((m) => m.solde_an_dernier ?? null);
+  if (anDernier && aDesValeurs(an)) series.push({ ...courbeAnDernier(p, an), z: 4, lineStyle: { width: 0 } });
+  G.monter(el, { ...G.base(p), ...axes, legend: { show: series.length > 1 }, series });
 }
 
 function graphiqueSocle(el, dm, ind) {
@@ -330,7 +342,7 @@ function carteProjection(pr) {
     ${aVenir}`;
 }
 
-function graphiqueProjection(pr) {
+function graphiqueProjection(pr, { anDernier = true } = {}) {
   const el = document.getElementById("tb-g-projection");
   if (!pr || !el) return;
   const p = G.palette();
@@ -348,7 +360,8 @@ function graphiqueProjection(pr) {
       label: { formatter: "Journal à jour", color: p.muted, position: "insideEndTop", fontSize: 11.5 } });
   }
   const base = G.base(p);
-  const noms = [...(dernierReel > 0 ? ["Réel"] : []), ...(pr.statut === "réalisé" ? [] : ["Projeté"])];
+  const an = anDernier && pr.an_dernier ? pr.jours.map((j, i) => pr.an_dernier.soldes[i] ?? null) : null;
+  const noms = [...(dernierReel > 0 ? ["Réel"] : []), ...(pr.statut === "réalisé" ? [] : ["Projeté"]), ...(an ? [AN_DERNIER] : [])];
   G.monter(el, {
     ...base,
     legend: { ...(base.legend || {}), data: noms },
@@ -362,6 +375,7 @@ function graphiqueProjection(pr) {
       { ...G.courbe(p.accent, projete, { nom: "Projeté", pointille: true }),
         markPoint: bas < 0 ? undefined : { symbol: "circle", symbolSize: 9, itemStyle: { color: p.surface, borderColor: p.bad, borderWidth: 2 },
           label: { show: false }, data: [{ coord: [bas, pr.point_bas], name: "Point bas" }] } },
+      ...(an ? [{ ...courbeAnDernier(p, an), showSymbol: false }] : []),
     ],
   });
 }
@@ -408,8 +422,55 @@ function decaler(texte, n) {
 const moisCourant = () => { const t = new Date(); return cle(t.getFullYear(), t.getMonth() + 1); };
 const nomMois = (texte) => `${MOIS[Number(texte.slice(5, 7)) - 1]} ${texte.slice(0, 4)}`;
 
-/** Met (ou remet) les flèches dans le titre de la tuile : `aller(n)` est appelé avec -1 ou +1. */
-function navigation(corps, { libelle, precedent, suivant, retour = null }, aller) {
+// « Tout synchroniser » : les tuiles qui glissent se suivent (une flèche, un glissement du doigt ou « Aujourd'hui »
+// les fait toutes changer de mois). Retenu dans ce navigateur seulement.
+const LIEES = "pecule-tb-lie";
+const lie = () => { try { return localStorage.getItem(LIEES) === "1"; } catch { return false; } };
+const TUILES_NAV = new Set();   // les corps des tuiles qui glissent : corps._aller(n), corps._vers(cle), corps._bornes
+function vivantes() {
+  for (const c of TUILES_NAV) if (!c.isConnected) TUILES_NAV.delete(c);
+  return [...TUILES_NAV];
+}
+function piloter(corps, n) {
+  const cibles = lie() ? vivantes() : [corps];
+  for (const c of cibles) {
+    const b = c._bornes || {};
+    if (n === 0 || (n < 0 && b.precedent) || (n > 0 && b.suivant)) c._aller(n);
+  }
+}
+function peindreLien() {
+  for (const c of vivantes()) {
+    const b = c.closest(".carte-cadre")?.querySelector(".tb-nav-lien");
+    if (b) { b.setAttribute("aria-pressed", String(lie())); b.title = lie() ? "Tuiles synchronisées : elles changent de mois ensemble" : "Tout synchroniser"; }
+  }
+}
+/** Envoie les tuiles au mois `cle` (AAAA-MM) : la projection seule, ou toutes si elles sont synchronisées. */
+export function allerAuMois(cle) {
+  const cibles = vivantes().filter((c) => lie() || c._genre === "projection");
+  cibles.forEach((c) => c._vers?.(cle));
+  return cibles.length > 0;
+}
+
+// Glisser du doigt sur la tuile, comme les flèches : vers la gauche, le mois suivant ; vers la droite, le précédent.
+function brancherGlisser(corps) {
+  if (corps._glisser) return;
+  corps._glisser = true;
+  let x0 = null, y0 = 0;
+  corps.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1 || e.target.closest("input, select, textarea, dialog")) { x0 = null; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+  }, { passive: true });
+  corps.addEventListener("touchend", (e) => {
+    if (x0 === null) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - x0, dy = t.clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dy) < 40 && !corps.closest(".tb-edition, .vue-edition")) piloter(corps, dx < 0 ? 1 : -1);
+  }, { passive: true });
+}
+
+/** Met (ou remet) les flèches dans le titre de la tuile : `aller(n)` est appelé avec -1, +1 ou 0 (aujourd'hui). */
+function navigation(corps, { libelle, precedent, suivant, retour = null }, aller, { genre = "fenetre", vers = null } = {}) {
   const titre = corps.closest(".carte-cadre")?.querySelector("h2");
   if (!titre) return;
   titre.classList.add("tb-titre-nav");
@@ -419,6 +480,7 @@ function navigation(corps, { libelle, precedent, suivant, retour = null }, aller
       <button type="button" class="tb-nav-btn" data-nav="-1" aria-label="Mois précédent">${icone("left")}</button>
       <span class="tb-nav-libelle" aria-live="polite"></span>
       <button type="button" class="tb-nav-btn" data-nav="1" aria-label="Mois suivant">${icone("right")}</button>
+      <button type="button" class="tb-nav-lien" data-lien aria-pressed="false" aria-label="Tout synchroniser">${icone("link")}</button>
       <button type="button" class="tb-nav-retour" data-nav="0" hidden>Aujourd'hui</button></span>`;
     nav = titre.querySelector(".tb-nav");
   }
@@ -426,9 +488,18 @@ function navigation(corps, { libelle, precedent, suivant, retour = null }, aller
   nav.querySelector("[data-nav='-1']").disabled = !precedent;
   nav.querySelector("[data-nav='1']").disabled = !suivant;
   nav.querySelector("[data-nav='0']").hidden = !retour;
+  Object.assign(corps, { _aller: aller, _vers: vers, _genre: genre, _bornes: { precedent, suivant } });
+  TUILES_NAV.add(corps);
+  brancherGlisser(corps);
+  peindreLien();
   nav.onclick = (e) => {
+    if (e.target.closest("[data-lien]")) {
+      try { localStorage.setItem(LIEES, lie() ? "0" : "1"); } catch { /* sans stockage : pas de synchronisation */ }
+      peindreLien();
+      return;
+    }
     const b = e.target.closest("button[data-nav]");
-    if (b && !b.disabled) aller(Number(b.dataset.nav));
+    if (b && !b.disabled) piloter(corps, Number(b.dataset.nav));
   };
 }
 
@@ -452,8 +523,9 @@ async function tuileGlissante(corps, ctx, dessiner) {
   const montrer = async () => {
     // Les flèches d'abord (désactivées le temps du chargement) : la tuile ne change plus de hauteur ensuite.
     const debut = decaler(fin, -11);
+    const vers = (c) => { if (c < decaler(fin, -11) || c > fin) { fin = c; montrer(); } };
     navigation(corps, { libelle: libelleFenetre({ mois: [debut, fin].map((x) => ({ annee: Number(x.slice(0, 4)),
-      mois: Number(x.slice(5, 7)) })) }), precedent: false, suivant: false, retour: fin !== depart }, () => {});
+      mois: Number(x.slice(5, 7)) })) }), precedent: false, suivant: false, retour: fin !== depart }, () => {}, { vers });
     let f;
     try {
       f = await fenetre(ctx, fin);
@@ -461,7 +533,7 @@ async function tuileGlissante(corps, ctx, dessiner) {
       return;
     }
     navigation(corps, { libelle: libelleFenetre(f), precedent: f.precedent, suivant: f.suivant, retour: fin !== depart },
-      (n) => { fin = n === 0 ? depart : decaler(fin, n); montrer(); });
+      (n) => { fin = n === 0 ? depart : decaler(fin, n); montrer(); }, { vers });
     dessiner(f);
   };
   await montrer();
@@ -521,9 +593,13 @@ enregistrer({
         <b>solde projeté</b> en fin de mois, comme la Projection du mois. La roue crantée de la tuile les masque.</p>
         <p>Les flèches ‹ › font glisser les douze mois d'un mois : vers le passé, ou jusqu'à douze mois devant. Les mois
         à venir (bande « Prévision », barres estompées) sont projetés comme la Projection du mois : revenus récurrents,
-        charges et budgets de la Prévision.</p>`)}`;
+        charges et budgets de la Prévision.</p>
+        <p>En gris, le <b>solde il y a un an</b> : le même mois un an plus tôt, quand le journal remonte jusque-là. Sur
+        téléphone, glisse du doigt sur la tuile pour changer de mois ; le bouton ${icone("link")} synchronise les tuiles qui
+        glissent (elles changent alors de mois ensemble).</p>`)}`;
     const aVenir = ctx.reglages?.a_venir !== "masquer";
-    await tuileGlissante(corps, ctx, (f) => graphiqueFlux(remplacer(corps, "#tb-g-flux"), f, { aVenir }))
+    const anDernier = ctx.reglages?.an_dernier !== "masquer";
+    await tuileGlissante(corps, ctx, (f) => graphiqueFlux(remplacer(corps, "#tb-g-flux"), f, { aVenir, anDernier }))
       .catch(() => graphiqueFlux(corps.querySelector("#tb-g-flux"), d.douze_mois, { aVenir }));
   },
 });
@@ -536,9 +612,12 @@ enregistrer({
       ${lire(`<p>L'excédent (en bleu, au-dessus de zéro) ou le déficit (en orange, en dessous) de chaque mois. En vert
         derrière, le même mois avec les <b>revenus à venir</b> (revenus récurrents encore attendus).</p>
         <p>Les flèches ‹ › font glisser les douze mois d'un mois ; les mois à venir (bande « Prévision ») sont projetés :
-        revenus récurrents moins charges et budgets de la Prévision.</p>`)}`;
+        revenus récurrents moins charges et budgets de la Prévision.</p>
+        <p>Les points gris : le même mois <b>il y a un an</b>, pour comparer. Le bouton ${icone("link")} synchronise les
+        tuiles qui glissent.</p>`)}`;
     const aVenir = ctx.reglages?.a_venir !== "masquer";
-    await tuileGlissante(corps, ctx, (f) => graphiqueExcedent(remplacer(corps, "#tb-g-solde"), f, { aVenir }))
+    const anDernier = ctx.reglages?.an_dernier !== "masquer";
+    await tuileGlissante(corps, ctx, (f) => graphiqueExcedent(remplacer(corps, "#tb-g-solde"), f, { aVenir, anDernier }))
       .catch(() => graphiqueExcedent(corps.querySelector("#tb-g-solde"), d.douze_mois, { aVenir }));
   },
 });
@@ -565,12 +644,17 @@ enregistrer({
         <p>Les flèches ‹ › changent de mois. Un mois passé est tout réel. Un mois à venir (jusqu'à douze mois devant)
         part du solde prévu en fin du mois d'avant et compte aussi les <b>dépenses courantes prévues</b> : les budgets
         de la Prévision, répartis jour par jour.</p>
+        <p>En gris, le solde réel du même mois <b>il y a un an</b>, jour par jour (la roue crantée le masque). Sur
+        téléphone, glisse du doigt sur la tuile pour changer de mois. Le bouton ${icone("link")} fait changer de mois
+        ensemble la projection et les tuiles annuelles.</p>
+        <p>Si le solde projeté passe sous zéro dans les douze mois, un bandeau le dit en haut du Tableau de bord ;
+        « Voir » amène la projection sur ce mois.</p>
         <p>Le <b>reste à vivre ce mois-ci</b> en découle : le solde en fin de mois moins le solde que tu veux garder sur
         le compte (« Modifier » dans sa carte, ou Réglages → Hypothèses), et par jour d'ici la fin du mois. Comme la
         projection, il est daté du dernier relevé importé.</p>`);
     const dessiner = (pr) => {
       corps.innerHTML = `${carteProjection(pr)}${aide}`;
-      graphiqueProjection(pr);
+      graphiqueProjection(pr, { anDernier: ctx.reglages?.an_dernier !== "masquer" });
     };
     const courant = d.projection;
     if (!courant) return dessiner(null);
@@ -587,7 +671,8 @@ enregistrer({
         }
       }
       navigation(corps, { libelle: nomMois(mois), precedent: pr.precedent, suivant: pr.suivant, retour: mois !== ici },
-        (n) => { mois = n === 0 ? ici : decaler(mois, n); montrer(); });
+        (n) => { mois = n === 0 ? ici : decaler(mois, n); montrer(); },
+        { genre: "projection", vers: (c) => { mois = c; montrer(); corps.closest(".tuile, .carte-cadre")?.scrollIntoView({ block: "start", behavior: "smooth" }); } });
       dessiner(pr);
     };
     await montrer();

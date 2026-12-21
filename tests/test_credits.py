@@ -372,3 +372,78 @@ def test_lecture_seule_ne_tente_pas_d_ecrire(conn):
     finally:
         lecture.close()
     assert credits.calculer(conn, AUJOURDHUI)["credits"][0]["anticipes"][0]["statut"] == "retrouvé"
+
+
+# ---------------------------------------------------------------------------------------------- 0.16.0
+
+def test_simuler_un_remboursement_anticipe_duree_ou_mensualite(conn):
+    """1 200 € à 100 €/mois sans intérêts : 300 € en avance en mars font gagner 3 mois, ou baissent la mensualité."""
+    i = _credit(conn)
+    s = credits.simuler_anticipe(conn, i, montant=30000, date="2027-03-10", aujourdhui=AUJOURDHUI)
+    assert (s["avant"]["fin"], s["avant"]["mois_restants"], s["avant"]["mensualite"]) == ("2027-12", 12, 10000)
+    assert (s["duree"]["fin"], s["duree"]["mois_restants"], s["duree"]["mois_gagnes"]) == ("2027-09", 9, 3)
+    assert (s["mensualite"]["fin"], s["mensualite"]["mensualite"], s["mensualite"]["baisse"]) == ("2027-12", 6667, 3333)
+    assert s["duree"]["economie_interets"] == 0 and actions_vides(conn)
+
+
+def actions_vides(conn):
+    return not conn.execute("SELECT 1 FROM credits_anticipes").fetchone()      # une simulation n'enregistre rien
+
+
+def test_simuler_avec_interets_economise_des_interets(conn):
+    i = _credit(conn, restant_du=1000000, mensualite=20000, taux=0.06)
+    s = credits.simuler_anticipe(conn, i, montant=200000, date="2027-01-01", aujourdhui=AUJOURDHUI)
+    assert s["duree"]["economie_interets"] > 0 and s["duree"]["mois_gagnes"] > 0
+    assert 0 < s["mensualite"]["economie_interets"] < s["duree"]["economie_interets"]   # raccourcir économise plus
+    assert s["mensualite"]["mensualite"] < 20000
+
+
+@pytest.mark.parametrize("champs, message", [
+    ({"montant": 0}, "montant"), ({"date": "2026-11-01"}, "passé"), ({"date": "2026-13-01"}, "date"),
+])
+def test_simulation_refusee(conn, champs, message):
+    i = _credit(conn)
+    with pytest.raises(ValueError, match=message):
+        credits.simuler_anticipe(conn, i, **({"montant": 30000, "date": "2027-03-10"} | champs), aujourdhui=AUJOURDHUI)
+
+
+def test_fins_de_credit_et_argent_libere(conn):
+    _credit(conn)                                                               # fin 2027-12, 100 €
+    _credit(conn, nom="Auto Exemple", famille="auto", restant_du=30000, mensualite=15000)   # fin 2027-02, 150 €
+    _credit(conn, nom="Soldé Exemple", restant_du=0)
+    lib = credits.calculer(conn, AUJOURDHUI)["liberations"]
+    assert [(x["mois"], x["montant"], x["cumul"], [c["nom"] for c in x["credits"]]) for x in lib] == [
+        ("2027-02", 15000, 15000, ["Auto Exemple"]), ("2027-12", 10000, 25000, ["Prêt Exemple"])]
+
+
+def test_taux_d_endettement_sur_les_revenus_recurrents(conn):
+    conn.execute("INSERT INTO periodicites (nom, occurrences, mois_consecutifs) VALUES ('Mensuel', 12, 1)")
+    conn.execute("INSERT INTO revenus (libelle, montant, periodicite, jour) VALUES ('Salaire Exemple', 200000, 'Mensuel', 28)")
+    _credit(conn)
+    _credit(conn, nom="Auto Exemple", famille="auto", restant_du=30000, mensualite=15000)
+    e = credits.calculer(conn, AUJOURDHUI)["endettement"]
+    assert (e["mensualites"], e["revenus"], e["taux"], e["seuil"], e["source"]) == (25000, 200000, 0.125, 0.35, "revenus")
+
+
+def test_taux_d_endettement_sans_revenus_recurrents_prend_le_journal(conn):
+    _credit(conn)
+    for m in range(1, 13):
+        conn.execute("INSERT INTO operations (date, type, montant, libelle, compte) VALUES (?, 'Revenu', 100000, 'X', 'A')",
+                     (f"2026-{m:02d}-02" if m < 12 else "2025-12-02",))
+    e = credits.calculer(conn, AUJOURDHUI)["endettement"]
+    assert (e["revenus"], e["taux"], e["source"]) == (100000, 0.1, "journal")
+
+
+def test_interets_payes_estimes(conn):
+    """Emprunté 2 400 € il y a 10 mois à 100 €/mois avec intérêts : 1 000 € versés, 900 € de capital remboursé."""
+    _credit(conn, capital_emprunte=240000, restant_du=150000, restant_au="2026-12-18", debut="2026-02-05",
+            mensualite=10000, prochaine_date="2027-01-05")
+    c = _un(conn)["calcul"]
+    assert c["interets_payes"] == 10 * 10000 - 90000
+
+
+def test_reserve_disponible_faible(conn):
+    _credit(conn, nom="Réserve Exemple", famille="renouvelable", plafond=300000, restant_du=270000, mensualite=0,
+            prochaine_date=None)
+    c = _un(conn, "Réserve Exemple")["calcul"]
+    assert (c["disponible"], c["part_disponible"], c["alerte_disponible"]) == (30000, 0.1, True)

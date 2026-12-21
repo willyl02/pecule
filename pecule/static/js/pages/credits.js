@@ -114,7 +114,65 @@ function avertissements(c) {
   const a = [];
   if (k.bloque) a.push("La mensualité ne couvre pas les intérêts du mois : pas de fin en vue à ce rythme.");
   if (k.sans_taux) a.push("Sans taux, la projection ne compte pas d'intérêts : ajoute le taux (ou le TAEG) pour l'affiner.");
-  return a.map((t) => `<p class="cr-avertissement">${icone("warning")}${t}</p>`).join("");
+  if (k.alerte_disponible) {
+    a.push(`Réserve presque épuisée : plus que <b class="montant">${euros(k.disponible)}</b> disponibles (${Math.round(k.part_disponible * 100)} % du plafond).`);
+  }
+  return a.map((t) => `<p class="cr-avertissement">${icone("warning")}<span>${t}</span></p>`).join("");
+}
+
+/** L'anneau d'un crédit amortissable : capital remboursé, intérêts payés (estimés), restant dû, intérêts à venir. */
+function anneauCredit(c) {
+  const k = c.calcul;
+  if (!c.capital_emprunte || c.plafond || k.rembourse === null) return "";
+  const parts = partsAnneau(c);
+  return `<figure class="cr-anneau-credit" data-anneau="${c.id}">
+    <div class="cr-anneau-mini" data-anneau-graphique="${c.id}" role="img" aria-label="${echapper(c.nom)} : capital remboursé et intérêts"></div>
+    <ul class="cr-anneau-legende">${parts.map((x) => `<li><span class="cr-pastille" style="--c:${x.couleur}${x.pale ? ";opacity:.4" : ""}"></span>${x.nom}
+      <b class="montant">${euros(x.valeur)}</b></li>`).join("")}</ul></figure>`;
+}
+
+function partsAnneau(c, p = G.palette()) {
+  const k = c.calcul;
+  return [
+    { nom: "Capital remboursé", valeur: k.rembourse, couleur: p.entree },
+    ...(k.interets_payes !== null && k.interets_payes !== undefined ? [{ nom: "Intérêts payés (estimés)", valeur: k.interets_payes, couleur: p.sortie }] : []),
+    { nom: "Restant dû", valeur: k.restant_estime, couleur: p.hair },
+    ...(k.interets_restants ? [{ nom: "Intérêts à venir", valeur: k.interets_restants, couleur: p.sortie, pale: true }] : []),
+  ];
+}
+
+function graphiqueAnneau(el, c) {
+  const p = G.palette();
+  const parts = partsAnneau(c, p);
+  G.monter(el, {
+    ...G.base(p),
+    legend: { show: false },
+    tooltip: { trigger: "item", confine: true, backgroundColor: p.surface, borderColor: p.hair, borderWidth: 1,
+      padding: [8, 10], textStyle: { color: p.ink, fontFamily: p.police, fontSize: 13 },
+      extraCssText: "border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);",
+      formatter: (x) => `<b>${echapper(x.name)}</b> : ${echapper(euros(x.value))} (${Math.round(x.percent)} %)` },
+    series: [{ type: "pie", radius: ["62%", "88%"], center: ["50%", "50%"], label: { show: false }, emphasis: { scale: false },
+      itemStyle: { borderColor: p.surface, borderWidth: 2, borderRadius: 3 },
+      data: parts.filter((x) => x.valeur > 0).map((x) => ({ name: x.nom, value: x.valeur,
+        itemStyle: { color: x.couleur, opacity: x.pale ? 0.4 : 1 } })) }],
+    graphic: [{ type: "text", left: "center", top: "center", style: { text: `${Math.round(Math.max(0, c.calcul.progression) * 100)} %`,
+      fill: p.ink, font: `600 15px ${p.police}`, textAlign: "center" } }],
+  });
+}
+
+/** Les utilisations d'une réserve sur une frise : ses tirages et ses achats en plusieurs fois, du plus ancien au plus récent. */
+function friseUtilisations(c) {
+  if (!estReserve(c)) return "";
+  const points = [
+    ...(c.tirages || []).map((t) => ({ date: t.date, montant: t.montant, nom: "" })),
+    ...(c.utilisations || []).filter((u) => u.debut && u.capital_emprunte).map((u) => ({ date: u.debut, montant: u.capital_emprunte, nom: u.nom })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+  if (!points.length) return "";
+  const total = points.reduce((s, x) => s + x.montant, 0);
+  return `<div class="cr-frise-util" data-frise-util="${c.id}"><h4 class="cr-sous-titre">Historique des utilisations
+      <small>${points.length} fois, <span class="montant">${euros(total)}</span> en tout</small></h4>
+    <ol>${points.map((x) => `<li title="${echapper(x.nom || "Utilisation")}"><span class="cr-frise-util-point" aria-hidden="true"></span>
+      <span class="cr-frise-util-date">${dateCourte(x.date)}</span><b class="montant">${euros(x.montant)}</b></li>`).join("")}</ol></div>`;
 }
 
 /** Les charges qui paient ce crédit, chacune avec un lien vers la page Charges. */
@@ -171,7 +229,8 @@ const estReserve = (c) => c.parent_id === null && ["renouvelable", "carte"].incl
 
 function actions(c) {
   const reserve = estReserve(c) ? `<button type="button" class="btn btn-ghost cr-btn-anticipe cr-btn-reserve" data-action="utiliser" data-id="${c.id}" title="J'utilise ma réserve">${icone("wave")}J'utilise ma réserve</button>` : "";
-  return `<span class="cr-actions">${reserve}<button type="button" class="btn btn-ghost cr-btn-anticipe" data-action="anticiper" data-id="${c.id}" title="Noter un remboursement anticipé">${icone("download")}Remboursement anticipé</button>
+  const simuler = c.mensualite ? `<button type="button" class="btn btn-ghost cr-btn-anticipe" data-action="simuler" data-id="${c.id}" title="Et si je remboursais en avance ?">${icone("trend")}Simuler</button>` : "";
+  return `<span class="cr-actions">${reserve}${simuler}<button type="button" class="btn btn-ghost cr-btn-anticipe" data-action="anticiper" data-id="${c.id}" title="Noter un remboursement anticipé">${icone("download")}Remboursement anticipé</button>
     <button type="button" class="btn btn-ghost btn-icone" data-action="modifier" data-id="${c.id}" title="Modifier">${icone("pencil", "Modifier")}</button>
     <button type="button" class="btn btn-ghost btn-icone btn-danger" data-action="supprimer" data-id="${c.id}" title="Supprimer">${icone("trash", "Supprimer")}</button></span>`;
 }
@@ -227,10 +286,10 @@ function credit(c) {
   return `<article class="card cr-credit" data-id="${c.id}">
     <div class="cr-tete"><div><h3>${echapper(c.nom)}</h3>${sous ? `<small>${sous}</small>` : ""}</div>${statut(c)}${actions(c)}</div>
     <div class="cr-corps${graphique ? "" : " cr-sans-graphique"}">
-      <div>${chiffres(c)}${barre(c)}${avertissements(c)}</div>
+      <div>${chiffres(c)}${barre(c)}${anneauCredit(c)}${avertissements(c)}</div>
       ${graphique ? `<div class="cr-graphique" data-graphique="${c.id}" role="img" aria-label="${echapper(c.nom)} : restant dû mois par mois"></div>` : ""}
     </div>
-    ${tirages(c)}${anticipes(c)}${journal(c)}${chargesLiees(c)}
+    ${friseUtilisations(c)}${tirages(c)}${anticipes(c)}${journal(c)}${chargesLiees(c)}
     ${c.utilisations.length ? `<h4 class="cr-sous-titre">Achats en plusieurs fois</h4><ul class="cr-utilisations">${c.utilisations.map(utilisation).join("")}</ul>` : ""}
     ${contrat(c)}
   </article>`;
@@ -314,14 +373,14 @@ const aujourdhuiIso = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-function formulaireAnticipe(c) {
+function formulaireAnticipe(c, { montant = "", date = "" } = {}) {
   const note = c.restant_au ? `<p class="cr-aide">Un remboursement fait avant le ${dateCourte(c.restant_au)} est déjà dans le restant dû
     donné par la banque : il ne change pas le calcul. Pense plutôt à mettre le restant dû à jour.</p>` : "";
   return `<form class="ma-form cr-form" id="cr-form-anticipe" data-id="${c.id}"><h2>Remboursement anticipé</h2>
     <p class="cr-aide">« ${echapper(c.nom)} » : reste <b class="montant">${euros(c.calcul.restant_estime)}</b> aujourd'hui.</p>
     <div class="ma-champs">
-      <label class="field"><span>Date du remboursement</span><input type="date" name="date" required value="${aujourdhuiIso()}"></label>
-      <label class="field"><span>Montant remboursé (€)</span><input type="text" name="montant" inputmode="decimal" autocomplete="off" required placeholder="ex. 2 000"></label>
+      <label class="field"><span>Date du remboursement</span><input type="date" name="date" required value="${date || aujourdhuiIso()}"></label>
+      <label class="field"><span>Montant remboursé (€)</span><input type="text" name="montant" inputmode="decimal" autocomplete="off" required placeholder="ex. 2 000" value="${echapper(montant)}"></label>
     </div>
     <fieldset class="cr-effet"><legend>Effet sur le crédit</legend>
       <label><input type="radio" name="effet" value="duree" checked> Réduire la durée <small>(même mensualité, dernière échéance plus tôt)</small></label>
@@ -334,6 +393,40 @@ function formulaireAnticipe(c) {
     <p class="ma-erreur" role="alert"></p>
     <div class="inline-actions"><button class="btn btn-primary" type="submit">Enregistrer</button>
       <button class="btn btn-ghost" type="button" data-action="fermer">Annuler</button></div></form>`;
+}
+
+function formulaireSimulation(c) {
+  return `<form class="ma-form cr-form" id="cr-form-simuler" data-id="${c.id}"><h2>Et si je remboursais en avance ?</h2>
+    <p class="cr-aide">« ${echapper(c.nom)} » : reste <b class="montant">${euros(c.calcul.restant_estime)}</b> aujourd'hui.
+      Une simulation n'enregistre rien.</p>
+    <div class="ma-champs">
+      <label class="field"><span>Montant remboursé en avance (€)</span><input type="text" name="montant" inputmode="decimal" autocomplete="off" placeholder="ex. 2 000"></label>
+      <label class="field"><span>Date</span><input type="date" name="date" value="${aujourdhuiIso()}" min="${aujourdhuiIso()}"></label>
+    </div>
+    <div class="cr-simulation" id="cr-simulation" aria-live="polite"><p class="cr-aide">Saisis un montant pour comparer.</p></div>
+    <p class="ma-erreur" role="alert"></p>
+    <div class="inline-actions"><button class="btn btn-primary" type="submit" disabled>Noter ce remboursement anticipé</button>
+      <button class="btn btn-ghost" type="button" data-action="fermer">Fermer</button></div></form>`;
+}
+
+/** Le résultat d'une simulation : aujourd'hui, puis les deux choix côte à côte. */
+function resultatSimulation(s) {
+  const m = (x) => (x ? echapper(nomMois(x, { long: true })) : "–");
+  const gain = (x) => (x > 0 ? `<b class="montant revenu">${euros(x)}</b>` : `<span class="montant">${euros(0)}</span>`);
+  const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+  return `<p class="cr-sim-avant">Aujourd'hui : fin en <b>${m(s.avant.fin)}</b> (${pluriel(s.avant.mois_restants, "échéance")}),
+      <span class="montant">${euros(s.avant.interets)}</span> d'intérêts encore à payer.</p>
+    <div class="cr-sim-choix">
+      <section data-effet="duree"><h3>${icone("clock")}Réduire la durée</h3>
+        <p>Fin en <b>${m(s.duree.fin)}</b>${s.duree.mois_gagnes > 0 ? ` : <b>${s.duree.mois_gagnes} mois</b> plus tôt` : ""}</p>
+        <p>Intérêts économisés : ${gain(s.duree.economie_interets)}</p>
+        <p class="cr-sim-note">même mensualité (<span class="montant">${euros(s.avant.mensualite)}</span>)</p></section>
+      <section data-effet="mensualite"><h3>${icone("download")}Réduire la mensualité</h3>
+        <p>Nouvelle mensualité : <b class="montant">${euros(s.mensualite.mensualite)}</b>${s.mensualite.baisse > 0 ? ` (−${euros(s.mensualite.baisse)})` : ""}</p>
+        <p>Intérêts économisés : ${gain(s.mensualite.economie_interets)}</p>
+        <p class="cr-sim-note">même fin (${m(s.mensualite.fin)})</p></section>
+    </div>
+    ${s.sans_taux ? '<p class="cr-aide">Sans taux, pas d\'intérêts à économiser : ajoute le taux du crédit pour les voir.</p>' : ""}`;
 }
 
 function formulaireReserve(c) {
@@ -476,8 +569,8 @@ function brancher(racine, d, redessiner, rubrique = "") {
     });
     dialogue.showModal();
   };
-  const anticiper = (c) => {
-    dialogue.innerHTML = formulaireAnticipe(c);
+  const anticiper = (c, prerempli = {}) => {
+    dialogue.innerHTML = formulaireAnticipe(c, prerempli);
     const f = dialogue.querySelector("#cr-form-anticipe");
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
@@ -492,6 +585,38 @@ function brancher(racine, d, redessiner, rubrique = "") {
       } catch (err) {
         f.querySelector(".ma-erreur").textContent = err.message;
       }
+    });
+    if (!dialogue.open) dialogue.showModal();
+  };
+  const simuler = (c) => {
+    dialogue.innerHTML = formulaireSimulation(c);
+    const f = dialogue.querySelector("#cr-form-simuler");
+    const zone = f.querySelector("#cr-simulation");
+    const noter = f.querySelector("button[type=submit]");
+    let attente = null;
+    let tour = 0;
+    const calculer = async () => {
+      const montant = versCentimes(f.elements.montant.value);
+      noter.disabled = true;
+      if (!montant || Number.isNaN(montant) || montant <= 0) {
+        zone.innerHTML = '<p class="cr-aide">Saisis un montant pour comparer.</p>';
+        return;
+      }
+      const ici = ++tour;
+      try {
+        const r = await api.get(`/api/credits/${c.id}/simulation?${new URLSearchParams({ montant, date: f.elements.date.value })}`);
+        if (ici !== tour) return;
+        zone.innerHTML = resultatSimulation(r);
+        noter.disabled = false;
+        f.querySelector(".ma-erreur").textContent = "";
+      } catch (err) {
+        if (ici === tour) { zone.innerHTML = ""; f.querySelector(".ma-erreur").textContent = err.message; }
+      }
+    };
+    f.addEventListener("input", () => { clearTimeout(attente); attente = setTimeout(calculer, 250); });
+    f.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      anticiper(c, { montant: f.elements.montant.value, date: f.elements.date.value });
     });
     dialogue.showModal();
   };
@@ -528,6 +653,7 @@ function brancher(racine, d, redessiner, rubrique = "") {
     const c = tous(d).find((x) => x.id === Number(b.dataset.id));
     try {
       if (b.dataset.action === "anticiper") { anticiper(c); return; }
+      if (b.dataset.action === "simuler") { simuler(c); return; }
       if (b.dataset.action === "utiliser") { utiliser(c); return; }
       if (b.dataset.action === "modifier") ouvrir(c);
       else if (b.dataset.action === "supprimer") {
@@ -642,6 +768,8 @@ function rubriquePage(conteneur, parametres, d, redessiner, rubrique) {
   for (const c of credits) {
     const el = conteneur.querySelector(`[data-graphique="${c.id}"]`);
     if (el) graphiqueCredit(el, c);
+    const anneau = conteneur.querySelector(`[data-anneau-graphique="${c.id}"]`);
+    if (anneau) graphiqueAnneau(anneau, c);
   }
   brancher(conteneur, d, redessiner, rubrique);
   const vise = parametres.query?.get("credit");

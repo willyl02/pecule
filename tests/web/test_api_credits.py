@@ -55,3 +55,16 @@ def test_api_utiliser_une_reserve_puis_annuler(client, deux_personnes):
     assert client.delete(f"/api/credits/tirages/{c['tirages'][0]['id']}", headers=ECRIRE).status_code == 200
     c = client.get("/api/credits").json()["credits"][0]
     assert (c["restant_du"], c["tirages"]) == (0, [])
+
+
+def test_api_simuler_un_remboursement_anticipe(client, deux_personnes):
+    i = client.post("/api/credits", json={"nom": "Prêt Exemple", "famille": "consommation", "restant_du": 120000,
+                                          "restant_au": "2026-12-01", "mensualite": 10000, "prochaine_date": "2027-01-05"},
+                    headers=ECRIRE).json()["id"]
+    r = client.get(f"/api/credits/{i}/simulation", params={"montant": 30000})
+    assert r.status_code == 200 and r.json()["duree"]["mois_gagnes"] == 3
+    assert client.get("/api/credits").json()["credits"][0]["anticipes"] == []       # rien d'enregistré
+    r = client.get(f"/api/credits/{i}/simulation", params={"montant": 0})
+    assert r.status_code == 400
+    d = client.get("/api/credits").json()
+    assert d["liberations"][0]["montant"] == 10000 and "taux" in d["endettement"]

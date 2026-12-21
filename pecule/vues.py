@@ -25,6 +25,7 @@ CARTES: dict[str, str] = {
     "patrimoine": "epargne", "projets": "epargne",
     "solde-cumule": "prevision",
     "credits": "credits", "credits-repartition": "credits", "credits-frise": "credits",
+    "credits-fins": "credits",
 }
 VUE_ORIGINE: tuple[str, ...] = ("reste-a-vivre", "indicateurs", "douze-mois", "rapprochement", "flux-compte",
                                 "excedent", "socle-charges", "projection")

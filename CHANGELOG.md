@@ -1,5 +1,23 @@
 # Historique des versions
 
+## 0.16.0 — Crédits et tableau de bord
+
+- Crédits : bouton **Simuler** sur chaque crédit, « et si je remboursais X € en avance ? » : nouvelle date de fin et
+  intérêts économisés en gardant la mensualité, ou nouvelle mensualité en gardant la fin. Rien n'est enregistré ;
+  « Noter ce remboursement anticipé » ouvre la fiche déjà remplie.
+- Crédits : nouvelle carte **Fins de crédit et argent libéré** (mois par mois, les crédits qui se terminent et ce
+  qu'ils libèrent, avec le cumul et un lien vers la Prévision de l'année), à ajouter aussi au Tableau de bord.
+- Crédits : **taux d'endettement** dans la Synthèse (mensualités ÷ revenus récurrents, repère de 35 %).
+- Crédits : un **anneau** par prêt (capital remboursé, intérêts payés estimés, restant dû, intérêts à venir) ; une
+  réserve presque épuisée (disponible sous 20 % du plafond) est signalée, et ses utilisations s'alignent sur une frise.
+- Tableau de bord : sur téléphone, **glisser du doigt** sur une tuile change de mois.
+- Tableau de bord : en gris, le même mois **il y a un an** (Projection du mois, Revenus, dépenses et solde du compte,
+  Excédent ou déficit) ; la roue crantée le masque.
+- Tableau de bord : **bandeau de découvert à venir** si le solde projeté passe sous zéro d'ici douze mois, avec un
+  bouton qui amène la Projection sur ce mois.
+- Tableau de bord : bouton **synchroniser** (maillon) à côté des flèches : les tuiles qui glissent changent de mois
+  ensemble.
+
 ## 0.15.0 — Glisser de mois en mois
 
 - **Projection du mois** : des flèches ‹ › en haut de la tuile changent de mois. Un mois passé est tout réel ; un mois

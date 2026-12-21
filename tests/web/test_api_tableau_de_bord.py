@@ -56,3 +56,17 @@ def test_api_projection_d_un_autre_mois_et_fenetre(client, deux_personnes, base)
     assert r.status_code == 400 and "Mois invalide" in r.json()["detail"]
     r = client.get("/api/tableau-de-bord/fenetre", params={"fin": f"{aujourd_hui.year + 2}-01"})
     assert r.status_code == 400 and "douze mois" in r.json()["detail"]
+
+
+def test_api_alerte_decouvert_a_venir(client, deux_personnes, base):
+    """Le tableau de bord signale le premier mois où le solde projeté passerait sous zéro."""
+    from datetime import date
+    base.execute("INSERT INTO comptes (nom, nature, decouvert) VALUES ('Compte courant', 'courant', 0)")
+    base.execute("INSERT INTO periodicites (nom, occurrences, mois_consecutifs) VALUES ('Mensuel', 12, 1)")
+    base.execute("INSERT INTO charges (libelle, montant, periodicite, jour) VALUES ('Loyer Exemple', 70000, 'Mensuel', 28)")
+    hier = date.fromordinal(date.today().toordinal() - 1).isoformat()
+    base.execute("INSERT INTO operations (date, type, libelle, montant, compte) VALUES (?, 'Revenu', 'X', 100000,"
+                 " 'Compte courant')", (hier,))
+    a = client.get("/api/tableau-de-bord", params={"annee": date.today().year}).json()["alerte"]
+    assert a["point_bas"] < 0 and a["depasse"] is True and a["date"] > hier
+    assert client.get("/api/tableau-de-bord", params={"annee": 2026}).json()["alerte"] is not None

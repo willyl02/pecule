@@ -134,3 +134,7 @@ def test_fenetre_de_douze_mois_avec_la_suite_projetee(conn):
     assert (f["precedent"], f["suivant"]) == (True, True)
     assert fenetre(conn, 2026, 3, "Compte courant", date(2026, 9, 12))["precedent"] is False   # le journal commence en mars
     assert fenetre(conn, 2027, 9, "Compte courant", date(2026, 9, 12))["suivant"] is False
+    # Le même mois un an plus tôt, pour une courbe grise : rien avant le début du journal.
+    assert (f["mois"][-1]["solde_an_dernier"], f["mois"][-1]["solde_compte_an_dernier"]) == (None, None)
+    mars = fenetre(conn, 2027, 3, "Compte courant", date(2026, 9, 12))["mois"][-1]
+    assert (mars["solde_an_dernier"], mars["solde_compte_an_dernier"]) == (-40000, 40000)

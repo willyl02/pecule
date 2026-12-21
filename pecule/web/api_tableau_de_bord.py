@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from .. import personnes, tuiles, vues
 from .. import tableau_de_bord as T
 from ..personnes import Personne
-from ..projection import projeter
+from ..projection import alerte_decouvert, projeter
 from .securite import conn, personne
 
 routeur = APIRouter(dependencies=[Depends(personne)])
@@ -27,7 +27,8 @@ def tableau_de_bord(annee: int, c: sqlite3.Connection = Depends(conn)) -> dict:
     compte = T.compte_suivi(c)
     return {"compte": compte, "comptes": [r[0] for r in c.execute("SELECT nom FROM comptes ORDER BY ordre, id")],
             "indicateurs": T.indicateurs(c, annee), "douze_mois": T.douze_mois(c, annee, compte),
-            "rapprochement": T.rapprochement(c, compte), "projection": projeter(c, compte, date.today())}
+            "rapprochement": T.rapprochement(c, compte), "projection": projeter(c, compte, date.today()),
+            "alerte": alerte_decouvert(c, compte, date.today())}
 
 
 def _mois(texte: str) -> tuple[int, int]:

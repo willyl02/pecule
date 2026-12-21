@@ -31,7 +31,7 @@ TEXTE_MIN, TEXTE_MAX = 2, 40
 LARGEUR_CARTE: dict[str, int] = {
     **{carte: 12 for carte in vues.CARTES},
     "douze-mois": 8,
-    "rapprochement": 4, "flux-compte": 4, "excedent": 4, "socle-charges": 4,
+    "rapprochement": 4, "flux-compte": 4, "excedent": 4, "socle-charges": 4, "credits-fins": 6,
     "postes-lourds": 6, "fixe-variable": 6, "socle-categorie": 6, "depenses-identifiees": 6,
 }
 
@@ -49,7 +49,7 @@ ZONES: dict[str, tuple[tuple[str, int], ...]] = {
     "bilan-ecarts": (("ce-qui-a-bouge", 12),),
     "epargne": (("projets", 12), ("patrimoine", 12)),
     "prevision": (("solde-cumule", 12),),
-    "credits": (("credits", 12), ("credits-repartition", 12), ("credits-frise", 12)),
+    "credits": (("credits", 12), ("credits-repartition", 12), ("credits-frise", 12), ("credits-fins", 12)),
 }
 TABLEAU_DE_BORD = "tableau-de-bord"
 
@@ -94,9 +94,15 @@ TYPES["rythme"]["reglages"] += [
     _choix("decouvert", "Découvert autorisé", [("montrer", "Montrer sa limite"), ("masquer", "Ne pas la montrer")],
            "montrer")]
 
+# Le même mois un an plus tôt, en gris derrière (projection.py, tableau_de_bord.fenetre).
+for _carte in ("flux-compte", "excedent", "projection"):
+    TYPES[_carte]["reglages"] = TYPES[_carte]["reglages"] + [
+        _choix("an_dernier", "Il y a un an", [("montrer", "Le montrer en gris"), ("masquer", "Ne pas le montrer")],
+               "montrer")]
+
 _ID = re.compile(r"^[0-9a-f]{8}$")
 _NOMS_CHOIX = {"style": "Style", "regroupement": "Regroupement", "periode": "Période", "a_venir": "Revenus à venir",
-               "negatif": "Solde négatif", "decouvert": "Découvert autorisé"}
+               "negatif": "Solde négatif", "decouvert": "Découvert autorisé", "an_dernier": "Il y a un an"}
 
 
 def _entier(x) -> bool:

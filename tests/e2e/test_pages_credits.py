@@ -253,3 +253,41 @@ def test_reserves_barre_rembourse_utiliser_et_ajouter(ouvrir):
     page.wait_for_selector(carte, state="detached")
     assert page.locator(".toast.erreur").count() == 0
     assert not erreurs
+
+
+def test_endettement_fins_anneau_simulateur_et_frise_des_utilisations(ouvrir):
+    """0.16.0 : le taux d'endettement et les fins de crédit sur la synthèse, l'anneau de chaque crédit, le
+    simulateur de remboursement anticipé (rien d'enregistré) et la frise des utilisations d'une réserve."""
+    page, erreurs, capturer = ouvrir("credits", "#cr-tableau")
+    page.wait_for_selector("#cr-endettement")
+    assert "Taux d'endettement" in page.inner_text("#cr-endettement")
+    page.wait_for_selector("#cr-fins li")
+    fins = _api(page, "/api/credits")["liberations"]
+    assert page.locator("#cr-fins li").count() == len(fins) >= 2
+    assert page.locator("#cr-fins li").first.get_attribute("data-mois") == fins[0]["mois"]
+
+    page.goto(page.url.split("#")[0] + "#/credits-immobilier")
+    immo = _credit(page, "Prêt immobilier")
+    attendre(lambda: dessine(page, f"[data-anneau-graphique='{immo['id']}']"))
+    assert "Capital remboursé" in page.inner_text(f"[data-anneau='{immo['id']}']")
+    page.click(f".cr-credit[data-id='{immo['id']}'] [data-action='simuler']")
+    page.fill("#cr-form-simuler [name=montant]", "10 000")
+    page.wait_for_selector("#cr-simulation [data-effet='duree']")
+    assert "Intérêts économisés" in page.inner_text("#cr-simulation")
+    assert "plus tôt" in page.inner_text("#cr-simulation [data-effet='duree']")
+    page.click("#cr-form-simuler button[type=submit]")
+    page.wait_for_selector("#cr-form-anticipe")
+    assert page.input_value("#cr-form-anticipe [name=montant]") == "10 000"
+    page.click("#cr-form-anticipe [data-action='fermer']")
+    assert _credit(page, "Prêt immobilier")["anticipes"] == []
+
+    reserve = _credit(page, "Réserve d'argent")
+    page.evaluate("""async (id) => { const r = await fetch(`/api/credits/${id}/reserve`, {method: 'POST',
+        headers: {'X-Pecule': '1', 'Content-Type': 'application/json'},
+        body: JSON.stringify({date: new Date().toISOString().slice(0, 10), montant: 50000, duree_mois: 10})});
+        if (!r.ok) throw new Error(await r.text()); }""", reserve["id"])
+    page.goto(page.url.split("#")[0] + "#/credits-organismes")
+    page.wait_for_selector(f"[data-frise-util='{reserve['id']}'] li")
+    assert "500,00" in page.inner_text(f"[data-frise-util='{reserve['id']}']")
+    capturer("credits-016")
+    assert not erreurs

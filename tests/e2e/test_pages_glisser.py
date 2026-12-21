@@ -59,3 +59,60 @@ def test_projection_et_tuiles_glissent_de_mois_en_mois(ouvrir):
     attendre(lambda: _libelle(page, "excedent") == "déc. 2025 – nov. 2026")
     assert not erreurs
     capturer("tuiles-glissantes")   # le changement de thème redessine les tuiles : en dernier
+
+
+def _glisser(page, carte, dx):
+    """Un glissement du doigt sur le corps de la tuile (dx < 0 : vers la gauche)."""
+    page.evaluate("""([sel, dx]) => {
+      const el = document.querySelector(sel);
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + 60;
+      const touche = (cx) => new Touch({ identifier: 1, target: el, clientX: cx, clientY: y });
+      el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [touche(x)], changedTouches: [touche(x)] }));
+      el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [touche(x + dx)] }));
+    }""", [f"[data-carte='{carte}'] .carte-corps, [data-carte='{carte}'] .tb-graphique", dx])
+
+
+def test_an_dernier_glisser_synchroniser_et_alerte_decouvert(ouvrir, tmp_path):
+    import sqlite3
+    page, erreurs, capturer = ouvrir("tableau-de-bord", "[data-carte='projection'] .tb-nav-libelle")
+    attendre(lambda: dessine(page, "#tb-g-projection") and dessine(page, "#tb-g-flux") and dessine(page, "#tb-g-solde"))
+    assert page.locator("#tb-alerte .tb-alerte-decouvert").count() == 0   # la démo ne passe pas sous zéro
+
+    # Glisser du doigt vers la gauche : le mois suivant ; janvier 2027 montre en gris janvier 2026
+    _glisser(page, "projection", -120)
+    attendre(lambda: _libelle(page, "projection") == "janvier 2027")
+    attendre(lambda: "Il y a un an" in [s["nom"] for s in series(page, "#tb-g-projection")])
+    _glisser(page, "projection", 120)
+    attendre(lambda: _libelle(page, "projection") == "décembre 2026")
+    _glisser(page, "flux-compte", -120)
+    attendre(lambda: _libelle(page, "flux-compte") == "févr. 2026 – janv. 2027")
+    attendre(lambda: "Solde il y a un an" in [s["nom"] for s in series(page, "#tb-g-flux")])
+    page.click("[data-carte='flux-compte'] .tb-nav-retour")
+    attendre(lambda: _libelle(page, "flux-compte") == "janv. – déc. 2026")
+
+    # Tout synchroniser : une flèche fait glisser les trois tuiles
+    page.click("[data-carte='projection'] .tb-nav-lien")
+    assert page.locator(".tb-nav-lien[aria-pressed='true']").count() == 3
+    _cliquer(page, "excedent", 1)
+    attendre(lambda: _libelle(page, "projection") == "janvier 2027" and _libelle(page, "flux-compte") == "févr. 2026 – janv. 2027"
+             and _libelle(page, "excedent") == "févr. 2026 – janv. 2027")
+    page.click("[data-carte='projection'] .tb-nav-retour")
+    attendre(lambda: _libelle(page, "projection") == "décembre 2026" and _libelle(page, "excedent") == "janv. – déc. 2026")
+    page.click("[data-carte='excedent'] .tb-nav-lien")
+    assert page.locator(".tb-nav-lien[aria-pressed='true']").count() == 0
+
+    # Un gros prélèvement en mars : le bandeau prévient et envoie la Projection en mars 2027
+    base = sqlite3.connect(tmp_path / "donnees" / "pecule.db")
+    base.execute("INSERT INTO charges (libelle, montant, periodicite, jour, premier_mois, projection)"
+                 " VALUES ('Travaux Exemple', 9000000, 'Annuel', 10, 3, 1)")
+    base.commit()
+    base.close()
+    page.reload()
+    page.wait_for_selector("#tb-alerte .tb-alerte-decouvert")
+    texte = page.inner_text("#tb-alerte")
+    assert "10 mars 2027" in texte and "au-delà du découvert autorisé" in texte
+    page.click("#tb-alerte button")
+    attendre(lambda: _libelle(page, "projection") == "mars 2027")
+    capturer("tableau-de-bord-alerte")
+    assert not erreurs

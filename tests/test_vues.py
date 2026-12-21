@@ -7,7 +7,7 @@ from pecule import vues
 
 
 def test_catalogue():
-    assert len(vues.CARTES) == 28 and vues.CARTES["projets"] == "epargne"
+    assert len(vues.CARTES) == 29 and vues.CARTES["projets"] == "epargne"
     assert list(vues.CARTES)[:8] == list(vues.VUE_ORIGINE) == [
         "reste-a-vivre", "indicateurs", "douze-mois", "rapprochement", "flux-compte", "excedent", "socle-charges",
         "projection"]

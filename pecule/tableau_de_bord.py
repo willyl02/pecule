@@ -147,6 +147,20 @@ def fenetre(conn: sqlite3.Connection, annee: int, mois: int, compte: str | None,
                          "taux": _taux(revenus - depenses, revenus), "solde_compte": pr["fin_de_mois"],
                          "revenus_a_venir": 0, "a_venir": [], "solde_compte_projete": None, "prevu": True})
     premier = premier_mois(conn)
+    frontiere = derniere_date(conn)
+    budgets: dict[int, dict] = {}
+    for x in resultat:   # le même mois un an plus tôt (réel), pour une courbe grise
+        a = x["annee"] - 1
+        connu = premier and frontiere and premier <= (a, x["mois"]) <= (int(frontiere[:4]), int(frontiere[5:7]))
+        if not connu:
+            x["solde_an_dernier"] = x["solde_compte_an_dernier"] = None
+            continue
+        if a not in budgets:
+            budgets[a] = _budget(conn, a)
+        b = budgets[a][x["mois"]]
+        x["solde_an_dernier"] = b["Revenu"] - b["Dépense"]
+        suivant = date(a + 1, 1, 1) if x["mois"] == 12 else date(a, x["mois"] + 1, 1)
+        x["solde_compte_an_dernier"] = solde_au(conn, compte, suivant) if compte else None
     return {"mois": resultat, "precedent": bool(premier and (annee, mois) > premier),
             "suivant": (annee, mois) < limite}
 

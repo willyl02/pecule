@@ -95,7 +95,52 @@ def projeter(conn: sqlite3.Connection, compte: str | None, aujourd_hui: date,
     resultat["statut"] = "réalisé" if cible < courant else ("en cours" if cible == courant else "prévu")
     resultat["precedent"] = "%04d-%02d" % _mois_plus(*cible, -1) if premier and cible > premier else None
     resultat["suivant"] = "%04d-%02d" % _mois_plus(*cible, 1) if cible < limite else None
+    resultat["an_dernier"] = _an_dernier(conn, compte, *cible, frontiere, premier)
     return resultat
+
+
+def _an_dernier(conn: sqlite3.Connection, compte: str, annee: int, mois: int, frontiere: str | None,
+                premier: tuple[int, int] | None) -> dict | None:
+    """Le solde réel en fin de chaque jour du même mois un an plus tôt (jusqu'à la dernière date du journal), pour
+    comparer : {mois, soldes}. None si le journal ne remonte pas jusque-là."""
+    a = annee - 1
+    if not premier or not frontiere or (a, mois) < premier:
+        return None
+    debut = date(a, mois, 1)
+    fin = min(date(a, mois, calendar.monthrange(a, mois)[1]), date.fromisoformat(frontiere[:10]))
+    if fin < debut:
+        return None
+    mouvements = dict(conn.execute(
+        "SELECT CAST(substr(date, 9, 2) AS INTEGER), sum(CASE type WHEN 'Revenu' THEN montant ELSE -montant END)"
+        " FROM operations WHERE compte = ? AND date >= ? AND date <= ? GROUP BY 1",
+        (compte, debut.isoformat(), fin.isoformat())).fetchall())
+    solde, soldes = solde_au(conn, compte, debut), []
+    for n in range(1, fin.day + 1):
+        solde += mouvements.get(n, 0)
+        soldes.append(solde)
+    return {"mois": f"{a:04d}-{mois:02d}", "soldes": soldes}
+
+
+def alerte_decouvert(conn: sqlite3.Connection, compte: str | None, aujourd_hui: date) -> dict | None:
+    """Le premier mois, du mois en cours à douze mois devant, où le solde projeté passerait sous zéro (les jours déjà
+    au journal ne comptent pas) : {mois, date (le premier jour sous zéro), point_bas, point_bas_le, decouvert,
+    depasse (au-delà du découvert autorisé)}. None si rien de tel n'est prévu."""
+    if not compte:
+        return None
+    frontiere = derniere_date(conn)
+    a, m = aujourd_hui.year, aujourd_hui.month
+    pr = _projeter(conn, compte, a, m, frontiere, solde_au(conn, compte, date(a, m, 1)), 0)
+    for i in range(13):
+        if i:
+            a, m = _mois_plus(a, m, 1)
+            pr = _projeter(conn, compte, a, m, frontiere, pr["fin_de_mois"], budgets_prevus(conn, a, m))
+        sous = [j for j in pr["jours"] if j["solde"] < 0 and (frontiere is None or j["date"] > frontiere)]
+        if sous:
+            bas = min(sous, key=lambda j: j["solde"])
+            return {"mois": f"{a:04d}-{m:02d}", "date": sous[0]["date"], "point_bas": bas["solde"],
+                    "point_bas_le": bas["date"], "decouvert": pr["decouvert"],
+                    "depasse": bas["solde"] < -pr["decouvert"]}
+    return None
 
 
 def _projeter(conn: sqlite3.Connection, compte: str, annee: int, mois: int, frontiere: str | None, solde_debut: int,

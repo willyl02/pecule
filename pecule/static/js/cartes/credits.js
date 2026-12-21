@@ -1,7 +1,8 @@
 // Les cartes des Crédits, en tête de la synthèse et copiables sur le Tableau de bord : « Mes crédits » (0.11.0 : ce qui
 // reste dû en tout, les mensualités, les intérêts encore à payer, le mois où le dernier crédit se termine et la
 // projection de tous les crédits ensemble), « La répartition des crédits » (0.12.0 : restant dû et mensualités par
-// type, en anneaux) et « La frise des crédits » (0.12.0 : chaque crédit de son début à sa dernière échéance).
+// type, en anneaux), « La frise des crédits » (0.12.0 : chaque crédit de son début à sa dernière échéance) et « Fins
+// de crédit et argent libéré » (0.16.0 : chaque fin de crédit et la mensualité qu'elle libère).
 import * as G from "../graphiques.js";
 import { dateCourte, echapper, euros } from "../format.js";
 import { icone } from "../icones.js";
@@ -102,12 +103,55 @@ export function syntheseCredits(d) {
   if (!d.totaux.nombre) {
     return `${lire}<p class="tb-vide" id="cr-graphique-vide">Aucun crédit : ajoute-les dans <a href="#/credits">Crédits</a>.</p>`;
   }
-  return `${lire}${tuiles(d.totaux)}
+  return `${lire}${tuiles(d.totaux)}${endettement(d.endettement)}
     ${d.projection.series.length ? `<h4 class="cr-graphe-titre">Restant dû</h4>
       <div class="cr-ensemble" id="cr-ensemble" role="img" aria-label="Restant dû de tous les crédits, mois par mois"></div>
       <h4 class="cr-graphe-titre">Mensualités par mois</h4>
       <div class="cr-ensemble cr-mensualites" id="cr-mensualites" role="img" aria-label="Mensualités de tous les crédits, mois par mois"></div>`
     : '<p class="tb-vide">Tous les crédits sont remboursés.</p>'}`;
+}
+
+/** Le taux d'endettement : les mensualités sur les revenus d'un mois, en jauge, avec le repère de 35 %. */
+export function endettement(e) {
+  if (!e || !e.mensualites) return "";
+  if (!e.taux) {
+    return `<p class="cr-endettement-vide" id="cr-endettement">${icone("info")}Pour le taux d'endettement, déclare tes revenus
+      récurrents (page Revenus) ou importe ton journal.</p>`;
+  }
+  const pc = (x) => `${(x * 100).toFixed(1).replace(".", ",")} %`;
+  const echelle = Math.max(0.5, Math.ceil(e.taux * 10) / 10);   // la jauge va jusqu'à 50 % (plus si dépassé)
+  const etat = e.taux > e.seuil ? "cr-endet-haut" : e.taux > e.seuil - 0.05 ? "cr-endet-limite" : "cr-endet-ok";
+  const source = e.source === "revenus" ? "revenus récurrents" : "revenus moyens du journal (12 derniers mois)";
+  return `<div class="cr-endettement ${etat}" id="cr-endettement">
+    <div class="cr-endet-tete"><span>Taux d'endettement</span><b>${pc(e.taux)}</b></div>
+    <div class="cr-endet-jauge" role="meter" aria-valuemin="0" aria-valuemax="${Math.round(echelle * 100)}"
+      aria-valuenow="${Math.round(e.taux * 100)}" aria-label="Taux d'endettement : ${pc(e.taux)}">
+      <span class="cr-endet-rempli" style="width:${Math.min(100, (e.taux / echelle) * 100)}%"></span>
+      <span class="cr-endet-repere" style="left:${(e.seuil / echelle) * 100}%" title="Repère : ${pc(e.seuil)}"></span>
+    </div>
+    <small><span class="montant">${euros(e.mensualites)}</span> de mensualités sur <span class="montant">${euros(e.revenus)}</span>
+      de ${source} par mois · repère des banques : ${pc(e.seuil)}${e.taux > e.seuil ? " (dépassé)" : ""}</small></div>`;
+}
+
+// ------------------------------------------------------------------ fins de crédit
+
+/** Les fins de crédit à venir, en frise verticale : le mois, la mensualité libérée, le total libéré depuis aujourd'hui. */
+export function fins(d) {
+  const lib = d.liberations || [];
+  if (!lib.length) return '<p class="tb-vide" id="cr-fins-vide">Aucune fin de crédit à venir.</p>';
+  const nomCourt = (m) => nomMois(m, { long: true });
+  return `<details class="tb-lire"><summary>${icone("info")}Comment lire</summary>
+      <p>Chaque étape est un mois où un crédit se termine (dernière échéance estimée, au rythme des mensualités) : la
+      mensualité qui s'en va et, à droite, tout ce qui sera libéré chaque mois à partir de là. Les charges reliées à
+      un crédit s'arrêtent d'elles-mêmes à sa fin : la Prévision les retire déjà.</p></details>
+    <ol class="cr-fins" id="cr-fins">${lib.map((x) => `<li data-mois="${x.mois}">
+      <span class="cr-fins-point" aria-hidden="true"></span>
+      <div class="cr-fins-quand"><b>${echapper(nomCourt(x.mois))}</b>
+        <a href="#/prevision?annee=${x.mois.slice(0, 4)}" title="Ouvrir la Prévision ${x.mois.slice(0, 4)}">Prévision</a></div>
+      <div class="cr-fins-quoi">${x.credits.map((c) => `<span>${echapper(c.nom)}</span>`).join("")}</div>
+      <div class="cr-fins-montant"><b class="montant revenu">+${euros(x.montant)}</b><small>par mois</small></div>
+      <div class="cr-fins-cumul"><span class="montant">${euros(x.cumul)}</span><small>libérés en tout</small></div>
+    </li>`).join("")}</ol>`;
 }
 
 // ------------------------------------------------------------------ répartition
@@ -259,6 +303,13 @@ enregistrer({
     corps.innerHTML = frise(d);
     const el = corps.querySelector("#cr-frise");
     if (el) monterFrise(el, d.credits);
+  },
+});
+
+enregistrer({
+  id: "credits-fins", titre: "Fins de crédit et argent libéré", page: "credits", largeur: "moitie",
+  async afficher(corps, ctx) {
+    corps.innerHTML = fins(await ctx.charger("/api/credits"));
   },
 });
 
