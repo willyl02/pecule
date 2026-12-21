@@ -19,7 +19,7 @@ CARTES: dict[str, str] = {
     "rythme": "graphiques", "postes-lourds": "graphiques", "revenus-au-solde": "graphiques",
     "fixe-variable": "graphiques", "socle-categorie": "graphiques", "depenses-identifiees": "graphiques",
     "schema-flux": "budget",
-    "calendrier": "charges", "charges-lourdes": "charges",
+    "calendrier": "charges", "charges-lourdes": "charges", "taux-charges": "charges",
     "regle-5030": "tendances", "moyenne-mobile": "tendances", "pareto": "tendances",
     "analyse-claude": "bilan", "ce-qui-a-bouge": "bilan",
     "patrimoine": "epargne", "projets": "epargne",

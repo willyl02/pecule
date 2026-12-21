@@ -105,3 +105,63 @@ enregistrer({
     corps.innerHTML = `<section class="card tb-carte"><h2>Les douze plus lourdes</h2><ol class="rc-lourdes" id="rc-lourdes">${listeLourdes(s)}</ol></section>`;
   },
 });
+
+// ------------------------------------------------------------------ taux de charges fixes (0.17.0)
+const pc = (x) => `${(x * 100).toFixed(1).replace(".", ",")} %`;
+const NIVEAUX = { ok: "confortable", attention: "à surveiller", haut: "élevé" };
+const MAX_POSTES = 7;
+
+/** Toutes les dépenses récurrentes ramenées au mois, face aux revenus récurrents ramenés au mois. */
+export function tauxCharges(t) {
+  if (!t.revenus) {
+    return `<p class="tb-vide" id="tc-taux">${icone("info")}Déclare tes revenus récurrents (page <a href="#/revenus">Revenus</a>)
+      pour calculer la part de tes revenus prise par les charges fixes${t.charges ? ` (<span class="montant">${euros(t.charges)}</span> par mois)` : ""}.</p>`;
+  }
+  const echelle = Math.max(1, Math.ceil(t.taux * 10) / 10);
+  const pos = (x) => `${Math.min(100, (x / echelle) * 100)}%`;
+  const [s1, s2] = t.seuils;
+  let postes = t.postes;
+  if (postes.length > MAX_POSTES) {
+    const reste = postes.slice(MAX_POSTES - 1);
+    postes = [...postes.slice(0, MAX_POSTES - 1), { groupe: `Autres (${reste.length})`, mensuel: reste.reduce((s, p) => s + p.mensuel, 0) }];
+  }
+  const plus = Math.max(...postes.map((p) => p.mensuel), 1);
+  const notes = [
+    t.epargne ? `À part, non comptés : <span class="montant">${euros(t.epargne)}</span> par mois versés sur l'épargne.` : "",
+    t.credits_sans_charge.length ? `Crédits sans charge, comptés pour leur mensualité : ${t.credits_sans_charge.map(echapper).join(", ")}.` : "",
+    t.sans_montant.length ? `Sans montant, donc hors du calcul : ${t.sans_montant.map(echapper).join(", ")}.` : "",
+  ];
+  return `<div class="tc-taux tc-${t.niveau}" id="tc-taux">
+    <div class="tc-tete"><b class="tc-valeur">${pc(t.taux)}</b><span class="tc-niveau">${NIVEAUX[t.niveau]}</span></div>
+    <div class="tc-jauge" role="meter" aria-valuemin="0" aria-valuemax="${Math.round(echelle * 100)}" aria-valuenow="${Math.round(t.taux * 100)}"
+      aria-label="Taux de charges fixes : ${pc(t.taux)}">
+      <span class="tc-zone tc-zone-ok" style="width:${pos(s1)}"></span>
+      <span class="tc-zone tc-zone-attention" style="left:${pos(s1)};width:calc(${pos(s2)} - ${pos(s1)})"></span>
+      <span class="tc-zone tc-zone-haut" style="left:${pos(s2)};right:0"></span>
+      <span class="tc-rempli" style="width:${pos(t.taux)}"></span>
+      <span class="tc-repere" style="left:${pos(s1)}" title="Repère : ${pc(s1)}"></span>
+      <span class="tc-repere" style="left:${pos(s2)}" title="Repère : ${pc(s2)}"></span>
+    </div>
+    <p class="tc-phrase"><span class="montant">${euros(t.charges)}</span> de charges fixes par mois sur
+      <span class="montant">${euros(t.revenus)}</span> de revenus récurrents : il reste
+      <b class="montant ${t.reste < 0 ? "tb-moins" : ""}">${euros(t.reste)}</b> pour le reste.</p>
+    <ul class="tc-postes" id="tc-postes">${postes.map((p) => `<li><span class="tc-groupe">${echapper(p.groupe)}</span>
+      <span class="tc-barre"><span style="width:${(p.mensuel / plus) * 100}%"></span></span>
+      <b class="montant">${euros(p.mensuel)}</b><small>${pc(p.mensuel / t.revenus)}</small></li>`).join("")}</ul>
+    ${notes.map((n, i) => (n ? `<p class="tc-note">${i === 2 ? icone("warning") : ""}<span>${n}</span></p>` : "")).join("")}
+  </div>`;
+}
+
+enregistrer({
+  id: "taux-charges", titre: "Taux de charges fixes", page: "charges", largeur: "moitie",
+  async afficher(corps, ctx) {
+    corps.innerHTML = `${tauxCharges(await ctx.charger("/api/charges/taux"))}
+      ${lire(`<p>La part des revenus prise chaque mois par <b>toutes les dépenses fixes</b> : les charges récurrentes
+        (hors pause), les crédits et les paiements en plusieurs fois. Tout est ramené au mois : une charge annuelle compte
+        pour un douzième, un paiement en plusieurs fois pour ses échéances des douze prochains mois divisées par douze.
+        Un crédit qu'aucune charge ne paie compte pour sa mensualité ; un crédit payé par une charge n'est compté qu'une fois.</p>
+        <p>Les revenus sont les revenus récurrents déclarés (salaires, primes…), eux aussi ramenés au mois. Les
+        versements programmés vers l'épargne ne sont pas des dépenses : ils sont donnés à part.</p>
+        <p>Repères : sous 50 %, confortable ; de 50 à 70 %, à surveiller ; au-delà, élevé.</p>`)}`;
+  },
+});

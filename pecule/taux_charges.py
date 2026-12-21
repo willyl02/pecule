@@ -1,0 +1,75 @@
+"""Taux de charges fixes (0.17.0) : toutes les dépenses récurrentes ramenées au mois (une charge annuelle compte pour
+un douzième), crédits et paiements en plusieurs fois compris, face aux revenus récurrents ramenés au mois.
+
+- Charges : celles de Charges, hors pause ; une charge qui alimente un livret, ou rangée dans une catégorie de nature
+  Épargne, est de l'épargne, comptée à part.
+  Une charge qui paie un crédit va dans le groupe « Crédits ».
+- Crédits : un crédit en cours qu'aucune charge ne paie compte pour sa mensualité.
+- Paiements en plusieurs fois : les échéances des douze mois qui commencent ce mois-ci, divisées par douze.
+- Revenus : le coût annuel des revenus récurrents (salaires irréguliers et primes compris), divisé par douze.
+"""
+from __future__ import annotations
+
+import sqlite3
+from datetime import date
+
+from . import credits, recurrent
+from .argent import diviser
+from .echeancier import echeances_echelonne, plus_mois
+
+SEUILS = (0.5, 0.7)   # vert en dessous de 50 %, orange jusqu'à 70 %, rouge au-delà
+CREDITS = "Crédits"
+ECHELONNES = "Paiements en plusieurs fois"
+SANS_CATEGORIE = "Sans catégorie"
+
+
+def _niveau(taux: float | None) -> str | None:
+    if taux is None:
+        return None
+    return "ok" if taux < SEUILS[0] else "attention" if taux <= SEUILS[1] else "haut"
+
+
+def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
+    annuels: dict[str, list[int]] = {}   # groupe → [coût annuel, nombre de postes]
+    epargne, sans_montant = 0, []
+    d_epargne = {r[0] for r in conn.execute("SELECT nom FROM categories WHERE nature = 'Épargne'")}
+
+    def ajouter(groupe: str, annuel: int) -> None:
+        g = annuels.setdefault(groupe or SANS_CATEGORIE, [0, 0])
+        g[0] += annuel
+        g[1] += 1
+
+    for c in recurrent.lister(conn, "charges", annee=aujourdhui.year):
+        if c["suspendue_le"]:
+            continue
+        if c["cout_annuel"] is None:
+            sans_montant.append(c["libelle"])
+        elif c.get("livret_id") or c["categorie"] in d_epargne:
+            epargne += c["cout_annuel"]
+        else:
+            ajouter(CREDITS if c["credit"] else c["categorie"], c["cout_annuel"])
+
+    sans_charge = []
+    a_des_credits = conn.execute("SELECT 1 FROM credits LIMIT 1").fetchone()
+    for d in credits.calculer(conn, aujourdhui)["credits"] if a_des_credits else []:
+        k = d["calcul"]
+        paye = d["charges"] or any(u["charges"] for u in d["utilisations"])
+        if not paye and k["restant_estime"] > 0 and (k.get("mensualite_effective") or 0) > 0:
+            ajouter(CREDITS, k["mensualite_effective"] * 12)
+            sans_charge.append(d["nom"])
+
+    debut = date(aujourdhui.year, aujourdhui.month, 1)
+    fin = plus_mois(debut, 12)
+    for e in conn.execute("SELECT * FROM echelonnes"):
+        dans = sum(m for jour, m in echeances_echelonne(dict(e)) if debut <= jour < fin)
+        if dans:
+            ajouter(ECHELONNES, dans)
+
+    revenus = diviser(sum(r["cout_annuel"] or 0 for r in recurrent.lister(conn, "revenus", annee=aujourdhui.year)), 12)
+    charges = diviser(sum(a for a, _ in annuels.values()), 12)
+    taux = charges / revenus if revenus else None
+    postes = sorted(({"groupe": g, "mensuel": diviser(a, 12), "nombre": n} for g, (a, n) in annuels.items() if a),
+                    key=lambda p: (-p["mensuel"], p["groupe"]))
+    return {"revenus": revenus, "charges": charges, "taux": taux, "niveau": _niveau(taux), "seuils": list(SEUILS),
+            "reste": revenus - charges, "epargne": diviser(epargne, 12), "postes": postes,
+            "credits_sans_charge": sans_charge, "sans_montant": sans_montant}

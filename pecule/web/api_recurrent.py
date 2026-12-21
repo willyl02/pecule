@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Body, Depends, Query
 from pydantic import BaseModel
 
-from .. import calendrier, doublons, echelonnes, recurrences, recurrent
+from .. import calendrier, doublons, echelonnes, recurrences, recurrent, taux_charges
 from ..personnes import Personne
 from .securite import conn, personne
 
@@ -29,6 +29,12 @@ def calendrier_du_mois(mois: str | None = None, c: sqlite3.Connection = Depends(
 @routeur.get("/charges/synthese")
 def synthese(annee: int, c: sqlite3.Connection = Depends(conn)) -> dict:
     return recurrent.synthese(c, annee)
+
+
+@routeur.get("/charges/taux")
+def taux_de_charges(c: sqlite3.Connection = Depends(conn)) -> dict:
+    """Le taux de charges fixes : toutes les dépenses récurrentes ramenées au mois ÷ les revenus récurrents."""
+    return taux_charges.calculer(c, date.today())
 
 
 @routeur.post("/charges/doublons/reafficher")

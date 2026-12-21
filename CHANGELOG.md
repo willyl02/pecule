@@ -1,5 +1,14 @@
 # Historique des versions
 
+## 0.17.0 — Taux de charges fixes
+
+- Nouvelle tuile **Taux de charges fixes**, en tête de la page Charges et à ajouter au Tableau de bord : la part des
+  revenus prise chaque mois par toutes les dépenses fixes (charges récurrentes hors pause, crédits, paiements en
+  plusieurs fois), tout ramené au mois (une charge annuelle compte pour un douzième), face aux revenus récurrents
+  ramenés au mois. Jauge avec repères à 50 % et 70 %, détail par groupe (crédits, logement, impôts…), et à part les
+  versements vers l'épargne. Un crédit qu'aucune charge ne paie compte pour sa mensualité ; un crédit payé par une
+  charge n'est compté qu'une fois.
+
 ## 0.16.0 — Crédits et tableau de bord
 
 - Crédits : bouton **Simuler** sur chaque crédit, « et si je remboursais X € en avance ? » : nouvelle date de fin et

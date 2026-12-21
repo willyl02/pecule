@@ -151,7 +151,13 @@ const GUIDE = [
     <p>Une charge qui paie un crédit (prêt, crédit renouvelable, achat en plusieurs fois, carte) affiche son nombre
     d'<b>échéances restantes</b> et la date de la dernière. Coche <b>Retirer à la fin du crédit</b> dans la charge : la
     prévision et le calendrier s'arrêtent à la dernière échéance, et quand le crédit est soldé la charge passe d'elle-même
-    dans « En pause » (« crédit terminé »). Rien n'est effacé : tu peux la supprimer, ou la réactiver.</p>`],
+    dans « En pause » (« crédit terminé »). Rien n'est effacé : tu peux la supprimer, ou la réactiver.</p>
+    <p>En tête de la page, le <b>taux de charges fixes</b> dit quelle part des revenus partent chaque mois dans les
+    dépenses fixes : toutes les charges (hors pause), les crédits et les paiements en plusieurs fois, ramenés au mois
+    (une charge annuelle compte pour un douzième), face aux revenus récurrents ramenés au mois. Un crédit qu'aucune charge
+    ne paie compte pour sa mensualité. Les versements vers l'épargne sont donnés à part. Sous 50 %, c'est confortable ;
+    de 50 à 70 %, à surveiller ; au-delà, élevé. Ajoute la tuile au Tableau de bord par « Modifier la vue → Ajouter une
+    tuile ».</p>`],
   ["income", "Les revenus",
    `<p>Les rentrées qui reviennent (salaires, allocations…), dans le même tableau que les charges. Elles alimentent la
     projection du mois et la prévision ; leur jour d'encaissement les place dans le mois.</p>

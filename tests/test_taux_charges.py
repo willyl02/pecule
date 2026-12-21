@@ -1,0 +1,68 @@
+"""Taux de charges fixes : toutes les dépenses récurrentes ramenées au mois, face aux revenus récurrents ramenés au
+mois (0.17.0). Données inventées."""
+from datetime import date
+
+from pecule import credits
+from pecule.taux_charges import calculer
+
+AUJOURDHUI = date(2026, 12, 18)
+
+
+def _periodicites(conn):
+    conn.execute("INSERT INTO periodicites (nom, occurrences, mois_consecutifs) VALUES ('Mensuel', 12, 1),"
+                 " ('Trimestriel', 4, 0), ('Annuel', 1, 0)")
+
+
+def _charge(conn, libelle, montant, periodicite="Mensuel", categorie="", **champs):
+    colonnes = {"libelle": libelle, "montant": montant, "periodicite": periodicite, "categorie": categorie} | champs
+    conn.execute(f"INSERT INTO charges ({', '.join(colonnes)}) VALUES ({', '.join('?' * len(colonnes))})",
+                 tuple(colonnes.values()))
+
+
+def _revenu(conn, libelle, montant, periodicite="Mensuel"):
+    conn.execute("INSERT INTO revenus (libelle, montant, periodicite) VALUES (?, ?, ?)", (libelle, montant, periodicite))
+
+
+def test_toutes_les_charges_ramenees_au_mois_face_aux_revenus(conn):
+    _periodicites(conn)
+    _revenu(conn, "Salaire Exemple", 250000)
+    _revenu(conn, "Prime Exemple", 120000, "Annuel")                          # 10 000 par mois
+    _charge(conn, "Loyer Exemple", 70000, categorie="Logement")
+    _charge(conn, "Assurance Exemple", 120000, "Annuel", "Assurances")        # 10 000 par mois
+    _charge(conn, "Abonnement Exemple", 3000, "Trimestriel", "Abonnements")   # 1 000 par mois
+    _charge(conn, "En pause Exemple", 5000, suspendue_le="2026-10-01")        # ne compte pas
+    conn.execute("INSERT INTO livrets (titulaire, categorie, sous_categorie) VALUES ('Personne A', 'Épargne', 'Livret')")
+    _charge(conn, "Versement Exemple", 10000, categorie="Livret", livret_id=1)   # à part : de l'épargne
+    conn.execute("INSERT INTO categories (nom, type, nature) VALUES ('Épargne', 'Dépense', 'Épargne')")
+    _charge(conn, "Virement Exemple", 5000, categorie="Épargne")                   # sa catégorie est de l'épargne
+    # Un crédit payé par une charge (comptée une fois, en « Crédits »), un autre sans charge (sa mensualité compte)
+    credits.enregistrer(conn, None, nom="Prêt auto Exemple", famille="consommation", restant_du=200000,
+                        restant_au="2026-12-01", mensualite=20000, taux=0.0, prochaine_date="2027-01-05",
+                        libelle_bancaire="PRET AUTO EXEMPLE")
+    _charge(conn, "Prêt auto", 20000, categorie="Transport", libelle_bancaire="PRET AUTO EXEMPLE")
+    credits.enregistrer(conn, None, nom="Prêt travaux Exemple", famille="consommation", restant_du=150000,
+                        restant_au="2026-12-01", mensualite=15000, taux=0.0, prochaine_date="2027-01-05")
+    # Un paiement en trois fois dans les douze mois : 36 000 sur douze mois, 3 000 par mois
+    conn.execute("INSERT INTO echelonnes (marchand, montant_total, echeances, premiere_echeance, categorie)"
+                 " VALUES ('Magasin Exemple', 36000, 3, '2027-01-15', 'Maison')")
+
+    t = calculer(conn, AUJOURDHUI)
+    assert (t["revenus"], t["charges"], t["reste"], t["epargne"]) == (260000, 119000, 141000, 15000)
+    assert round(t["taux"], 4) == 0.4577 and t["niveau"] == "ok" and t["seuils"] == [0.5, 0.7]
+    assert [(p["groupe"], p["mensuel"]) for p in t["postes"]] == [
+        ("Logement", 70000), ("Crédits", 35000), ("Assurances", 10000), ("Paiements en plusieurs fois", 3000),
+        ("Abonnements", 1000)]
+    assert t["credits_sans_charge"] == ["Prêt travaux Exemple"] and t["sans_montant"] == []
+
+
+def test_niveaux_et_cas_vides(conn):
+    _periodicites(conn)
+    assert calculer(conn, AUJOURDHUI)["taux"] is None                         # ni revenus ni charges
+    _revenu(conn, "Salaire Exemple", 100000)
+    _charge(conn, "Loyer Exemple", 60000)
+    _charge(conn, "Sans montant Exemple", None)
+    t = calculer(conn, AUJOURDHUI)
+    assert (t["taux"], t["niveau"], t["sans_montant"]) == (0.6, "attention", ["Sans montant Exemple"])
+    assert t["postes"] == [{"groupe": "Sans catégorie", "mensuel": 60000, "nombre": 1}]
+    _charge(conn, "Assurance Exemple", 15000)
+    assert calculer(conn, AUJOURDHUI)["niveau"] == "haut"

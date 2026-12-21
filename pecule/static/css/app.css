@@ -1714,3 +1714,31 @@ body.installation .main { border-left: 0; }
 .tb-alerte-forte > svg { color: var(--bad); }
 @media (max-width: 640px) { .tb-alerte-decouvert { flex-wrap: wrap; } .tb-alerte-decouvert p { flex-basis: calc(100% - 32px); }
   .tb-alerte-decouvert .btn { margin-left: 32px; } }
+
+/* 0.17.0 — Taux de charges fixes */
+.tc-tete { display: flex; align-items: baseline; gap: 10px; }
+.tc-valeur { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tc-niveau { padding: 2px 9px; border-radius: 999px; font-size: 13px; font-weight: 500; }
+.tc-ok .tc-niveau { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.tc-attention .tc-niveau { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+.tc-haut .tc-niveau { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.tc-jauge { position: relative; height: 12px; margin: 12px 0 10px; border-radius: 6px; overflow: hidden; background: var(--hair); }
+.tc-zone { position: absolute; top: 0; bottom: 0; left: 0; opacity: 0.22; }
+.tc-zone-ok { background: var(--good); }
+.tc-zone-attention { background: var(--warn); }
+.tc-zone-haut { background: var(--bad); }
+.tc-rempli { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 3px; }
+.tc-ok .tc-rempli { background: var(--good); }
+.tc-attention .tc-rempli { background: var(--warn); }
+.tc-haut .tc-rempli { background: var(--bad); }
+.tc-repere { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink2); opacity: 0.6; }
+.tc-phrase { margin: 0 0 12px; font-size: 14px; color: var(--ink2); }
+.tc-postes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tc-postes li { display: grid; grid-template-columns: minmax(7em, 1.2fr) 2fr auto 3.6em; align-items: center; gap: 10px; font-size: 14px; }
+.tc-groupe { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-barre { height: 8px; border-radius: 4px; background: var(--hair); overflow: hidden; }
+.tc-barre span { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.tc-postes small { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.tc-note { display: flex; gap: 6px; align-items: flex-start; margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.tc-note svg { width: 15px; height: 15px; flex: none; margin-top: 1px; color: var(--warn); }
+@media (max-width: 640px) { .tc-postes li { grid-template-columns: 1fr auto 3.4em; } .tc-barre { display: none; } }

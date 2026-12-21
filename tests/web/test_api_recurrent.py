@@ -117,3 +117,12 @@ def test_api_revenu_irregulier_mois_et_reel(client, deux_personnes, periodicites
     reel = client.get(f"/api/revenus/{i}/reel", params={"annee": 2020}).json()
     assert reel["montants"][2] == 205000 and reel["operations"] == 1
     assert client.get("/api/revenus/999/reel", params={"annee": 2020}).status_code == 400
+
+
+def test_api_taux_de_charges_fixes(client, deux_personnes, periodicites):
+    client.post("/api/charges", json={"libelle": "Loyer", "categorie": "Logement", "montant": 70000,
+                                      "periodicite": "Mensuel", "jour": 15}, headers=ECRIRE)
+    client.post("/api/revenus", json={"libelle": "Salaire", "montant": 200000, "periodicite": "Mensuel"}, headers=ECRIRE)
+    t = client.get("/api/charges/taux").json()
+    assert (t["charges"], t["revenus"], t["taux"], t["niveau"]) == (70000, 200000, 0.35, "ok")
+    assert t["postes"] == [{"groupe": "Logement", "mensuel": 70000, "nombre": 1}]
