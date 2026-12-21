@@ -84,3 +84,25 @@ def test_revenus_irreguliers_le_mois_median_ecarte_les_pics(conn):
     assert mediane["revenus_mode"] == "mediane" and mediane["revenus_moyenne"] == 262500
     assert mediane["pics"] == [5, 11, 12] and round(mediane["taux"], 2) == 0.35
     assert calculer(conn, AUJOURDHUI)["revenus_mode"] == "mediane"            # par défaut, le mois médian
+
+
+def test_taux_mois_par_mois_avec_les_paiements_annuels(conn):
+    """Mois par mois, les charges qui tombent vraiment ce mois-là face aux revenus du mois : la taxe annuelle
+    d'octobre y pèse de tout son poids, alors que le taux lissé n'en compte qu'un douzième."""
+    _periodicites(conn)
+    _revenu(conn, "Salaire Exemple", 200000)
+    _charge(conn, "Loyer Exemple", 70000)
+    _charge(conn, "Taxe Exemple", 120000, "Annuel", premier_mois=10)
+    _charge(conn, "En pause Exemple", 5000, suspendue_le="2026-10-01")
+    conn.execute("INSERT INTO categories (nom, type, nature) VALUES ('Épargne', 'Dépense', 'Épargne')")
+    _charge(conn, "Virement Exemple", 5000, categorie="Épargne")
+    credits.enregistrer(conn, None, nom="Prêt Exemple", famille="consommation", restant_du=150000,
+                        restant_au="2026-12-01", mensualite=10000, taux=0.0, prochaine_date="2027-01-05")
+    conn.execute("INSERT INTO echelonnes (marchand, montant_total, echeances, premiere_echeance)"
+                 " VALUES ('Magasin Exemple', 30000, 3, '2026-03-15')")
+    t = calculer(conn, AUJOURDHUI)
+    mois = {m["mois"]: m for m in t["par_mois"]}
+    assert len(t["par_mois"]) == 12 and all(m["revenus"] == 200000 for m in t["par_mois"])
+    assert (mois[1]["charges"], mois[3]["charges"], mois[10]["charges"]) == (80000, 90000, 200000)
+    assert (mois[1]["taux"], mois[3]["taux"], mois[10]["taux"]) == (0.4, 0.45, 1.0)
+    assert t["mois_max"] == 10

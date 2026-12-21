@@ -1743,3 +1743,6 @@ body.installation .main { border-left: 0; }
 .tc-note svg { width: 15px; height: 15px; flex: none; margin-top: 1px; color: var(--warn); }
 @media (max-width: 640px) { .tc-postes li { grid-template-columns: 1fr auto 3.4em; } .tc-barre { display: none; } }
 .tc-revenus { margin: -6px 0 12px; font-size: 13px; color: var(--muted); }
+.tc-sous-titre { margin: 18px 0 2px; font-size: 15px; font-weight: 600; }
+.tc-mois-phrase { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.tc-graphique { height: 220px; }

@@ -1,6 +1,6 @@
 """Le taux de charges fixes (0.17.0), sur la démo : en tête de la page Charges, et sur le Tableau de bord une fois la
 tuile ajoutée ; mettre une charge en pause le fait baisser."""
-from outils import attendre
+from outils import attendre, dessine, series
 
 
 def _api(page, url):
@@ -16,6 +16,11 @@ def test_taux_de_charges_fixes_sur_charges_et_au_tableau_de_bord(ouvrir):
     assert "%" in texte and "charges fixes par mois" in texte and "versés sur l'épargne" in texte
     assert page.locator("#tc-postes li").count() == min(len(t["postes"]), 7)
     assert any(p["groupe"] == "Crédits" for p in t["postes"])
+    # Mois par mois : douze barres et le taux lissé en pointillé
+    assert len(t["par_mois"]) == 12 and t["mois_max"]
+    attendre(lambda: dessine(page, "#tc-g-mois"))
+    assert [x["nom"] for x in series(page, "#tc-g-mois")] == ["Taux du mois", "Taux lissé sur l'année"]
+    assert "Le plus chargé" in page.inner_text("#tc-taux")
     capturer("taux-charges")
 
     # La roue crantée : la moyenne de l'année à la place du mois médian

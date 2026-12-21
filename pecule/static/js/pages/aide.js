@@ -156,7 +156,9 @@ const GUIDE = [
     dépenses fixes : toutes les charges (hors pause), les crédits et les paiements en plusieurs fois, ramenés au mois
     (une charge annuelle compte pour un douzième), face aux revenus d'un mois ordinaire : le <b>mois médian</b> de
     l'année, pour que les gros mois des salaires irréguliers (primes, treizième mois) ne gonflent pas le calcul. La roue
-    crantée de la tuile peut prendre la moyenne de l'année (total ÷ 12) à la place. Un crédit qu'aucune charge
+    crantée de la tuile peut prendre la moyenne de l'année (total ÷ 12) à la place. Sous la jauge, <b>mois par mois</b>,
+    des barres montrent le taux réel de chaque mois : une charge annuelle y compte en entier le mois où elle est
+    prélevée, face aux revenus de ce mois-là ; le pointillé rappelle le taux lissé. Un crédit qu'aucune charge
     ne paie compte pour sa mensualité. Les versements vers l'épargne sont donnés à part. Sous 50 %, c'est confortable ;
     de 50 à 70 %, à surveiller ; au-delà, élevé. Ajoute la tuile au Tableau de bord par « Modifier la vue → Ajouter une
     tuile ».</p>`],

@@ -4,6 +4,7 @@ import * as api from "../api.js";
 import { MOIS, echapper, euros } from "../format.js";
 import { icone } from "../icones.js";
 import { enregistrer } from "./index.js";
+import * as G from "../graphiques.js";
 
 const lire = (texte) => `<details class="tb-lire"><summary>${icone("info")}Comment lire</summary>${texte}</details>`;
 
@@ -161,15 +162,49 @@ export function tauxCharges(t) {
     <ul class="tc-postes" id="tc-postes">${postes.map((p) => `<li><span class="tc-groupe">${echapper(p.groupe)}</span>
       <span class="tc-barre"><span style="width:${(p.mensuel / plus) * 100}%"></span></span>
       <b class="montant">${euros(p.mensuel)}</b><small>${pc(p.mensuel / t.revenus)}</small></li>`).join("")}</ul>
+    ${t.par_mois.some((m) => m.taux !== null) ? `<h3 class="tc-sous-titre">Mois par mois en ${t.annee}</h3>
+    <p class="tc-mois-phrase">Ce qui tombe vraiment chaque mois (une charge annuelle en entier, le mois où elle est
+      prélevée), face aux revenus du mois.${t.mois_max ? ` Le plus chargé : <b>${MOIS[t.mois_max - 1]}</b>
+      (${pc(t.par_mois[t.mois_max - 1].taux)}).` : ""}</p>
+    <div class="tb-graphique tc-graphique" id="tc-g-mois" role="img" aria-label="Taux de charges fixes de chaque mois"></div>` : ""}
     ${notes.map((n, i) => (n ? `<p class="tc-note">${i === 2 ? icone("warning") : ""}<span>${n}</span></p>` : "")).join("")}
   </div>`;
+}
+
+/** Les barres du taux de chaque mois (couleur selon les repères) et, en pointillé, le taux lissé sur l'année. */
+function graphiqueMois(el, t) {
+  if (!el) return;
+  const p = G.palette();
+  const [s1, s2] = t.seuils;
+  const couleur = (x) => (x < s1 ? p.good : x <= s2 ? p.warn : p.bad);
+  const pct = (x) => (x === null || x === undefined ? null : Math.round(x * 1000) / 10);
+  const libelle = (x) => `${String(x).replace(".", ",")} %`;
+  G.monter(el, {
+    ...G.base(p),
+    legend: { ...G.base(p).legend, data: ["Taux du mois", "Taux lissé sur l'année"] },
+    xAxis: G.axeCategories(p, MOIS_COURTS),
+    yAxis: { ...G.axeEuros(p), axisLabel: { color: p.muted, fontSize: 12, formatter: (v) => `${v} %` } },
+    tooltip: { ...G.bulleEuros(p), formatter: (points) => {
+      const i = [].concat(points)[0].dataIndex;
+      const m = t.par_mois[i];
+      return `<b>${echapper(MOIS[i])}</b><br>${m.taux === null ? "Pas de revenus ce mois-là"
+        : `${libelle(pct(m.taux))} : ${echapper(euros(m.charges))} de charges sur ${echapper(euros(m.revenus))} de revenus`}`;
+    } },
+    series: [
+      { ...G.barres(p.accent, t.par_mois.map((m) => (m.taux === null ? null
+        : { value: pct(m.taux), itemStyle: { color: couleur(m.taux), borderRadius: [4, 4, 0, 0] } })), { nom: "Taux du mois" }),
+        itemStyle: { color: p.good } },
+      { ...G.courbe(p.ink2, t.par_mois.map(() => pct(t.taux)), { nom: "Taux lissé sur l'année", pointille: true }) },
+    ],
+  });
 }
 
 enregistrer({
   id: "taux-charges", titre: "Taux de charges fixes", page: "charges", largeur: "moitie",
   async afficher(corps, ctx) {
     const mode = ctx.reglages?.revenus === "moyenne" ? "moyenne" : "mediane";
-    corps.innerHTML = `${tauxCharges(await ctx.charger(`/api/charges/taux?revenus=${mode}`))}
+    const t = await ctx.charger(`/api/charges/taux?revenus=${mode}`);
+    corps.innerHTML = `${tauxCharges(t)}
       ${lire(`<p>La part des revenus prise chaque mois par <b>toutes les dépenses fixes</b> : les charges récurrentes
         (hors pause), les crédits et les paiements en plusieurs fois. Tout est ramené au mois : une charge annuelle compte
         pour un douzième, un paiement en plusieurs fois pour ses échéances des douze prochains mois divisées par douze.
@@ -179,6 +214,10 @@ enregistrer({
         mois rapporte moins, l'autre plus, si bien que les gros mois (primes, treizième mois) ne gonflent pas un mois
         ordinaire. La roue crantée de la tuile peut prendre la moyenne de l'année à la place (le total divisé par douze). Les
         versements programmés vers l'épargne ne sont pas des dépenses : ils sont donnés à part.</p>
-        <p>Repères : sous 50 %, confortable ; de 50 à 70 %, à surveiller ; au-delà, élevé.</p>`)}`;
+        <p>Repères : sous 50 %, confortable ; de 50 à 70 %, à surveiller ; au-delà, élevé.</p>
+        <p><b>Mois par mois</b> : le taux lissé étale une charge annuelle sur douze mois, mais elle est prélevée en une
+        fois. Les barres montrent chaque mois de l'année ce qui tombe vraiment (charges du mois, mensualités, échéances
+        des paiements en plusieurs fois) divisé par les revenus de ce mois-là ; le pointillé rappelle le taux lissé.</p>`)}`;
+    if (t.revenus) graphiqueMois(corps.querySelector("#tc-g-mois"), t);
   },
 });

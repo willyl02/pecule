@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 0.19.0 — Le taux de charges mois par mois
+
+- Taux de charges fixes : sous la jauge, **mois par mois** sur l'année, une barre par mois avec le taux réel du mois
+  (ce qui tombe vraiment ce mois-là : une charge annuelle en entier le mois de son prélèvement, les mensualités, les
+  échéances des paiements en plusieurs fois, divisé par les revenus du mois), colorée selon les repères 50 % / 70 %.
+  Le taux lissé sur l'année est en pointillé, et la tuile nomme le mois le plus chargé.
+
 ## 0.18.0 — Le mois médian des revenus
 
 - Taux de charges fixes : les revenus sont désormais ceux d'un **mois ordinaire**, le mois médian de l'année (la

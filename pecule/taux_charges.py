@@ -17,7 +17,8 @@ from datetime import date
 
 from . import credits, recurrent
 from .argent import diviser
-from .echeancier import echeances_echelonne, mois_prevus, montant_revenu, periodicites, plus_mois
+from .echeancier import (_fins_de_credit, du, echeances_echelonne, mois_prevus, montant_revenu, periodicites,
+                         plus_mois, rythme)
 
 SEUILS = (0.5, 0.7)   # vert en dessous de 50 %, orange jusqu'à 70 %, rouge au-delà
 CREDITS = "Crédits"
@@ -50,6 +51,9 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date, revenus: str = "mediane
         raise ValueError("Revenus : « mediane » ou « moyenne ».")
     annuels: dict[str, list[int]] = {}   # groupe → [coût annuel, nombre de postes]
     epargne, sans_montant = 0, []
+    annee = aujourdhui.year
+    du_mois = [0] * 12                   # mois par mois : ce qui tombe vraiment ce mois-là
+    connues, fins = periodicites(conn), _fins_de_credit(conn)
     d_epargne = {r[0] for r in conn.execute("SELECT nom FROM categories WHERE nature = 'Épargne'")}
 
     def ajouter(groupe: str, annuel: int) -> None:
@@ -66,6 +70,10 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date, revenus: str = "mediane
             epargne += c["cout_annuel"]
         else:
             ajouter(CREDITS if c["credit"] else c["categorie"], c["cout_annuel"])
+            r = rythme(connues.get(c["periodicite"]), c["premier_mois"])
+            for m in range(1, 13):
+                if du(r, m) and not (c["id"] in fins and f"{annee:04d}-{m:02d}" > fins[c["id"]]):
+                    du_mois[m - 1] += c["montant"]
 
     sans_charge = []
     a_des_credits = conn.execute("SELECT 1 FROM credits LIMIT 1").fetchone()
@@ -75,13 +83,21 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date, revenus: str = "mediane
         if not paye and k["restant_estime"] > 0 and (k.get("mensualite_effective") or 0) > 0:
             ajouter(CREDITS, k["mensualite_effective"] * 12)
             sans_charge.append(d["nom"])
+            depuis, jusqu_a = (d.get("debut") or "")[:7], (k.get("fin_estimee") or "9999-12")
+            for m in range(1, 13):
+                if depuis <= f"{annee:04d}-{m:02d}" <= jusqu_a:
+                    du_mois[m - 1] += k["mensualite_effective"]
 
     debut = date(aujourdhui.year, aujourdhui.month, 1)
     fin = plus_mois(debut, 12)
     for e in conn.execute("SELECT * FROM echelonnes"):
-        dans = sum(m for jour, m in echeances_echelonne(dict(e)) if debut <= jour < fin)
+        echeances = echeances_echelonne(dict(e))
+        dans = sum(m for jour, m in echeances if debut <= jour < fin)
         if dans:
             ajouter(ECHELONNES, dans)
+        for jour, m in echeances:
+            if jour.year == annee:
+                du_mois[jour.month - 1] += m
 
     par_mois = revenus_par_mois(conn, aujourdhui.year)
     moyenne, mediane = diviser(sum(par_mois), 12), _mediane(par_mois)
@@ -89,10 +105,15 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date, revenus: str = "mediane
     revenus = mediane if mode == "mediane" else moyenne
     charges = diviser(sum(a for a, _ in annuels.values()), 12)
     taux = charges / revenus if revenus else None
+    mois = [{"mois": m, "charges": du_mois[m - 1], "revenus": par_mois[m - 1],
+             "taux": du_mois[m - 1] / par_mois[m - 1] if par_mois[m - 1] else None} for m in range(1, 13)]
+    avec_taux = [x for x in mois if x["taux"] is not None]
     postes = sorted(({"groupe": g, "mensuel": diviser(a, 12), "nombre": n} for g, (a, n) in annuels.items() if a),
                     key=lambda p: (-p["mensuel"], p["groupe"]))
     return {"revenus": revenus, "charges": charges, "taux": taux, "niveau": _niveau(taux), "seuils": list(SEUILS),
             "reste": revenus - charges, "epargne": diviser(epargne, 12), "postes": postes,
             "credits_sans_charge": sans_charge, "sans_montant": sans_montant,
             "revenus_mode": mode, "revenus_moyenne": moyenne, "revenus_mediane": mediane, "revenus_par_mois": par_mois,
-            "pics": [m for m, v in enumerate(par_mois, 1) if mediane and v > mediane * PIC]}
+            "pics": [m for m, v in enumerate(par_mois, 1) if mediane and v > mediane * PIC],
+            "annee": annee, "par_mois": mois,
+            "mois_max": max(avec_taux, key=lambda x: x["taux"])["mois"] if avec_taux else None}
