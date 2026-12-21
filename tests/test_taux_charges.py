@@ -46,8 +46,9 @@ def test_toutes_les_charges_ramenees_au_mois_face_aux_revenus(conn):
     conn.execute("INSERT INTO echelonnes (marchand, montant_total, echeances, premiere_echeance, categorie)"
                  " VALUES ('Magasin Exemple', 36000, 3, '2027-01-15', 'Maison')")
 
-    t = calculer(conn, AUJOURDHUI)
+    t = calculer(conn, AUJOURDHUI, revenus="moyenne")
     assert (t["revenus"], t["charges"], t["reste"], t["epargne"]) == (260000, 119000, 141000, 15000)
+    assert calculer(conn, AUJOURDHUI)["revenus"] == 250000      # le mois médian : sans la prime annuelle
     assert round(t["taux"], 4) == 0.4577 and t["niveau"] == "ok" and t["seuils"] == [0.5, 0.7]
     assert [(p["groupe"], p["mensuel"]) for p in t["postes"]] == [
         ("Logement", 70000), ("Crédits", 35000), ("Assurances", 10000), ("Paiements en plusieurs fois", 3000),
@@ -66,3 +67,20 @@ def test_niveaux_et_cas_vides(conn):
     assert t["postes"] == [{"groupe": "Sans catégorie", "mensuel": 60000, "nombre": 1}]
     _charge(conn, "Assurance Exemple", 15000)
     assert calculer(conn, AUJOURDHUI)["niveau"] == "haut"
+
+
+def test_revenus_irreguliers_le_mois_median_ecarte_les_pics(conn):
+    """Un salaire irrégulier avec des pics en mai, novembre et décembre : la moyenne les étale sur l'année, le mois
+    médian donne ce qui arrive un mois ordinaire."""
+    _periodicites(conn)
+    conn.execute("INSERT INTO revenus (libelle, montant, periodicite, variable) VALUES ('Salaire Exemple', 200000,"
+                 " 'Mensuel', 1)")
+    conn.executemany("INSERT INTO revenus_mois (revenu_id, annee, mois, montant) VALUES (1, 2026, ?, ?)",
+                     [(5, 500000), (11, 400000), (12, 450000)])
+    _charge(conn, "Loyer Exemple", 70000)
+    moyenne = calculer(conn, AUJOURDHUI, revenus="moyenne")
+    mediane = calculer(conn, AUJOURDHUI, revenus="mediane")
+    assert (moyenne["revenus"], mediane["revenus"]) == (262500, 200000)        # 3 150 000 / 12 ; mois ordinaire
+    assert mediane["revenus_mode"] == "mediane" and mediane["revenus_moyenne"] == 262500
+    assert mediane["pics"] == [5, 11, 12] and round(mediane["taux"], 2) == 0.35
+    assert calculer(conn, AUJOURDHUI)["revenus_mode"] == "mediane"            # par défaut, le mois médian

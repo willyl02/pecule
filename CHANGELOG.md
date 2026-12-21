@@ -1,5 +1,13 @@
 # Historique des versions
 
+## 0.18.0 — Le mois médian des revenus
+
+- Taux de charges fixes : les revenus sont désormais ceux d'un **mois ordinaire**, le mois médian de l'année (la
+  moitié des mois rapporte moins, l'autre plus), calculé mois par mois avec les montants prévus des salaires
+  irréguliers. Les gros mois (primes, treizième mois) ne gonflent plus le calcul ; la tuile rappelle la moyenne et les
+  mois de pic écartés. Réglage de la tuile (roue crantée) « Revenus pris en compte » pour revenir à la moyenne de
+  l'année (total ÷ 12).
+
 ## 0.17.0 — Taux de charges fixes
 
 - Nouvelle tuile **Taux de charges fixes**, en tête de la page Charges et à ajouter au Tableau de bord : la part des

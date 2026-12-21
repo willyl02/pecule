@@ -6,7 +6,9 @@ un douzième), crédits et paiements en plusieurs fois compris, face aux revenus
   Une charge qui paie un crédit va dans le groupe « Crédits ».
 - Crédits : un crédit en cours qu'aucune charge ne paie compte pour sa mensualité.
 - Paiements en plusieurs fois : les échéances des douze mois qui commencent ce mois-ci, divisées par douze.
-- Revenus : le coût annuel des revenus récurrents (salaires irréguliers et primes compris), divisé par douze.
+- Revenus : ceux de Revenus, mois par mois sur l'année (le montant prévu de chaque mois pour un salaire irrégulier).
+  Par défaut le mois médian : la moitié des mois rapporte moins, l'autre plus, et les pics (primes, treizième mois)
+  ne gonflent pas un mois ordinaire ; ou la moyenne (le total de l'année divisé par douze).
 """
 from __future__ import annotations
 
@@ -15,12 +17,26 @@ from datetime import date
 
 from . import credits, recurrent
 from .argent import diviser
-from .echeancier import echeances_echelonne, plus_mois
+from .echeancier import echeances_echelonne, mois_prevus, montant_revenu, periodicites, plus_mois
 
 SEUILS = (0.5, 0.7)   # vert en dessous de 50 %, orange jusqu'à 70 %, rouge au-delà
 CREDITS = "Crédits"
 ECHELONNES = "Paiements en plusieurs fois"
 SANS_CATEGORIE = "Sans catégorie"
+MODES_REVENUS = ("mediane", "moyenne")
+PIC = 1.2   # un mois qui rapporte 20 % de plus que le mois médian est un pic
+
+
+def revenus_par_mois(conn: sqlite3.Connection, annee: int) -> list[int]:
+    """Les revenus récurrents de chaque mois de l'année (douze totaux)."""
+    connues, prevus = periodicites(conn), mois_prevus(conn, annee)
+    lignes = conn.execute("SELECT id, montant, periodicite, variable FROM revenus").fetchall()
+    return [sum(montant_revenu(r, m, prevus.get(r["id"]), connues) for r in lignes) for m in range(1, 13)]
+
+
+def _mediane(valeurs: list[int]) -> int:
+    v = sorted(valeurs)
+    return diviser(v[5] + v[6], 2)
 
 
 def _niveau(taux: float | None) -> str | None:
@@ -29,7 +45,9 @@ def _niveau(taux: float | None) -> str | None:
     return "ok" if taux < SEUILS[0] else "attention" if taux <= SEUILS[1] else "haut"
 
 
-def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
+def calculer(conn: sqlite3.Connection, aujourdhui: date, revenus: str = "mediane") -> dict:
+    if revenus not in MODES_REVENUS:
+        raise ValueError("Revenus : « mediane » ou « moyenne ».")
     annuels: dict[str, list[int]] = {}   # groupe → [coût annuel, nombre de postes]
     epargne, sans_montant = 0, []
     d_epargne = {r[0] for r in conn.execute("SELECT nom FROM categories WHERE nature = 'Épargne'")}
@@ -65,11 +83,16 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
         if dans:
             ajouter(ECHELONNES, dans)
 
-    revenus = diviser(sum(r["cout_annuel"] or 0 for r in recurrent.lister(conn, "revenus", annee=aujourdhui.year)), 12)
+    par_mois = revenus_par_mois(conn, aujourdhui.year)
+    moyenne, mediane = diviser(sum(par_mois), 12), _mediane(par_mois)
+    mode = revenus
+    revenus = mediane if mode == "mediane" else moyenne
     charges = diviser(sum(a for a, _ in annuels.values()), 12)
     taux = charges / revenus if revenus else None
     postes = sorted(({"groupe": g, "mensuel": diviser(a, 12), "nombre": n} for g, (a, n) in annuels.items() if a),
                     key=lambda p: (-p["mensuel"], p["groupe"]))
     return {"revenus": revenus, "charges": charges, "taux": taux, "niveau": _niveau(taux), "seuils": list(SEUILS),
             "reste": revenus - charges, "epargne": diviser(epargne, 12), "postes": postes,
-            "credits_sans_charge": sans_charge, "sans_montant": sans_montant}
+            "credits_sans_charge": sans_charge, "sans_montant": sans_montant,
+            "revenus_mode": mode, "revenus_moyenne": moyenne, "revenus_mediane": mediane, "revenus_par_mois": par_mois,
+            "pics": [m for m, v in enumerate(par_mois, 1) if mediane and v > mediane * PIC]}

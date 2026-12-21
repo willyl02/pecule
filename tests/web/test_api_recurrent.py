@@ -126,3 +126,6 @@ def test_api_taux_de_charges_fixes(client, deux_personnes, periodicites):
     t = client.get("/api/charges/taux").json()
     assert (t["charges"], t["revenus"], t["taux"], t["niveau"]) == (70000, 200000, 0.35, "ok")
     assert t["postes"] == [{"groupe": "Logement", "mensuel": 70000, "nombre": 1}]
+    assert client.get("/api/charges/taux", params={"revenus": "moyenne"}).json()["revenus_mode"] == "moyenne"
+    r = client.get("/api/charges/taux", params={"revenus": "au hasard"})
+    assert r.status_code == 400 and "mediane" in r.json()["detail"]

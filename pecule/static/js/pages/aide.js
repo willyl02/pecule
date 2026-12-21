@@ -154,7 +154,9 @@ const GUIDE = [
     dans « En pause » (« crédit terminé »). Rien n'est effacé : tu peux la supprimer, ou la réactiver.</p>
     <p>En tête de la page, le <b>taux de charges fixes</b> dit quelle part des revenus partent chaque mois dans les
     dépenses fixes : toutes les charges (hors pause), les crédits et les paiements en plusieurs fois, ramenés au mois
-    (une charge annuelle compte pour un douzième), face aux revenus récurrents ramenés au mois. Un crédit qu'aucune charge
+    (une charge annuelle compte pour un douzième), face aux revenus d'un mois ordinaire : le <b>mois médian</b> de
+    l'année, pour que les gros mois des salaires irréguliers (primes, treizième mois) ne gonflent pas le calcul. La roue
+    crantée de la tuile peut prendre la moyenne de l'année (total ÷ 12) à la place. Un crédit qu'aucune charge
     ne paie compte pour sa mensualité. Les versements vers l'épargne sont donnés à part. Sous 50 %, c'est confortable ;
     de 50 à 70 %, à surveiller ; au-delà, élevé. Ajoute la tuile au Tableau de bord par « Modifier la vue → Ajouter une
     tuile ».</p>`],

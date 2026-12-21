@@ -100,9 +100,14 @@ for _carte in ("flux-compte", "excedent", "projection"):
         _choix("an_dernier", "Il y a un an", [("montrer", "Le montrer en gris"), ("masquer", "Ne pas le montrer")],
                "montrer")]
 
+# Les revenus du taux de charges fixes (taux_charges.py) : le mois médian écarte les pics des salaires irréguliers.
+TYPES["taux-charges"]["reglages"] = [
+    _choix("revenus", "Revenus pris en compte", [("mediane", "Un mois ordinaire (le mois médian, sans les pics)"),
+                                                ("moyenne", "La moyenne de l'année (total ÷ 12)")], "mediane")]
+
 _ID = re.compile(r"^[0-9a-f]{8}$")
 _NOMS_CHOIX = {"style": "Style", "regroupement": "Regroupement", "periode": "Période", "a_venir": "Revenus à venir",
-               "negatif": "Solde négatif", "decouvert": "Découvert autorisé", "an_dernier": "Il y a un an"}
+               "negatif": "Solde négatif", "decouvert": "Découvert autorisé", "an_dernier": "Il y a un an", "revenus": "Revenus"}
 
 
 def _entier(x) -> bool:

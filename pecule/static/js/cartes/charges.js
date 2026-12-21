@@ -111,6 +111,18 @@ const pc = (x) => `${(x * 100).toFixed(1).replace(".", ",")} %`;
 const NIVEAUX = { ok: "confortable", attention: "à surveiller", haut: "élevé" };
 const MAX_POSTES = 7;
 
+// La ligne des revenus : le mois médian face à la moyenne, et les mois de pic qu'il écarte.
+const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+function revenusDuTaux(t) {
+  if (t.revenus_mediane === t.revenus_moyenne) return "";
+  const pics = t.pics.length ? ` · pics écartés : ${t.pics.map((m) => MOIS_COURTS[m - 1]).join(", ")}` : "";
+  return `<p class="tc-revenus" id="tc-revenus">${t.revenus_mode === "mediane"
+    ? `Mois ordinaire (médian) : <span class="montant">${euros(t.revenus_mediane)}</span> · moyenne de l'année :
+      <span class="montant">${euros(t.revenus_moyenne)}</span>${pics}`
+    : `Moyenne de l'année : <span class="montant">${euros(t.revenus_moyenne)}</span> · mois ordinaire (médian) :
+      <span class="montant">${euros(t.revenus_mediane)}</span>`}</p>`;
+}
+
 /** Toutes les dépenses récurrentes ramenées au mois, face aux revenus récurrents ramenés au mois. */
 export function tauxCharges(t) {
   if (!t.revenus) {
@@ -143,8 +155,9 @@ export function tauxCharges(t) {
       <span class="tc-repere" style="left:${pos(s2)}" title="Repère : ${pc(s2)}"></span>
     </div>
     <p class="tc-phrase"><span class="montant">${euros(t.charges)}</span> de charges fixes par mois sur
-      <span class="montant">${euros(t.revenus)}</span> de revenus récurrents : il reste
-      <b class="montant ${t.reste < 0 ? "tb-moins" : ""}">${euros(t.reste)}</b> pour le reste.</p>
+      <span class="montant">${euros(t.revenus)}</span> de revenus ${t.revenus_mode === "mediane" ? "d'un mois ordinaire" : "par mois en moyenne"} :
+      il reste <b class="montant ${t.reste < 0 ? "tb-moins" : ""}">${euros(t.reste)}</b> pour le reste.</p>
+    ${revenusDuTaux(t)}
     <ul class="tc-postes" id="tc-postes">${postes.map((p) => `<li><span class="tc-groupe">${echapper(p.groupe)}</span>
       <span class="tc-barre"><span style="width:${(p.mensuel / plus) * 100}%"></span></span>
       <b class="montant">${euros(p.mensuel)}</b><small>${pc(p.mensuel / t.revenus)}</small></li>`).join("")}</ul>
@@ -155,12 +168,16 @@ export function tauxCharges(t) {
 enregistrer({
   id: "taux-charges", titre: "Taux de charges fixes", page: "charges", largeur: "moitie",
   async afficher(corps, ctx) {
-    corps.innerHTML = `${tauxCharges(await ctx.charger("/api/charges/taux"))}
+    const mode = ctx.reglages?.revenus === "moyenne" ? "moyenne" : "mediane";
+    corps.innerHTML = `${tauxCharges(await ctx.charger(`/api/charges/taux?revenus=${mode}`))}
       ${lire(`<p>La part des revenus prise chaque mois par <b>toutes les dépenses fixes</b> : les charges récurrentes
         (hors pause), les crédits et les paiements en plusieurs fois. Tout est ramené au mois : une charge annuelle compte
         pour un douzième, un paiement en plusieurs fois pour ses échéances des douze prochains mois divisées par douze.
         Un crédit qu'aucune charge ne paie compte pour sa mensualité ; un crédit payé par une charge n'est compté qu'une fois.</p>
-        <p>Les revenus sont les revenus récurrents déclarés (salaires, primes…), eux aussi ramenés au mois. Les
+        <p>Les revenus sont les revenus récurrents déclarés (salaires, primes…), mois par mois sur l'année (le montant
+        prévu de chaque mois pour un salaire irrégulier). Par défaut, Pécule prend le <b>mois médian</b> : la moitié des
+        mois rapporte moins, l'autre plus, si bien que les gros mois (primes, treizième mois) ne gonflent pas un mois
+        ordinaire. La roue crantée de la tuile peut prendre la moyenne de l'année à la place (le total divisé par douze). Les
         versements programmés vers l'épargne ne sont pas des dépenses : ils sont donnés à part.</p>
         <p>Repères : sous 50 %, confortable ; de 50 à 70 %, à surveiller ; au-delà, élevé.</p>`)}`;
   },

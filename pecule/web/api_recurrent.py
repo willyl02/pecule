@@ -32,9 +32,10 @@ def synthese(annee: int, c: sqlite3.Connection = Depends(conn)) -> dict:
 
 
 @routeur.get("/charges/taux")
-def taux_de_charges(c: sqlite3.Connection = Depends(conn)) -> dict:
-    """Le taux de charges fixes : toutes les dépenses récurrentes ramenées au mois ÷ les revenus récurrents."""
-    return taux_charges.calculer(c, date.today())
+def taux_de_charges(revenus: str = "mediane", c: sqlite3.Connection = Depends(conn)) -> dict:
+    """Le taux de charges fixes : toutes les dépenses récurrentes ramenées au mois ÷ les revenus récurrents d'un mois
+    (le mois médian, ou la moyenne de l'année)."""
+    return taux_charges.calculer(c, date.today(), revenus)
 
 
 @routeur.post("/charges/doublons/reafficher")
