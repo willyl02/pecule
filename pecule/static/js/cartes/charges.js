@@ -124,13 +124,49 @@ function revenusDuTaux(t) {
       <span class="montant">${euros(t.revenus_mediane)}</span>`}</p>`;
 }
 
+// Trois lectures du taux, au choix à côté du chiffre : lissé sur l'année (une charge annuelle pour un douzième), les mois
+// sans prime (ce qui y tombe vraiment face à ce qu'ils rapportent) et le mois le plus serré.
+const CLE_VUE = "pecule-tc-vue";
+const VUES = [["lisse", "Lissé"], ["ordinaires", "Hors primes"], ["serre", "Pire mois"]];
+const vueChoisie = () => { try { return localStorage.getItem(CLE_VUE) || "lisse"; } catch { return "lisse"; } };
+
+/** La lecture affichée : son taux, ses montants, sa phrase. Repli sur le lissé quand elle n'existe pas. */
+export function lecture(t, vue) {
+  const niveau = (x) => (x < t.seuils[0] ? "ok" : x <= t.seuils[1] ? "attention" : "haut");
+  const reste = (r, c) => `il reste <b class="montant ${r - c < 0 ? "tb-moins" : ""}">${euros(r - c)}</b> pour le reste.`;
+  if (vue === "ordinaires" && t.ordinaires) {
+    const o = t.ordinaires;
+    return { vue, taux: o.taux, niveau: o.niveau, nom: "Taux hors mois de prime", phrase: `Hors mois de prime
+      (${t.pics.map((m) => MOIS_COURTS[m - 1]).join(", ")} écartés), il tombe en moyenne <span class="montant">${euros(o.charges)}</span>
+      de charges par mois pour <span class="montant">${euros(o.revenus)}</span> de revenus : ${reste(o.revenus, o.charges)}` };
+  }
+  const max = t.mois_max && t.par_mois[t.mois_max - 1];
+  if (vue === "serre" && max) {
+    return { vue, taux: max.taux, niveau: niveau(max.taux), nom: "Mois le plus serré", phrase: `En ${MOIS[t.mois_max - 1]}, le mois
+      le plus serré, il tombe <span class="montant">${euros(max.charges)}</span> de charges pour
+      <span class="montant">${euros(max.revenus)}</span> de revenus : ${reste(max.revenus, max.charges)}` };
+  }
+  return { vue: "lisse", taux: t.taux, niveau: t.niveau, nom: "Taux lissé sur l'année", phrase: `<span class="montant">${euros(t.charges)}</span>
+    de charges fixes par mois sur <span class="montant">${euros(t.revenus)}</span> de revenus ${t.revenus_mode === "mediane"
+    ? "d'un mois ordinaire" : "par mois en moyenne"} : ${reste(t.revenus, t.charges)}` };
+}
+
+function choixVue(t, l) {
+  const offertes = VUES.filter(([v]) => v === "lisse" || (v === "ordinaires" ? t.ordinaires : t.mois_max));
+  if (offertes.length < 2) return "";
+  return `<div class="segmented tc-vues" id="tc-vues" role="group" aria-label="Lecture du taux">${offertes.map(([v, libelle]) =>
+    `<button type="button" data-tc-vue="${v}" aria-pressed="${v === l.vue}">${libelle}</button>`).join("")}</div>`;
+}
+
 /** Toutes les dépenses récurrentes ramenées au mois, face aux revenus récurrents ramenés au mois. */
-export function tauxCharges(t) {
+export function tauxCharges(t, vue = "lisse") {
   if (!t.revenus) {
     return `<p class="tb-vide" id="tc-taux">${icone("info")}Déclare tes revenus récurrents (page <a href="#/revenus">Revenus</a>)
       pour calculer la part de tes revenus prise par les charges fixes${t.charges ? ` (<span class="montant">${euros(t.charges)}</span> par mois)` : ""}.</p>`;
   }
-  const echelle = Math.max(1, Math.ceil(t.taux * 10) / 10);
+  const l = lecture(t, vue);
+  const plusHaut = Math.max(t.taux, t.ordinaires?.taux || 0, (t.mois_max && t.par_mois[t.mois_max - 1].taux) || 0);
+  const echelle = Math.max(1, Math.ceil(plusHaut * 10) / 10);
   const pos = (x) => `${Math.min(100, (x / echelle) * 100)}%`;
   const [s1, s2] = t.seuils;
   let postes = t.postes;
@@ -144,21 +180,20 @@ export function tauxCharges(t) {
     t.credits_sans_charge.length ? `Crédits sans charge, comptés pour leur mensualité : ${t.credits_sans_charge.map(echapper).join(", ")}.` : "",
     t.sans_montant.length ? `Sans montant, donc hors du calcul : ${t.sans_montant.map(echapper).join(", ")}.` : "",
   ];
-  return `<div class="tc-taux tc-${t.niveau}" id="tc-taux">
-    <div class="tc-tete"><b class="tc-valeur">${pc(t.taux)}</b><span class="tc-niveau">${NIVEAUX[t.niveau]}</span></div>
-    <div class="tc-jauge" role="meter" aria-valuemin="0" aria-valuemax="${Math.round(echelle * 100)}" aria-valuenow="${Math.round(t.taux * 100)}"
-      aria-label="Taux de charges fixes : ${pc(t.taux)}">
+  return `<div class="tc-taux tc-${l.niveau}" id="tc-taux" data-vue="${l.vue}">
+    <div class="tc-tete"><b class="tc-valeur">${pc(l.taux)}</b><span class="tc-niveau">${NIVEAUX[l.niveau]}</span>${choixVue(t, l)}</div>
+    <div class="tc-jauge" role="meter" aria-valuemin="0" aria-valuemax="${Math.round(echelle * 100)}" aria-valuenow="${Math.round(l.taux * 100)}"
+      aria-label="${l.nom} : ${pc(l.taux)}">
       <span class="tc-zone tc-zone-ok" style="width:${pos(s1)}"></span>
       <span class="tc-zone tc-zone-attention" style="left:${pos(s1)};width:calc(${pos(s2)} - ${pos(s1)})"></span>
       <span class="tc-zone tc-zone-haut" style="left:${pos(s2)};right:0"></span>
-      <span class="tc-rempli" style="width:${pos(t.taux)}"></span>
+      <span class="tc-rempli" style="width:${pos(l.taux)}"></span>
+      ${l.vue !== "lisse" ? `<span class="tc-lisse" style="left:${pos(t.taux)}" title="Taux lissé : ${pc(t.taux)}"></span>` : ""}
       <span class="tc-repere" style="left:${pos(s1)}" title="Repère : ${pc(s1)}"></span>
       <span class="tc-repere" style="left:${pos(s2)}" title="Repère : ${pc(s2)}"></span>
     </div>
-    <p class="tc-phrase"><span class="montant">${euros(t.charges)}</span> de charges fixes par mois sur
-      <span class="montant">${euros(t.revenus)}</span> de revenus ${t.revenus_mode === "mediane" ? "d'un mois ordinaire" : "par mois en moyenne"} :
-      il reste <b class="montant ${t.reste < 0 ? "tb-moins" : ""}">${euros(t.reste)}</b> pour le reste.</p>
-    ${revenusDuTaux(t)}
+    <p class="tc-phrase" id="tc-phrase">${l.phrase}</p>
+    ${l.vue === "lisse" ? revenusDuTaux(t) : `<p class="tc-revenus">Taux lissé sur l'année : ${pc(t.taux)} (le trait sur la jauge).</p>`}
     <ul class="tc-postes" id="tc-postes">${postes.map((p) => `<li><span class="tc-groupe">${echapper(p.groupe)}</span>
       <span class="tc-barre"><span style="width:${(p.mensuel / plus) * 100}%"></span></span>
       <b class="montant">${euros(p.mensuel)}</b><small>${pc(p.mensuel / t.revenus)}</small></li>`).join("")}</ul>
@@ -171,8 +206,8 @@ export function tauxCharges(t) {
   </div>`;
 }
 
-/** Les barres du taux de chaque mois (couleur selon les repères) et, en pointillé, le taux lissé sur l'année. */
-function graphiqueMois(el, t) {
+/** Les barres du taux de chaque mois (couleur selon les repères) et, en pointillé, le taux de la lecture choisie. */
+function graphiqueMois(el, t, l) {
   if (!el) return;
   const p = G.palette();
   const [s1, s2] = t.seuils;
@@ -181,7 +216,7 @@ function graphiqueMois(el, t) {
   const libelle = (x) => `${String(x).replace(".", ",")} %`;
   G.monter(el, {
     ...G.base(p),
-    legend: { ...G.base(p).legend, data: ["Taux du mois", "Taux lissé sur l'année"] },
+    legend: { ...G.base(p).legend, data: ["Taux du mois", l.nom] },
     xAxis: G.axeCategories(p, MOIS_COURTS),
     yAxis: { ...G.axeEuros(p), axisLabel: { color: p.muted, fontSize: 12, formatter: (v) => `${v} %` } },
     tooltip: { ...G.bulleEuros(p), formatter: (points) => {
@@ -194,7 +229,7 @@ function graphiqueMois(el, t) {
       { ...G.barres(p.accent, t.par_mois.map((m) => (m.taux === null ? null
         : { value: pct(m.taux), itemStyle: { color: couleur(m.taux), borderRadius: [4, 4, 0, 0] } })), { nom: "Taux du mois" }),
         itemStyle: { color: p.good } },
-      { ...G.courbe(p.ink2, t.par_mois.map(() => pct(t.taux)), { nom: "Taux lissé sur l'année", pointille: true }) },
+      { ...G.courbe(p.ink2, t.par_mois.map(() => pct(l.taux)), { nom: l.nom, pointille: true }) },
     ],
   });
 }
@@ -204,7 +239,7 @@ enregistrer({
   async afficher(corps, ctx) {
     const mode = ctx.reglages?.revenus === "moyenne" ? "moyenne" : "mediane";
     const t = await ctx.charger(`/api/charges/taux?revenus=${mode}`);
-    corps.innerHTML = `${tauxCharges(t)}
+    corps.innerHTML = `${tauxCharges(t, vueChoisie())}
       ${lire(`<p>La part des revenus prise chaque mois par <b>toutes les dépenses fixes</b> : les charges récurrentes
         (hors pause), les crédits et les paiements en plusieurs fois. Tout est ramené au mois : une charge annuelle compte
         pour un douzième, un paiement en plusieurs fois pour ses échéances des douze prochains mois divisées par douze.
@@ -217,7 +252,21 @@ enregistrer({
         <p>Repères : sous 50 %, confortable ; de 50 à 70 %, à surveiller ; au-delà, élevé.</p>
         <p><b>Mois par mois</b> : le taux lissé étale une charge annuelle sur douze mois, mais elle est prélevée en une
         fois. Les barres montrent chaque mois de l'année ce qui tombe vraiment (charges du mois, mensualités, échéances
-        des paiements en plusieurs fois) divisé par les revenus de ce mois-là ; le pointillé rappelle le taux lissé.</p>`)}`;
-    if (t.revenus) graphiqueMois(corps.querySelector("#tc-g-mois"), t);
+        des paiements en plusieurs fois) divisé par les revenus de ce mois-là ; le pointillé rappelle le taux choisi.</p>
+        <p><b>Trois lectures</b>, au choix à côté du chiffre. <b>Lissé</b> : les charges ramenées au mois face au mois
+        ordinaire, comme si chaque mois payait sa part des charges annuelles. <b>Hors primes</b> : les mois de prime
+        écartés, ce qui tombe vraiment les autres mois (charges annuelles comprises quand elles y tombent) face à ce qu'ils
+        rapportent ; c'est le taux vécu au quotidien quand les primes ne servent pas à payer les charges.
+        <b>Pire mois</b> : le mois le plus serré de l'année. Le trait sur la jauge garde la place du taux lissé.</p>`)}`;
+    const peindre = () => graphiqueMois(corps.querySelector("#tc-g-mois"), t, lecture(t, corps.querySelector("#tc-taux").dataset.vue));
+    if (!t.revenus) return;
+    peindre();
+    corps.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-tc-vue]");
+      if (!b) return;
+      try { localStorage.setItem(CLE_VUE, b.dataset.tcVue); } catch { /* le choix vaut pour cet affichage */ }
+      corps.querySelector("#tc-taux").outerHTML = tauxCharges(t, b.dataset.tcVue);
+      peindre();
+    });
   },
 });

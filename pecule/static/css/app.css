@@ -1716,7 +1716,9 @@ body.installation .main { border-left: 0; }
   .tb-alerte-decouvert .btn { margin-left: 32px; } }
 
 /* 0.17.0 — Taux de charges fixes */
-.tc-tete { display: flex; align-items: baseline; gap: 10px; }
+.tc-tete { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.tc-vues { margin-left: auto; align-self: center; }
+.tc-lisse { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--ink); }
 .tc-valeur { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tc-niveau { padding: 2px 9px; border-radius: 999px; font-size: 13px; font-weight: 500; }
 .tc-ok .tc-niveau { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }

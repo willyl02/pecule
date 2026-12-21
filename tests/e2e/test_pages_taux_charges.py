@@ -43,3 +43,34 @@ def test_taux_de_charges_fixes_sur_charges_et_au_tableau_de_bord(ouvrir):
     page.click("#tb-catalogue [data-ajouter='taux-charges']")
     page.wait_for_selector("#tb-cartes [data-carte='taux-charges'] #tc-taux")
     assert not erreurs
+
+
+def test_trois_lectures_du_taux_a_cote_du_chiffre(ouvrir):
+    page, erreurs, capturer = ouvrir("charges", "#tc-taux")
+    # La démo a des salaires réguliers : pas de mois de prime, donc deux lectures
+    assert page.locator("#tc-vues button").all_inner_texts() == ["Lissé", "Pire mois"]
+    t = _api(page, "/api/charges/taux")
+    page.click("#tc-vues [data-tc-vue=serre]")
+    attendre(lambda: page.get_attribute("#tc-taux", "data-vue") == "serre")
+    assert "le plus serré" in page.inner_text("#tc-phrase")
+    assert page.locator("#tc-taux .tc-lisse").count() == 1
+    attendre(lambda: [x["nom"] for x in series(page, "#tc-g-mois")] == ["Taux du mois", "Mois le plus serré"])
+    assert page.get_attribute("#tc-taux .tc-jauge", "aria-valuenow") == str(round(t["par_mois"][t["mois_max"] - 1]["taux"] * 100))
+
+    # Une prime annuelle : un mois de pic, la lecture « Hors primes » apparaît ; le choix reste au rechargement
+    assert "id" in page.evaluate("""async () => (await fetch('/api/revenus', {method: 'POST',
+        headers: {'X-Pecule': '1', 'Content-Type': 'application/json'},
+        body: JSON.stringify({libelle: 'Prime Exemple', montant: 500000, periodicite: 'Annuel'})})).json()""")
+    page.reload()
+    page.wait_for_selector("#tc-taux")
+    assert page.get_attribute("#tc-taux", "data-vue") == "serre"
+    page.click("#tc-vues [data-tc-vue=ordinaires]")
+    attendre(lambda: page.get_attribute("#tc-taux", "data-vue") == "ordinaires")
+    assert "Hors mois de prime" in page.inner_text("#tc-phrase")
+    o = _api(page, "/api/charges/taux")["ordinaires"]
+    assert len(o["mois"]) == 11 and page.inner_text("#tc-taux .tc-valeur").startswith(f"{o['taux'] * 100:.1f}".replace(".", ","))
+    capturer("taux-charges-sans-prime")
+    page.click("#tc-vues [data-tc-vue=lisse]")
+    attendre(lambda: page.get_attribute("#tc-taux", "data-vue") == "lisse")
+    assert page.locator("#tc-taux .tc-lisse").count() == 0
+    assert not erreurs

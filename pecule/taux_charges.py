@@ -108,12 +108,19 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date, revenus: str = "mediane
     mois = [{"mois": m, "charges": du_mois[m - 1], "revenus": par_mois[m - 1],
              "taux": du_mois[m - 1] / par_mois[m - 1] if par_mois[m - 1] else None} for m in range(1, 13)]
     avec_taux = [x for x in mois if x["taux"] is not None]
+    pics = [m for m, v in enumerate(par_mois, 1) if mediane and v > mediane * PIC]
+    hors_pics = [x for x in avec_taux if x["mois"] not in pics]
+    ordinaires = None
+    if pics and hors_pics:
+        somme_c, somme_r = sum(x["charges"] for x in hors_pics), sum(x["revenus"] for x in hors_pics)
+        ordinaires = {"mois": [x["mois"] for x in hors_pics], "charges": diviser(somme_c, len(hors_pics)),
+                      "revenus": diviser(somme_r, len(hors_pics)), "taux": somme_c / somme_r,
+                      "niveau": _niveau(somme_c / somme_r)}
     postes = sorted(({"groupe": g, "mensuel": diviser(a, 12), "nombre": n} for g, (a, n) in annuels.items() if a),
                     key=lambda p: (-p["mensuel"], p["groupe"]))
     return {"revenus": revenus, "charges": charges, "taux": taux, "niveau": _niveau(taux), "seuils": list(SEUILS),
             "reste": revenus - charges, "epargne": diviser(epargne, 12), "postes": postes,
             "credits_sans_charge": sans_charge, "sans_montant": sans_montant,
             "revenus_mode": mode, "revenus_moyenne": moyenne, "revenus_mediane": mediane, "revenus_par_mois": par_mois,
-            "pics": [m for m, v in enumerate(par_mois, 1) if mediane and v > mediane * PIC],
-            "annee": annee, "par_mois": mois,
+            "pics": pics, "annee": annee, "par_mois": mois, "ordinaires": ordinaires,
             "mois_max": max(avec_taux, key=lambda x: x["taux"])["mois"] if avec_taux else None}

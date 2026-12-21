@@ -1,5 +1,13 @@
 # Historique des versions
 
+## 0.20.0 — Trois lectures du taux de charges
+
+- Taux de charges fixes : à côté du chiffre, un sélecteur **Lissé · Hors primes · Pire mois**. « Hors primes » écarte
+  les mois de prime et donne le taux réel des autres mois : ce qui y tombe vraiment (charges annuelles comprises quand
+  elles y sont prélevées) face à ce qu'ils rapportent. « Pire mois » montre le mois le plus serré de l'année. La jauge,
+  le niveau, la phrase et le pointillé du graphique suivent la lecture choisie ; un trait sur la jauge garde la place du
+  taux lissé. Le choix est retenu d'un affichage à l'autre.
+
 ## 0.19.0 — Le taux de charges mois par mois
 
 - Taux de charges fixes : sous la jauge, **mois par mois** sur l'année, une barre par mois avec le taux réel du mois

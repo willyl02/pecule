@@ -106,3 +106,22 @@ def test_taux_mois_par_mois_avec_les_paiements_annuels(conn):
     assert (mois[1]["charges"], mois[3]["charges"], mois[10]["charges"]) == (80000, 90000, 200000)
     assert (mois[1]["taux"], mois[3]["taux"], mois[10]["taux"]) == (0.4, 0.45, 1.0)
     assert t["mois_max"] == 10
+
+
+def test_taux_des_mois_ordinaires_sans_les_mois_de_prime(conn):
+    """Les mois de prime écartés, le taux réel des autres mois : ce qui y tombe vraiment (la taxe d'octobre comprise)
+    face à ce qu'ils rapportent. Sans pic, pas de mois ordinaires à part."""
+    _periodicites(conn)
+    conn.execute("INSERT INTO revenus (libelle, montant, periodicite, variable) VALUES ('Salaire Exemple', 200000,"
+                 " 'Mensuel', 1)")
+    _charge(conn, "Loyer Exemple", 70000)
+    _charge(conn, "Taxe Exemple", 120000, "Annuel", premier_mois=10)
+    assert calculer(conn, AUJOURDHUI)["ordinaires"] is None
+    conn.executemany("INSERT INTO revenus_mois (revenu_id, annee, mois, montant) VALUES (1, 2026, ?, ?)",
+                     [(5, 500000), (11, 400000), (12, 450000)])
+    t = calculer(conn, AUJOURDHUI)
+    assert t["taux"] == 0.4                                         # 80 000 lissés sur 200 000
+    o = t["ordinaires"]
+    assert o["mois"] == [1, 2, 3, 4, 6, 7, 8, 9, 10]
+    assert (o["charges"], o["revenus"]) == (83333, 200000)           # 750 000 et 1 800 000 sur neuf mois
+    assert round(o["taux"], 4) == 0.4167 and o["niveau"] == "ok"
