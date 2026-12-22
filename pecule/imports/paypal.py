@@ -85,7 +85,7 @@ def rapprocher(conn: sqlite3.Connection) -> dict:
         (PRELEVEMENT,))]
     r = {"lignes": 0, "appariees": 0, "sans": 0, "classees": 0}
     for op in conn.execute("SELECT id, date, type, montant, libelle, categorie, sous_categorie, commentaire"
-                           " FROM operations ORDER BY date, id").fetchall():
+                           " FROM releve ORDER BY date, id").fetchall():
         if not "".join((op["libelle"] or "").split()).upper().startswith("PAYPAL"):
             continue
         r["lignes"] += 1

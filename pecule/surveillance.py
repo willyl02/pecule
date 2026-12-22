@@ -53,7 +53,7 @@ def rattacher(conn: sqlite3.Connection) -> dict[int, list[dict]]:
             par_cle.setdefault(cle, []).append(c)
     depenses = [{"id": r["id"], "date": r["date"], "montant": r["montant"], "libelle": r["libelle"],
                  "compte": r["compte"], "_maj": r["libelle"].upper()}
-                for r in conn.execute("SELECT id, date, montant, libelle, compte FROM operations WHERE type = 'Dépense'"
+                for r in conn.execute("SELECT id, date, montant, libelle, compte FROM releve WHERE type = 'Dépense'"
                                       " ORDER BY date, id")]
     resultat = {c["id"]: [] for c in charges}
     for cle, groupe in par_cle.items():
@@ -131,7 +131,7 @@ def _nouveaux(conn, au: date) -> list[dict]:
     seuil, fin = (au - timedelta(days=JOURS_NOUVEAUX)).isoformat(), au.isoformat()
     anciennes: set[str] = set()
     premieres: dict[str, dict] = {}
-    for r in conn.execute("SELECT id, date, libelle, montant, type, compte, categorie FROM operations"
+    for r in conn.execute("SELECT id, date, libelle, montant, type, compte, categorie FROM releve"
                           " WHERE date <= ? ORDER BY date, id", (fin,)):
         cle = r["libelle"].strip().upper()[:14]
         if not cle:

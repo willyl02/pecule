@@ -206,9 +206,9 @@ def supprimer_correspondance(conn: sqlite3.Connection, personne_id: int | None, 
 
 # ============================================================ reclassement
 def _operations_visees(conn: sqlite3.Connection, mode: Mode, texte: str, categorie: str | None) -> list[sqlite3.Row]:
-    if mode == "libelle":
+    if mode == "libelle":            # une opération partagée a déjà ses catégories, choisies à la main
         cherche = texte.strip().upper()
-        return [r for r in conn.execute("SELECT id, libelle, montant FROM operations")
+        return [r for r in conn.execute("SELECT id, libelle, montant FROM operations WHERE partage IS NULL")
                 if cherche in (r["libelle"] or "").upper()]
     if mode == "categorie":
         return conn.execute("SELECT id, montant FROM operations WHERE categorie = ?", (texte,)).fetchall()

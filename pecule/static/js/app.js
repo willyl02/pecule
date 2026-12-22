@@ -8,8 +8,10 @@ import { demarrerAlerte } from "./mise-a-jour.js";
 import { peindreRaccourci } from "./raccourci-claude.js";
 
 const etat = { moi: null, menu: [], pages: {}, passage: 0, livrets: [] };
-// Les pages hors du menu, ouvertes depuis une page parente : le tableau de bord d'un livret (#/livret?id=…).
-const SOUS_PAGES = [{ id: "livret", titre: "Livret", parent: "epargne", icone: "piggy" }];
+// Les pages hors du menu, ouvertes depuis une page parente : le tableau de bord d'un livret (#/livret?id=…), le
+// bilan de l'année (#/bilan-annee?annee=…).
+const SOUS_PAGES = [{ id: "livret", titre: "Livret", parent: "epargne", icone: "piggy" },
+  { id: "bilan-annee", titre: "Bilan de l'année", parent: "bilan", icone: "calendar" }];
 const THEMES = ["auto", "clair", "sombre"];
 const LIBELLE_THEME = { auto: "Thème : automatique", clair: "Thème : clair", sombre: "Thème : sombre" };
 const $ = (sel, racine = document) => racine.querySelector(sel);

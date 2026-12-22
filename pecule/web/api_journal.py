@@ -46,6 +46,25 @@ def modifier(op_id: int, corps: dict[str, Any] = Body(...), c: sqlite3.Connectio
     return J.modifier(c, qui.id, op_id, corps)
 
 
+@routeur.get("/operations/{op_id}/partage")
+def parts(op_id: int, c: sqlite3.Connection = Depends(conn)) -> dict:
+    return {"parts": J.parts(c, op_id)}
+
+
+class Partage(BaseModel):
+    parts: list[dict[str, Any]]
+
+
+@routeur.put("/operations/{op_id}/partage")
+def partager(op_id: int, corps: Partage, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)):
+    return {"parts": J.partager(c, qui.id, op_id, corps.parts)}
+
+
+@routeur.delete("/operations/{op_id}/partage")
+def annuler_partage(op_id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)):
+    return J.annuler_partage(c, qui.id, op_id)
+
+
 @routeur.delete("/operations/{op_id}")
 def supprimer(op_id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)):
     J.supprimer(c, qui.id, op_id)

@@ -103,7 +103,7 @@ class AVenir:
             for r in groupe:
                 suivis["revenu", r["id"]] = _Suivi((), suivis["revenu", r["id"]].pas, nouveau=True)
             lignes = [dict(l) for l in self.conn.execute(
-                "SELECT id, date, montant, compte FROM operations WHERE type = 'Revenu'"
+                "SELECT id, date, montant, compte FROM releve WHERE type = 'Revenu'"
                 " AND instr(sans_accents(libelle), ?) > 0 ORDER BY date, id", (cle,))]
             for id, siennes in repartir(lignes, groupe).items():
                 suivis["revenu", id] = _Suivi(tuple((_jour(l["date"]), l["compte"]) for l in siennes),
@@ -116,7 +116,7 @@ class AVenir:
             mot = sans_accents(e["marchand"].strip())
             montant = e["montant_total"] / e["echeances"]
             lignes = self.conn.execute(
-                "SELECT date, compte FROM operations WHERE type = 'Dépense' AND instr(sans_accents(libelle), ?) > 0"
+                "SELECT date, compte FROM releve WHERE type = 'Dépense' AND instr(sans_accents(libelle), ?) > 0"
                 " AND montant BETWEEN ? AND ? ORDER BY date, id", (mot, montant * 0.9, montant * 1.1)).fetchall()
             suivis["echelonne", e["id"]] = _Suivi(tuple((_jour(l["date"]), l["compte"]) for l in lignes), 1)
 

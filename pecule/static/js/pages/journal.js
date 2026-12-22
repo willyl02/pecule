@@ -3,6 +3,7 @@
 import * as api from "../api.js";
 import { dateCourte, echapper, euros, MOIS, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
+import { monterPartage } from "../partage.js";
 
 const FILTRES = ["texte", "mois", "type", "categorie", "sous_categorie", "compte", "pointee", "budget", "a_classer"];
 const PAR_PAGE = [50, 100, 200];
@@ -139,7 +140,7 @@ export async function afficher(conteneur, parametres) {
       <td class="j-date">${dateCourte(op.date)}<small class="j-mobile"> · ${echapper(op.compte)}</small></td>
       <td class="j-lib"><span>${echapper(op.libelle)}</span>
         ${op.commentaire ? `<small>${echapper(op.commentaire)}</small>` : ""}
-        <span class="j-tags">${op.recurrente ? '<span class="tag">récurrente</span>' : ""}${op.budget ? "" : '<span class="tag">hors budget</span>'}${op.saisie ? '<span class="tag">saisie</span>' : ""}</span></td>
+        <span class="j-tags">${op.recurrente ? '<span class="tag">récurrente</span>' : ""}${op.budget ? "" : '<span class="tag">hors budget</span>'}${op.saisie ? '<span class="tag">saisie</span>' : ""}${op.partage ? `<span class="tag">part de ${euros(op.montant_releve)}</span>` : ""}</span></td>
       <td class="j-cls">${aClasser ? '<span class="tag hors">à classer</span>' : `<span>${echapper(op.categorie)}</span><small>${echapper(op.sous_categorie)}</small>`}</td>
       <td class="j-compte">${echapper(op.compte)}</td>
       <td class="num montant${op.type === "Revenu" ? " revenu" : ""}">${euros(signe(op), { signe: true })}</td>
@@ -159,7 +160,7 @@ export async function afficher(conteneur, parametres) {
 
   // ------------------------------------------------------- édition sur place
   const edition = (op) => `<form class="j-form" data-op="${op.id}">
-      ${op.saisie ? `<label class="field"><span>Date</span><input type="date" name="date" value="${op.date}" required></label>
+      ${op.saisie && !op.partage ? `<label class="field"><span>Date</span><input type="date" name="date" value="${op.date}" required></label>
         <label class="field"><span>Type</span><select name="type">${["Dépense", "Revenu"].map((t) => `<option ${op.type === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
         <label class="field j-large"><span>Libellé</span><input type="text" name="libelle" value="${echapper(op.libelle)}" required></label>
         <label class="field"><span>Montant (€)</span><input type="text" name="montant" value="${pourChamp(op.montant)}" inputmode="decimal" required></label>
@@ -171,20 +172,21 @@ export async function afficher(conteneur, parametres) {
         <label class="check"><input type="checkbox" name="budget" ${op.budget ? "checked" : ""}> Compte dans le budget</label>
         <label class="check"><input type="checkbox" name="recurrente" ${op.recurrente ? "checked" : ""}> Récurrente</label>
       </div>
-      <p class="j-histoire">${echapper(histoire(op))}${op.saisie ? "" : ". Date, libellé, montant et compte viennent du relevé."}</p>
+      <p class="j-histoire">${echapper(histoire(op))}${op.partage ? `. Une part d'une opération de ${euros(op.montant_releve)}.` : op.saisie ? "" : ". Date, libellé, montant et compte viennent du relevé."}</p>
       <div class="inline-actions">
         <button class="btn btn-primary" type="submit">Enregistrer</button>
         <button class="btn btn-ghost" type="button" data-fermer>Annuler</button>
         <a class="btn btn-ghost" data-regle href="#/reglages?section=classement&vue=regles&${new URLSearchParams({
           mot_cle: op.libelle, categorie: op.categorie === "À classer" ? "" : op.categorie, sous_categorie: op.sous_categorie === "À classer" ? "" : op.sous_categorie })}">${icone("tag")}Créer une règle</a>
-        <button class="btn btn-ghost btn-danger" type="button" data-supprimer>${icone("trash")}Supprimer</button>
+        ${op.budget ? `<button class="btn btn-ghost" type="button" data-partager>${icone("split")}${op.partage ? "Modifier le partage" : "Partager"}</button>` : ""}
+        ${op.partage ? "" : `<button class="btn btn-ghost btn-danger" type="button" data-supprimer>${icone("trash")}Supprimer</button>`}
       </div>
     </form>`;
 
   const selectCategorie = (valeur, type) => {
     const groupes = ["Dépense", "Revenu"].sort((a, b) => (a === type ? -1 : b === type ? 1 : 0)).concat("Revenu / Dépense");
     const titres = { Dépense: "Dépenses", Revenu: "Revenus", "Revenu / Dépense": "Revenus et dépenses" };
-    const connue = categories.some((c) => c.nom === valeur) || valeur === "À classer";
+    const connue = !valeur || categories.some((c) => c.nom === valeur) || valeur === "À classer";
     return `<select name="categorie" required><option ${valeur === "À classer" ? "selected" : ""}>À classer</option>
       ${connue ? "" : `<option selected>${echapper(valeur)}</option>`}
       ${groupes.map((g) => `<optgroup label="${titres[g]}">${categories.filter((c) => c.type === g).map((c) =>
@@ -211,7 +213,7 @@ export async function afficher(conteneur, parametres) {
     const op = etat.resultat.lignes.find((l) => l.id === Number(f.dataset.op));
     const nouveau = { categorie: f.categorie.value, sous_categorie: f.sous_categorie.value, commentaire: f.commentaire.value,
       budget: f.budget.checked, recurrente: f.recurrente.checked };
-    if (op.saisie) {
+    if (op.saisie && !op.partage) {
       const montant = versCentimes(f.montant.value);
       if (montant === null || Number.isNaN(montant)) { echec(new Error("Le montant n'est pas lisible.")); return; }
       Object.assign(nouveau, { date: f.date.value, type: f.type.value, libelle: f.libelle.value, montant: Math.abs(montant), compte: f.compte.value });
@@ -292,6 +294,12 @@ export async function afficher(conteneur, parametres) {
     } else if (e.target.closest("[data-fermer]")) {
       etat.ouverte = null;
       peindre();
+    } else if (e.target.closest("[data-partager]")) {
+      const f = e.target.closest(".j-form");
+      const op = etat.resultat.lignes.find((l) => l.id === Number(f.dataset.op));
+      monterPartage(f.parentElement, op, { choixCategorie: selectCategorie, echec,
+        remplirSous: (select, categorie, valeur) => remplirSousCategories(select, categories, categorie, valeur, "—"),
+        fini: async (message) => { api.toast(message, "ok"); etat.ouverte = null; await charger(); } });
     } else if (e.target.closest("[data-supprimer]")) {
       const f = e.target.closest(".j-form");
       const op = etat.resultat.lignes.find((l) => l.id === Number(f.dataset.op));

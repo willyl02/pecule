@@ -32,7 +32,7 @@ def _mouvements(conn: sqlite3.Connection, ids: set[int], rattaches: dict[int, li
 def _operations(conn: sqlite3.Connection, lots: list[dict]) -> list[dict]:
     """Les opérations du lot. Celles d'un import repris de l'ancien classeur ne lui sont pas liées : ce sont alors
     celles de ses comptes, sur ses dates."""
-    colonnes = "SELECT id, date, type, libelle, montant, categorie, sous_categorie, compte, budget FROM operations"
+    colonnes = "SELECT id, date, type, libelle, montant, categorie, sous_categorie, compte, budget FROM releve"
     ops = [dict(r) for r in conn.execute(f"{colonnes} WHERE import_id IN ({', '.join('?' * len(lots))})",
                                          [l["id"] for l in lots])]
     if not ops:

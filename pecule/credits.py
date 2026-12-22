@@ -465,7 +465,7 @@ def _paiements(conn: sqlite3.Connection, mot: str, aujourdhui: date, attendus: s
         return []
     depuis = (aujourdhui - timedelta(days=400)).isoformat()
     lignes = [dict(r) for r in conn.execute(
-        "SELECT id, date, libelle, montant, compte FROM operations WHERE type = 'Dépense' AND date >= ?"
+        "SELECT id, date, libelle, montant, compte FROM releve WHERE type = 'Dépense' AND date >= ?"
         " AND instr(upper(libelle), ?) > 0 ORDER BY date DESC, id DESC", (depuis, mot)) if r["id"] not in exclus]
     if not rivaux:
         return lignes
@@ -510,7 +510,7 @@ def _journal(conn: sqlite3.Connection, c, aujourdhui: date, restant: int, paieme
     if montants and not recents:
         vus = set()
         for r in conn.execute(
-                f"SELECT date, libelle, montant FROM operations WHERE type = 'Dépense' AND date >= ?"
+                f"SELECT date, libelle, montant FROM releve WHERE type = 'Dépense' AND date >= ?"
                 f" AND montant IN ({', '.join('?' * len(montants))}) ORDER BY date DESC",
                 ((aujourdhui - timedelta(days=100)).isoformat(), *sorted(montants))):
             mot_propose = _mot_cle(r["libelle"], c["reference"])
@@ -679,7 +679,7 @@ def _liens(conn: sqlite3.Connection, lignes, raccords: dict, paiements: dict, au
         ecart = lambda id: _ecart(ch["montant"] or 0, attendus.get(id) or {par_id[id]["mensualite"]})
         candidats: dict[int, int] = {}
         if mot:
-            siens = {r[0] for r in conn.execute("SELECT id FROM operations WHERE type = 'Dépense' AND date >= ?"
+            siens = {r[0] for r in conn.execute("SELECT id FROM releve WHERE type = 'Dépense' AND date >= ?"
                                                  " AND instr(upper(libelle), ?) > 0", (depuis, mot))}
             for id, ps in paiements.items():
                 commun = len(siens & {p["id"] for p in ps})
@@ -938,7 +938,7 @@ def rapprocher_anticipes(conn: sqlite3.Connection) -> list[dict]:
         jour = date.fromisoformat(a["date"])
         mot = (a["mot"] or "").strip().upper()
         candidats = [r for r in conn.execute(
-            "SELECT id, date, libelle, montant FROM operations WHERE type = 'Dépense' AND date >= ? AND date <= ?"
+            "SELECT id, date, libelle, montant FROM releve WHERE type = 'Dépense' AND date >= ? AND date <= ?"
             " AND montant >= ? AND montant <= ?",
             ((jour - timedelta(days=ANTICIPE_AVANT)).isoformat(), (jour + timedelta(days=ANTICIPE_APRES)).isoformat(),
              a["montant"], math.floor(a["montant"] * (1 + INDEMNITES)))) if r["id"] not in pris]
@@ -962,7 +962,7 @@ def _anticipes_sortie(conn: sqlite3.Connection, liste: list[dict], fin_journal: 
     for a in liste:
         operation = None
         if a["operation_id"] is not None:
-            o = conn.execute("SELECT id, date, libelle, montant FROM operations WHERE id = ?",
+            o = conn.execute("SELECT id, date, libelle, montant FROM releve WHERE id = ?",
                              (a["operation_id"],)).fetchone()
             operation = dict(o) if o else None
         if operation:

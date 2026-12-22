@@ -24,8 +24,10 @@ TRIS = {
 }
 CHAMPS_LIBRES = ("categorie", "sous_categorie", "commentaire", "budget", "recurrente")
 CHAMPS_RELEVE = ("date", "type", "libelle", "montant", "compte")
+PARTAGEE = "Cette opération est partagée entre plusieurs catégories"
 MAINTENANT = "strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
-_SELECT = ("SELECT o.*, pc.nom AS cree_par_nom, pm.nom AS modifie_par_nom FROM operations o"
+_SELECT = ("SELECT o.*, pc.nom AS cree_par_nom, pm.nom AS modifie_par_nom,"
+           " (SELECT montant_releve FROM operations m WHERE m.id = o.partage) AS total_partage FROM operations o"
            " LEFT JOIN personnes pc ON pc.id = o.cree_par LEFT JOIN personnes pm ON pm.id = o.modifie_par")
 
 
@@ -69,8 +71,8 @@ def _conditions(f: Filtre) -> tuple[str, list]:
         except ValueError:
             montant = None
         if montant is not None:
-            ou.append("o.montant = ?")
-            args.append(abs(montant))
+            ou.append("o.montant = ? OR o.partage IN (SELECT id FROM operations WHERE montant_releve = ?)")
+            args += [abs(montant)] * 2
         conds.append(f"({' OR '.join(ou)})")
     for champ in ("type", "categorie", "sous_categorie", "compte"):
         valeur = getattr(f, champ)
@@ -97,6 +99,8 @@ def _ligne(r: sqlite3.Row) -> dict:
         "classee_main": bool(r["classee_main"]), "saisie": r["import_id"] is None,
         "cree_par": r["cree_par_nom"], "cree_le": r["cree_le"], "modifie_par": r["modifie_par_nom"],
         "modifie_le": r["modifie_le"],
+        # partagée entre plusieurs catégories : l'opération du relevé, et son montant entier
+        "partage": r["partage"], "montant_releve": r["total_partage"],
     }
 
 
@@ -171,6 +175,8 @@ def modifier(conn: sqlite3.Connection, personne_id: int | None, op_id: int, cham
             raise ValueError("Cette opération n'existe plus.")
         if not avant["saisie"] and any(c in CHAMPS_RELEVE for c in champs):
             raise ValueError("Une opération importée garde la date, le type, le libellé, le montant et le compte du relevé.")
+        if avant["partage"] and any(c in CHAMPS_RELEVE for c in champs):
+            raise ValueError(f"{PARTAGEE} : annule d'abord le partage pour changer son montant ou sa date.")
         valeurs = {c: _valider(c, v) for c, v in champs.items()}
         if not valeurs:
             return avant
@@ -184,13 +190,15 @@ def modifier(conn: sqlite3.Connection, personne_id: int | None, op_id: int, cham
 
 
 def pointer(conn: sqlite3.Connection, personne_id: int | None, ids: list[int], pointee: bool) -> int:
-    """Pointe (ou dépointe) les opérations ; rend le nombre de lignes qui ont changé."""
+    """Pointe (ou dépointe) les opérations ; rend le nombre de lignes qui ont changé. Les parts d'une opération
+    partagée vont ensemble : la banque n'en connaît qu'une."""
     if not ids:
         return 0
     with transaction(conn):
         n = conn.execute(f"UPDATE operations SET pointee = ?, modifie_par = ?, modifie_le = {MAINTENANT}"
-                         " WHERE id IN (SELECT value FROM json_each(?)) AND pointee <> ?",
-                         (int(pointee), personne_id, json.dumps([int(i) for i in ids]), int(pointee))).rowcount
+                         " WHERE (id IN (SELECT value FROM json_each(?)) OR partage IN (SELECT partage FROM operations"
+                         " WHERE partage IS NOT NULL AND id IN (SELECT value FROM json_each(?)))) AND pointee <> ?",
+                         (int(pointee), personne_id, *[json.dumps([int(i) for i in ids])] * 2, int(pointee))).rowcount
         if n:
             actions.noter(conn, personne_id, "opérations pointées" if pointee else "opérations dépointées",
                           f"{n} ligne{'s' if n > 1 else ''}")
@@ -226,8 +234,88 @@ def supprimer(conn: sqlite3.Connection, personne_id: int | None, op_id: int) -> 
         avant = lire(conn, op_id)
         if avant is None:
             return
+        if avant["partage"]:
+            raise ValueError(f"{PARTAGEE} : annule d'abord le partage pour la supprimer.")
         conn.execute("DELETE FROM operations WHERE id = ?", (op_id,))
         actions.noter(conn, personne_id, "opération supprimée", _resume(avant))
+
+
+# ================================================================== partage
+def parts(conn: sqlite3.Connection, op_id: int) -> list[dict]:
+    """Les parts d'une opération, celle du relevé d'abord ; elle seule si elle n'est pas partagée."""
+    op = lire(conn, op_id)
+    if op is None:
+        raise ValueError("Cette opération n'existe plus.")
+    if not op["partage"]:
+        return [op]
+    return [_ligne(r) for r in conn.execute(f"{_SELECT} WHERE o.partage = ? ORDER BY o.id <> o.partage, o.id",
+                                            (op["partage"],))]
+
+
+def _reunir(conn: sqlite3.Connection, op: dict) -> int:
+    """Remet l'opération du relevé à son montant entier et efface ses autres parts ; rend son id."""
+    origine = op["partage"]
+    if not origine:
+        return op["id"]
+    conn.execute("DELETE FROM operations WHERE partage = ? AND id <> partage", (origine,))
+    conn.execute("UPDATE operations SET montant = montant_releve, montant_releve = NULL, partage = NULL WHERE id = ?",
+                 (origine,))
+    return origine
+
+
+def partager(conn: sqlite3.Connection, personne_id: int | None, op_id: int, morceaux: list[dict]) -> list[dict]:
+    """Partage une opération entre plusieurs catégories. `morceaux` : catégorie, sous-catégorie et montant (centimes) de
+    chaque part ; leur somme est le montant de l'opération. La première part garde la ligne du relevé (son id, sa
+    référence) ; déjà partagée, elle l'est à nouveau. Rend les parts."""
+    if not isinstance(morceaux, list) or len(morceaux) < 2:
+        raise ValueError("Il faut au moins deux parts.")
+    valeurs = []
+    for m in morceaux:
+        montant = _valider("montant", m.get("montant"))
+        if not montant:
+            raise ValueError("Le montant de chaque part est supérieur à zéro.")
+        valeurs.append((_valider("categorie", m.get("categorie")), _valider("sous_categorie", m.get("sous_categorie")),
+                        montant))
+    with transaction(conn):
+        op = lire(conn, op_id)
+        if op is None:
+            raise ValueError("Cette opération n'existe plus.")
+        if not op["budget"]:
+            raise ValueError("Une opération hors budget ne se partage pas : elle ne compte dans aucune catégorie.")
+        total = op["montant_releve"] or op["montant"]
+        reste = total - sum(v[2] for v in valeurs)
+        if reste:
+            raise ValueError(f"Les parts doivent faire {en_euros(total)} : " + (
+                f"{en_euros(reste)} restent à répartir." if reste > 0 else f"il y a {en_euros(-reste)} de trop."))
+        origine = _reunir(conn, op)
+        (categorie, sous_categorie, montant), *autres = valeurs
+        conn.execute("UPDATE operations SET montant_releve = montant, partage = id, montant = ?, categorie = ?,"
+                     f" sous_categorie = ?, classee_main = 1, modifie_par = ?, modifie_le = {MAINTENANT} WHERE id = ?",
+                     (montant, categorie, sous_categorie, personne_id, origine))
+        conn.executemany(
+            "INSERT INTO operations (date, type, categorie, sous_categorie, libelle, montant, compte, pointee, recurrente,"
+            " commentaire, budget, date_reglement, import_id, classee_main, cree_par, partage)"
+            " SELECT date, type, ?, ?, libelle, ?, compte, pointee, recurrente, commentaire, budget, date_reglement,"
+            " import_id, 1, ?, id FROM operations WHERE id = ?",
+            [(c, s, m, personne_id, origine) for c, s, m in autres])
+        actions.noter(conn, personne_id, "opération partagée",
+                      f"{op['date']} · {op['libelle']} · {en_euros(total)} : " + ", ".join(
+                          f"{c} {en_euros(m)}" for c, _, m in valeurs))
+        return parts(conn, origine)
+
+
+def annuler_partage(conn: sqlite3.Connection, personne_id: int | None, op_id: int) -> dict:
+    """Réunit les parts : l'opération reprend son montant du relevé et la catégorie de sa première part."""
+    with transaction(conn):
+        op = lire(conn, op_id)
+        if op is None:
+            raise ValueError("Cette opération n'existe plus.")
+        origine = _reunir(conn, op)
+        if op["partage"]:
+            conn.execute(f"UPDATE operations SET modifie_par = ?, modifie_le = {MAINTENANT} WHERE id = ?",
+                         (personne_id, origine))
+            actions.noter(conn, personne_id, "partage annulé", _resume(lire(conn, origine)))
+        return lire(conn, origine)
 
 
 # ===================================================================== état

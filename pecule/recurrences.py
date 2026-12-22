@@ -96,7 +96,7 @@ def _moins_visibles(conn: sqlite3.Connection, derniere: date, sauf: set[str]) ->
     annuelles et semestrielles, par libellé exact d'abord ; puis ce qui reste, par les mots qui ne changent pas (une
     charge mensuelle dont la référence change à chaque prélèvement en fait partie)."""
     exacts: dict[str, list] = {}
-    for r in conn.execute("SELECT id, date, libelle, montant, categorie, sous_categorie, recurrente, budget FROM operations"
+    for r in conn.execute("SELECT id, date, libelle, montant, categorie, sous_categorie, recurrente, budget FROM releve"
                           " WHERE type = 'Dépense' AND date >= ? ORDER BY date, id",
                           (plus_mois(derniere, -MOIS_DES_RARES).isoformat(),)):
         cle = (r["libelle"] or "").strip().upper()
@@ -128,7 +128,7 @@ def detecter(conn: sqlite3.Connection) -> list[Groupe]:
         return []
     debut = plus_mois(date.fromisoformat(derniere), -12).isoformat()
     groupes: dict[str, list] = {}
-    for r in conn.execute("SELECT id, date, libelle, montant, categorie, sous_categorie, recurrente, budget FROM operations"
+    for r in conn.execute("SELECT id, date, libelle, montant, categorie, sous_categorie, recurrente, budget FROM releve"
                           " WHERE type = 'Dépense' AND date >= ? ORDER BY date, id", (debut,)):
         cle = (r["libelle"] or "").strip().upper()
         if cle:

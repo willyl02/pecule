@@ -27,11 +27,11 @@ class Deduplicateur:
     def __init__(self, conn: sqlite3.Connection, compte: str, debut: Date, fin_precedente: Date | None):
         self.fin_precedente = fin_precedente
         self.references = {_reference(r[0]) for r in conn.execute(
-            "SELECT reference FROM operations WHERE compte = ? AND reference <> ''", (compte,))} - {""}
+            "SELECT reference FROM releve WHERE compte = ? AND reference <> ''", (compte,))} - {""}
         self.decompte: Counter = Counter()
         if fin_precedente is not None and fin_precedente >= debut:
             for jour, libelle, type_, montant in conn.execute(
-                    "SELECT date, libelle, type, montant FROM operations WHERE compte = ? AND date BETWEEN ? AND ?",
+                    "SELECT date, libelle, type, montant FROM releve WHERE compte = ? AND date BETWEEN ? AND ?",
                     (compte, debut.isoformat(), fin_precedente.isoformat())):
                 self.decompte[_cle(jour, libelle, -montant if type_ == "Dépense" else montant)] += 1
 

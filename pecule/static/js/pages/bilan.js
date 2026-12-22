@@ -100,7 +100,8 @@ export async function afficher(conteneur, parametres) {
   conteneur.innerHTML = `<div class="bi-page">
     <div class="head"><div><h1>Bilan du mois</h1><div class="head-sub">${nomMois(b.mois)}, en vision budget.</div></div>
       <div class="head-tools bi-choix">${fleche(b.precedent, "left", "Mois précédent")}
-        <select id="bi-mois" aria-label="Mois du bilan">${options}</select>${fleche(b.suivant, "right", "Mois suivant")}</div></div>
+        <select id="bi-mois" aria-label="Mois du bilan">${options}</select>${fleche(b.suivant, "right", "Mois suivant")}
+        <a class="btn" id="bi-annee" href="#/bilan-annee?annee=${b.mois.slice(0, 4)}">${icone("calendar")}Bilan de l'année ${b.mois.slice(0, 4)}</a></div></div>
     ${b.complet ? "" : `<p class="an-note">${icone("info")}<span>Mois en cours : chiffres au relevé du ${dateCourte(b.au)}.</span></p>`}
     <div class="carte-grille" id="bi-cartes-haut"></div>
     ${tuiles(b)}

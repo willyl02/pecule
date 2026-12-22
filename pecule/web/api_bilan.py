@@ -3,10 +3,11 @@ analyse, seul Claude l'écrit (outil `enregistrer_analyse` du connecteur)."""
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 
 from fastapi import APIRouter, Depends
 
-from .. import bilan
+from .. import bilan, bilan_annuel
 from ..personnes import Personne
 from .securite import conn, personne
 
@@ -20,6 +21,11 @@ def lire_bilan(mois: str | None = None, c: sqlite3.Connection = Depends(conn)) -
     if mois is None:
         return {"mois": None, "disponibles": []}
     return bilan.calculer(c, mois)
+
+
+@routeur.get("/bilan-annuel")
+def lire_bilan_annuel(annee: int, c: sqlite3.Connection = Depends(conn)) -> dict:
+    return bilan_annuel.calculer(c, annee, date.today())
 
 
 @routeur.delete("/bilan/{mois}/analyse")
