@@ -1,5 +1,15 @@
 # Historique des versions
 
+## 0.24.0 — La cagnotte, en clair
+
+- **Cagnotte des charges annuelles** (Charges), retravaillée : la réponse en une phrase (« Mets tant par mois jusqu'en…, puis
+  tant »), la prochaine facture, et le détail mois par mois de ce qui entre, sort et reste.
+- **Plus de réglages** : chaque mois ou sur les primes ; une part d'un livret plutôt que tout son solde ; ton propre versement,
+  avec une alerte s'il ne suffit pas ; les charges à compter ou non.
+- **Dépenses prévues** : ajoute à la cagnotte Noël, les vacances ou une révision, chaque année ou une seule fois.
+- **Répartition par catégorie** (Charges) est une tuile comme les autres : largeur, hauteur, titre, et copie sur le Tableau de
+  bord. Elle ne s'étire plus à la hauteur de sa voisine ; « Les douze plus lourdes » passe sur deux colonnes.
+
 ## 0.23.0 — Dont prime
 
 - **Dont prime** : dans la grille d'un salaire irrégulier (Revenus), écris sous chaque mois la part qui est une prime, même

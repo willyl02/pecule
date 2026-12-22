@@ -29,7 +29,14 @@ alimente un livret, ou rangée en Épargne, n'en fait pas partie.
   l'écart à ce mois médian ; 0 saisi : pas de prime. Chaque prime garde de quoi payer ce qui
   tombe après elle, jusqu'à la suivante comprise. Ce qui tombe avant la première doit déjà être de côté.
 
-Ce qui est déjà de côté : un montant saisi, ou le solde d'un livret (table `meta`).
+Ce qui est déjà de côté : un montant saisi, le solde d'un livret, ou une part de ce solde (table `meta`).
+
+- **Le plan** : le plus petit versement mensuel, à l'euro au-dessus, qui ne laisse aucun mois à découvert en partant de ce
+  qui est de côté, jusqu'au mois qui serre le plus ; on recommence ensuite, jusqu'à ce que le coût annuel / 12 suffise.
+- **Versement choisi** : il remplace le plan ; `trou` donne le premier mois à découvert et le plus gros manque.
+- **Ce qu'elle paie** : une charge peut en sortir (`charges.hors_cagnotte`, sans effet ailleurs) et on ajoute des dépenses
+  prévues (`cagnotte_depenses`), chaque année ou une fois. Une dépense prévue compte jusqu'à la fin de son mois : elle n'est
+  pas rapprochée du journal.
 
 Exemple inventé : 1 200 € de charges par an, dont 300 € avant la prime de mai → 300 € à avoir déjà, puis de quoi payer les
 900 € suivants pris sur les primes.

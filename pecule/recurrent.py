@@ -25,6 +25,7 @@ CHAMPS = {
 # Ce qu'une ligne lue contient en plus de ses champs : renvoyé tel quel par l'interface, ignoré à l'écriture.
 LECTURE_SEULE = {"id", "doublon_verifie", "ordre", "cree_par", "cree_le", "modifie_par", "modifie_le", "cree_par_nom",
                  "modifie_par_nom", "occurrences", "cout_annuel", "cout_mensuel", "alertes", "mois_prevus", "primes_prevues",
+                 "hors_cagnotte",
                  "mois_repris_de", "credit", "suspendue_le", "reprise", "suspendue_motif"}
 _NOM = {"charges": ("charge", "La charge"), "revenus": ("revenu", "Le revenu")}
 

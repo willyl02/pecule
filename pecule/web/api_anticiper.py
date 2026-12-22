@@ -28,12 +28,54 @@ def lire_cagnotte(c: sqlite3.Connection = Depends(conn)) -> dict:
 class Cagnotte(BaseModel):
     livret_id: StrictInt | None = None
     montant: StrictInt = 0
+    versement: StrictInt | None = None
+
+
+class ModeCagnotte(BaseModel):
+    mode: str
+
+
+class ChargeCagnotte(BaseModel):
+    incluse: bool
+
+
+class DepenseCagnotte(BaseModel):
+    libelle: str
+    montant: StrictInt
+    mois: StrictInt
+    annee: StrictInt | None = None
+
+
+@routeur.put("/cagnotte/mode")
+def choisir_le_mode(corps: ModeCagnotte, c: sqlite3.Connection = Depends(conn), _: Personne = Depends(personne)) -> dict:
+    cagnotte.choisir_mode(c, corps.mode)
+    return {"ok": True}
+
+
+@routeur.put("/cagnotte/charges/{id}")
+def inclure_une_charge(id: int, corps: ChargeCagnotte, c: sqlite3.Connection = Depends(conn),
+                       qui: Personne = Depends(personne)) -> dict:
+    cagnotte.inclure(c, qui.id, id, corps.incluse)
+    return {"ok": True}
+
+
+@routeur.post("/cagnotte/depenses")
+def ajouter_une_depense(corps: DepenseCagnotte, c: sqlite3.Connection = Depends(conn),
+                        qui: Personne = Depends(personne)) -> dict:
+    return {"id": cagnotte.ajouter_depense(c, qui.id, **corps.model_dump())}
+
+
+@routeur.delete("/cagnotte/depenses/{id}")
+def supprimer_une_depense(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    cagnotte.supprimer_depense(c, qui.id, id)
+    return {"ok": True}
 
 
 @routeur.put("/cagnotte")
 def regler_cagnotte(corps: Cagnotte, c: sqlite3.Connection = Depends(conn),
                     qui: Personne = Depends(personne)) -> dict:
-    cagnotte.regler(c, qui.id, livret_id=corps.livret_id, montant=corps.montant)
+    cagnotte.regler(c, qui.id, livret_id=corps.livret_id, montant=corps.montant,
+                    versement=corps.versement)
     return {"ok": True}
 
 

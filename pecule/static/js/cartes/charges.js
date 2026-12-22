@@ -92,6 +92,35 @@ enregistrer({
   },
 });
 
+const SEGMENTS = 5;   // au-delà, les catégories se regroupent dans « Autres » (cinq teintes, pas plus)
+
+enregistrer({
+  id: "charges-repartition", titre: "Répartition par catégorie", page: "charges",
+  async afficher(corps, ctx) {
+    const s = await ctx.charger(`/api/charges/synthese?annee=${ctx.annee}`);
+    const total = s.total_annuel || 0;
+    const parts = s.par_categorie.slice(0, SEGMENTS);
+    const reste = s.par_categorie.slice(SEGMENTS).reduce((x, c) => x + c.annuel, 0);
+    if (reste) parts.push({ categorie: "Autres", annuel: reste, autres: true });
+    const p = G.palette();
+    const couleur = (i, c) => (c.autres ? p.base : p.series[i]);
+    if (!parts.length) { corps.innerHTML = '<p class="tb-vide">Aucune charge chiffrée.</p>'; return; }
+    corps.innerHTML = `<div class="rc-repartition">
+        <div class="rc-anneau" id="rc-anneau" role="img" aria-label="Répartition des charges de l'année par catégorie"></div>
+        <ul class="rc-legende">${parts.map((c, i) => `<li><span class="rc-pastille" style="background:${couleur(i, c)}"></span>
+          <span class="rc-nom">${echapper(c.categorie || "Sans catégorie")}</span>
+          <b class="montant">${euros(c.annuel)}</b><small>${total ? Math.round((c.annuel / total) * 100) : 0} %</small></li>`).join("")}</ul></div>`;
+    G.monter(corps.querySelector(".rc-anneau"), {
+      ...G.base(p), legend: { show: false },
+      tooltip: { ...G.bulleEuros(p), trigger: "item",
+        formatter: (x) => `${echapper(x.name)} : <b>${echapper(euros(x.value))}</b> (${Math.round(x.percent)} %)` },
+      series: [{ type: "pie", radius: ["58%", "86%"], avoidLabelOverlap: true, label: { show: false }, emphasis: { scale: false },
+        itemStyle: { borderColor: p.surface, borderWidth: 2 },
+        data: parts.map((c, i) => ({ name: c.categorie || "Sans catégorie", value: c.annuel, itemStyle: { color: couleur(i, c) } })) }],
+    });
+  },
+});
+
 /** Les douze charges les plus lourdes de l'année (échelonnés compris). */
 export function listeLourdes(s) {
   const lourdes = s.plus_lourdes.map((x) => `<li><span class="rc-nom">${echapper(x.libelle)}${x.origine === "echelonne"

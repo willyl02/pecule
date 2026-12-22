@@ -44,7 +44,7 @@ ZONES: dict[str, tuple[tuple[str, int], ...]] = {
                    ("fixe-variable", 6), ("depenses-identifiees", 6)),
     "budget": (("budgets-mois", 12), ("qui-achete", 12), ("schema-flux", 12)),
     "charges-haut": (("taux-charges", 12), ("cagnotte", 12), ("calendrier", 12)),
-    "charges-lourdes": (("charges-lourdes", 12),),
+    "charges-lourdes": (("charges-repartition", 12), ("charges-lourdes", 12)),
     "tendances": (("pareto", 12), ("moyenne-mobile", 12), ("regle-5030", 12)),
     "bilan-haut": (("analyse-claude", 12),),
     "bilan-ecarts": (("ce-qui-a-bouge", 12),),

@@ -350,7 +350,8 @@ def creer(chemin: Path) -> MCPServer:
     @serveur.tool(name="cagnotte", annotations=LECTURE)
     def lire_cagnotte() -> dict[str, Any]:
         """La cagnotte des charges annuelles : les charges des douze prochains mois qui ne tombent pas tous les mois, ce
-        qui est déjà de côté pour elles, combien verser chaque mois, et combien garder sur chaque prime à venir."""
+        qui est déjà de côté pour elles, combien verser à partir de maintenant (`plan`, ou `versement`
+        choisi et `trou` s'il ne suffit pas), les charges comptées ou retirées (`factures`), et combien garder sur chaque prime à venir."""
         return lire(lambda c: cagnotte.calculer(c, date.today()))
 
     @serveur.tool(name="qui_achete_quoi", annotations=LECTURE)

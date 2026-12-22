@@ -18,6 +18,21 @@ def test_cagnotte(client, deux_personnes, base):
     assert client.put("/api/cagnotte", json={"montant": -5}, headers=ECRIRE).status_code == 400
 
 
+def test_cagnotte_reglages(client, deux_personnes, base):
+    base.execute("INSERT INTO periodicites (nom, occurrences, mois_consecutifs) VALUES ('Annuel', 1, 0)")
+    base.execute("INSERT INTO charges (libelle, montant, periodicite, premier_mois) VALUES ('Taxe Exemple', 12000, 'Annuel', 3)")
+    base.commit()
+    [f] = client.get("/api/cagnotte").json()["factures"]
+    assert client.put(f"/api/cagnotte/charges/{f['id']}", json={"incluse": False}, headers=ECRIRE).status_code == 200
+    r = client.post("/api/cagnotte/depenses", json={"libelle": "Cadeaux", "montant": 5000, "mois": 12}, headers=ECRIRE)
+    assert [x["incluse"] for x in client.get("/api/cagnotte").json()["factures"]] == [False, True]
+    assert client.delete(f"/api/cagnotte/depenses/{r.json()['id']}", headers=ECRIRE).status_code == 200
+    assert client.put("/api/cagnotte/mode", json={"mode": "primes"}, headers=ECRIRE).status_code == 200
+    assert client.put("/api/cagnotte/mode", json={"mode": "x"}, headers=ECRIRE).status_code == 400
+    d = client.get("/api/cagnotte").json()
+    assert d["mode"] == "primes" and len(d["factures"]) == 1
+
+
 def test_prime(client, deux_personnes, base):
     d = client.get("/api/prime?montant=100000").json()
     assert d["montant"] == 100000 and sum(c["montant"] for c in d["conseil"]) == 100000

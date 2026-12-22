@@ -2,7 +2,6 @@
 // et la synthèse de l'année (total, répartition par catégorie, les douze plus lourdes). docs/reference/recurrent.md.
 import * as api from "../api.js";
 import { echapper, euros } from "../format.js";
-import * as G from "../graphiques.js";
 import { icone } from "../icones.js";
 import { afficherTable } from "./recurrent-table.js";
 import { contexte } from "../cartes/index.js";
@@ -10,47 +9,15 @@ import { afficherZone, outilsVue } from "../cartes/vue.js";
 import "../cartes/charges.js";
 
 const lire = (texte) => `<details class="tb-lire"><summary>${icone("info")}Comment lire</summary>${texte}</details>`;
-const SEGMENTS = 5;   // au-delà, les catégories se regroupent dans « Autres » (cinq teintes, pas plus)
 
 // ------------------------------------------------------------------ synthèse
 function synthese(s) {
-  const total = s.total_annuel || 0;
-  const parts = s.par_categorie.slice(0, SEGMENTS);
-  const reste = s.par_categorie.slice(SEGMENTS).reduce((x, c) => x + c.annuel, 0);
-  if (reste) parts.push({ categorie: "Autres", annuel: reste, autres: true });
-  const p = G.palette();
-  const couleur = (i, c) => (c.autres ? p.base : p.series[i]);
-  const legende = parts.map((c, i) => `<li><span class="rc-pastille" style="background:${couleur(i, c)}"></span>
-      <span class="rc-nom">${echapper(c.categorie || "Sans catégorie")}</span>
-      <b class="montant">${euros(c.annuel)}</b><small>${total ? Math.round((c.annuel / total) * 100) : 0} %</small></li>`).join("");
-  return {
-    tuiles: `<section class="tb-tuiles rc-tuiles" aria-label="Synthèse">
-        <div class="tb-tuile" data-indicateur="total_annuel"><span class="tb-titre">Charges de l'année</span>
-          <b class="tb-valeur montant">${euros(s.total_annuel)}</b><small>échelonnés compris</small></div>
-        <div class="tb-tuile" data-indicateur="total_mensuel"><span class="tb-titre">Par mois</span>
-          <b class="tb-valeur montant">${euros(s.total_mensuel)}</b><small>le socle des charges fixes</small></div>
-      </section>`,
-    cartes: `<div class="rc-synthese">
-        <section class="card tb-carte"><h2>Répartition par catégorie</h2>
-          <div class="rc-repartition">
-            <div class="rc-anneau" id="rc-anneau" role="img" aria-label="Répartition des charges de l'année par catégorie"></div>
-            <ul class="rc-legende">${legende || '<li class="tb-vide">Aucune charge chiffrée.</li>'}</ul>
-          </div></section>
-        <div id="rc-lourdes-carte"></div>
-      </div>`,
-    dessiner() {
-      const el = document.getElementById("rc-anneau");
-      if (!el || !parts.length) return;
-      G.monter(el, {
-        ...G.base(p), legend: { show: false },
-        tooltip: { ...G.bulleEuros(p), trigger: "item",
-          formatter: (x) => `${echapper(x.name)} : <b>${echapper(euros(x.value))}</b> (${Math.round(x.percent)} %)` },
-        series: [{ type: "pie", radius: ["58%", "86%"], avoidLabelOverlap: true, label: { show: false }, emphasis: { scale: false },
-          itemStyle: { borderColor: p.surface, borderWidth: 2 },
-          data: parts.map((c, i) => ({ name: c.categorie || "Sans catégorie", value: c.annuel, itemStyle: { color: couleur(i, c) } })) }],
-      });
-    },
-  };
+  return `<section class="tb-tuiles rc-tuiles" aria-label="Synthèse">
+      <div class="tb-tuile" data-indicateur="total_annuel"><span class="tb-titre">Charges de l'année</span>
+        <b class="tb-valeur montant">${euros(s.total_annuel)}</b><small>échelonnés compris</small></div>
+      <div class="tb-tuile" data-indicateur="total_mensuel"><span class="tb-titre">Par mois</span>
+        <b class="tb-valeur montant">${euros(s.total_mensuel)}</b><small>le socle des charges fixes</small></div>
+    </section>`;
 }
 
 // ------------------------------------------------------------------ récurrences détectées
@@ -106,16 +73,12 @@ export async function afficher(conteneur, parametres) {
     <div id="rc-synthese-bas"></div>`;
 
   const haut = conteneur.querySelector("#rc-synthese-haut");
-  const bas = conteneur.querySelector("#rc-synthese-bas");
   const panneau = conteneur.querySelector("#rc-plan");
 
   async function majSynthese() {
     const ctx = contexte({ annee, page: "charges" });
-    const s = synthese(await ctx.charger(`/api/charges/synthese?annee=${annee}`));
-    haut.innerHTML = s.tuiles;
-    bas.innerHTML = s.cartes;
-    s.dessiner();
-    afficherZone(bas.querySelector("#rc-lourdes-carte"), "charges-lourdes", ctx);   // sans l'attendre
+    haut.innerHTML = synthese(await ctx.charger(`/api/charges/synthese?annee=${annee}`));
+    afficherZone(conteneur.querySelector("#rc-synthese-bas"), "charges-lourdes", ctx);   // sans l'attendre
   }
 
   outilsVue(conteneur, "charges", () => afficher(conteneur, parametres));

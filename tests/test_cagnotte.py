@@ -32,7 +32,9 @@ def test_echeances_et_versement_mensuel(conn, foyer):
     assert (d["annuel"], d["mensuel"]) == (180000, 15000)
     # deux versements avant janvier (décembre, janvier) : il faut déjà 300 € de côté
     assert (d["a_avoir"], d["pot"], d["manque"]) == (30000, 0, 30000)
-    assert [m["pot"] for m in d["par_mois"]][:3] == [15000, -30000, -15000]
+    assert [m["pot"] for m in d["par_mois"]][:3] == [30000, 0, 15000]     # le plan ne laisse aucun mois à découvert
+    assert d["plan"] == [{"montant": 30000, "jusqu_a": "2027-01"}, {"montant": 15000, "jusqu_a": "2027-11"}]
+    assert min(m["pot"] for m in d["par_mois"]) == 0 and d["trou"] is None
 
 
 def test_ce_qui_est_deja_de_cote(conn, foyer):
@@ -52,6 +54,11 @@ def test_sur_un_livret(conn, foyer):
     cagnotte.regler(conn, foyer, livret_id=id)
     d = cagnotte.calculer(conn, LE)
     assert (d["livret_id"], d["pot"], d["manque"]) == (id, 45000, 0)
+    cagnotte.regler(conn, foyer, livret_id=id, montant=20000)                     # une part du livret seulement
+    assert cagnotte.calculer(conn, LE)["pot"] == 20000
+    cagnotte.regler(conn, foyer, livret_id=id, montant=99000)                     # jamais plus que son solde
+    assert cagnotte.calculer(conn, LE)["pot"] == 45000
+    cagnotte.regler(conn, foyer, livret_id=id)
     conn.execute("DELETE FROM livrets")
     assert cagnotte.calculer(conn, LE)["livret_id"] is None                       # livret supprimé : plus rien de côté
     with pytest.raises(ValueError):
@@ -106,3 +113,57 @@ def test_deja_payee_ce_mois_ci(conn, foyer):
 def test_rien_a_prevoir(conn, qui):
     d = cagnotte.calculer(conn, LE)
     assert (d["echeances"], d["mensuel"], d["a_avoir"], d["primes"]) == ([], 0, 0, [])
+
+
+def test_mon_versement_et_ce_qui_manquera(conn, foyer):
+    cagnotte.regler(conn, foyer, montant=10000, versement=20000)
+    d = cagnotte.calculer(conn, LE)                                  # 100 + 200 + 200 - 600 en janvier
+    assert (d["versement"], d["trou"]) == (20000, {"mois": "2027-01", "montant": 10000})
+    cagnotte.regler(conn, foyer, montant=30000)                      # le versement reste
+    assert cagnotte.calculer(conn, LE)["versement"] == 20000 and cagnotte.calculer(conn, LE)["trou"] is None
+    cagnotte.regler(conn, foyer, montant=30000, versement=0)
+    assert cagnotte.calculer(conn, LE)["plan"] == [{"montant": 15000, "jusqu_a": "2027-11"}]
+    with pytest.raises(ValueError):
+        cagnotte.regler(conn, foyer, versement=-1)
+
+
+def test_retirer_une_charge_et_prevoir_une_depense(conn, foyer):
+    taxe = conn.execute("SELECT id FROM charges WHERE libelle = 'Taxe Exemple'").fetchone()[0]
+    cagnotte.inclure(conn, foyer, taxe, False)
+    noel = cagnotte.ajouter_depense(conn, foyer, libelle=" Cadeaux  Exemple ", montant=24000, mois=12)
+    cagnotte.ajouter_depense(conn, foyer, libelle="Voyage Exemple", montant=90000, mois=7, annee=2028)   # au-delà d'un an
+    d = cagnotte.calculer(conn, LE)
+    assert [(e["mois"], e["libelle"]) for e in d["echeances"]] == [("2026-12", "Cadeaux Exemple"), ("2027-01", "Assurance Exemple")]
+    assert d["annuel"] == 60000 + 24000
+    assert [(f["libelle"], f["incluse"], f["prochaine"]) for f in d["factures"]] == [
+        ("Assurance Exemple", True, "2027-01"), ("Taxe Exemple", False, None), ("Cadeaux Exemple", True, "2026-12"),
+        ("Voyage Exemple", True, "2028-07")]
+    recurrent.enregistrer(conn, foyer, "charges", id=taxe, champs=recurrent.lister(conn, "charges")[1])  # modifier la garde retirée
+    assert not cagnotte.calculer(conn, LE)["factures"][1]["incluse"]
+    cagnotte.supprimer_depense(conn, foyer, noel)
+    cagnotte.inclure(conn, foyer, taxe, True)
+    assert cagnotte.calculer(conn, LE)["annuel"] == 180000
+    for mauvais in ({"libelle": " "}, {"montant": 0}, {"mois": 13}):
+        with pytest.raises(ValueError):
+            cagnotte.ajouter_depense(conn, foyer, **{"libelle": "X", "montant": 1, "mois": 1, **mauvais})
+    with pytest.raises(ValueError):
+        cagnotte.inclure(conn, foyer, 999, True)
+
+
+def test_le_mode_choisi(conn, foyer):
+    assert cagnotte.calculer(conn, LE)["mode"] == "mois"
+    cagnotte.choisir_mode(conn, "primes")
+    assert cagnotte.calculer(conn, LE)["mode"] == "primes"
+    with pytest.raises(ValueError):
+        cagnotte.choisir_mode(conn, "jamais")
+
+
+def test_le_plan_descend_par_etapes():
+    sorties = [12000, 10500, 0, 0, 10500, 0, 0, 10500, 0, 0, 10500, 0]
+    assert cagnotte._plan(sorties, 0, 4500) == [(12000, 1), (10500, 1), (4500, 10)]
+    assert cagnotte._plan(sorties, 13500, 4500) == [(4500, 12)]
+    for depart in range(0, 30000, 700):
+        reste = depart
+        for v, s in zip([m for m, n in cagnotte._plan(sorties, depart, 4500) for _ in range(n)], sorties, strict=True):
+            reste += v - s
+            assert reste >= 0
