@@ -1002,7 +1002,9 @@ def simuler_anticipe(conn: sqlite3.Connection, credit_id: int, *, aujourdhui: da
         return {"fin": e["fin_estimee"], "mois_restants": e["mois_restants"], "interets": e["interets_restants"],
                 "cout": e["cout_restant"], "mensualite": prochaine["mensualite"] if prochaine else 0}
 
-    sortie = {"montant": montant, "date": jour, "avant": resume(avant), "sans_taux": avant["sans_taux"]}
+    alors = next((l["restant"] for l in reversed(avant["lignes"]) if l["date"] <= jour), avant["restant_estime"])
+    sortie = {"montant": montant, "date": jour, "avant": resume(avant), "sans_taux": avant["sans_taux"],
+              "restant_alors": alors, "bloque": avant["bloque"]}
     for effet in EFFETS:
         hypothese = {"id": 0, "date": jour, "montant": montant, "effet": effet}
         r = resume(echeancier(c, aujourdhui, [*existants, hypothese]))

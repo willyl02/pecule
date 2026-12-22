@@ -229,7 +229,7 @@ export async function afficher(conteneur, parametres) {
 
   outilsVue(conteneur, "epargne", redessiner);
   afficherZone(conteneur.querySelector("#ep-cartes-haut"), "epargne",   // sans l'attendre : les livrets répondent tout de suite
-    contexte({ annee, page: "epargne", recharger: redessiner }));
+    contexte({ annee, page: "epargne", query: parametres.query, recharger: redessiner }));
 
   // soldes saisis sur place
   conteneur.querySelectorAll(".ep-saisie").forEach((b) => b.addEventListener("click", () => {
