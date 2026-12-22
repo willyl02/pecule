@@ -47,6 +47,16 @@ def reglage(corps: Reglage, c: sqlite3.Connection = Depends(conn), qui: Personne
     return {"ok": True}
 
 
+class Preparer(BaseModel):
+    annee: int
+
+
+@routeur.post("/prevision/preparer")
+def preparer(corps: Preparer, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    """Donne à l'année ses propres budgets et montants du mois, copiés de ceux qu'elle reprend."""
+    return prevision.preparer(c, qui.id, corps.annee)
+
+
 @routeur.put("/prevision/saisie")
 def saisie(corps: Saisie, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
     prevision.saisir(c, qui.id, corps.annee, corps.poste, corps.categorie, corps.mois, corps.valeur,

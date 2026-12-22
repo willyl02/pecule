@@ -1,7 +1,9 @@
 """Récurrences détectées (docs/reference/recurrent.md § 4) : remplace DetecterRecurrences et MajChargesRecurrentes.
 
 On regarde les dépenses des douze mois qui finissent à la dernière date du journal. Un libellé qui revient au moins
-trois fois à intervalle régulier (ou dont des lignes sont marquées récurrentes) devient un groupe. Le plan reconnaît
+trois fois à intervalle régulier (ou dont des lignes sont marquées récurrentes) devient un groupe. Les charges
+annuelles et semestrielles se cherchent sur trois ans : deux passages suffisent, à la bonne date et presque au même
+montant ; les références qui changent d'une fois à l'autre dans le libellé ne comptent pas. Le plan reconnaît
 d'abord la charge par son libellé bancaire, puis par son nom ou son commentaire ; il ne touche jamais aux charges qui
 partagent un libellé bancaire. Rien n'est écrit sans accord.
 """
@@ -23,6 +25,12 @@ ECARTS = [(25, 35, "Mensuel"), (50, 70, "Bimestriel"), (80, 100, "Trimestriel"),
           (340, 380, "Annuel")]
 STANDARD = {"Mensuel": (12, True), "Bimestriel": (6, False), "Trimestriel": (4, False), "Semestriel": (2, False),
             "Annuel": (1, False)}
+RARES = ("Semestriel", "Annuel")
+FREQUENTES = ("Mensuel", "Bimestriel", "Trimestriel")
+MOIS_DES_RARES = 37         # trois ans, et un mois pour un passage en avance
+ECART_DE_MONTANT = 0.15     # d'un passage au suivant
+GENERIQUES = {"PRLV", "PRELEVEMENT", "SEPA", "VIR", "VIREMENT", "CB", "CARTE", "PAIEMENT", "ACHAT", "FACTURE", "REF",
+              "MANDAT", "CHEQUE", "DE", "DU", "LE", "LA"}
 
 
 @dataclass
@@ -52,6 +60,68 @@ def _periodicite(jours: list[date]) -> str | None:
     return next((nom for bas, haut, nom in ECARTS if bas <= ecart <= haut), None)
 
 
+def _mots(libelle: str) -> tuple[str, ...]:
+    """Les mots qui ne changent pas d'une fois à l'autre : sans les références ni les dates (trois chiffres ou plus)."""
+    return tuple(m for m in libelle.split() if sum(c.isdigit() for c in m) < 3)
+
+
+def _partie_commune(libelles: list[str]) -> str:
+    """La plus longue suite de mots présente telle quelle dans tous les libellés, sans les mots qui ne disent rien au
+    début et à la fin (PRLV, SEPA, CB…) ; vide s'il n'en reste rien."""
+    mots, meilleure = libelles[0].split(), ""
+    for i in range(len(mots)):
+        for j in range(i + 1, len(mots) + 1):
+            suite = " ".join(mots[i:j])
+            if len(suite) > len(meilleure) and mots[i] not in GENERIQUES and mots[j - 1] not in GENERIQUES \
+                    and all(suite in l for l in libelles) and len(_mots(suite)) == j - i:
+                meilleure = suite
+    return meilleure if len(meilleure) >= 4 else ""
+
+
+def _rythme_net(lignes: list, derniere: date, noms: tuple[str, ...]) -> str | None:
+    """La périodicité, parmi `noms`, où tombent tous les écarts entre ces lignes, à des montants proches, si la
+    prochaine n'est pas déjà passée depuis longtemps (une charge arrêtée)."""
+    jours = [date.fromisoformat(r["date"]) for r in lignes]
+    ecarts = [(b - a).days for a, b in zip(jours, jours[1:])]
+    for bas, haut, nom in ECARTS:
+        if nom in noms and ecarts and all(bas <= e <= haut for e in ecarts):
+            proches = all(abs(b["montant"] - a["montant"]) <= ECART_DE_MONTANT * max(a["montant"], b["montant"])
+                          for a, b in zip(lignes, lignes[1:]))
+            return nom if proches and (derniere - jours[-1]).days <= haut else None
+    return None
+
+
+def _moins_visibles(conn: sqlite3.Connection, derniere: date, sauf: set[str]) -> list[tuple[str, str, list]]:
+    """Ce que la recherche par libellé exact sur douze mois ne voit pas : (libellé, périodicité, lignes). Les charges
+    annuelles et semestrielles, par libellé exact d'abord ; puis ce qui reste, par les mots qui ne changent pas (une
+    charge mensuelle dont la référence change à chaque prélèvement en fait partie)."""
+    exacts: dict[str, list] = {}
+    for r in conn.execute("SELECT id, date, libelle, montant, categorie, sous_categorie, recurrente, budget FROM operations"
+                          " WHERE type = 'Dépense' AND date >= ? ORDER BY date, id",
+                          (plus_mois(derniere, -MOIS_DES_RARES).isoformat(),)):
+        cle = (r["libelle"] or "").strip().upper()
+        if cle and cle not in sauf:
+            exacts.setdefault(cle, []).append(r)
+    trouvees, restes = [], {}
+    for libelle, lignes in exacts.items():
+        nom = _rythme_net(lignes, derniere, RARES)
+        if nom and _partie_commune([libelle]):
+            trouvees.append((libelle, nom, lignes))
+        else:
+            restes.setdefault(_mots(libelle), []).extend(lignes)
+    depuis = plus_mois(derniere, -12).isoformat()
+    for lignes in restes.values():
+        lignes.sort(key=lambda r: (r["date"], r["id"]))
+        recentes = [r for r in lignes if r["date"] >= depuis]
+        nom = _rythme_net(lignes, derniere, RARES)
+        if nom is None and len(recentes) >= 3 and len({r["libelle"] for r in recentes}) > 1:
+            lignes, nom = recentes, _rythme_net(recentes, derniere, FREQUENTES)
+        commun = _partie_commune([r["libelle"].strip().upper() for r in lignes]) if nom else ""
+        if commun:
+            trouvees.append((commun, nom, lignes))
+    return trouvees
+
+
 def detecter(conn: sqlite3.Connection) -> list[Groupe]:
     derniere = conn.execute("SELECT max(date) FROM operations").fetchone()[0]
     if not derniere:
@@ -63,10 +133,22 @@ def detecter(conn: sqlite3.Connection) -> list[Groupe]:
         cle = (r["libelle"] or "").strip().upper()
         if cle:
             groupes.setdefault(cle, []).append(r)
-    resultat = []
+    regulieres = {libelle: _periodicite([date.fromisoformat(r["date"]) for r in lignes])
+                  for libelle, lignes in groupes.items() if len(lignes) >= 3}
+    resultat, prises = [], set()
+    for libelle, periodicite, lignes in _moins_visibles(conn, date.fromisoformat(derniere),
+                                               {l for l, p in regulieres.items() if p}):
+        recente = lignes[-1]
+        jour = date.fromisoformat(recente["date"])
+        prises |= {r["id"] for r in lignes}
+        resultat.append(Groupe(libelle, len(lignes), recente["montant"], jour.day, recente["categorie"],
+                               recente["sous_categorie"], periodicite, jour.month, [r["id"] for r in lignes],
+                               not any(r["budget"] for r in lignes)))
     for libelle, lignes in groupes.items():
+        if any(r["id"] in prises for r in lignes):
+            continue
         jours = [date.fromisoformat(r["date"]) for r in lignes]
-        periodicite = _periodicite(jours) if len(lignes) >= 3 else None
+        periodicite = regulieres.get(libelle)
         if periodicite is None and any(r["recurrente"] for r in lignes):
             periodicite = _periodicite(jours) or "Mensuel"
         if periodicite is None:

@@ -15,13 +15,14 @@ from . import echeancier, journal
 from .imports.paypal import NON_VENTILES
 
 JOURS_NOUVEAUX = 60
+JOURS_D_ECART = 10          # un prélèvement avancé ou retardé d'un mois sur l'autre (le 1er passé le 30)
 
 
 def _cle_charge(c) -> str:
     return (c["libelle_bancaire"].strip() or c["libelle"][:12]).strip().upper()
 
 
-def _repartir(lignes: list[dict], charges: list) -> dict[int, list[dict]]:
+def repartir(lignes: list[dict], charges: list) -> dict[int, list[dict]]:
     """Les lignes d'une clé partagée entre `charges` (ordre de la table) : chaque ligne à la charge de montant le plus
     proche en relatif ; à égalité exacte, par rang de la ligne dans son mois ; une charge sans montant garde tout."""
     resultat = {c["id"]: [] for c in charges}
@@ -51,30 +52,42 @@ def rattacher(conn: sqlite3.Connection) -> dict[int, list[dict]]:
         if cle:
             par_cle.setdefault(cle, []).append(c)
     depenses = [{"id": r["id"], "date": r["date"], "montant": r["montant"], "libelle": r["libelle"],
-                 "_maj": r["libelle"].upper()}
-                for r in conn.execute("SELECT id, date, montant, libelle FROM operations WHERE type = 'Dépense'"
+                 "compte": r["compte"], "_maj": r["libelle"].upper()}
+                for r in conn.execute("SELECT id, date, montant, libelle, compte FROM operations WHERE type = 'Dépense'"
                                       " ORDER BY date, id")]
     resultat = {c["id"]: [] for c in charges}
     for cle, groupe in par_cle.items():
         lignes = [{k: v for k, v in d.items() if k != "_maj"} for d in depenses if cle in d["_maj"]]
-        resultat.update(_repartir(lignes, groupe))
+        resultat.update(repartir(lignes, groupe))
     return resultat
 
 
-def _attendues(conn, au: date, rattaches) -> list[dict]:
+def _attendues(conn, rattaches) -> list[dict]:
+    """Les charges dont le jour est passé sans prélèvement au journal, chacune à la date du relevé du compte qui la
+    paie (celui de son dernier prélèvement, à défaut le compte suivi) : une carte plus à jour que le compte courant ne
+    fait pas croire que les charges du compte manquent."""
+    from .tableau_de_bord import compte_suivi   # le tableau de bord lit la projection, qui lit ce module
     periodicites = echeancier.periodicites(conn)
-    dernier_jour = calendar.monthrange(au.year, au.month)[1]
-    mois = au.isoformat()[:7]
+    suivi, dates = compte_suivi(conn), {}
+    comptes = {r[0] for r in conn.execute("SELECT nom FROM comptes")}
     resultat = []
     for c in conn.execute("SELECT id, libelle, categorie, montant, jour, periodicite, premier_mois, projection,"
                           " libelle_bancaire FROM charges WHERE projection = 1 AND jour IS NOT NULL AND suspendue_le IS NULL"
                           " ORDER BY ordre, id"):
-        if min(c["jour"], dernier_jour) > au.day:
+        prelevements = rattaches.get(c["id"], [])
+        compte = prelevements[-1]["compte"] if prelevements and prelevements[-1]["compte"] in comptes else suivi
+        if compte not in dates:
+            dates[compte] = date.fromisoformat((journal.derniere_date_du_compte(conn, compte) if compte
+                                                else journal.derniere_date(conn))[:10])
+        au = dates[compte]
+        mois, dernier_jour = au.isoformat()[:7], calendar.monthrange(au.year, au.month)[1]
+        prevue = au.replace(day=min(c["jour"], dernier_jour))
+        if prevue > au:
             continue
         if not echeancier.du(echeancier.rythme(periodicites.get(c["periodicite"]), c["premier_mois"]), au.month):
             continue
-        prelevements = rattaches.get(c["id"], [])
-        if any(p["date"][:7] == mois for p in prelevements):
+        if any(p["date"][:7] == mois or abs((date.fromisoformat(p["date"][:10]) - prevue).days) <= JOURS_D_ECART
+               for p in prelevements):
             continue
         if not prelevements:
             motif = "Jamais trouvé au journal" if c["libelle_bancaire"].strip() else "Libellé bancaire à renseigner"
@@ -154,5 +167,5 @@ def calculer(conn: sqlite3.Connection) -> dict:
         return {"au": None, "attendues": [], "ecarts": [], "nouveaux": [], "non_ventiles": {"lignes": [], "total": 0}}
     jour = date.fromisoformat(au)
     rattaches = rattacher(conn)
-    return {"au": au, "attendues": _attendues(conn, jour, rattaches), "ecarts": _ecarts(conn, rattaches),
+    return {"au": au, "attendues": _attendues(conn, rattaches), "ecarts": _ecarts(conn, rattaches),
             "nouveaux": _nouveaux(conn, jour), "non_ventiles": _non_ventiles(conn)}

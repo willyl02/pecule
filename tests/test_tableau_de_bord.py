@@ -55,7 +55,7 @@ def test_solde_du_compte_exemple(conn, qui):
     assert m["mois"][0]["revenus"] == 245000 and m["mois"][0]["depenses"] == 7000
     assert m["mois"][0]["taux"] == pytest.approx(238000 / 245000) and m["mois"][1]["taux"] is None
     assert m["total"] == {"revenus": 245000, "depenses": 7000, "solde": 238000, "taux": pytest.approx(238000 / 245000),
-                          "revenus_a_venir": 0}
+                          "revenus_a_venir": 0, "depenses_a_venir": 0, "solde_prevu": None, "taux_prevu": None}
     assert T.solde_au(conn, "Compte courant", date(2026, 1, 1)) == 110000
 
 
@@ -130,7 +130,7 @@ def test_fenetre_de_douze_mois_avec_la_suite_projetee(conn):
     assert [m["prevu"] for m in f["mois"]] == [False] * 8 + [True] * 4
     octo = f["mois"][8]
     assert (octo["revenus"], octo["depenses"], octo["solde"]) == (245000, 100000, 145000)
-    assert f["mois"][7]["solde_compte_projete"] == 225000 and octo["solde_compte"] == 370000
+    assert f["mois"][7]["solde_compte_projete"] == 195000 and octo["solde_compte"] == 340000
     assert (f["precedent"], f["suivant"]) == (True, True)
     assert fenetre(conn, 2026, 3, "Compte courant", date(2026, 9, 12))["precedent"] is False   # le journal commence en mars
     assert fenetre(conn, 2027, 9, "Compte courant", date(2026, 9, 12))["suivant"] is False

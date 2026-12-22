@@ -69,46 +69,103 @@ def _budget(conn: sqlite3.Connection, annee: int) -> dict[int, dict[str, int]]:
     return par_mois
 
 
-def _taux(solde: int, revenus: int) -> float | None:
-    return solde / revenus if revenus else None
+def categories_d_epargne(conn: sqlite3.Connection) -> set[str]:
+    return {r[0] for r in conn.execute("SELECT nom FROM categories WHERE nature = 'Épargne'")}
 
 
-def indicateurs(conn: sqlite3.Connection, annee: int) -> dict:
-    par_mois = _budget(conn, annee)
-    revenus = sum(m["Revenu"] for m in par_mois.values())
-    depenses = sum(m["Dépense"] for m in par_mois.values())
+def taux_epargne(revenus: int, depenses: int, verse: int = 0, retire: int = 0) -> float | None:
+    """La part des revenus qui n'a pas été consommée. Ce qu'on a versé sur un livret (`verse`, compté dans les
+    dépenses du budget) est mis de côté, pas dépensé ; ce qu'on en a retiré (`retire`, compté dans les revenus) n'est
+    pas un revenu. None sans revenu."""
+    gagne = revenus - retire
+    return (gagne - (depenses - verse)) / gagne if gagne > 0 else None
+
+
+def _epargne_du_budget(conn: sqlite3.Connection, annee: int) -> dict[int, tuple[int, int]]:
+    """Mois → (versé, retiré) : les mouvements d'épargne qui sont dans le budget."""
+    par_mois = {m: (0, 0) for m in range(1, 13)}
+    for mois, verse, retire in conn.execute(
+            "SELECT CAST(substr(o.date, 6, 2) AS INTEGER),"
+            " coalesce(sum(CASE o.type WHEN 'Dépense' THEN o.montant END), 0),"
+            " coalesce(sum(CASE o.type WHEN 'Revenu' THEN o.montant END), 0) FROM operations o"
+            " JOIN categories c ON c.nom = o.categorie WHERE c.nature = 'Épargne' AND o.budget = 1 AND o.date >= ?"
+            " AND o.date < ? GROUP BY 1", (f"{annee}-01-01", f"{annee + 1}-01-01")):
+        par_mois[mois] = (verse, retire)
+    return par_mois
+
+
+def _reste_a_vivre(conn: sqlite3.Connection, annee: int, revenus: int, fixes: int, aujourd_hui: date
+                   ) -> tuple[int | None, bool]:
+    """Le reste à vivre moyen d'un mois : (revenus − charges fixes) sur douze mois, et s'il est estimé. Une année finie
+    prend ses revenus au journal ; une année en cours ou à venir y ajoute les revenus récurrents encore attendus
+    jusqu'en décembre, sinon janvier paierait douze mois de charges avec un mois de revenus."""
+    from .echeancier import du_au_mois
+    from .projection import revenus_a_venir   # la projection lit ce module : import tardif
+    if annee < aujourd_hui.year:
+        return diviser(revenus - fixes, 12), False
+    premier = aujourd_hui.month + 1 if annee == aujourd_hui.year else 1
+    attendus = sum(x["montant"] for x in revenus_a_venir(conn, annee, aujourd_hui)) + sum(
+        e.montant for m in range(premier, 13) for e in du_au_mois(conn, annee, m, quoi="revenus", pour="projection"))
+    if attendus:
+        return diviser(revenus + attendus - fixes, 12), True
+    if annee == aujourd_hui.year and aujourd_hui.month < 12:   # aucun revenu récurrent : au rythme des mois connus
+        return (diviser(revenus, aujourd_hui.month) - diviser(fixes, 12), True) if revenus else (None, True)
+    return diviser(revenus - fixes, 12), False
+
+
+def indicateurs(conn: sqlite3.Connection, annee: int, aujourd_hui: date | None = None) -> dict:
+    aujourd_hui = aujourd_hui or date.today()
     fixes = recurrent.charges_fixes_annuelles(conn, annee)
     estimee = epargne.calculer(conn, annee)["estime_aujourd_hui"] if epargne.lister_livrets(conn) else None
+    total = douze_mois(conn, annee, None, aujourd_hui)["total"]
+    revenus, depenses = total["revenus"], total["depenses"]
+    reste, estime = _reste_a_vivre(conn, annee, revenus, fixes, aujourd_hui)
     return {"revenus": revenus, "depenses": depenses, "solde": revenus - depenses,
-            "taux_epargne": _taux(revenus - depenses, revenus), "charges_fixes": fixes,
+            "taux_epargne": total["taux"], "taux_epargne_prevu": total["taux_prevu"], "charges_fixes": fixes,
             "part_charges_fixes": fixes / depenses if depenses else None,
-            "reste_a_vivre": diviser(revenus - fixes, 12),
+            "reste_a_vivre": reste, "reste_a_vivre_estime": estime,
             "verse_epargne": epargne.mouvements_epargne(conn, annee), "epargne_estimee": estimee}
 
 
 def douze_mois(conn: sqlite3.Connection, annee: int, compte: str | None, aujourd_hui: date | None = None) -> dict:
-    """Revenus, dépenses et solde de chaque mois (vision budget), le solde du compte suivi en fin de mois et, à
-    part, les revenus récurrents encore attendus (revenus_a_venir) et le solde projeté en fin du mois en cours."""
-    from .projection import projeter, revenus_a_venir   # projection lit ce module : import tardif
+    """Revenus, dépenses et solde de chaque mois (vision budget), le solde du compte suivi en fin de mois et, à part,
+    ce qui est encore attendu (revenus_a_venir, depenses_a_venir : charges et reste des budgets), le solde et le taux
+    d'épargne qu'aurait alors le mois (solde_prevu, taux_prevu : None pour un mois entièrement relevé) et le solde
+    projeté du compte en fin du mois en cours."""
+    from .projection import depenses_a_venir, projeter, revenus_a_venir   # projection lit ce module : import tardif
     aujourd_hui = aujourd_hui or date.today()
-    par_mois = _budget(conn, annee)
-    attendus = revenus_a_venir(conn, annee, aujourd_hui)
+    par_mois, epargnes, d_epargne = _budget(conn, annee), _epargne_du_budget(conn, annee), categories_d_epargne(conn)
+    attendus, a_payer = revenus_a_venir(conn, annee, aujourd_hui), depenses_a_venir(conn, annee, aujourd_hui)
     projete = None
     if compte and annee == aujourd_hui.year:
         projete = projeter(conn, compte, aujourd_hui)["fin_de_mois"]
-    mois = []
+    mois, cumul = [], [0, 0, 0, 0]
     for m in range(1, 13):
         revenus, depenses = par_mois[m]["Revenu"], par_mois[m]["Dépense"]
+        verse, retire = epargnes[m]
+        rav, dav = attendus[m - 1]["montant"], a_payer[m - 1]["montant"]
+        prevu = (revenus + rav, depenses + dav,
+                 verse + sum(v for c, v in a_payer[m - 1]["par_categorie"].items() if c in d_epargne),
+                 retire + sum(x["montant"] for x in attendus[m - 1]["lignes"] if x["categorie"] in d_epargne))
+        cumul = [a + b for a, b in zip(cumul, prevu)]
+        ouvert = rav > 0 or dav > 0
         suivant = date(annee + 1, 1, 1) if m == 12 else date(annee, m + 1, 1)
         mois.append({"mois": m, "revenus": revenus, "depenses": depenses, "solde": revenus - depenses,
-                     "taux": _taux(revenus - depenses, revenus),
+                     "taux": taux_epargne(revenus, depenses, verse, retire),
                      "solde_compte": solde_au(conn, compte, suivant) if compte else None,
-                     "revenus_a_venir": attendus[m - 1]["montant"], "a_venir": attendus[m - 1]["lignes"],
+                     "revenus_a_venir": rav, "a_venir": attendus[m - 1]["lignes"], "depenses_a_venir": dav,
+                     "solde_prevu": prevu[0] - prevu[1] if ouvert else None,
+                     "taux_prevu": taux_epargne(*prevu) if ouvert else None,
                      "solde_compte_projete": projete if m == aujourd_hui.month else None})
     revenus, depenses = sum(x["revenus"] for x in mois), sum(x["depenses"] for x in mois)
+    verse, retire = (sum(e[i] for e in epargnes.values()) for i in (0, 1))
+    ouvert = any(x["solde_prevu"] is not None for x in mois)
     return {"mois": mois, "total": {"revenus": revenus, "depenses": depenses, "solde": revenus - depenses,
-                                    "taux": _taux(revenus - depenses, revenus),
-                                    "revenus_a_venir": sum(x["revenus_a_venir"] for x in mois)}}
+                                    "taux": taux_epargne(revenus, depenses, verse, retire),
+                                    "revenus_a_venir": sum(x["revenus_a_venir"] for x in mois),
+                                    "depenses_a_venir": sum(x["depenses_a_venir"] for x in mois),
+                                    "solde_prevu": cumul[0] - cumul[1] if ouvert else None,
+                                    "taux_prevu": taux_epargne(*cumul) if ouvert else None}}
 
 
 def fenetre(conn: sqlite3.Connection, annee: int, mois: int, compte: str | None,
@@ -117,14 +174,15 @@ def fenetre(conn: sqlite3.Connection, annee: int, mois: int, compte: str | None,
     en cours (comme douze_mois), projetés au-delà (revenus récurrents, charges et budgets de la Prévision, comme la
     projection du mois), au plus douze mois après le mois en cours."""
     from .journal import derniere_date
-    from .projection import _mois_plus, _projeter, budgets_prevus, premier_mois, projeter   # import tardif
+    from .projection import _mois_plus, premier_mois, projections   # import tardif
     aujourd_hui = aujourd_hui or date.today()
     courant = (aujourd_hui.year, aujourd_hui.month)
     limite = _mois_plus(*courant, 12)
     if (annee, mois) > limite:
         raise ValueError("Les tuiles vont jusqu'à douze mois après le mois en cours.")
     annees: dict[int, dict] = {}
-    resultat, pr = [], None
+    a_projeter = projections(conn, compte, aujourd_hui) if compte and (annee, mois) > courant else None
+    resultat = []
     for i in range(-11, 1):
         a, m = _mois_plus(annee, mois, i)
         base = {"annee": a, "mois": m, "cle": f"{a:04d}-{m:02d}"}
@@ -135,17 +193,16 @@ def fenetre(conn: sqlite3.Connection, annee: int, mois: int, compte: str | None,
             continue
         if not compte:
             resultat.append({**base, "revenus": 0, "depenses": 0, "solde": 0, "taux": None, "solde_compte": None,
-                             "revenus_a_venir": 0, "a_venir": [], "solde_compte_projete": None, "prevu": True})
+                             "revenus_a_venir": 0, "a_venir": [], "depenses_a_venir": 0, "solde_prevu": None,
+                             "taux_prevu": None, "solde_compte_projete": None, "prevu": True})
             continue
-        if pr is None:   # le premier mois à venir enchaîne depuis le mois en cours, les suivants depuis lui
-            pr = projeter(conn, compte, aujourd_hui, (a, m))
-        else:
-            pr = _projeter(conn, compte, a, m, derniere_date(conn), pr["fin_de_mois"], budgets_prevus(conn, a, m))
+        pr = next(p for quand, p in a_projeter if quand == (a, m))   # les mois se suivent, le générateur aussi
         revenus = pr["revenus_a_venir"]
         depenses = pr["charges_a_venir"] + pr["budgets_a_venir"] + pr["debits_a_venir"]
         resultat.append({**base, "revenus": revenus, "depenses": depenses, "solde": revenus - depenses,
-                         "taux": _taux(revenus - depenses, revenus), "solde_compte": pr["fin_de_mois"],
-                         "revenus_a_venir": 0, "a_venir": [], "solde_compte_projete": None, "prevu": True})
+                         "taux": taux_epargne(revenus, depenses), "solde_compte": pr["fin_de_mois"],
+                         "revenus_a_venir": 0, "a_venir": [], "depenses_a_venir": 0, "solde_prevu": None,
+                             "taux_prevu": None, "solde_compte_projete": None, "prevu": True})
     premier = premier_mois(conn)
     frontiere = derniere_date(conn)
     budgets: dict[int, dict] = {}

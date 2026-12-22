@@ -73,7 +73,7 @@ def test_api_ajouter_et_lister_les_echelonnes(client, deux_personnes):
     assert r["plans"][0]["id"] == i and r["plans"][0]["montant_echeance"] == 3333
     a = client.get("/api/echelonnes/apercu", params={"montant_total": 10000, "echeances": 3,
                                                      "premiere": "2026-11-20"}).json()
-    assert a == {"montant_echeance": 3333, "derniere": "2027-01-20"}
+    assert a == {"montant_echeance": 3333, "premiere": 3334, "derniere": "2027-01-20"}
     r = client.post("/api/echelonnes", json={**corps, "echeances": 30}, headers=ECRIRE)
     assert r.status_code == 400 and r.json()["detail"] == "Le nombre d'échéances va de 2 à 24."
     assert client.put(f"/api/echelonnes/{i}", json={"marchand": "Autre"}, headers=ECRIRE).status_code == 200

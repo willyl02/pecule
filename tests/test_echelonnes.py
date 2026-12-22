@@ -29,7 +29,7 @@ def test_a_venir_puis_solde():
 def test_reste_a_payer_garde_les_centimes():
     plan = _plan(total=10000, n=3, premiere="2026-01-10")
     assert echelonnes.etat(plan, date(2026, 1, 1))["montant_echeance"] == 3333
-    assert echelonnes.etat(plan, date(2026, 2, 10))["reste"] == 3334
+    assert echelonnes.etat(plan, date(2026, 2, 10))["reste"] == 3333      # 33,34 puis deux fois 33,33
     assert echelonnes.etat(plan, date(2026, 3, 10))["reste"] == 0
 
 
@@ -40,7 +40,7 @@ def test_echeance_du_31_en_fevrier():
 
 
 def test_apercu():
-    assert echelonnes.apercu(10000, 3, date(2026, 11, 20)) == {"montant_echeance": 3333, "derniere": "2027-01-20"}
+    assert echelonnes.apercu(10000, 3, date(2026, 11, 20)) == {"montant_echeance": 3333, "premiere": 3334, "derniere": "2027-01-20"}
 
 
 @pytest.fixture

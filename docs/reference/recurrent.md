@@ -97,7 +97,8 @@ encore par `Échelonné :`) puis le plan, et remonte les plans restants.
 
 **Cas limites**
 - Les échéances sont des **anniversaires mensuels** ; un paiement « tous les 30 jours » glisse d'un ou deux jours.
-- `ARRONDI(total / n, 2) × n` peut différer du total de quelques centimes.
+- `ARRONDI(total / n, 2) × n` peut différer du total de quelques centimes. Pécule (0.21.0) met l'écart sur la première
+  échéance (100 € en 3 : 33,34 puis 33,33 et 33,33) et le reste à payer est la somme des échéances à venir.
 - Les plans prennent des lignes de la table des charges : quand elle est pleine, l'ajout est refusé. Pécule
   stocke les échéancements à part et les donne directement à l'échéancier, avec une date de fin : plus de
   nettoyage.
@@ -122,6 +123,17 @@ groupe d'au moins **3** lignes :
   | 160 à 200 | Semestriel |
   | 340 à 380 | Annuel |
   | autre | aucune : le groupe n'est pas retenu |
+
+**Charges annuelles et semestrielles (Pécule 0.21.0)** : la fenêtre de douze mois n'en voit jamais trois. Pécule les cherche
+sur 37 mois : au moins **deux** lignes, tous les écarts dans la même tranche (160 à 200 ou 340 à 380 jours), un montant qui
+ne bouge pas de plus de 15 % d'une fois à l'autre, et la dernière pas plus vieille qu'une période (sinon, la charge est
+arrêtée). Le montant est le dernier, pas la médiane. Par libellé exact d'abord ; puis, pour ce qui reste, sans les mots de
+trois chiffres ou plus (références, dates) : le libellé du groupe est la plus longue suite de mots commune, sans les mots
+génériques (PRLV, SEPA, CB…). Une charge mensuelle, bimestrielle ou trimestrielle dont la référence change à chaque fois se
+reconnaît de la même façon (trois lignes sur douze mois, écarts et montants réguliers).
+
+Exemple inventé : `PRLV SEPA REF 884512 EAU EXEMPLE` en juin 2025, `… REF 991207 …` en décembre, `… REF 103355 …` en
+juin 2026, 90 € → « EAU EXEMPLE », Semestriel.
 
 Sur accord, toutes les lignes des groupes retenus passent à `Récurrent = Oui`.
 

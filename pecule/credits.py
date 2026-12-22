@@ -738,6 +738,45 @@ def _charges_liees(conn: sqlite3.Connection, aujourdhui: date) -> dict[int, dict
     return sortie
 
 
+_DERNIERS_SANS: tuple | None = None        # même principe que _DERNIERES, pour `sans_charge`
+
+
+def sans_charge(conn: sqlite3.Connection, aujourdhui: date) -> list[dict]:
+    """Les crédits en cours qu'aucune charge ne paie : {id, nom, mensualite, jour (None : inconnu), du, au (premier et
+    dernier mois, AAAA-MM), paiements (jour et compte des prélèvements vus au journal, du plus récent au plus ancien)}.
+    Le taux de charges, la projection et la prévision les comptent par leur mensualité."""
+    global _DERNIERS_SANS
+    cle, garde = (conn.total_changes, aujourdhui), _DERNIERS_SANS
+    if garde and garde[0] is conn and garde[1] == cle:
+        return garde[2]
+    sortie = _sans_charge(conn, aujourdhui)
+    _DERNIERS_SANS = (conn, cle, sortie)
+    return sortie
+
+
+def _sans_charge(conn: sqlite3.Connection, aujourdhui: date) -> list[dict]:
+    lignes, enfants, cumule, raccords, paiements = _les_paiements(conn, aujourdhui)
+    payes = set(_liens(conn, lignes, raccords, paiements, aujourdhui).values())
+    anticipes = les_anticipes(conn)
+    sortie = []
+    for c in lignes:
+        fils = enfants.get(c["id"], [])
+        if c["parent_id"] is not None or c["id"] in payes or any(u["id"] in payes for u in fils):
+            continue
+        e = (_cumul([echeancier(u, aujourdhui, anticipes.get(u["id"], [])) for u in fils], aujourdhui)
+             if cumule[c["id"]] else echeancier(c, aujourdhui, anticipes.get(c["id"], [])))
+        if e["restant_estime"] <= 0 or not e["mensualite_actuelle"]:
+            continue
+        jours = [x["jour"] or (int(x["prochaine_date"][8:10]) if x["prochaine_date"] else None) for x in (c, *fils)]
+        siens = sorted((p for x in (c, *fils) for p in paiements.get(x["id"], [])), key=lambda p: (p["date"], p["id"]),
+                       reverse=True)
+        sortie.append({"id": c["id"], "nom": c["nom"], "mensualite": e["mensualite_actuelle"],
+                       "jour": next((j for j in jours if j), None), "du": (c["debut"] or "")[:7],
+                       "au": e["fin_estimee"] or "9999-12",
+                       "paiements": [{"date": p["date"], "compte": p["compte"]} for p in siens]})
+    return sortie
+
+
 def _charges_par_credit(conn, lignes, raccords, paiements, aujourdhui: date) -> dict[int, list[dict]]:
     noms = {r[0]: r[1] for r in conn.execute("SELECT id, libelle FROM charges")}
     sortie: dict[int, list[dict]] = {}

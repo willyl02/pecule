@@ -58,6 +58,11 @@ Repères :
   déjà mis de côté, à mettre de côté par mois, date estimée au rythme du livret). La prevision donne aussi les
   hypothèses « Et si… » du foyer (et_si) et la prévision qu'elles donneraient, à côté de la prévision elle-même. Le reste à vivre du mois est dans tableau_de_bord (projection → reste_a_vivre) :
   ce qu'on peut encore dépenser d'ici la fin du mois en gardant le solde voulu, daté du dernier relevé.
+- Le taux d'épargne compte les versements sur les livrets comme de l'épargne. Pour l'année et le mois en cours, préfère
+  taux_epargne_prevu, taux_prevu et solde_prevu (avec les revenus, les charges et le reste des budgets encore attendus) :
+  tant que les relevés ne sont pas tous importés, le taux du jour ne veut rien dire.
+- Dans la prevision, repris_de sur une ligne : l'année n'a pas encore son propre réglage, celui de cette année-là
+  s'applique ; a_preparer dit ce que l'année emprunte encore (l'utilisateur les copie avec « Préparer » dans la page).
 - credits : les crédits du foyer par rubrique (immobilier, banque, organisme), chacun avec son restant dû estimé
   aujourd'hui, sa mensualité, sa fin estimée, ses intérêts restants et ses échéances retrouvées dans le journal.
 """

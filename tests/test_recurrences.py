@@ -188,3 +188,51 @@ def test_autre_rythme_change_la_periodicite(conn, qui):
         "libelle_bancaire": "ABONNEMENT EXEMPLE"})
     [m] = recurrences.plan(conn)["a_mettre_a_jour"]
     assert m["charge_id"] == i and m["changements"] == {"periodicite": ["Trimestriel", "Mensuel"]}
+
+
+# --- les charges annuelles et semestrielles -------------------------------------------------------------------------
+
+def test_charge_annuelle_vue_deux_fois(conn, qui):
+    _op(conn, "2025-03-10", "PRLV ASSUREUR EXEMPLE", 20000)
+    _op(conn, "2026-03-12", "PRLV ASSUREUR EXEMPLE", 21000)
+    _op(conn, "2026-12-20", "AUTRE CHOSE", 100)
+    [g] = recurrences.detecter(conn)
+    assert (g.libelle, g.nombre, g.periodicite, g.montant, g.jour, g.premier_mois) == (
+        "PRLV ASSUREUR EXEMPLE", 2, "Annuel", 21000, 12, 3)            # le dernier montant, pas la médiane
+    recurrences.appliquer(conn, qui, ["PRLV ASSUREUR EXEMPLE"])
+    [c] = conn.execute("SELECT montant, periodicite, premier_mois, jour FROM charges").fetchall()
+    assert tuple(c) == (21000, "Annuel", 3, 12)
+    assert [x["charge_libelle"] for x in recurrences.plan(conn)["a_jour"]] == ["Prlv Assureur Exemple"]
+
+
+def test_charge_semestrielle_dont_la_reference_change(conn, qui):
+    for jour, ref in (("2025-06-15", "REF 884512"), ("2025-12-15", "REF 991207"), ("2026-06-16", "REF 103355")):
+        _op(conn, jour, f"PRLV SEPA {ref} EAU EXEMPLE 15/06/26", 9000)
+    _op(conn, "2026-10-01", "AUTRE CHOSE", 100)
+    [g] = recurrences.detecter(conn)
+    assert (g.libelle, g.nombre, g.periodicite, g.premier_mois) == ("EAU EXEMPLE", 3, "Semestriel", 6)
+
+
+def test_deux_achats_a_un_an_d_ecart_ne_font_pas_une_charge(conn, qui):
+    _op(conn, "2025-03-10", "CB MAGASIN EXEMPLE", 2000)
+    _op(conn, "2026-03-12", "CB MAGASIN EXEMPLE", 9000)                  # pas le même montant
+    for jour in ("2025-04-01", "2025-07-01", "2026-04-02"):              # d'autres achats entre les deux
+        _op(conn, jour, "CB BOUTIQUE EXEMPLE", 3000)
+    _op(conn, "2023-12-30", "PRLV CLUB EXEMPLE", 8000)                   # arrêtée : rien depuis deux ans
+    _op(conn, "2024-12-30", "PRLV CLUB EXEMPLE", 8000)
+    _op(conn, "2026-12-20", "AUTRE CHOSE", 100)
+    assert recurrences.detecter(conn) == []
+
+
+def test_une_reference_seule_ne_regroupe_rien(conn, qui):
+    _op(conn, "2025-03-10", "PRLV SEPA 123456", 2000)
+    _op(conn, "2026-03-12", "PRLV SEPA 654321", 2000)
+    assert recurrences.detecter(conn) == []
+
+
+def test_charge_mensuelle_dont_la_reference_change(conn, qui):
+    for m in range(1, 7):
+        _op(conn, f"2026-{m:02d}-08", f"PRLV SEPA BOX EXEMPLE REF{m * 7919}", 3000)
+        _op(conn, f"2026-{m:02d}-{m * 4:02d}", f"CB MARCHE EXEMPLE {m * 7919}", 1000 * m)      # montants et dates au hasard
+    [g] = recurrences.detecter(conn)
+    assert (g.libelle, g.nombre, g.periodicite, g.montant, g.jour) == ("BOX EXEMPLE", 6, "Mensuel", 3000, 8)

@@ -19,6 +19,7 @@ from ..cartes import lister_cartes
 from ..cartes import vue as vue_cartes
 from ..argent import diviser, en_centimes
 from ..db import sans_accents
+from ..echeancier import du_au_mois
 from . import appliquer
 from ..projection import projeter
 from .blocs import Bloc, LigneComparaison, Valeur, centimes, lire_cellule
@@ -91,7 +92,9 @@ def _indicateurs_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date)
     i = tableau_de_bord.indicateurs(conn, annee)
     return {f"Revenus {annee}": r["revenus"], f"Dépenses {annee}": r["depenses"],
             f"Solde {annee}": r["revenus"] - r["depenses"], "Charges fixes (annuel)": i["charges_fixes"],
-            "Reste à vivre moyen / mois": i["reste_a_vivre"], "Épargne estimée": i["epargne_estimee"],
+            # le classeur ne compte que les revenus déjà au journal ; Pécule y ajoute ceux de l'année encore attendus
+            "Reste à vivre moyen / mois": diviser(i["revenus"] - i["charges_fixes"], 12),
+            "Épargne estimée": i["epargne_estimee"],
             f"Versé sur l'épargne en {annee}": i["verse_epargne"]}
 
 
@@ -140,7 +143,23 @@ PROJECTION = {"Solde au 1er du mois": ("C49", "solde_debut"), "Mouvements enregi
 
 
 def _projection_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict[str, Valeur]:
-    p = projeter(conn, tableau_de_bord.compte_suivi(conn), aujourd_hui) or {}
+    """La projection à la manière du classeur : il ne connaît ni les crédits ni le reste des budgets du mois, et laisse
+    de côté les échéances sans jour."""
+    p = projeter(conn, tableau_de_bord.compte_suivi(conn), aujourd_hui)
+    if p is None:
+        return dict.fromkeys(PROJECTION)
+    ecartees = [x for x in p["a_venir"] if x["origine"] == "credit" or x["sans_jour"]]
+
+    def somme(genre: str, jour: str | None = None) -> int:
+        return sum(x["montant"] for x in ecartees if x["genre"] == genre and jour in (None, x["date"]))
+
+    en_plus, soldes = 0, []
+    for j in p["jours"]:
+        en_plus += j["budgets_prevus"] + somme("charge", j["date"]) - somme("revenu", j["date"])
+        soldes.append((j["solde"] + en_plus, j["date"]))
+    p |= {"charges_a_venir": p["charges_a_venir"] - somme("charge"), "fin_de_mois": soldes[-1][0],
+          "revenus_a_venir": p["revenus_a_venir"] - somme("revenu")}
+    p["point_bas"], p["point_bas_le"] = min(soldes)          # à égalité, le premier jour atteint
     return {libelle: p.get(cle) for libelle, (_, cle) in PROJECTION.items()}
 
 
@@ -160,15 +179,36 @@ def _prevision_cellules(a: int) -> dict[str, str]:
     return cellules
 
 
+def _credits_du_mois(conn: sqlite3.Connection, annee: int, m: int) -> int:
+    annee, m = (annee, m) if m < 13 else (annee + 1, 1)
+    return sum(e.montant for e in du_au_mois(conn, annee, m, quoi="charges", pour="prevision") if e.origine == "credit")
+
+
 def _prevision_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict[str, Valeur]:
+    """La prévision à la manière du classeur : sans les crédits, qu'il ne connaît pas, et le mois en cours y finit au
+    solde du 1er plus un mois simulé entier (Pécule, lui, tient compte de ce qui est déjà passé)."""
     p = prevision.calculer(conn, annee, aujourd_hui)
     t = p["totaux"]
-    valeurs = {libelle: p["synthese"][cle] for libelle, (_, cle) in SYNTHESE_PREVISION.items()}
+    charges = next(l for l in p["lignes"] if l["poste"] == "charges")
+    sorties, cumule, marge = [], [], []
+    for i, x in enumerate(p["mois"]):
+        simule = x["mode_applique"] != "Réel" and not charges["saisies"][i]
+        sorties.append(t["sorties"][i] - (_credits_du_mois(conn, annee, i + 1) if simule else 0))
+        if x["statut"] == "Réalisé":
+            cumule.append(t["solde_cumule"][i])
+        else:
+            repart = x["statut"] == "En cours" or not cumule
+            cumule.append((p["synthese"]["depart"] if repart else cumule[-1]) + t["revenus"][i] - sorties[i])
+        apres = t["solde_cumule"][i] - t["marge"][i]          # débits différés et charges du mois suivant
+        marge.append(cumule[i] - apres + _credits_du_mois(conn, annee, i + 2))
+    s = p["synthese"] | {"fin_annee": cumule[11], "marge_min": min(marge),
+                         "reste_avant_decouvert": min(marge) + p["synthese"]["decouvert"]}
+    valeurs = {libelle: s[cle] for libelle, (_, cle) in SYNTHESE_PREVISION.items()}
     for m in range(1, 13):
         valeurs |= {f"{_nom(m)} — total des revenus": t["revenus"][m - 1],
-                    f"{_nom(m)} — total des sorties": t["sorties"][m - 1],
-                    f"{_nom(m)} — solde cumulé": t["solde_cumule"][m - 1],
-                    f"{_nom(m)} — marge de manœuvre": t["marge"][m - 1]}
+                    f"{_nom(m)} — total des sorties": sorties[m - 1],
+                    f"{_nom(m)} — solde cumulé": cumule[m - 1],
+                    f"{_nom(m)} — marge de manœuvre": marge[m - 1]}
     return valeurs
 
 

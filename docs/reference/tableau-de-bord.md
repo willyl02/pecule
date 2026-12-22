@@ -24,8 +24,17 @@ rapprocher (C32), son solde de départ (C33) et le solde du relevé (C37).
 Exemple inventé : revenus 30 000, dépenses 27 000 → solde 3 000, taux d'épargne 10 %. Charges fixes 9 000 →
 part 33,3 %, reste à vivre (30 000 − 9 000) / 12 = 1 750 par mois.
 
-**Cas limites** : le reste à vivre divise toujours par 12, même en cours d'année (il compare des revenus partiels
-à des charges annuelles pleines).
+**Cas limites** : le reste à vivre du classeur divise toujours par 12, même en cours d'année (il compare des revenus
+partiels à des charges annuelles pleines).
+
+**Pécule (0.21.0)**
+- **Taux d'épargne** : `((R − retraits) − (D − versements)) / (R − retraits)`, où versements et retraits sont les
+  opérations du budget classées dans une catégorie de nature Épargne. Verser 500 € sur un livret n'est pas une dépense ; en
+  retirer n'est pas un revenu. Même règle pour les douze mois et le bilan. Exemple inventé : revenus 2 000 + 100 retirés du
+  livret, dépenses 1 200 + 500 versés → (2 000 − 1 200) / 2 000 = 40 %.
+- **Reste à vivre moyen** : pour l'année en cours ou à venir, les revenus reçus **et ceux encore attendus** jusqu'en
+  décembre (revenus récurrents) ; sans revenu récurrent, les revenus au rythme des mois écoulés. Une année finie garde
+  la règle du classeur, et le contrôle avec le classeur aussi.
 
 ## 2. Les douze mois (A16:G28)
 
@@ -57,6 +66,10 @@ Exemple inventé : solde de départ 1 000 ; en janvier +2 450 de salaire, −2 0
 - Les colonnes C:F (budget) et G (trésorerie) ne se recoupent pas, et c'est voulu : achats carte à leur date
   d'achat d'un côté, règlements groupés de l'autre.
 
+**Mois pas encore entièrement relevé (Pécule 0.21.0)** : à côté du réel, `revenus_a_venir`, `depenses_a_venir` (charges
+encore attendues et reste des budgets), `solde_prevu` et `taux_prevu` ([a-venir.md](a-venir.md)). La tuile montre le
+taux prévu : celui du jour ne veut rien dire tant que le salaire n'est pas arrivé.
+
 **Cellules** : C16:F27, G16:G27, C28:F28 — c'est le bloc « Douze mois » de la comparaison (C16:D27).
 
 ## 3. Rapprochement bancaire (C32:C39)
@@ -86,12 +99,19 @@ pointée est fausse ou manquante.
 **Entrées** : journal ; échéancier des charges et des revenus (voir [echeancier.md](echeancier.md)) ; solde de
 fin du mois précédent.
 
+**Ce que Pécule calcule autrement (0.21.0)** — tout est dans [a-venir.md](a-venir.md) : la frontière est celle du relevé
+**du compte suivi** ; un prélèvement en avance n'est pas compté deux fois, un prélèvement en retard reste attendu ; les
+crédits sans charge et les échéances sans jour comptent ; le **reste des budgets** du mois est retranché. Le reste à vivre
+du mois, lui, est donné **avant** le reste des budgets : c'est cet argent-là qu'on dépense. Si le relevé s'arrête avant le
+mois en cours, les jours manquants du mois d'avant sont projetés aussi. Le contrôle avec le classeur refait le calcul à sa
+manière (sans crédits, budgets ni échéances sans jour).
+
 **Autres mois (0.15.0)** : les flèches ‹ › de la tuile changent de mois. Un mois passé suit les mêmes règles (la
 frontière est après lui : tout est réel). Un mois à venir, jusqu'à douze mois après le mois en cours, part du solde
 projeté en fin du mois précédent (enchaîné depuis le mois en cours) ; tout y est projeté, et une colonne de plus
 retranche les **dépenses courantes prévues** : la somme des budgets de la Prévision du mois (saisie du mois, sinon
-réglage de l'année ; une année pas encore réglée reprend la dernière année réglée), répartie jour par jour
-(`b × n ÷ dernier − b × (n − 1) ÷ dernier`, arrondi vers le bas). Les tuiles « Revenus, dépenses et solde du compte » et
+réglage de l'année ; une année pas encore réglée reprend la dernière année réglée), répartie jour par jour sur les
+jours pas encore relevés (`b × n ÷ jours − b × (n − 1) ÷ jours`, arrondi vers le bas). Les tuiles « Revenus, dépenses et solde du compte » et
 « Excédent ou déficit » montrent douze mois glissants : réels jusqu'au mois en cours, projetés au-delà avec ce même
 calcul (revenus = revenus récurrents, dépenses = charges + budgets + débits différés, solde du compte = fin de mois
 projetée).

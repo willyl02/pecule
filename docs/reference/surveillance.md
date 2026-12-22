@@ -37,6 +37,10 @@ Colonnes : nom, catégorie, montant déclaré, jour, date du dernier prélèveme
 (s'il est entier, sinon 1) **sans** l'exception `Mensuel`, et prend le 1er mois de la seule périodicité. Pécule
 utilise la règle de l'échéancier.
 
+**Pécule (0.21.0)** : « passé » se mesure au relevé du compte où la charge passe d'habitude, pas à la dernière date du journal
+tout entier ; un prélèvement tombé jusqu'à 10 jours en avance ou en retard, même dans le mois voisin, vaut pour
+l'échéance. Le rattachement sert aussi à dire ce qui reste à venir ([a-venir.md](a-venir.md)).
+
 ## 2. Écarts de montant (A33:F55)
 
 **Règle**, pour une charge avec au moins **3** prélèvements et un montant déclaré > 0 :

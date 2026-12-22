@@ -33,7 +33,7 @@ def mois(conn: sqlite3.Connection, annee: int, mois: int, aujourd_hui: date) -> 
                 if e.libelle not in sans_jour:
                     sans_jour.append(e.libelle)
                 continue
-            genre = {"charge": "charge", "revenu": "revenu", "echelonne": "echelonne"}[e.origine]
+            genre = {"charge": "charge", "revenu": "revenu", "echelonne": "echelonne", "credit": "charge"}[e.origine]
             par_jour[min(e.jour, dernier)].append({"libelle": e.libelle, "montant": e.montant, "genre": genre,
                                                    "categorie": e.categorie, "sous_categorie": e.sous_categorie})
     compte = compte_suivi(conn)

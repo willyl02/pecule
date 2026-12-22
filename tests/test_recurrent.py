@@ -139,7 +139,8 @@ def test_revenu_irregulier_montants_du_mois_et_cout_annuel(conn, qui):
     assert ligne["cout_mensuel"] == (11 * 200000 + 410000) // 12
     recurrent.enregistrer_mois(conn, qui, i, 2026, [0] + [None] * 10 + [410000])     # rien en janvier
     assert recurrent.lister(conn, "revenus", annee=2026)[0]["cout_annuel"] == 10 * 200000 + 410000
-    assert recurrent.lister(conn, "revenus", annee=2027)[0]["cout_annuel"] == 12 * 200000   # autre année : l'habituel
+    assert recurrent.lister(conn, "revenus", annee=2027)[0]["cout_annuel"] == 10 * 200000 + 410000   # 2027 reprend 2026
+    assert recurrent.lister(conn, "revenus", annee=2025)[0]["cout_annuel"] == 12 * 200000   # rien avant : l'habituel
     recurrent.enregistrer(conn, qui, "revenus", id=i, champs={"variable": False})
     assert recurrent.lister(conn, "revenus", annee=2026)[0]["cout_annuel"] == 12 * 200000   # décoché : l'habituel
     assert actions.lister(conn)[1]["quoi"] == "revenu : montants du mois"

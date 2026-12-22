@@ -47,7 +47,8 @@ def _valider(p: dict) -> dict:
 
 
 def apercu(montant_total: int, echeances: int, premiere: date) -> dict:
-    return {"montant_echeance": diviser(montant_total, echeances),
+    montant = diviser(montant_total, echeances)
+    return {"montant_echeance": montant, "premiere": montant_total - montant * (echeances - 1),
             "derniere": plus_mois(premiere, echeances - 1).isoformat()}
 
 
@@ -61,7 +62,7 @@ def etat(e: dict, aujourd_hui: date) -> dict:
     solde = payees >= n
     statut = "Soldé" if solde else ("À venir" if payees <= 0 else "En cours")
     return {**e, "montant_echeance": montant, "derniere": plus_mois(premiere, n - 1).isoformat(), "payees": payees,
-            "reste": 0 if solde else total - payees * montant, "avancement": payees / n, "statut": statut,
+            "reste": (n - payees) * montant if payees else total, "avancement": payees / n, "statut": statut,
             "prochaine": None if solde else plus_mois(premiere, payees).isoformat()}
 
 

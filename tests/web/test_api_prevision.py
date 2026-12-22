@@ -23,6 +23,17 @@ def test_api_prevision(client, deux_personnes, base):
     assert r.status_code == 400
 
 
+def test_api_preparer_l_annee(client, deux_personnes, base):
+    base.execute("INSERT INTO categories (nom, type, budget_variable) VALUES ('Alimentation', 'Dépense', 1)")
+    client.put("/api/prevision/reglage", json={"annee": 2098, "poste": "budget", "categorie": "Alimentation",
+                                               "valeur": 30000}, headers=ECRIRE)
+    lire = lambda: client.get("/api/prevision", params={"annee": 2099}).json()["a_preparer"]
+    assert lire() == {"depuis": 2098, "budgets": 1, "revenus": 0}
+    r = client.post("/api/prevision/preparer", json={"annee": 2099}, headers=ECRIRE)
+    assert r.json() == {"budgets": 1, "revenus": 0} and lire() is None
+    assert client.post("/api/prevision/preparer", json={"annee": 99}, headers=ECRIRE).status_code == 400
+
+
 def test_api_et_si(client, deux_personnes, base):
     r = client.post("/api/prevision/et-si", json={"annee": 2099, "libelle": "Prime", "montant": 50000, "du": 6},
                     headers=ECRIRE)

@@ -13,6 +13,7 @@ from . import actions, patrimoine, tendances
 from .argent import diviser
 from .db import transaction
 from .journal import derniere_date
+from .tableau_de_bord import taux_epargne
 
 LONGUEUR_MAX = 4000
 SEUIL_ECART = 1000          # 10 € : en deçà, un écart ne « bouge » pas
@@ -63,17 +64,18 @@ def _verifier(conn: sqlite3.Connection, mois: str) -> list[str]:
     return disponibles
 
 
-def _taux(solde: int, revenus: int) -> float | None:
-    return solde / revenus if revenus else None
-
-
 def _chiffres(conn: sqlite3.Connection, mois: str) -> dict:
     revenus, depenses = conn.execute(
         "SELECT coalesce(sum(CASE type WHEN 'Revenu' THEN montant END), 0),"
         " coalesce(sum(CASE type WHEN 'Dépense' THEN montant END), 0) FROM operations"
         " WHERE budget = 1 AND substr(date, 1, 7) = ?", (mois,)).fetchone()
+    verse, retire = conn.execute(
+        "SELECT coalesce(sum(CASE o.type WHEN 'Dépense' THEN o.montant END), 0),"
+        " coalesce(sum(CASE o.type WHEN 'Revenu' THEN o.montant END), 0) FROM operations o"
+        " JOIN categories c ON c.nom = o.categorie WHERE c.nature = 'Épargne' AND o.budget = 1"
+        " AND substr(o.date, 1, 7) = ?", (mois,)).fetchone()
     return {"revenus": revenus, "depenses": depenses, "solde": revenus - depenses,
-            "taux_epargne": _taux(revenus - depenses, revenus)}
+            "taux_epargne": taux_epargne(revenus, depenses, verse, retire), "verse": verse, "retire": retire}
 
 
 def _par_sous_categorie(conn: sqlite3.Connection, mois: str) -> dict[tuple[str, str], int]:
@@ -87,8 +89,10 @@ def _habitude(conn: sqlite3.Connection, avant: list[str]) -> dict | None:
         return None
     chiffres = [_chiffres(conn, m) for m in avant]
     n = len(avant)
-    moyenne = {k: diviser(sum(c[k] for c in chiffres), n) for k in ("revenus", "depenses", "solde")}
-    return {**moyenne, "taux_epargne": _taux(moyenne["solde"], moyenne["revenus"]), "mois": n}
+    total = {k: sum(c[k] for c in chiffres) for k in ("revenus", "depenses", "solde", "verse", "retire")}
+    moyenne = {k: diviser(total[k], n) for k in ("revenus", "depenses", "solde")}
+    taux = taux_epargne(total["revenus"], total["depenses"], total["verse"], total["retire"])
+    return {**moyenne, "taux_epargne": taux, "mois": n}
 
 
 def _ecarts(conn: sqlite3.Connection, mois: str, avant: list[str]) -> dict:

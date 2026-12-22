@@ -1,5 +1,28 @@
 # Historique des versions
 
+## 0.21.0 — Prêt pour 2027, et des chiffres plus justes
+
+**Changer d'année**
+- Une nouvelle année reprend les budgets de la Prévision et les montants du mois des salaires irréguliers (primes) de
+  l'année d'avant, au lieu de repartir de zéro. Le bouton **Préparer 2027** les copie pour de bon ; ils s'ajustent
+  ensuite sans toucher à 2026. Une année à venir part du solde prévu fin décembre.
+- « Reste à vivre moyen » compte les revenus encore attendus dans l'année : il n'est plus négatif en janvier.
+
+**Projection du mois**
+- Un prélèvement ou un salaire en retard reste attendu ; en avance, il n'est plus compté deux fois.
+- Chaque compte a la date de son propre relevé : un relevé de carte plus récent ne fait plus oublier les charges du compte.
+- Les crédits qu'aucune charge ne paie, les échéances sans jour et ce qu'il reste des budgets du mois comptent. La fin de
+  mois est donc souvent plus basse qu'avant ; le reste à vivre du mois, lui, ne retire pas les budgets.
+
+**Des chiffres plus justes**
+- Mois en cours : solde et taux d'épargne **prévus**, avec ce qui est encore attendu, à la place d'un taux sans sens tant
+  que le salaire n'est pas importé.
+- La Prévision et la Projection du mois donnent le même solde à la fin du mois en cours (sauf un revenu réglé à la main
+  dans la Prévision et absent de Revenus).
+- Taux d'épargne : l'argent versé sur un livret est de l'épargne, plus une dépense (Tableau de bord, Bilan).
+- Récurrences détectées : les charges annuelles et semestrielles, et celles dont la référence change à chaque fois.
+- En plusieurs fois : la première échéance prend les centimes, le total tombe juste.
+
 ## 0.20.1 — « En plusieurs fois » rejoint les crédits
 
 - La page Échelonnés devient **En plusieurs fois** et passe du groupe Récurrent au groupe **Crédits** du menu, après

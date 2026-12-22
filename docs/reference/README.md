@@ -18,6 +18,7 @@ sont ceux du référentiel par défaut : ce sont des intitulés, pas des donnée
 | [reprise.md](reprise.md) | Où lire chaque entité dans le classeur, colonne par colonne | 1 |
 | [tableau-de-bord.md](tableau-de-bord.md) | Indicateurs de l'année, douze mois, rapprochement, projection du mois | 1 et 2 |
 | [echeancier.md](echeancier.md) | Quand une charge ou un revenu récurrent tombe | 2 |
+| [a-venir.md](a-venir.md) | Ce qui est encore attendu : relevé de chaque compte, retards, avances, reste des budgets | Pécule |
 | [prevision.md](prevision.md) | Prévision annuelle : réel, simulation, marge de manœuvre | 2 |
 | [recurrent.md](recurrent.md) | Charges, revenus, échelonnés, détection des récurrences et des doublons | 2 |
 | [analyse.md](analyse.md) | Analyse croisée, tendances (Pareto, moyenne mobile, 50/30/20), explorateur, graphiques | 3 |

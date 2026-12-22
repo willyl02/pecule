@@ -76,17 +76,12 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date, revenus: str = "mediane
                     du_mois[m - 1] += c["montant"]
 
     sans_charge = []
-    a_des_credits = conn.execute("SELECT 1 FROM credits LIMIT 1").fetchone()
-    for d in credits.calculer(conn, aujourdhui)["credits"] if a_des_credits else []:
-        k = d["calcul"]
-        paye = d["charges"] or any(u["charges"] for u in d["utilisations"])
-        if not paye and k["restant_estime"] > 0 and (k.get("mensualite_effective") or 0) > 0:
-            ajouter(CREDITS, k["mensualite_effective"] * 12)
-            sans_charge.append(d["nom"])
-            depuis, jusqu_a = (d.get("debut") or "")[:7], (k.get("fin_estimee") or "9999-12")
-            for m in range(1, 13):
-                if depuis <= f"{annee:04d}-{m:02d}" <= jusqu_a:
-                    du_mois[m - 1] += k["mensualite_effective"]
+    for c in credits.sans_charge(conn, aujourdhui):
+        ajouter(CREDITS, c["mensualite"] * 12)
+        sans_charge.append(c["nom"])
+        for m in range(1, 13):
+            if c["du"] <= f"{annee:04d}-{m:02d}" <= c["au"]:
+                du_mois[m - 1] += c["mensualite"]
 
     debut = date(aujourdhui.year, aujourdhui.month, 1)
     fin = plus_mois(debut, 12)

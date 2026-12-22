@@ -122,8 +122,7 @@ export async function afficher(conteneur) {
       if (numero !== demande) return;   // une frappe plus récente a déjà répondu
       apercu.innerHTML = `<div><span>Par échéance</span><b class="montant">${euros(a.montant_echeance)}</b></div>
         <div><span>Dernière échéance</span><b>${dateCourte(a.derniere)}</b></div>
-        ${a.montant_echeance * v.echeances !== v.montant_total ? `<small>${v.echeances} × ${euros(a.montant_echeance)} = ${
-  euros(a.montant_echeance * v.echeances)} : l'arrondi au centime</small>` : ""}`;
+        ${a.premiere !== a.montant_echeance ? `<small>La première est de ${euros(a.premiere)}, pour tomber juste sur le total.</small>` : ""}`;
     } catch (err) {
       if (numero === demande) apercu.textContent = "";
     }

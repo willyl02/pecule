@@ -36,14 +36,16 @@ def test_revenus_a_venir_montres_puis_masques(ouvrir):
     a_venir = page.evaluate("""() => echarts.getInstanceByDom(document.querySelector('#tb-g-flux')).getOption().series
         .find((s) => s.name === 'Revenus à venir').data""")
     assert a_venir[:11] == [None] * 11 and a_venir[11] > 0
-    assert "Avec les revenus à venir" in _noms(page, "#tb-g-solde")
+    assert "Prévu en fin de mois" in _noms(page, "#tb-g-solde")
     assert "Revenus à venir" in _noms(page, "#gr-rythme")
-    assert "à venir" in page.locator("#tb-mois tbody tr").nth(11).inner_text()
+    decembre = page.locator("#tb-mois tbody tr").nth(11).inner_text()
+    assert decembre.count("à venir") == 2 and decembre.count("prévu") == 2      # revenus, dépenses ; solde, taux
+    assert "prévu" not in page.locator("#tb-mois tbody tr").nth(10).inner_text()
     capturer("revenus-a-venir")
     _vue(page, {"a_venir": "masquer"})
     assert "Revenus à venir" not in _noms(page, "#tb-g-flux") and "Solde projeté (fin du mois)" not in _noms(page, "#tb-g-flux")
     assert "Revenus à venir" not in _noms(page, "#gr-rythme")
-    assert "à venir" not in page.inner_text("#tb-mois")
+    assert "à venir" not in page.inner_text("#tb-mois") and "prévu" not in page.inner_text("#tb-mois")
     assert not erreurs
 
 

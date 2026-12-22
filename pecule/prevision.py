@@ -15,7 +15,8 @@ from datetime import date
 from . import actions
 from .argent import diviser
 from .db import transaction
-from .echeancier import du_au_mois, mois_prevus, montant_revenu, periodicites
+from .a_venir import a_venir_du
+from .echeancier import annees_des_montants, du_au_mois, mois_prevus, montant_revenu, periodicites
 from .tableau_de_bord import compte_suivi, solde_au
 
 MODES = ("Auto", "Réel", "Simulation")
@@ -77,6 +78,54 @@ def _echeancier(conn: sqlite3.Connection, annee: int, mois: int) -> int:
     return sum(e.montant for e in du_au_mois(conn, annee, mois, quoi="charges", pour="prevision"))
 
 
+def reglages_de_l_annee(conn: sqlite3.Connection, annee: int) -> dict[tuple[str, str], tuple[int, int]]:
+    """(poste, catégorie) → (valeur, année du réglage) : celui de l'année, à défaut celui de la dernière année réglée
+    avant elle. Au 1er janvier, la prévision garde donc les budgets de l'an dernier."""
+    return {(r["poste"], r["categorie"]): (r["valeur"], r["annee"]) for r in conn.execute(
+        "SELECT poste, categorie, valeur, annee FROM prevision_reglages r WHERE annee = (SELECT max(annee)"
+        " FROM prevision_reglages WHERE poste = r.poste AND categorie = r.categorie AND annee <= ?)", (annee,))}
+
+
+def _a_reprendre(conn: sqlite3.Connection, annee: int) -> tuple[list[tuple], list[tuple]]:
+    """Ce que l'année emprunte encore aux années d'avant : les réglages (poste, catégorie, valeur, année d'origine) et
+    les revenus irréguliers (id, année d'origine de leurs montants du mois)."""
+    connus = {(p.poste, p.categorie) for p in postes(conn)}
+    reglages = [(*cle, valeur, d) for cle, (valeur, d) in sorted(reglages_de_l_annee(conn, annee).items())
+                if d < annee and cle in connus]
+    irreguliers = {r[0] for r in conn.execute("SELECT id FROM revenus WHERE variable = 1")}
+    revenus = [(id, d) for id, d in sorted(annees_des_montants(conn, annee).items()) if d < annee and id in irreguliers]
+    return reglages, revenus
+
+
+def a_preparer(conn: sqlite3.Connection, annee: int) -> dict | None:
+    """{depuis, budgets, revenus} : combien de réglages et de revenus irréguliers viennent d'une année d'avant ; None
+    si l'année a tous les siens."""
+    reglages, revenus = _a_reprendre(conn, annee)
+    if not reglages and not revenus:
+        return None
+    return {"depuis": max([r[3] for r in reglages] + [r[1] for r in revenus]), "budgets": len(reglages),
+            "revenus": len(revenus)}
+
+
+def preparer(conn: sqlite3.Connection, personne_id: int | None, annee: int) -> dict:
+    """Donne à l'année ses propres réglages : copie ceux qu'elle emprunte (budgets et montants du mois des revenus
+    irréguliers). Ce qu'elle a déjà ne change pas. Rend {budgets, revenus} : combien de copiés."""
+    if isinstance(annee, bool) or not isinstance(annee, int) or not 1900 <= annee <= 2999:
+        raise ValueError("Année invalide.")
+    with transaction(conn):
+        reglages, revenus = _a_reprendre(conn, annee)
+        conn.executemany("INSERT INTO prevision_reglages (annee, poste, categorie, valeur) VALUES (?, ?, ?, ?)",
+                         [(annee, poste, categorie, valeur) for poste, categorie, valeur, _ in reglages])
+        for id, origine in revenus:
+            conn.execute("INSERT INTO revenus_mois (revenu_id, annee, mois, montant)"
+                         " SELECT revenu_id, ?, mois, montant FROM revenus_mois WHERE revenu_id = ? AND annee = ?",
+                         (annee, id, origine))
+        if reglages or revenus:
+            actions.noter(conn, personne_id, "prévision : année préparée",
+                          f"{annee} : {len(reglages)} réglage(s), {len(revenus)} revenu(s) irrégulier(s)")
+    return {"budgets": len(reglages), "revenus": len(revenus)}
+
+
 def _categories_irregulieres(conn: sqlite3.Connection) -> set[str]:
     """Les catégories où se range au moins un revenu irrégulier : leur poste suit les revenus, mois par mois."""
     return {r[0] for r in conn.execute("SELECT DISTINCT coalesce(categorie, '') FROM revenus WHERE variable = 1")}
@@ -117,8 +166,8 @@ def calculer(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict:
             "SELECT coalesce(sum(CASE type WHEN 'Dépense' THEN montant ELSE -montant END), 0) FROM operations"
             " WHERE compte IS NOT ? AND date <= ? AND date_reglement > ?", (compte, fin, fin)).fetchone()[0]
 
-    reglages = {(p, c): v for p, c, v in conn.execute(
-        "SELECT poste, categorie, valeur FROM prevision_reglages WHERE annee = ?", (annee,))}
+    regles = reglages_de_l_annee(conn, annee)
+    reglages = {cle: valeur for cle, (valeur, _) in regles.items()}
     saisies = {(p, c, m): v for p, c, m, v in conn.execute(
         "SELECT poste, categorie, mois, valeur FROM prevision_saisies WHERE annee = ?", (annee,))}
 
@@ -157,6 +206,8 @@ def calculer(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict:
         lignes.append({"poste": p.poste, "categorie": p.categorie, "libelle": p.libelle, "groupe": p.groupe,
                        "valeurs": valeurs, "saisies": marques, "total": sum(valeurs), "suit_revenus": suit,
                        "reglage": None if p.poste == "charges" or suit else reglages.get((p.poste, p.categorie)),
+                       "repris_de": None if p.poste == "charges" or suit or (p.poste, p.categorie) not in regles
+                       or regles[(p.poste, p.categorie)][1] == annee else regles[(p.poste, p.categorie)][1],
                        "moyenne": diviser(sum(mois_reels), len(mois_reels)) if mois_reels else None})
 
     def somme(*quels: str) -> list[int]:
@@ -170,15 +221,23 @@ def calculer(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict:
     def solde_compte(jour: date) -> int:
         return solde_au(conn, compte, jour) if compte else 0
 
+    def solde_au_1er_janvier() -> int:
+        """Une année à venir part du solde prévu à la fin de l'année d'avant (cinq ans devant au plus)."""
+        if aujourd_hui.year < annee <= aujourd_hui.year + 5:
+            return calculer(conn, annee - 1, aujourd_hui)["totaux"]["solde_cumule"][11]
+        return solde_compte(date(annee, 1, 1))
+
+    depart_annee = solde_au_1er_janvier()
     cumule = []
     for i, x in enumerate(mois):
         m = x["mois"]
         if x["statut"] == "Réalisé":
             cumule.append(solde_compte(date(*_suivant(annee, m), 1)))
         elif x["statut"] == "En cours":
-            cumule.append(solde_compte(date(annee, m, 1)) + solde[i])
+            fin = None if reel[i] else _fin_du_mois_en_cours(conn, compte, aujourd_hui, lignes, journal)
+            cumule.append(solde_compte(date(annee, m, 1)) + solde[i] if fin is None else fin)
         else:
-            cumule.append((cumule[-1] if cumule else solde_compte(date(annee, 1, 1))) + solde[i])
+            cumule.append((cumule[-1] if cumule else depart_annee) + solde[i])
     marge = [cumule[i] - debits[i] - _echeancier(conn, *_suivant(annee, i + 1)) for i in range(12)]
     ligne = conn.execute("SELECT decouvert FROM comptes WHERE nom = ?", (compte,)).fetchone() if compte else None
     decouvert = ligne[0] if ligne else 0
@@ -188,7 +247,7 @@ def calculer(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict:
                             and sorties[i] == du_journal(i + 1, "Dépense")) if reel[i] else None
 
     courante = annee == aujourd_hui.year
-    depart = solde_compte(date(annee, aujourd_hui.month if courante else 1, 1))
+    depart = solde_compte(date(annee, aujourd_hui.month, 1)) if courante else depart_annee
     bas = min(range(12), key=lambda i: marge[i])
     return {"annee": annee, "compte": compte, "mois": mois, "lignes": lignes,
             "totaux": {"revenus": revenus, "budgets": budgets, "sorties": sorties, "solde": solde,
@@ -196,7 +255,56 @@ def calculer(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict:
             "synthese": {"depart": depart, "fin_annee": cumule[11], "marge_min": marge[bas],
                          "marge_min_mois": bas + 1, "decouvert": decouvert,
                          "reste_avant_decouvert": marge[bas] + decouvert},
-            "et_si": _et_si(conn, annee, mois, cumule, marge, decouvert)}
+            "a_preparer": a_preparer(conn, annee), "et_si": _et_si(conn, annee, mois, cumule, marge, decouvert)}
+
+
+def _fin_du_mois_en_cours(conn: sqlite3.Connection, compte: str | None, aujourd_hui: date, lignes: list[dict],
+                          journal: dict[tuple[int, str, str], int]) -> int | None:
+    """Le solde en fin du mois en cours simulé : ce que le compte a déjà, plus ce qu'il reste à recevoir et à payer,
+    comme la Projection du mois. `journal` : (mois, type, catégorie) → montant, vision budget. Une saisie
+    par-dessus remplace ce qui est attendu : il en reste ce qui n'est pas encore au journal. None sans compte suivi."""
+    from .projection import projeter      # la projection lit les réglages d'ici : import tardif
+    if not compte:
+        return None
+    pr = projeter(conn, compte, aujourd_hui)
+    etat = a_venir_du(conn, compte)
+    annee, mois, i = aujourd_hui.year, aujourd_hui.month, aujourd_hui.month - 1
+    fini = etat.borne is not None and etat.borne >= _fin(annee, mois)
+    solde = pr["solde_debut"] + pr["enregistre"] - pr["debits_a_venir"] - pr["budgets_a_venir"]
+    if fini:
+        return solde
+
+    def saisie(l: dict) -> int | None:
+        return l["valeurs"][i] if l["saisies"][i] else None
+
+    def deja(genre: str, sauf: set[str]) -> int:
+        return sum(v for (m, g, c), v in journal.items() if m == mois and g == genre and c not in sauf)
+
+    attendus: dict[str, int] = {}
+    for x in etat.du_mois(annee, mois, "revenus"):
+        categorie = x.echeance.categorie or ""
+        attendus[categorie] = attendus.get(categorie, 0) + x.echeance.montant
+    suivies = {r[0] or "" for r in conn.execute("SELECT categorie FROM revenus WHERE projection <> 0")}
+    propres = {l["categorie"] for l in lignes if l["poste"] == "revenu"}
+    for l in lignes:
+        if l["poste"] == "revenu":
+            recu = journal.get((mois, "Revenu", l["categorie"]), 0)
+            attendu, suivi = attendus.get(l["categorie"], 0), l["categorie"] in suivies
+        elif l["poste"] == "autres_revenus":
+            recu = deja("Revenu", propres)
+            attendu, suivi = sum(v for c, v in attendus.items() if c not in propres), bool(suivies - propres)
+        else:
+            continue
+        # sans revenu récurrent dans cette catégorie, c'est le réglage qui dit ce qu'on attend
+        prevu = saisie(l) if saisie(l) is not None else None if suivi else l["valeurs"][i]
+        solde += attendu if prevu is None else max(prevu - recu, 0)
+    charges = next(l for l in lignes if l["poste"] == "charges")
+    if saisie(charges) is not None:
+        faites = deja("Dépense", {l["categorie"] for l in lignes if l["poste"] == "budget"})
+        solde -= max(saisie(charges) - faites, 0)
+    else:
+        solde -= sum(x.echeance.montant for x in etat.du_mois(annee, mois, "charges", pour="prevision"))
+    return solde
 
 
 # --- « Et si… » (lot 10) ---------------------------------------------------------------------------------------------
@@ -298,7 +406,8 @@ def regler_mode(conn: sqlite3.Connection, personne_id: int | None, annee: int, m
 
 def regler_poste(conn: sqlite3.Connection, personne_id: int | None, annee: int, poste: str, categorie: str,
                  valeur: int | None) -> None:
-    """Réglage de simulation d'un poste (None l'efface). Les charges suivent l'échéancier."""
+    """Réglage de simulation d'un poste (None l'efface ; si une année d'avant en a un, il vaut alors 0, sinon il
+    reviendrait). Les charges suivent l'échéancier."""
     if poste == "charges":
         raise ValueError("Les charges se simulent par l'échéancier : règle-les dans la page Charges.")
     categorie = categorie or ""
@@ -307,6 +416,9 @@ def regler_poste(conn: sqlite3.Connection, personne_id: int | None, annee: int, 
         raise ValueError(f"« {categorie} » suit les revenus irréguliers : règle leurs montants du mois dans la page"
                          " Revenus.")
     valeur = _valeur(valeur)
+    if valeur is None and conn.execute("SELECT 1 FROM prevision_reglages WHERE annee < ? AND poste = ? AND categorie = ?",
+                                       (annee, poste, categorie)).fetchone():
+        valeur = 0
     with transaction(conn):
         if valeur is None:
             conn.execute("DELETE FROM prevision_reglages WHERE annee = ? AND poste = ? AND categorie = ?",

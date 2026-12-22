@@ -238,6 +238,24 @@ def derniere_date(conn: sqlite3.Connection) -> str | None:
     return fin or conn.execute("SELECT max(date) FROM operations").fetchone()[0]
 
 
+def derniere_date_du_compte(conn: sqlite3.Connection, compte: str) -> str | None:
+    """Jusqu'où va le relevé de ce compte. Ses relevés se reconnaissent à son numéro ; un compte courant sans numéro
+    prend le dernier relevé de compte (jamais celui d'une carte). Sans relevé, la date du journal."""
+    ligne = conn.execute("SELECT nature, numero_compte, numero_carte FROM comptes WHERE nom = ?", (compte,)).fetchone()
+    sources = [f"{nom} {numero.strip()}".lower() for nom, numero in
+               (("compte", ligne["numero_compte"]), ("carte", ligne["numero_carte"])) if numero] if ligne else []
+    for source in sources:
+        fin = conn.execute("SELECT max(fin) FROM imports WHERE lower(source) = ?", (source,)).fetchone()[0]
+        if fin:
+            return fin
+    if ligne and ligne["nature"] != "carte":
+        fin = conn.execute("SELECT max(fin) FROM imports WHERE lower(source) = 'compte'"
+                           " OR lower(source) LIKE 'compte %'").fetchone()[0]
+        if fin:
+            return fin
+    return derniere_date(conn)
+
+
 def annees(conn: sqlite3.Connection) -> list[int]:
     """De l'année de la première opération (ou de cette année) jusqu'à l'an prochain."""
     cette_annee = Date.today().year

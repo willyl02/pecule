@@ -17,7 +17,8 @@ const lire = (texte) => `<details class="tb-lire"><summary>${icone("info")}Comme
 function tuiles(s, annee, courante) {
   const t = (cle, titre, valeur, note = "", classe = "") => `<div class="tb-tuile" data-indicateur="${cle}">
       <span class="tb-titre">${titre}</span><b class="tb-valeur montant ${classe}">${echapper(valeur)}</b>${note ? `<small>${note}</small>` : ""}</div>`;
-  return t("depart", "Solde de départ", euros(s.depart), courante ? "au 1er du mois en cours" : `au 1er janvier ${annee}`)
+  const aVenir = annee > new Date().getFullYear();
+  return t("depart", "Solde de départ", euros(s.depart), courante ? "au 1er du mois en cours" : `${aVenir ? "prévu " : ""}au 1er janvier ${annee}`)
     + t("fin_annee", "Solde au 31 décembre", euros(s.fin_annee), "projeté")
     + t("marge_min", "Marge la plus faible", euros(s.marge_min), `en ${MOIS[s.marge_min_mois - 1]}`, s.marge_min < 0 ? "tb-moins" : "")
     + t("decouvert", "Découvert autorisé", euros(s.decouvert))
@@ -55,7 +56,8 @@ function tableau(d) {
       : l.suit_revenus
         ? '<td class="pv-reglage-cell"><a href="#/revenus" title="Suit les montants du mois des revenus irréguliers"><small>revenus</small></a></td>'
         : `<td class="pv-reglage-cell"><input type="text" inputmode="decimal" data-reglage data-poste="${l.poste}" data-categorie="${
-        echapper(l.categorie)}" value="${pourChamp(l.reglage)}" placeholder="0" aria-label="Réglage de simulation : ${echapper(l.libelle)}"></td>`;
+        echapper(l.categorie)}" value="${pourChamp(l.reglage)}" placeholder="0" aria-label="Réglage de simulation : ${echapper(l.libelle)}">${
+        l.repris_de ? `<small data-repris title="Pas encore réglé pour cette année : le montant de ${l.repris_de} s'applique">de ${l.repris_de}</small>` : ""}</td>`;
     return `<tr data-poste="${l.poste}" data-categorie="${echapper(l.categorie)}"><th scope="row">${echapper(l.libelle)}</th>${cases}
       <td class="num" data-total data-valeur="${l.total}">${entier(l.total)}</td>${reglage}<td class="num pv-moyenne">${entier(l.moyenne)}</td></tr>`;
   };
@@ -84,6 +86,18 @@ function tableau(d) {
       ${somme("Marge de manœuvre", t.marge, { total: false, classe: "pv-fort" })}
       ${somme("Découvert autorisé", t.decouvert, { total: false })}
     </tbody></table></div>`;
+}
+
+// ------------------------------------------------------------------ l'année emprunte encore ses budgets à celle d'avant
+function preparer(d) {
+  const a = d.a_preparer;
+  if (!a) return "";
+  const quoi = [a.budgets ? `${a.budgets} réglage${a.budgets > 1 ? "s" : ""}` : "",
+    a.revenus ? `les montants du mois de ${a.revenus} revenu${a.revenus > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ");
+  return `<section class="card pv-preparer" id="pv-preparer">${icone("info")}
+      <p>${d.annee} reprend ${quoi} de ${a.depuis}. « Préparer ${d.annee} » les copie pour de bon : tu peux ensuite les ajuster
+        ici${a.revenus ? ' et dans <a href="#/revenus">Revenus</a>' : ""}, sans toucher à ${a.depuis}.</p>
+      <button type="button" class="btn btn-primary" data-preparer>Préparer ${d.annee}</button></section>`;
 }
 
 // ------------------------------------------------------------------ « Et si… » (lot 10)
@@ -167,8 +181,11 @@ export async function afficher(conteneur, parametres) {
     d = await ctx.charger(`/api/prevision?annee=${annee}`);
     racine.querySelector("#pv-sous-titre").innerHTML = `L'année ${annee} mois par mois : le réel pour les mois passés, une
       simulation pour les autres.${d.compte ? ` Compte suivi : <b>${echapper(d.compte)}</b>.` : ""}`;
-    corps.innerHTML = `<section class="tb-tuiles" aria-label="Synthèse de l'année">${tuiles(d.synthese, annee, courante)}</section>
-      ${lire(`<p>Le <b>solde de départ</b> est celui du compte suivi au 1<sup>er</sup> du mois en cours. La <b>marge de manœuvre</b>
+    corps.innerHTML = `${preparer(d)}<section class="tb-tuiles" aria-label="Synthèse de l'année">${tuiles(d.synthese, annee, courante)}</section>
+      ${lire(`<p>Le <b>solde de départ</b> est celui du compte suivi au 1<sup>er</sup> du mois en cours ; une année à venir part
+        du solde prévu à la fin de l'année d'avant. Le mois en cours finit au même solde que la <b>Projection du mois</b> :
+        ce que le compte a déjà, plus ce qu'il reste à recevoir et à payer (sauf un revenu réglé ici à la main mais absent
+        de Revenus : la Projection ne le connaît pas). La <b>marge de manœuvre</b>
         d'un mois est le solde cumulé, moins les débits différés des cartes pas encore prélevés, moins les charges
         du mois suivant. Le <b>reste avant le découvert</b> part de la marge la plus faible : négatif, le découvert
         autorisé serait dépassé.</p>`)}
@@ -176,7 +193,8 @@ export async function afficher(conteneur, parametres) {
         ${lire(`<p><b>Auto</b> prend le réel pour les mois terminés et simule le mois en cours et les suivants ; <b>Réel</b>
           et <b>Simulation</b> forcent l'un ou l'autre. En simulation, un poste vaut son <b>réglage</b> (les charges
           suivent leur échéancier) ; clique une case pour saisir un autre montant par-dessus, la croix la rend au
-          réglage. Changer le mode d'un mois efface ses saisies. Le <b>contrôle</b> signale un mois réel dont les
+          réglage. Changer le mode d'un mois efface ses saisies. Un réglage marqué « de ${annee - 1} » vient de l'année
+          d'avant : il s'applique tant que tu ne l'as pas changé pour ${annee}. Le <b>contrôle</b> signale un mois réel dont les
           revenus ou les sorties ne correspondent plus au journal.</p>`)}</section>
       ${sectionEtSi(d, courante ? new Date().getMonth() + 1 : 1)}
       <div class="carte-grille" id="pv-cartes"></div>`;
@@ -290,6 +308,17 @@ export async function afficher(conteneur, parametres) {
       if (!h || !confirm(`Supprimer l'hypothèse « ${h.libelle} » ?`)) return;
       if (await ecrireEtSi(() => api.del(`/api/prevision/et-si/${h.id}`))) { enEdition = null; await recharger(); }
     }
+  });
+
+  racine.addEventListener("click", async (e) => {
+    const bouton = e.target.closest("[data-preparer]");
+    if (!bouton) return;
+    bouton.disabled = true;
+    try {
+      await api.post("/api/prevision/preparer", { annee });
+      api.toast(`${annee} a maintenant ses propres réglages.`, "ok");
+    } catch (err) { api.toast(err.message, "erreur"); }
+    await recharger();
   });
 
   racine.addEventListener("click", (e) => {

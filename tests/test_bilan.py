@@ -61,7 +61,7 @@ def test_chiffres_du_mois(base):
     assert (b["mois"], b["libelle"], b["precedent"], b["suivant"]) == ("2026-03", "mars 2026", "2026-02", None)
     c = b["chiffres"]
     assert (c["revenus"], c["depenses"], c["solde"]) == (310000, 162500, 147500)
-    assert c["taux_epargne"] == pytest.approx(147500 / 310000)
+    assert c["taux_epargne"] == pytest.approx((147500 + 20000) / 310000)      # versé sur le livret : de l'épargne
     h = b["habitude"]
     assert (h["revenus"], h["depenses"], h["solde"], h["mois"]) == (300000, 132000, 168000, 2)
     assert h["taux_epargne"] == pytest.approx(0.56)

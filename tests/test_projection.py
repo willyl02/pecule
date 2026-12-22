@@ -109,7 +109,8 @@ def test_charge_sans_jour_signalee(conn, qui):
     _revenu(conn, "Allocation Exemple", 9000, None)
     p = projeter(conn, COMPTE, date(2026, 9, 1))
     assert p["sans_jour"] == ["Assurance Exemple", "Allocation Exemple"]
-    assert p["charges_a_venir"] == 0 and p["revenus_a_venir"] == 0
+    assert (p["charges_a_venir"], p["revenus_a_venir"]) == (4000, 9000)            # au dernier jour du mois
+    assert {x["date"] for x in p["a_venir"]} == {"2026-09-30"}
 
 
 def test_projection_non_cochee_exclue(conn, qui):
@@ -243,21 +244,21 @@ def test_projeter_un_mois_passe_est_tout_reel(conn, qui):
 def test_projeter_le_mois_prochain_enchaine_et_compte_les_budgets(conn, qui):
     _septembre(conn)
     sept = projeter(conn, COMPTE, date(2026, 9, 12))
-    assert (sept["statut"], sept["fin_de_mois"], sept["budgets_a_venir"]) == ("en cours", 220000, 0)
+    assert (sept["statut"], sept["fin_de_mois"], sept["budgets_a_venir"]) == ("en cours", 190000, 30000)
     assert (sept["precedent"], sept["suivant"]) == ("2026-08", "2026-10")
     octo = projeter(conn, COMPTE, date(2026, 9, 12), mois=(2026, 10))
-    assert (octo["statut"], octo["solde_debut"], octo["budgets_a_venir"]) == ("prévu", 220000, 30000)
-    assert octo["fin_de_mois"] == 220000 + 245000 - 70000 - 30000
+    assert (octo["statut"], octo["solde_debut"], octo["budgets_a_venir"]) == ("prévu", 190000, 30000)
+    assert octo["fin_de_mois"] == 190000 + 245000 - 70000 - 30000
     assert _jour(octo, 1)["budgets_prevus"] == 30000 // 31 and sum(j["budgets_prevus"] for j in octo["jours"]) == 30000
     assert [a["libelle"] for a in octo["a_venir"]] == ["Loyer Exemple", "Salaire Exemple"]
-    assert octo["reste_a_vivre"]["montant"] == octo["fin_de_mois"]
+    assert octo["reste_a_vivre"]["montant"] == octo["fin_de_mois"] + 30000      # les budgets, c'est ce qu'on dépense
 
 
 def test_l_annee_suivante_reprend_les_budgets_de_la_derniere_annee_reglee(conn, qui):
     _septembre(conn)
     janv = projeter(conn, COMPTE, date(2026, 9, 12), mois=(2027, 1))
     assert janv["budgets_a_venir"] == 30000                             # 2027 pas encore réglée : ceux de 2026
-    assert janv["solde_debut"] == 220000 + 3 * (245000 - 70000 - 30000)
+    assert janv["solde_debut"] == 190000 + 3 * (245000 - 70000 - 30000)
 
 
 def test_projeter_jusqu_a_douze_mois(conn, qui):

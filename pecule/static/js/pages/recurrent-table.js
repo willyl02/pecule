@@ -246,6 +246,7 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
 
   // ------------------------------------------------------------ revenus irréguliers : un montant par mois
   const ANNEE = new Date().getFullYear();
+  const notePrimes = (annee) => (annee ? `Montants repris de ${annee} : « Enregistrer » les garde pour cette année, ajustés si tu veux.` : "");
   function grilleMois(l) {
     const montants = l.mois_prevus || Array(12).fill(null);
     return `<fieldset class="rv-mois" ${l.variable ? "" : "hidden"}>
@@ -254,6 +255,7 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
   a === ANNEE ? "selected" : ""}>${a}</option>`).join("")}</select></legend>
       <div class="rv-grille">${MOIS.map((m, i) => `<label class="field"><span>${m}</span><input type="text" inputmode="decimal"
         data-mois="${i + 1}" value="${pourChamp(montants[i])}" placeholder="${pourChamp(l.montant) || "habituel"}"></label>`).join("")}</div>
+      <p class="rv-aide" data-repris ${l.mois_repris_de ? "" : "hidden"}>${notePrimes(l.mois_repris_de)}</p>
       <p class="rv-aide">Vide : le montant habituel. 0 : rien ce mois-là. Ces montants nourrissent la projection du mois
         et la prévision.</p>
       <div class="inline-actions"><button class="btn" type="button" data-reel>${icone("download")}Reprendre le réel des mois passés</button>
@@ -407,7 +409,11 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
     }
     if (e.target.name === "annee_mois" && form.dataset.id) {
       try {
-        remplirGrille(form, (await api.get(`/api/revenus/${form.dataset.id}/mois?annee=${e.target.value}`)).montants, { effacer: true });
+        const r = await api.get(`/api/revenus/${form.dataset.id}/mois?annee=${e.target.value}`);
+        remplirGrille(form, r.montants, { effacer: true });
+        const note = form.querySelector("[data-repris]");
+        note.hidden = !r.repris_de;
+        note.textContent = notePrimes(r.repris_de);
       } catch (err) { api.toast(err.message, "erreur"); }
     }
   });

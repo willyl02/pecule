@@ -62,13 +62,19 @@ const GUIDE = [
   ["gauge", "Le tableau de bord",
    `<p>L'année en un coup d'œil, en vision budget : revenus, dépenses, solde et taux d'épargne, puis le tableau mois par
     mois et ses graphiques. L'année se choisit en haut de l'écran.</p>
+    <p>Le <b>taux d'épargne</b> est la part des revenus que vous n'avez pas consommée : ce qui reste sur le compte et ce que
+    vous versez sur vos livrets. Reprendre de l'argent sur un livret n'est pas un revenu. Tant que le mois n'est pas
+    entièrement relevé, le taux affiché est <b>prévu</b> : il compte les revenus, les charges et le reste des budgets
+    encore attendus. Même chose pour le solde du mois dans « Les douze mois ».</p>
     <p><b>Rapprocher un compte</b> : choisis le compte, saisis le solde de départ et le solde de ton dernier relevé.
     L'écart doit tomber à zéro ; sinon, « Voir les opérations non pointées » ouvre le journal sur ce qu'il reste à pointer.</p>
     <p><b>Projection du mois</b> : le solde du compte suivi jusqu'à la fin du mois, avec les charges et les revenus encore à
-    venir. Pécule signale le point bas et un éventuel découvert ; une charge sans jour n'y figure pas. Les flèches ‹ › en
-    haut changent de mois : un mois passé est tout réel ; un mois à venir (jusqu'à douze mois devant) part du solde
-    prévu en fin du mois d'avant et compte aussi les dépenses courantes prévues (les budgets de la Prévision).
-    « Aujourd'hui » revient au mois en cours. « Revenus, dépenses et solde du compte » et « Excédent ou déficit » ont les
+    venir, les crédits qu'aucune charge ne paie, et ce qu'il <b>reste des budgets</b> du mois (le budget de la Prévision
+    moins ce qui est déjà dépensé). Pécule signale le point bas et un éventuel découvert ; une charge sans jour compte au
+    dernier jour du mois. Un prélèvement <b>en avance</b> n'est pas compté deux fois ; <b>en retard</b>, il reste attendu
+    jusqu'à dix jours après sa date. Pour ça, Pécule le reconnaît au journal : donne un libellé bancaire à tes charges.</p>
+    <p>Les flèches ‹ › en haut changent de mois : un mois passé est tout réel ; un mois à venir (jusqu'à douze mois
+    devant) part du solde prévu en fin du mois d'avant et compte les budgets de la Prévision en entier. « Aujourd'hui » revient au mois en cours. « Revenus, dépenses et solde du compte » et « Excédent ou déficit » ont les
     mêmes flèches : leurs douze mois glissent d'un mois à chaque clic, les mois à venir sous une bande « Prévision ».
     Sur téléphone, glisse du doigt sur la tuile. Le bouton en forme de maillon, à côté des flèches, <b>synchronise</b> ces
     tuiles : elles changent alors de mois ensemble. En gris, le même mois <b>il y a un an</b> pour comparer (la roue
@@ -77,7 +83,7 @@ const GUIDE = [
     Tableau de bord, avec la date et le point bas ; « Voir » amène la Projection du mois sur ce mois.</p>
     <p><b>Revenus à venir</b> : tant que le journal n'est pas importé jusqu'à la fin du mois, les salaires du mois manquent
     aux graphiques. « Revenus, dépenses et solde du compte », « Excédent ou déficit », « Les douze mois » et « Le rythme
-    de l'année » montrent donc, en vert, les revenus récurrents encore attendus (après la dernière date du journal,
+    de l'année » montrent donc, en vert, les revenus récurrents encore attendus (après le dernier relevé du compte,
     jusqu'au mois en cours, salaires irréguliers compris), et en pointillé le solde projeté en fin du mois en cours. Un
     revenu dont le libellé bancaire est déjà au journal ce mois-là n'est plus attendu. La roue crantée de la tuile
     (Revenus à venir) les masque.</p>`],
@@ -128,7 +134,14 @@ const GUIDE = [
     la simulation ensuite), <b>Réel</b> ou <b>Simulation</b>. En simulation, clique une case pour saisir un montant
     par-dessus le réglage du poste (Entrée pour garder, Échap pour annuler) ; la petite croix efface la saisie.</p>
     <p>Le réglage d'un poste vaut pour tous ses mois simulés ; les charges, elles, suivent leur échéancier. Changer le mode
-    d'un mois efface ses saisies : Pécule le demande avant.</p>`],
+    d'un mois efface ses saisies : Pécule le demande avant.</p>
+    <p>Le mois en cours finit au même solde que la <b>Projection du mois</b> du Tableau de bord : ce que le compte a déjà,
+    plus ce qu'il reste à recevoir et à payer. Seule différence possible : un revenu réglé à la main dans la Prévision
+    mais absent de <a href="#/revenus">Revenus</a>, ou une charge cochée pour l'une et pas pour l'autre.</p>
+    <p><b>Changer d'année</b> : une nouvelle année reprend d'elle-même les réglages de la précédente (marqués « de 2026 »)
+    et part du solde prévu fin décembre. Le bouton <b>Préparer 2027</b>, en haut de la page, les copie pour de bon, avec
+    les montants du mois des salaires irréguliers : tu ajustes ensuite 2027 sans toucher à 2026. Vider un montant repris
+    le met à zéro.</p>`],
   ["trend", "Et si… : essayer une hypothèse",
    `<p>Sous le tableau de <a href="#/prevision">la Prévision</a>, la rubrique <b>Et si…</b> essaie une idée sans toucher à
     la prévision : une charge qui s'arrête, une hausse de salaire, une grosse dépense, le versement d'un projet… Décris
@@ -142,7 +155,9 @@ const GUIDE = [
     catégorie, clique une ligne pour la modifier ; « Ajouter » en crée une. Le jour de prélèvement place la charge dans la
     projection du mois.</p>
     <p>Une alerte <b>doublon</b> signale deux charges qui se ressemblent : « C'est voulu » l'écarte. <b>Récurrences
-    détectées</b> cherche dans le journal les dépenses revenues au moins trois fois ; coche ce que tu veux reprendre, puis
+    détectées</b> cherche dans le journal les dépenses revenues au moins trois fois en un an, et celles qui reviennent
+    <b>chaque année ou tous les six mois</b> à peu près au même montant (deux fois suffisent, sur trois ans), même si leur
+    référence change à chaque prélèvement ; coche ce que tu veux reprendre, puis
     « Appliquer ». Les règlements de carte, hors budget, ne sont pas cochés : leurs achats sont déjà comptés un par un.</p>
     <p>Un abonnement arrêté qu'on reprendra peut-être : plutôt que de le supprimer, ouvre la charge et <b>Mettre en
     pause</b>. Elle passe, grisée, dans le bloc « En pause » sous le tableau et ne compte plus nulle part (totaux,
@@ -171,7 +186,8 @@ const GUIDE = [
     mois-là), puis « Enregistrer ». Pour retrouver les virements, Pécule cherche le <b>libellé bancaire</b> (un mot du
     virement, le nom de l'employeur) ; sans lui, la catégorie du revenu, et si deux salaires partagent la catégorie, il
     devine le mot propre à chacun d'après les montants (vérifie-le). Le choix de l'année au-dessus de la grille prépare
-    l'année suivante.</p>
+    l'année suivante ; tant qu'elle n'a pas ses propres montants, elle reprend ceux de l'année d'avant (primes
+    comprises).</p>
     <p>Dans <a href="#/prevision">la Prévision</a>, le poste d'une catégorie qui contient un salaire irrégulier suit ces
     montants mois par mois (la colonne Réglage affiche « revenus ») ; une saisie par-dessus un mois reste possible.</p>`],
   ["chart", "L'analyse",
@@ -361,7 +377,8 @@ const GUIDE = [
     la première. L'aperçu donne le montant par échéance et la date de la dernière ; « Ajouter » reste grisé tant qu'un
     contrôle échoue.</p>
     <p>Chaque paiement compte dans l'échéancier et dans les charges jusqu'à sa dernière échéance, puis passe dans
-    « Terminés » tout seul.</p>`],
+    « Terminés » tout seul. Quand le total ne se divise pas juste, la première échéance prend les centimes : 100 € en
+    3 fois font 33,34 € puis deux fois 33,33 €.</p>`],
   ["calendar", "Le bilan du mois et l'analyse de Claude",
    `<p>La page <a href="#/bilan">Bilan</a> fait le point sur un mois (par défaut le dernier mois complet) : revenus,
     dépenses, solde et taux d'épargne face à « d'habitude » (la moyenne des douze mois d'avant), ce qui a bougé,

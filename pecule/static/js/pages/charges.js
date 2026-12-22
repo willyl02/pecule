@@ -66,7 +66,8 @@ function plan(pl) {
     ${aide ? `<p class="rc-aide">${aide}</p>` : ""}<ul class="rc-plan-liste">${liste.map(rendu).join("")}</ul>` : "");
   const vide = !pl.a_mettre_a_jour.length && !pl.a_creer.length && !pl.a_jour.length;
   return `<h2>Récurrences détectées</h2>
-    <p class="rc-aide">Les dépenses revenues au moins trois fois à intervalle régulier sur les douze derniers mois du journal.
+    <p class="rc-aide">Les dépenses revenues au moins trois fois à intervalle régulier sur les douze derniers mois du journal,
+      et celles qui reviennent chaque année ou tous les six mois, à peu près au même montant (deux fois suffisent).
       Une charge existante est reconnue d'abord par son libellé bancaire. Rien n'est écrit avant « Appliquer ».</p>
     ${section("À mettre à jour", pl.a_mettre_a_jour, (x) => `<li class="rc-maj"><label class="check">${case_(x.groupe)}<span>
         <b>${echapper(x.charge_libelle)}</b> ${Object.entries(x.changements).map(([c, [avant, apres]]) => `<span class="rc-changement">${

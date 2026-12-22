@@ -31,8 +31,11 @@ const TUILES = [
   ["verse_epargne", "Versé sur l'épargne", (v) => euros(v), null],
 ];
 const NOTES = {
+  taux_epargne: (v, ind) => (ind.taux_epargne_prevu === null || ind.taux_epargne_prevu === undefined ? ""
+    : `prévu, avec ce qui est encore attendu ; au journal : ${pourcent(ind.taux_epargne)}`),
   part_charges_fixes: "des dépenses",
-  reste_a_vivre: "revenus moins charges fixes, sur 12 mois",
+  reste_a_vivre: (v, ind) => (ind.reste_a_vivre_estime ? "revenus reçus et attendus moins charges fixes, sur 12 mois"
+    : "revenus moins charges fixes, sur 12 mois"),
   epargne_estimee: (v) => (v === null || v === undefined ? '<a href="#/epargne">déclare tes livrets dans Épargne</a>'
     : '<a href="#/epargne">livrets et reste à reclasser</a>'),
   verse_epargne: "virements vers l'épargne cette année",
@@ -63,12 +66,13 @@ function tuiles(ind, chiffres) {
   const choisis = Array.isArray(chiffres) && chiffres.length
     ? chiffres.map((c) => TUILES.find((t) => t[0] === c)).filter(Boolean) : TUILES;
   return choisis.map(([cle, titre, format, genre]) => {
-    const v = ind[cle];
+    const v = cle === "taux_epargne" ? ind.taux_epargne_prevu ?? ind.taux_epargne : ind[cle];
+    const note = typeof NOTES[cle] === "function" ? NOTES[cle](v, ind) : NOTES[cle];
     const classe = genre === "revenu" ? "revenu" : genre === "depense" ? "" : (cle === "solde" ? signeClasse(v) : "");
     return `<div class="tb-tuile" data-indicateur="${cle}">
       <span class="tb-titre">${titre}</span>
       <b class="tb-valeur montant ${classe}">${echapper(v === null || v === undefined ? "–" : format(v))}</b>
-      ${NOTES[cle] ? `<small>${typeof NOTES[cle] === "function" ? NOTES[cle](v) : NOTES[cle]}</small>` : ""}
+      ${note ? `<small>${note}</small>` : ""}
     </div>`;
   }).join("");
 }
@@ -78,12 +82,20 @@ function tableauMois(dm, compte, { aVenir = true } = {}) {
   const attendus = (m) => (aVenir && m.revenus_a_venir > 0
     ? `<small class="tb-attendu" title="${echapper(m.a_venir.map((a) => `${a.libelle} : ${euros(a.montant)} le ${dateCourte(a.date)}`).join("\n"))}">+ ${
       euros(m.revenus_a_venir)} à venir</small>` : "");
+  // Un mois pas encore entièrement relevé : ce qu'il lui manque, et où il finirait. Son taux d'épargne du jour ne
+  // veut rien dire (le salaire n'est pas arrivé) : on montre le taux prévu.
+  const prevu = (m) => aVenir && m.solde_prevu !== null && m.solde_prevu !== undefined;
+  const aPayer = (m) => (aVenir && m.depenses_a_venir > 0
+    ? `<small class="tb-attendu" title="Charges encore à prélever et reste des budgets">+ ${euros(m.depenses_a_venir)} à venir</small>` : "");
+  const soldePrevu = (m) => (prevu(m) ? `<small class="tb-attendu">${euros(m.solde_prevu, { signe: true })} prévu</small>` : "");
+  const taux = (m) => (prevu(m) ? `<span title="Au journal pour l'instant : ${pourcent(m.taux)}">${pourcent(m.taux_prevu)}<small class="tb-attendu">prévu</small></span>`
+    : pourcent(m.taux));
   const ligne = (m) => `<tr>
       <td>${MOIS[m.mois - 1]}</td>
       <td class="num montant revenu" data-col="revenus">${euros(m.revenus)}${attendus(m)}</td>
-      <td class="num montant" data-col="depenses">${euros(m.depenses)}</td>
-      <td class="num montant ${signeClasse(m.solde)}" data-col="solde">${euros(m.solde, { signe: true })}</td>
-      <td class="num" data-col="taux">${pourcent(m.taux)}</td>
+      <td class="num montant" data-col="depenses">${euros(m.depenses)}${aPayer(m)}</td>
+      <td class="num montant ${signeClasse(m.solde)}" data-col="solde">${euros(m.solde, { signe: true })}${soldePrevu(m)}</td>
+      <td class="num" data-col="taux">${taux(m)}</td>
       <td class="num montant" data-col="solde_compte">${euros(m.solde_compte)}</td>
     </tr>`;
   const t = dm.total;
@@ -94,8 +106,8 @@ function tableauMois(dm, compte, { aVenir = true } = {}) {
     <tfoot><tr><td>Total</td>
       <td class="num montant revenu" data-col="revenus">${euros(t.revenus)}</td>
       <td class="num montant" data-col="depenses">${euros(t.depenses)}</td>
-      <td class="num montant ${signeClasse(t.solde)}" data-col="solde">${euros(t.solde, { signe: true })}</td>
-      <td class="num" data-col="taux">${pourcent(t.taux)}</td><td></td></tr></tfoot>
+      <td class="num montant ${signeClasse(t.solde)}" data-col="solde">${euros(t.solde, { signe: true })}${soldePrevu(t)}</td>
+      <td class="num" data-col="taux">${taux(t)}</td><td></td></tr></tfoot>
   </table></div>`;
 }
 
@@ -180,14 +192,16 @@ function graphiqueFlux(el, dm, { aVenir = true, anDernier = true } = {}) {
 
 function graphiqueExcedent(el, dm, { aVenir = true, anDernier = true } = {}) {
   const { p, axes } = axesMois(dm);
-  // Avec les revenus à venir : une barre d'une couleur à part, derrière celle du mois, jusqu'où irait le solde.
-  const avec = dm.mois.map((m) => (aVenir && m.revenus_a_venir > 0 ? m.solde + m.revenus_a_venir : null));
+  // Le solde prévu du mois pas encore relevé (revenus, charges et budgets à venir) : une barre d'une couleur à part,
+  // derrière celle du mois ; devant si elle est plus courte, sinon on ne la verrait pas.
+  const avec = dm.mois.map((m) => (aVenir ? m.solde_prevu ?? null : null));
+  const devant = dm.mois.some((m, i) => avec[i] !== null && avec[i] * m.solde > 0 && Math.abs(avec[i]) < Math.abs(m.solde));
   const series = [{ ...estomper(G.barres(p.entree, dm.mois.map((m) => ({ value: m.solde, itemStyle: { color: m.solde < 0 ? p.sortie : p.entree,
     borderRadius: m.solde < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0] } })), { nom: "Excédent ou déficit" }), dm), z: 3,
     markArea: bandePrevision(p, dm) }];
   if (avec.some((x) => x !== null)) {
-    series.push({ ...G.barres(p.series[2], avec.map((v) => (v === null ? null : { value: v, itemStyle: { color: p.series[2], opacity: 0.55,
-      borderRadius: v < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0] } })), { nom: "Avec les revenus à venir" }), barGap: "-100%", z: 2 });
+    series.push({ ...G.barres(p.series[2], avec.map((v) => (v === null ? null : { value: v, itemStyle: { color: p.series[2], opacity: devant ? 0.9 : 0.55,
+      borderRadius: v < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0] } })), { nom: "Prévu en fin de mois" }), barGap: "-100%", z: devant ? 4 : 2 });
   }
   const an = dm.mois.map((m) => m.solde_an_dernier ?? null);
   if (anDernier && aDesValeurs(an)) series.push({ ...courbeAnDernier(p, an), z: 4, lineStyle: { width: 0 } });
@@ -259,6 +273,8 @@ function bandeauReste(pr, plancherLibre = false) {
       ${ligne}
       <p class="tb-reste-note">${au}, une fois passés les charges, les revenus et les cartes attendus, ${garde}.
         <button type="button" class="btn-lien" data-action="plancher">Modifier</button></p>
+      ${pr.budgets_a_venir && r.jours ? `<p class="tb-reste-note" data-budgets>Tes budgets de la Prévision en prévoient encore
+        <b class="montant">${euros(pr.budgets_a_venir)}</b> d'ici là.</p>` : ""}
       ${plancherLibre ? `<form class="tb-plancher" id="tb-plancher">
         <label class="field"><span>Solde à garder en fin de mois (€)</span><input type="text" name="valeur" inputmode="decimal"
           autocomplete="off" value="${pourChamp(r.plancher)}"></label>
@@ -318,7 +334,7 @@ function carteProjection(pr) {
   const intro = passe ? "Mois passé : tout vient du journal."
     : prevu ? `Mois à venir, tout projeté : il part du solde prévu fin ${MOIS[(Number(debut.slice(5, 7)) + 10) % 12]}, avec les
       revenus récurrents, les charges et les budgets de la Prévision.`
-      : pr.frontiere ? `Réel jusqu'au ${dateCourte(pr.frontiere)} (la dernière date du journal), projeté ensuite.`
+      : pr.frontiere ? `Réel jusqu'au ${dateCourte(pr.frontiere)} (le dernier relevé de ce compte), projeté ensuite.`
         : "Le journal est vide : tout le mois est projeté.";
   return `<p class="tb-intro">${intro} Compte suivi : <b>${echapper(pr.compte)}</b>.</p>
     <div class="tb-proj">
@@ -329,14 +345,14 @@ function carteProjection(pr) {
         <div><dt>Revenus à venir</dt><dd class="montant revenu">${euros(pr.revenus_a_venir, { signe: true })}</dd></div>
         <div><dt>Charges à prélever</dt><dd class="montant">${euros(-pr.charges_a_venir, { signe: true })}</dd></div>
         <div><dt>Débits différés des cartes</dt><dd class="montant">${euros(-pr.debits_a_venir, { signe: true })}</dd></div>
-        ${pr.budgets_a_venir ? `<div><dt>Dépenses courantes prévues</dt><dd class="montant">${euros(-pr.budgets_a_venir, { signe: true })}</dd></div>` : ""}
+        ${pr.budgets_a_venir ? `<div><dt>${prevu ? "Dépenses courantes prévues" : "Reste des budgets du mois"}</dt><dd class="montant">${euros(-pr.budgets_a_venir, { signe: true })}</dd></div>` : ""}
         <div class="tb-fort"><dt>Solde en fin de mois</dt><dd class="montant ${signeClasse(pr.fin_de_mois)}">${euros(pr.fin_de_mois)}</dd></div>
         <div class="tb-fort ${sousDecouvert ? "tb-alerte" : ""}"><dt>Point bas</dt>
           <dd><span class="montant">${euros(pr.point_bas)}</span> <small>le ${jourLong(pr.point_bas_le)}</small></dd></div>
       </dl>
     </div>
     ${sousDecouvert ? `<p class="tb-attention">${icone("warning")}Le solde passerait sous le découvert autorisé (${euros(-pr.decouvert)}).</p>` : ""}
-    ${pr.sans_jour.length ? `<p class="tb-attention">${icone("warning")}Sans jour de prélèvement, donc hors de la courbe : ${
+    ${pr.sans_jour.length ? `<p class="tb-attention">${icone("warning")}Sans jour de prélèvement, donc comptées au dernier jour du mois : ${
   pr.sans_jour.map(echapper).join(", ")}.</p>` : ""}
     <h3 class="tb-h3">À venir</h3>
     ${aVenir}`;
@@ -554,8 +570,12 @@ enregistrer({
     const d = await donnees(ctx);
     corps.innerHTML = `<section class="tb-tuiles" aria-label="Indicateurs de l'année">${tuiles(d.indicateurs, ctx.reglages?.chiffres)}</section>
       ${lire(`<p>Les revenus et les dépenses sont ceux des opérations comptées dans le budget, à leur date d'achat. Les
-        <b>charges fixes</b> sont le coût annuel des charges récurrentes ; le <b>reste à vivre</b> divise toujours par
-        douze, même en cours d'année.</p>`)}`;
+        <b>charges fixes</b> sont le coût annuel des charges récurrentes ; le <b>reste à vivre</b> compte, pour l'année
+        en cours, les revenus reçus et ceux encore attendus jusqu'en décembre, et divise par douze.</p>
+        <p>Le <b>taux d'épargne</b> est la part des revenus que vous n'avez pas consommée : ce qui est resté sur le compte
+        et ce que vous avez versé sur vos livrets (catégories de nature Épargne). Un retrait d'un livret n'est pas un
+        revenu. Tant qu'un mois n'est pas entièrement relevé, le taux est <b>prévu</b> : il ajoute les revenus et les
+        charges encore attendus et le reste des budgets.</p>`)}`;
   },
 });
 
@@ -564,7 +584,9 @@ enregistrer({
   async afficher(corps, ctx) {
     const d = await donnees(ctx);
     corps.innerHTML = `${tableauMois(d.douze_mois, d.compte, { aVenir: ctx.reglages?.a_venir !== "masquer" })}
-      ${lire(`<p>Revenus, dépenses, solde et taux d'épargne : vision budget, comme les indicateurs. Le <b>solde du compte</b>
+      ${lire(`<p>Revenus, dépenses, solde et taux d'épargne : vision budget, comme les indicateurs. Un mois pas encore
+        entièrement relevé montre en vert ce qui est encore attendu (revenus ; charges et reste des budgets), le solde où
+        il finirait et son taux d'épargne <b>prévu</b>. La roue crantée les masque. Le <b>solde du compte</b>
         est la vision trésorerie : tous les mouvements du compte suivi, budget ou non, les achats carte à leur date
         de règlement. Les deux ne se recoupent pas, et c'est voulu.</p>`)}`;
   },
@@ -589,7 +611,7 @@ enregistrer({
     corps.innerHTML = `<div class="tb-graphique" id="tb-g-flux" role="img" aria-label="Revenus et dépenses par mois, solde du compte"></div>
       ${lire(`<p>Ce qui entre et ce qui sort chaque mois, avec au-dessus le solde du compte en fin de mois (sa propre échelle).</p>
         <p>Les <b>revenus à venir</b> (en vert, sur les revenus) sont les revenus récurrents encore attendus : ceux qui
-        tombent après la dernière date du journal, jusqu'au mois en cours, salaires irréguliers compris. En pointillé, le
+        tombent après le dernier relevé, jusqu'au mois en cours, salaires irréguliers compris. En pointillé, le
         <b>solde projeté</b> en fin de mois, comme la Projection du mois. La roue crantée de la tuile les masque.</p>
         <p>Les flèches ‹ › font glisser les douze mois d'un mois : vers le passé, ou jusqu'à douze mois devant. Les mois
         à venir (bande « Prévision », barres estompées) sont projetés comme la Projection du mois : revenus récurrents,
@@ -610,7 +632,8 @@ enregistrer({
     const d = await donnees(ctx);
     corps.innerHTML = `<div class="tb-graphique" id="tb-g-solde" role="img" aria-label="Solde de chaque mois"></div>
       ${lire(`<p>L'excédent (en bleu, au-dessus de zéro) ou le déficit (en orange, en dessous) de chaque mois. En vert
-        derrière, le même mois avec les <b>revenus à venir</b> (revenus récurrents encore attendus).</p>
+        derrière (ou devant s'il est plus petit), où le mois en cours <b>finirait</b> avec ce qui est encore attendu :
+        revenus, charges et reste des budgets.</p>
         <p>Les flèches ‹ › font glisser les douze mois d'un mois ; les mois à venir (bande « Prévision ») sont projetés :
         revenus récurrents moins charges et budgets de la Prévision.</p>
         <p>Les points gris : le même mois <b>il y a un an</b>, pour comparer. Le bouton ${icone("link")} synchronise les
@@ -637,13 +660,16 @@ enregistrer({
   async afficher(corps, ctx) {
     const d = await donnees(ctx);
     corps.closest(".carte-cadre").id = "tb-projection";
-    const aide = lire(`<p>Jour par jour, le solde du compte suivi jusqu'à la fin du mois. Il est <b>réel</b> jusqu'à la
-        dernière date du journal, pas jusqu'à aujourd'hui : un prélèvement déjà passé mais pas encore importé reste
-        projeté. Au-delà, on ajoute les revenus récurrents attendus, les charges cochées Projection et les débits
-        différés des cartes. Le <b>point bas</b> est le moment le plus serré du mois.</p>
+    const aide = lire(`<p>Jour par jour, le solde du compte suivi jusqu'à la fin du mois. Il est <b>réel</b> jusqu'au
+        dernier relevé de ce compte, pas jusqu'à aujourd'hui : un prélèvement déjà passé mais pas encore importé reste
+        projeté. Au-delà, on ajoute les revenus récurrents attendus, les charges cochées Projection, les crédits qu'aucune
+        charge ne paie, les débits différés des cartes et ce qu'il <b>reste des budgets</b> du mois (le budget de la
+        Prévision moins ce qui est déjà dépensé). Le <b>point bas</b> est le moment le plus serré du mois.</p>
+        <p>Un prélèvement ou un salaire <b>en avance</b> n'est pas compté deux fois ; <b>en retard</b>, il reste attendu
+        jusqu'à dix jours après sa date (Pécule le reconnaît à son libellé bancaire).</p>
         <p>Les flèches ‹ › changent de mois. Un mois passé est tout réel. Un mois à venir (jusqu'à douze mois devant)
-        part du solde prévu en fin du mois d'avant et compte aussi les <b>dépenses courantes prévues</b> : les budgets
-        de la Prévision, répartis jour par jour.</p>
+        part du solde prévu en fin du mois d'avant et compte les budgets de la Prévision en entier, répartis jour par
+        jour.</p>
         <p>En gris, le solde réel du même mois <b>il y a un an</b>, jour par jour (la roue crantée le masque). Sur
         téléphone, glisse du doigt sur la tuile pour changer de mois. Le bouton ${icone("link")} fait changer de mois
         ensemble la projection et les tuiles annuelles.</p>

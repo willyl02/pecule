@@ -14,6 +14,9 @@ from datetime import date
 from .argent import diviser
 
 
+CREDITS = "Crédits"         # la catégorie affichée d'un crédit sans charge
+
+
 @dataclass(frozen=True)
 class Rythme:
     occurrences: int
@@ -23,7 +26,7 @@ class Rythme:
 
 @dataclass(frozen=True)
 class Echeance:
-    origine: str          # charge, revenu, echelonne
+    origine: str          # charge, revenu, echelonne, credit (sans charge qui le paie)
     id: int
     libelle: str
     categorie: str
@@ -67,19 +70,29 @@ def libelle_echelonne(e: dict) -> str:
 
 
 def echeances_echelonne(e: dict) -> list[tuple[date, int]]:
-    """Les échéances d'un paiement échelonné : (date, montant), anniversaires mensuels de la 1re."""
+    """Les échéances d'un paiement échelonné : (date, montant), anniversaires mensuels de la 1re. La 1re porte les
+    centimes de l'arrondi : la somme fait toujours le total."""
     premiere = date.fromisoformat(str(e["premiere_echeance"])[:10])
-    montant = diviser(int(e["montant_total"]), int(e["echeances"]))
-    return [(plus_mois(premiere, k), montant) for k in range(int(e["echeances"]))]
+    total, n = int(e["montant_total"]), int(e["echeances"])
+    montant = diviser(total, n)
+    return [(plus_mois(premiere, k), montant if k else total - montant * (n - 1)) for k in range(n)]
 
 
 def mois_prevus(conn: sqlite3.Connection, annee: int) -> dict[int, dict[int, int]]:
-    """Les montants prévus des revenus irréguliers pour l'année : revenu → {mois: montant}."""
+    """Les montants prévus des revenus irréguliers pour l'année : revenu → {mois: montant}. Un revenu pas encore réglé
+    pour cette année reprend les montants de la dernière année réglée avant elle."""
     prevus: dict[int, dict[int, int]] = {}
-    for rid, mois, montant in conn.execute("SELECT revenu_id, mois, montant FROM revenus_mois WHERE annee = ?",
-                                           (annee,)):
+    for rid, mois, montant in conn.execute(
+            "SELECT revenu_id, mois, montant FROM revenus_mois m WHERE annee ="
+            " (SELECT max(annee) FROM revenus_mois WHERE revenu_id = m.revenu_id AND annee <= ?)", (annee,)):
         prevus.setdefault(rid, {})[mois] = montant
     return prevus
+
+
+def annees_des_montants(conn: sqlite3.Connection, annee: int) -> dict[int, int]:
+    """Revenu → l'année d'où viennent ses montants prévus pour `annee` (elle-même, ou une année d'avant)."""
+    return dict(conn.execute("SELECT revenu_id, max(annee) FROM revenus_mois WHERE annee <= ? GROUP BY revenu_id",
+                             (annee,)).fetchall())
 
 
 def montant_revenu(revenu, mois: int, prevus: dict[int, int] | None, connues: dict[str, dict]) -> int:
@@ -115,7 +128,7 @@ def _fins_de_credit(conn: sqlite3.Connection) -> dict[int, str]:
 def du_au_mois(conn: sqlite3.Connection, annee: int, mois: int, *, quoi: str, pour: str) -> list[Echeance]:
     """Ce qui tombe au mois (`annee`, `mois`) : charges ou revenus dont la case `pour` (projection, prevision)
     n'est pas décochée et dont le montant n'est pas nul (hors charges en pause) ; pour les charges, aussi les échéances d'échelonnés ; pour un
-    revenu irrégulier, le montant prévu du mois."""
+    revenu irrégulier, le montant prévu du mois. Un crédit qu'aucune charge ne paie compte par sa mensualité."""
     if quoi not in ("charges", "revenus") or pour not in ("projection", "prevision"):
         raise ValueError("Échéancier : quoi = charges ou revenus, pour = projection ou prevision.")
     if quoi == "revenus" and pour == "prevision":
@@ -149,4 +162,11 @@ def du_au_mois(conn: sqlite3.Connection, annee: int, mois: int, *, quoi: str, po
                 if (jour.year, jour.month) == (annee, mois):
                     resultat.append(Echeance("echelonne", e["id"], libelle_echelonne(dict(e)), e["categorie"],
                                              e["sous_categorie"], montant, jour.day))
+        if conn.execute("SELECT 1 FROM credits LIMIT 1").fetchone():
+            from . import credits    # credits lit l'échéancier : import tardif
+            cle = f"{annee:04d}-{mois:02d}"
+            for c in credits.sans_charge(conn, date.today()):
+                if c["du"] <= cle <= c["au"]:
+                    resultat.append(Echeance("credit", c["id"], f"Crédit : {c['nom']}", CREDITS, "", c["mensualite"],
+                                             c["jour"]))
     return resultat
