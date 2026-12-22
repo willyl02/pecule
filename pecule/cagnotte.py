@@ -1,21 +1,18 @@
-"""La cagnotte des charges annuelles : ce qu'il faut garder pour que les charges qui ne tombent pas tous les mois
-(assurance, taxe, abonnement annuel…) ne surprennent plus.
+"""La cagnotte des dépenses prévues : ce qu'il faut garder pour payer ce qu'on prévoit soi-même (révision de la voiture,
+vacances, travaux…), chaque année ou une seule fois. Les charges, même annuelles, n'en font pas partie : elles partent du
+compte courant.
 
 Deux façons de la remplir :
-- **chaque mois** : le même versement toute l'année (le coût annuel divisé par douze, à l'euro au-dessus). `a_avoir` est ce
-  que la cagnotte doit déjà contenir pour que ce rythme suffise dès la prochaine échéance ; `manque`, ce qui lui manque ;
+- **chaque mois** : `plan`, le plus petit versement à partir d'aujourd'hui qui ne laisse aucune dépense à découvert, avec
+  ce qui est déjà de côté ; il baisse par étapes, après la dépense qui serre le plus. Un versement choisi à la main
+  (`versement`) le remplace, et `trou` dit s'il ne suffit pas ;
 - **sur les primes** : les primes saisies dans la grille des revenus (« dont prime ») ; pour un mois où rien n'est dit,
   un mois qui rapporte 20 % de plus que le mois médian (taux_charges.PIC) en est une, estimée. Chaque prime
   garde de quoi payer ce qui tombe après elle, jusqu'à la prime suivante comprise ; ce qui tombe avant la première
   prime doit déjà être de côté.
 
-`plan` : ce qu'il faut verser à partir d'aujourd'hui sans jamais tomber à zéro, avec ce qui est vraiment de côté : un
-rythme de rattrapage jusqu'au mois qui serre le plus, puis le rythme de croisière. Un versement choisi à la main
-(`versement`) le remplace, et `trou` dit s'il ne suffit pas.
-
-Ce qui est déjà de côté est un montant donné à la main, le solde d'un livret, ou une part de ce solde. Une charge qui
-alimente un livret, rangée en Épargne ou retirée de la cagnotte n'est pas une échéance à couvrir ; les dépenses prévues
-ajoutées à la main (cadeaux, vacances…) en sont.
+Ce qui est déjà de côté est un montant donné à la main, le solde d'un livret, ou une part de ce solde ; il couvre les
+dépenses dans l'ordre où elles arrivent (`couvert`). `manque` : ce qu'il reste à mettre pour celles d'ici un an.
 """
 from __future__ import annotations
 
@@ -23,9 +20,9 @@ import sqlite3
 from datetime import date
 
 from . import actions, epargne
-from .a_venir import a_venir_du, jour_du_mois, mois_plus
+from .a_venir import a_venir_du, mois_plus
 from .db import transaction
-from .echeancier import Echeance, _fins_de_credit, du, periodicites, primes_prevues, rythme
+from .echeancier import primes_prevues
 from .tableau_de_bord import compte_suivi
 from .taux_charges import PIC, _mediane, revenus_par_mois
 
@@ -33,7 +30,8 @@ CLE_LIVRET, CLE_MONTANT, CLE_VERSEMENT = "cagnotte_livret", "cagnotte_montant", 
 CLE_MODE = "cagnotte_mode"
 MODES = ("mois", "primes")      # la façon de la remplir que montre la carte
 CHAQUE_ANNEE, UNE_FOIS = "Chaque année", "Une seule fois"
-HORIZON = 12
+HORIZON = 12                    # les mois affichés, ou plus si une dépense est prévue plus loin
+LOIN = 60                       # au-delà de cinq ans, rien n'est compté
 
 
 def _meta(conn: sqlite3.Connection, cle: str) -> int:
@@ -54,7 +52,7 @@ def regler(conn: sqlite3.Connection, personne_id: int | None, *, livret_id: int 
         _ecrire(conn, CLE_MONTANT, montant)
         if versement is not None:
             _ecrire(conn, CLE_VERSEMENT, versement)
-        actions.noter(conn, personne_id, "cagnotte des charges annuelles")
+        actions.noter(conn, personne_id, "cagnotte des dépenses prévues")
 
 
 def _ecrire(conn: sqlite3.Connection, cle: str, valeur) -> None:
@@ -74,20 +72,7 @@ def _mode(conn: sqlite3.Connection) -> str:
     return ligne[0] if ligne and ligne[0] in MODES else MODES[0]
 
 
-def inclure(conn: sqlite3.Connection, personne_id: int | None, charge_id: int, incluse: bool) -> None:
-    """Met une charge dans la cagnotte ou l'en sort ; le reste de Pécule n'en tient pas compte."""
-    with transaction(conn):
-        charge = conn.execute("SELECT libelle FROM charges WHERE id = ?", (charge_id,)).fetchone()
-        if charge is None:
-            raise ValueError("Cette charge n'existe plus.")
-        conn.execute("UPDATE charges SET hors_cagnotte = ? WHERE id = ?", (int(not incluse), charge_id))
-        actions.noter(conn, personne_id, "cagnotte : charge comptée" if incluse else "cagnotte : charge retirée",
-                      charge["libelle"])
-
-
-def ajouter_depense(conn: sqlite3.Connection, personne_id: int | None, *, libelle: str, montant: int, mois: int,
-                    annee: int | None = None) -> int:
-    """Une dépense prévue, à payer au mois `mois` de chaque année, ou de `annee` seulement."""
+def _depense_valide(libelle: str, montant: int, mois: int, annee: int | None) -> str:
     libelle = " ".join(libelle.split())
     if not libelle:
         raise ValueError("Donne un nom à la dépense.")
@@ -95,11 +80,43 @@ def ajouter_depense(conn: sqlite3.Connection, personne_id: int | None, *, libell
         raise ValueError("Le montant de la dépense est positif.")
     if mois not in range(1, 13) or (annee is not None and not 1900 <= annee <= 2999):
         raise ValueError("Mois ou année invalide.")
+    return libelle
+
+
+def ajouter_depense(conn: sqlite3.Connection, personne_id: int | None, *, libelle: str, montant: int, mois: int,
+                    annee: int | None = None) -> int:
+    """Une dépense prévue, à payer au mois `mois` de chaque année, ou de `annee` seulement."""
+    libelle = _depense_valide(libelle, montant, mois, annee)
     with transaction(conn):
         id = conn.execute("INSERT INTO cagnotte_depenses (libelle, montant, mois, annee) VALUES (?, ?, ?, ?)",
                           (libelle, montant, mois, annee)).lastrowid
         actions.noter(conn, personne_id, "cagnotte : dépense prévue", libelle)
     return id
+
+
+def modifier_depense(conn: sqlite3.Connection, personne_id: int | None, id: int, *, libelle: str, montant: int,
+                     mois: int, annee: int | None = None) -> None:
+    libelle = _depense_valide(libelle, montant, mois, annee)
+    with transaction(conn):
+        # changer de date efface « payée » : c'est une nouvelle échéance
+        if not conn.execute("UPDATE cagnotte_depenses SET payee = CASE WHEN mois = ? AND annee IS ? THEN payee END,"
+                            " libelle = ?, montant = ?, mois = ?, annee = ? WHERE id = ?",
+                            (mois, annee, libelle, montant, mois, annee, id)).rowcount:
+            raise ValueError("Cette dépense n'existe plus.")
+        actions.noter(conn, personne_id, "cagnotte : dépense modifiée", libelle)
+
+
+def payer_depense(conn: sqlite3.Connection, personne_id: int | None, id: int, aujourdhui: date) -> None:
+    """La prochaine échéance de la dépense est payée : une dépense annuelle passe à l'année suivante, l'autre sort de la
+    liste. Quand la cagnotte est un montant tapé à la main, il baisse d'autant ; un livret, lui, suit son solde."""
+    with transaction(conn):
+        d = next((x for x in _depenses(conn, aujourdhui)[1] if x["id"] == id), None)
+        if d is None:
+            raise ValueError("Cette dépense n'existe plus.")
+        conn.execute("UPDATE cagnotte_depenses SET payee = ? WHERE id = ?", (d["prochaine"], id))
+        if not _meta(conn, CLE_LIVRET):
+            _ecrire(conn, CLE_MONTANT, max(_meta(conn, CLE_MONTANT) - d["montant"], 0))
+        actions.noter(conn, personne_id, "cagnotte : dépense payée", d["libelle"])
 
 
 def supprimer_depense(conn: sqlite3.Connection, personne_id: int | None, id: int) -> None:
@@ -126,68 +143,39 @@ def _pot(conn: sqlite3.Connection, aujourdhui: date) -> tuple[int, int | None, l
     return max(min(solde, part) if part else solde, 0), choisi["id"], proposes
 
 
-def _echeances(conn: sqlite3.Connection, aujourdhui: date, nombre: int) -> tuple[list[dict], int, list[dict]]:
-    """Les échéances des charges qui ne tombent pas tous les mois et des dépenses prévues, sur `nombre` mois à partir de
-    celui-ci, sans celles que le journal a déjà vues ; leur coût sur une année ; et la liste de tout ce que la cagnotte
-    peut payer, charges retirées comprises."""
-    etat, connues, fins = a_venir_du(conn, compte_suivi(conn)), periodicites(conn), _fins_de_credit(conn)
-    debut = date(aujourdhui.year, aujourdhui.month, 1)
-    trouvees, annuel, factures = [], 0, []
-    for c in conn.execute(
-            "SELECT id, libelle, categorie, sous_categorie, montant, periodicite, premier_mois, jour, hors_cagnotte"
-            " FROM charges"
-            " WHERE suspendue_le IS NULL AND coalesce(montant, 0) > 0 AND livret_id IS NULL AND categorie NOT IN"
-            " (SELECT nom FROM categories WHERE nature = 'Épargne') ORDER BY ordre, id").fetchall():
-        r = rythme(connues.get(c["periodicite"]), c["premier_mois"])
-        if r.pas <= 1:
+def _depenses(conn: sqlite3.Connection, aujourdhui: date) -> tuple[list[dict], list[dict]]:
+    """(les échéances à venir, une par mois où une dépense tombe, sur `LOIN` mois ; les dépenses pas encore payées). Une
+    dépense unique dont le mois est passé sans être marquée payée est `en_retard` : listée, mais plus comptée."""
+    mois = [mois_plus(aujourdhui.year, aujourdhui.month, k) for k in range(LOIN)]
+    echeances, depenses = [], []
+    for x in conn.execute("SELECT id, libelle, montant, mois, annee, payee FROM cagnotte_depenses ORDER BY id").fetchall():
+        if x["annee"] and x["payee"]:
             continue
-        par_an = c["montant"] * sum(du(r, m) for m in range(1, 13))
-        factures.append({"genre": "charge", "id": c["id"], "libelle": c["libelle"], "montant": c["montant"],
-                         "annuel": par_an, "periodicite": c["periodicite"], "incluse": not c["hors_cagnotte"]})
-        if c["hors_cagnotte"]:
-            continue
-        annuel += par_an
-        for k in range(-1, nombre):
-            a, m = mois_plus(debut.year, debut.month, k)
-            if not du(r, m) or (c["id"] in fins and f"{a:04d}-{m:02d}" > fins[c["id"]]):
-                continue
-            e = Echeance("charge", c["id"], c["libelle"], c["categorie"], c["sous_categorie"], c["montant"], c["jour"])
-            quand = etat.attendue_le(e, jour_du_mois(a, m, c["jour"] or 31))
-            if quand and quand >= debut:
-                trouvees.append({"mois": f"{quand:%Y-%m}", "date": quand.isoformat(), "libelle": c["libelle"],
-                                 "categorie": c["categorie"], "montant": c["montant"],
-                                 "periodicite": c["periodicite"], "charge_id": c["id"]})
-    for x in conn.execute("SELECT id, libelle, montant, mois, annee FROM cagnotte_depenses ORDER BY id").fetchall():
-        quand = [(a, m) for a, m in (mois_plus(debut.year, debut.month, k) for k in range(nombre))
-                 if m == x["mois"] and x["annee"] in (None, a)]
-        periodicite = UNE_FOIS if x["annee"] else CHAQUE_ANNEE
-        factures.append({"genre": "depense", "id": x["id"], "libelle": x["libelle"], "montant": x["montant"],
-                         "annuel": x["montant"], "periodicite": periodicite, "incluse": True})
-        if quand and quand[0] < mois_plus(debut.year, debut.month, HORIZON):
-            annuel += x["montant"]
-        trouvees += [{"mois": f"{a:04d}-{m:02d}", "date": jour_du_mois(a, m, 31).isoformat(), "libelle": x["libelle"],
-                      "categorie": "", "montant": x["montant"], "periodicite": periodicite, "charge_id": None,
-                      "depense_id": x["id"]} for a, m in quand]
-    trouvees.sort(key=lambda e: (e["date"], -e["montant"], e["charge_id"] or 0))
-    for f in factures:
-        cle = "charge_id" if f["genre"] == "charge" else "depense_id"
-        f["prochaine"] = next((e["mois"] for e in trouvees if e.get(cle) == f["id"]), None)
-    return trouvees, annuel, factures
+        quand = [f"{a:04d}-{m:02d}" for a, m in mois if m == x["mois"] and x["annee"] in (None, a)]
+        quand = [cle for cle in quand if cle > (x["payee"] or "")]
+        unique = f"{x['annee']:04d}-{x['mois']:02d}" if x["annee"] else None
+        prochaine = unique or (quand[0] if quand else None)
+        depenses.append({"id": x["id"], "libelle": x["libelle"], "montant": x["montant"], "mois": x["mois"],
+                         "annee": x["annee"], "prochaine": prochaine, "couvert": 0,
+                         "en_retard": bool(unique) and unique < "%04d-%02d" % mois[0]})
+        echeances += [{"mois": cle, "libelle": x["libelle"], "montant": x["montant"], "depense_id": x["id"]}
+                      for cle in quand]
+    echeances.sort(key=lambda e: (e["mois"], -e["montant"], e["depense_id"]))
+    depenses.sort(key=lambda d: (d["prochaine"] or "9999", -d["montant"], d["id"]))
+    return echeances, depenses
 
 
-def _plan(sorties: list[int], pot: int, croisiere: int) -> list[tuple[int, int]]:
+def _plan(sorties: list[int], pot: int) -> list[tuple[int, int]]:
     """Les versements à partir de ce mois : (montant, nombre de mois). À chaque étape, le plus petit rythme qui ne laisse
-    aucun mois à découvert, jusqu'au mois qui serre le plus ; dès que le rythme de croisière suffit, on y reste."""
+    aucun mois à découvert, jusqu'au dernier mois qui le demande ; quand plus rien ne manque, 0 jusqu'au bout."""
     etapes, debut, reste = [], 0, pot
     while debut < len(sorties):
-        cumul, rythme, fin = -reste, 0, debut
+        cumul, rythme, fin = -reste, 0, len(sorties) - 1
         for k in range(debut, len(sorties)):
             cumul += sorties[k]
             besoin = -(-cumul // ((k - debut + 1) * 100)) * 100     # à l'euro au-dessus
-            if besoin > rythme:
+            if besoin > 0 and besoin >= rythme:
                 rythme, fin = besoin, k
-        if rythme <= croisiere:
-            rythme, fin = croisiere, len(sorties) - 1
         n = fin - debut + 1
         etapes.append((rythme, n))
         reste += rythme * n - sum(sorties[debut:fin + 1])
@@ -223,47 +211,63 @@ def _primes(conn: sqlite3.Connection, aujourdhui: date, nombre: int) -> list[tup
 
 
 def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
-    # Deux ans et un mois : la dernière prime de l'année à venir couvre jusqu'à la même prime un an plus tard.
-    toutes, annuel, factures = _echeances(conn, aujourdhui, 2 * HORIZON + 1)
-    mois = ["%04d-%02d" % mois_plus(aujourdhui.year, aujourdhui.month, k) for k in range(HORIZON)]
+    toutes, depenses = _depenses(conn, aujourdhui)
+    tous = ["%04d-%02d" % mois_plus(aujourdhui.year, aujourdhui.month, k) for k in range(LOIN)]
+    derniere = max((d["prochaine"] for d in depenses if d["annee"] and d["prochaine"] in tous), default=tous[0])
+    mois = tous[:max(HORIZON, tous.index(derniere) + 1)]
     echeances = [e for e in toutes if e["mois"] <= mois[-1]]
     pot, livret_id, livrets = _pot(conn, aujourdhui)
-    mensuel = -(-annuel // (12 * 100)) * 100
-    sorties = [sum(e["montant"] for e in echeances if e["mois"] == cle) for cle in mois]
-    plan, versement = _plan(sorties, pot, mensuel), _meta(conn, CLE_VERSEMENT)
-    versements = [versement] * HORIZON if versement else [m for m, n in plan for _ in range(n)]
-    a_avoir, cumul, dedans, par_mois = 0, 0, pot, []
+    dispo, servies = pot, set()
+    for e in toutes:                                    # ce qui est de côté va d'abord à ce qui arrive d'abord
+        if e["depense_id"] not in servies:
+            servies.add(e["depense_id"])
+            next(d for d in depenses if d["id"] == e["depense_id"])["couvert"] = min(dispo, e["montant"])
+        dispo = max(dispo - e["montant"], 0)
+    par_cle = dict.fromkeys(tous, 0)
+    for e in toutes:
+        par_cle[e["mois"]] += e["montant"]
+    plan, versement = _plan(list(par_cle.values()), pot), _meta(conn, CLE_VERSEMENT)
+    versements = [versement] * len(mois) if versement else [m for m, n in plan for _ in range(n)]
+    dedans, par_mois = pot, []
     for k, cle in enumerate(mois):
-        cumul += sorties[k]
-        a_avoir = max(a_avoir, cumul - mensuel * (k + 1))
-        dedans += versements[k] - sorties[k]
-        par_mois.append({"mois": cle, "verse": versements[k], "sorties": sorties[k], "pot": dedans})
+        dedans += versements[k] - par_cle[cle]
+        par_mois.append({"mois": cle, "verse": versements[k], "sorties": par_cle[cle], "pot": dedans})
     vides = [m for m in par_mois if m["pot"] < 0]
     trou = {"mois": vides[0]["mois"], "montant": -min(m["pot"] for m in vides)} if vides else None
-    etapes = [{"montant": m, "jusqu_a": mois[sum(n for _, n in plan[:i + 1]) - 1]} for i, (m, _) in enumerate(plan)]
+    etapes, debut = [], 0
+    for montant, n in plan:
+        if debut >= len(mois) + (montant == 0):         # « puis plus rien » se dit même juste après le dernier mois
+            break
+        fin = debut + n - 1
+        etapes.append({"montant": montant, "du": tous[debut], "jusqu_a": tous[fin] if fin < len(mois) else None})
+        debut += n
+    un_an = sum(e["montant"] for e in echeances if e["mois"] in tous[:HORIZON])
+
+    # Deux ans et un mois : la dernière prime de l'année à venir couvre jusqu'à la même prime un an plus tard.
+    proches = [e for e in toutes if e["mois"] <= tous[2 * HORIZON]]
 
     def entre(apres: str, jusqu_a: str) -> list[dict]:
-        return [e for e in toutes if apres < e["mois"] <= jusqu_a]
+        return [e for e in proches if apres < e["mois"] <= jusqu_a]
 
     primes, avant_prime = [], None
     prevues = _primes(conn, aujourdhui, 2 * HORIZON + 1)
-    if any(p[0] in mois for p in prevues):
+    if any(p[0] in tous[:HORIZON] for p in prevues):
         siennes = entre("", prevues[0][0])
         besoin = sum(e["montant"] for e in siennes)
         avant_prime = {"montant": besoin, "manque": max(besoin - pot, 0), "echeances": siennes}
         reste = max(pot - besoin, 0)
         for i, (cle, revenus, surplus, saisie) in enumerate(prevues):
-            if cle not in mois:
+            if cle not in tous[:HORIZON]:
                 break
-            fin = prevues[i + 1][0] if i + 1 < len(prevues) else max([cle, *(e["mois"] for e in toutes)])
+            fin = prevues[i + 1][0] if i + 1 < len(prevues) else max([cle, *(e["mois"] for e in proches)])
             siennes = entre(cle, fin)
             besoin = sum(e["montant"] for e in siennes)
             garder = max(besoin - reste, 0)
             reste = max(reste - besoin, 0)
             primes.append({"mois": cle, "revenus": revenus, "surplus": surplus, "saisie": saisie, "jusqu_a": fin,
-                           "besoin": besoin, "a_garder": garder, "suffit": garder <= surplus, "libre": max(surplus - garder, 0),
-                           "echeances": siennes})
-    return {"echeances": echeances, "annuel": annuel, "mensuel": mensuel, "a_avoir": a_avoir, "pot": pot,
-            "manque": max(a_avoir - pot, 0), "par_mois": par_mois, "plan": etapes,
-            "versement": versement, "trou": trou, "factures": factures, "mode": _mode(conn), "primes": primes, "avant_prime": avant_prime,
-            "livret_id": livret_id, "montant": _meta(conn, CLE_MONTANT), "livrets": livrets}
+                           "besoin": besoin, "a_garder": garder, "suffit": garder <= surplus,
+                           "libre": max(surplus - garder, 0), "echeances": siennes})
+    return {"echeances": echeances, "depenses": depenses, "total": sum(e["montant"] for e in echeances), "pot": pot,
+            "manque": max(un_an - pot, 0), "par_mois": par_mois, "plan": etapes, "versement": versement, "trou": trou,
+            "mode": _mode(conn), "primes": primes, "avant_prime": avant_prime, "livret_id": livret_id,
+            "montant": _meta(conn, CLE_MONTANT), "livrets": livrets}

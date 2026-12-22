@@ -5,7 +5,7 @@ import pytest
 
 from pecule import credits, epargne, prime, recurrent
 from test_a_venir import _releve, qui  # noqa: F401
-from test_cagnotte import SALAIRE, _charge
+from test_cagnotte import SALAIRE, _prevoir
 
 LE = date(2026, 12, 22)
 
@@ -37,12 +37,12 @@ def test_le_credit_le_plus_cher_d_abord(conn, qui, livret):
 
 
 def test_la_cagnotte_passe_avant(conn, qui, livret):
-    _charge(conn, "Assurance Exemple", 60000, premier=1)
+    _prevoir(conn, "Révision Exemple", 60000, 1)
     _credit(conn, qui, "Cher", 0.09, restant=30000)
     d = prime.comparer(conn, 100000, LE)
-    assert d["cagnotte"]["manque"] == 50000
+    assert d["cagnotte"]["manque"] == 60000
     assert [(x["genre"], x["montant"]) for x in d["conseil"]] == [
-        ("cagnotte", 50000), ("credit", 30000), ("epargne", 20000)]              # le crédit est soldé, le reste au livret
+        ("cagnotte", 60000), ("credit", 30000), ("epargne", 10000)]              # le crédit est soldé, le reste au livret
 
 
 def test_indemnites_au_plus(conn, qui, livret):
@@ -65,14 +65,14 @@ def test_le_taeg_quand_le_taux_manque(conn, qui, livret):
 def test_une_prime_a_venir(conn, qui, livret):
     """La prime de mai garde ce qui tombe après elle, et rembourse en mai, pas aujourd'hui."""
     _releve(conn, "2026-12-21")
-    _charge(conn, "Assurance Exemple", 60000, premier=1)
-    _charge(conn, "Taxe Exemple", 40000, premier=10)
+    _prevoir(conn, "Révision Exemple", 60000, 1)
+    _prevoir(conn, "Vacances Exemple", 40000, 10)
     _credit(conn, qui, "Cher", 0.09, restant=300000)
     id = recurrent.enregistrer(conn, qui, "revenus", id=None, champs=SALAIRE)
     recurrent.enregistrer_mois(conn, qui, id, 2026, [None] * 4 + [350000] + [None] * 6 + [300000])
     aujourdhui, mai = prime.comparer(conn, 150000, LE), prime.comparer(conn, 150000, LE, "2027-05")
     assert aujourdhui["mois"] is None and mai["mois"] == "2027-05"
-    assert mai["conseil"][0] == {"genre": "cagnotte", "id": None, "nom": "Cagnotte des charges annuelles",
+    assert mai["conseil"][0] == {"genre": "cagnotte", "id": None, "nom": "Cagnotte des dépenses prévues",
                                  "montant": 40000}
     assert mai["credits"][0]["restant"] < aujourdhui["credits"][0]["restant"]
     assert mai["credits"][0]["economie_interets"] < aujourdhui["credits"][0]["economie_interets"]

@@ -15,7 +15,7 @@ et des avis en PDF, qui pré-remplit les pages Eau, Électricité et Fiscalité 
 réglable tuile par tuile (largeur, hauteur, titre), des courbes et des chiffres sur ce que tu veux suivre, et des
 styles d'apparence clairs et sombres, dont le tien ; enfin les projets d'épargne (combien mettre de côté par
 mois, quand le projet sera atteint) et les hypothèses « Et si… » de la prévision. Depuis : les crédits, les budgets du mois
-en direct, la cagnotte des charges annuelles, « Qui achète quoi », le partage d'une opération et le bilan de l'année à
+en direct, la cagnotte des dépenses prévues, « Qui achète quoi », le partage d'une opération et le bilan de l'année à
 imprimer. La conception est dans `docs/superpowers/specs/`,
 l'historique dans `CHANGELOG.md`.
 

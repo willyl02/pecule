@@ -1,4 +1,4 @@
-"""API des budgets du mois en direct, de la cagnotte des charges annuelles et de « Que faire de cette prime ? »."""
+"""API des budgets du mois en direct, de la cagnotte des dépenses prévues et de « Que faire de cette prime ? »."""
 from __future__ import annotations
 
 import sqlite3
@@ -35,10 +35,6 @@ class ModeCagnotte(BaseModel):
     mode: str
 
 
-class ChargeCagnotte(BaseModel):
-    incluse: bool
-
-
 class DepenseCagnotte(BaseModel):
     libelle: str
     montant: StrictInt
@@ -52,17 +48,23 @@ def choisir_le_mode(corps: ModeCagnotte, c: sqlite3.Connection = Depends(conn), 
     return {"ok": True}
 
 
-@routeur.put("/cagnotte/charges/{id}")
-def inclure_une_charge(id: int, corps: ChargeCagnotte, c: sqlite3.Connection = Depends(conn),
-                       qui: Personne = Depends(personne)) -> dict:
-    cagnotte.inclure(c, qui.id, id, corps.incluse)
-    return {"ok": True}
-
-
 @routeur.post("/cagnotte/depenses")
 def ajouter_une_depense(corps: DepenseCagnotte, c: sqlite3.Connection = Depends(conn),
                         qui: Personne = Depends(personne)) -> dict:
     return {"id": cagnotte.ajouter_depense(c, qui.id, **corps.model_dump())}
+
+
+@routeur.put("/cagnotte/depenses/{id}")
+def modifier_une_depense(id: int, corps: DepenseCagnotte, c: sqlite3.Connection = Depends(conn),
+                         qui: Personne = Depends(personne)) -> dict:
+    cagnotte.modifier_depense(c, qui.id, id, **corps.model_dump())
+    return {"ok": True}
+
+
+@routeur.post("/cagnotte/depenses/{id}/payee")
+def payer_une_depense(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    cagnotte.payer_depense(c, qui.id, id, date.today())
+    return {"ok": True}
 
 
 @routeur.delete("/cagnotte/depenses/{id}")

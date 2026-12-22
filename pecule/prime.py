@@ -1,7 +1,7 @@
-"""« Que faire de cette prime ? » : la même somme mise dans la cagnotte des charges annuelles, dans le remboursement
+"""« Que faire de cette prime ? » : la même somme mise dans la cagnotte des dépenses prévues, dans le remboursement
 anticipé d'un crédit ou sur un livret, avec ce que chaque choix rapporte. Rien n'est enregistré.
 
-- Cagnotte : ce qui lui manque aujourd'hui pour payer les prochaines grosses échéances (cagnotte.py).
+- Cagnotte : ce qui lui manque aujourd'hui pour payer les dépenses prévues d'ici un an (cagnotte.py).
 - Crédits : le simulateur de remboursement anticipé (durée raccourcie). `indemnite_max` est le plus que la loi permet à
   la banque de demander (le contrat peut prévoir moins) : pour un prêt immobilier, six mois d'intérêts sur la somme
   remboursée, 3 % du restant dû au plus ; pour un autre prêt, 1 % (0,5 % la dernière année) au-delà de 10 000 € ; rien
@@ -95,7 +95,7 @@ def comparer(conn: sqlite3.Connection, montant: int, aujourdhui: date, mois: str
             conseil.append({"genre": genre, "id": id, "nom": nom, "montant": somme})
         return reste - max(somme, 0)
 
-    reste = verser("cagnotte", "Cagnotte des charges annuelles", min(a_garder, reste))
+    reste = verser("cagnotte", "Cagnotte des dépenses prévues", min(a_garder, reste))
     for c in les_credits:
         if c["interessant"]:
             reste = verser("credit", c["nom"], min(c["restant"], reste), c["id"])
@@ -104,7 +104,7 @@ def comparer(conn: sqlite3.Connection, montant: int, aujourdhui: date, mois: str
     charges = taux_charges.calculer(conn, aujourdhui)["charges"]
     suivantes = prevue["echeances"] if prevue else pot["echeances"]
     return {"montant": montant, "mois": prevue["mois"] if prevue else None,
-            "cagnotte": {"manque": a_garder, "mensuel": pot["mensuel"], "pot": pot["pot"],
+            "cagnotte": {"manque": a_garder, "pot": pot["pot"],
                          "prochaine": suivantes[0] if suivantes else None},
             "credits": les_credits,
             "epargne": {**livret, "interets_un_an": round(montant * livret["taux"])} if livret else None,

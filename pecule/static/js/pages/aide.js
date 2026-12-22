@@ -190,20 +190,20 @@ const GUIDE = [
     ne paie compte pour sa mensualité. Les versements vers l'épargne sont donnés à part. Sous 50 %, c'est confortable ;
     de 50 à 70 %, à surveiller ; au-delà, élevé. Ajoute la tuile au Tableau de bord par « Modifier la vue → Ajouter une
     tuile ».</p>`],
-  ["archive", "La cagnotte des charges annuelles",
-   `<p>La cagnotte n'est pas un compte : c'est l'argent à garder pour les grosses factures de l'année. Pécule dit combien, toi
-    tu le gardes où tu veux.</p>
-    <p>Dans <a href="#/charges">Charges</a> : les charges qui ne tombent pas tous les mois (assurance, taxe, abonnement
-    annuel), mois par mois, et ce qu'il faut garder pour les payer. Deux façons : un versement égal <b>chaque mois</b>, ou
-    une part de <b>chaque prime</b>, assez grosse pour tenir jusqu'à la suivante.</p>
-    <p>La réponse est en tête : « Mets tant par mois ». Si une facture arrive bientôt, Pécule demande plus au début, puis le
-    rythme normal. « <b>Régler</b> » dit où est l'argent (un livret, une part d'un livret ou un montant) et, si tu veux, ce que
-    tu mets vraiment chaque mois : Pécule dit si ça suffit.</p>
-    <p>Dans « <b>Ce qu'elle doit payer</b> », décoche une charge que tu paies autrement, et ajoute les dépenses que tu prévois :
-    cadeaux de Noël, vacances, révision de la voiture… chaque année ou une seule fois.</p>`],
+  ["archive", "La cagnotte des dépenses prévues",
+   `<p>Dans <a href="#/charges">Charges</a> : note ce que tu prévois de payer un jour (révision de la voiture, vacances, travaux
+    dans la maison, cadeaux…), avec un montant et un mois, une seule fois ou chaque année. Pécule dit combien mettre de côté
+    pour que l'argent soit là. Ce n'est pas un compte : tu gardes l'argent où tu veux.</p>
+    <p>Tes charges, même annuelles, n'en font pas partie : elles partent de ton compte courant.</p>
+    <p>La réponse est en tête : « Mets de côté tant par mois ». Deux façons : <b>un peu chaque mois</b>, ou une part de
+    <b>chaque prime</b>. « <b>Régler</b> » dit où est l'argent (un livret, une part d'un livret ou un montant) et, si tu veux,
+    ce que tu mets vraiment chaque mois : Pécule dit si ça suffit.</p>
+    <p>Une fois la dépense payée, clique sur la coche « <b>C'est payé</b> » : une dépense annuelle passe à l'année suivante,
+    les autres quittent la liste.</p>
+    <p>Pour un but d'épargne sans dépense précise, regarde plutôt les projets, dans <a href="#/epargne">Épargne</a>.</p>`],
   ["bank", "Que faire de cette prime ?",
    `<p>Dans <a href="#/epargne">Épargne</a> : tape une somme, Pécule compare ce qu'elle rapporte si tu complètes la cagnotte
-    des charges annuelles, si tu rembourses un crédit en avance (lequel, combien d'intérêts et de mois en moins, indemnité
+    des dépenses prévues, si tu rembourses un crédit en avance (lequel, combien d'intérêts et de mois en moins, indemnité
     maximale déduite) ou si tu la mets sur un livret. Il propose une répartition. C'est une simulation : aucun
     clic n'enregistre quoi que ce soit ni ne déplace d'argent.</p>
     <p>Pour un crédit immobilier, l'indemnité affichée est le maximum que la loi autorise : ton contrat peut prévoir moins.

@@ -1,5 +1,14 @@
 # Historique des versions
 
+## 0.25.0 — La cagnotte des dépenses prévues
+
+- La cagnotte ne sert plus qu'à **ce que tu prévois toi-même** : révision de la voiture, vacances, travaux, cadeaux… Les charges
+  annuelles en sortent : elles partent du compte courant.
+- Chaque dépense montre ce qui est **déjà de côté** pour elle, et se modifie d'un clic. **C'est payé** : une dépense annuelle passe à
+  l'année suivante, les autres quittent la liste.
+- Une dépense peut être prévue dans deux ou trois ans : le calcul et les mois affichés vont jusqu'à elle.
+- « Que faire de cette prime ? » compte ces dépenses-là à la place des charges annuelles.
+
 ## 0.24.0 — La cagnotte, en clair
 
 - **Cagnotte des charges annuelles** (Charges), retravaillée : la réponse en une phrase (« Mets tant par mois jusqu'en…, puis

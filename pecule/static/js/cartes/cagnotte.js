@@ -1,5 +1,5 @@
-// La carte « Cagnotte des charges annuelles » : les échéances qui ne tombent pas tous les mois, ce qu'il faut garder
-// chaque mois ou sur chaque prime pour les payer, et ce qui manque aujourd'hui.
+// La carte « Cagnotte des dépenses prévues » : ce que le foyer prévoit de payer (révision, vacances, travaux…), et ce qu'il
+// faut garder chaque mois ou sur chaque prime pour y arriver. Les charges n'en font pas partie.
 import * as api from "../api.js";
 import { MOIS, echapper, euros, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
@@ -34,11 +34,11 @@ function primes(d) {
 
 function parMois(d) {
   const max = Math.max(...d.par_mois.map((m) => m.sorties), 1);
-  return `<div class="cg-mois" role="list" aria-label="Les grosses échéances, mois par mois">${d.par_mois.map((m) => `
+  return `<div class="cg-mois" role="list" aria-label="Les dépenses prévues, mois par mois">${d.par_mois.map((m) => `
     <div class="cg-colonne" role="listitem" aria-label="${nomMois(m.mois)} : ${euros(m.sorties)}" title="${nomMois(m.mois)} : ${euros(m.sorties)}">
       <span class="cg-valeur montant">${m.sorties ? euros(m.sorties, { centimes: false }) : ""}</span>
       <span class="cg-barre" style="height:${m.sorties ? Math.max(4, Math.round((m.sorties / max) * 72)) : 1}px"></span>
-      <span class="cg-nom">${MOIS_COURTS[Number(m.mois.slice(5, 7)) - 1]}</span></div>`).join("")}</div>`;
+      <span class="cg-nom">${MOIS_COURTS[Number(m.mois.slice(5, 7)) - 1]}${d.par_mois.length > 12 && m.mois.endsWith("-01") ? ` ${m.mois.slice(2, 4)}` : ""}</span></div>`).join("")}</div>`;
 }
 
 const parMoisTexte = (m) => `<b><span class="montant">${euros(m, { centimes: false })}</span> par mois</b>`;
@@ -46,20 +46,18 @@ const parMoisTexte = (m) => `<b><span class="montant">${euros(m, { centimes: fal
 /** La réponse en une phrase : combien mettre, jusqu'à quand, et pour payer quoi. */
 function reponse(d) {
   // une étape d'un seul mois se dit « 120 € en décembre », les autres « 90 € par mois jusqu'en mars »
-  const debuts = [d.par_mois[0].mois, ...d.plan.map((p) => d.par_mois[d.par_mois.findIndex((m) => m.mois === p.jusqu_a) + 1]?.mois)];
-  const etapes = d.plan.map((p, i) => (i === d.plan.length - 1 ? parMoisTexte(p.montant) : debuts[i] === p.jusqu_a
-    ? `<b class="montant">${euros(p.montant, { centimes: false })}</b> en ${nomMois(p.jusqu_a)}`
+  const etapes = d.plan.map((p, i) => (!p.montant ? (i ? "plus rien" : "") : !p.jusqu_a ? parMoisTexte(p.montant)
+    : p.du === p.jusqu_a ? `<b class="montant">${euros(p.montant, { centimes: false })}</b> en ${nomMois(p.jusqu_a)}`
     : `${parMoisTexte(p.montant)} jusqu'en ${nomMois(p.jusqu_a)}`));
   const conseil = etapes.length > 1 ? `${etapes.slice(0, -1).join(", ")}, puis ${etapes.at(-1)}` : etapes[0];
-  const phrase = !d.versement ? `Mets de côté ${conseil}.` : d.trou
+  const phrase = d.versement ? (d.trou
     ? `Avec ${parMoisTexte(d.versement)}, il manquera <b class="montant">${euros(d.trou.montant)}</b>, dès ${nomMois(d.trou.mois)}.`
-    : `Avec ${parMoisTexte(d.versement)}, tout est couvert pour un an.`;
-  const total = d.echeances.reduce((x, e) => x + e.montant, 0), n = d.echeances.length, e = d.echeances[0];
-  const suite = d.versement && d.trou ? `<p>Pour tout payer : ${conseil}.</p>` : !d.versement && etapes.length > 1 && d.manque
-    ? `<p>Ou mets <span class="montant">${euros(d.manque)}</span> d'un coup aujourd'hui : ensuite, ${parMoisTexte(d.mensuel)} suffisent.</p>` : "";
-  return `<div class="cg-reponse${d.trou ? " cg-manque" : ""}"><p class="cg-grand">${phrase}</p>${suite}
-    <p>De quoi payer ${n > 1 ? `les ${n} factures` : "la facture"} des douze prochains mois (<span class="montant">${euros(total)}</span>).
-      ${e ? `La prochaine : ${echapper(e.libelle)}, <span class="montant">${euros(e.montant)}</span> en ${nomMois(e.mois)}.` : ""}</p></div>`;
+    : `Avec ${parMoisTexte(d.versement)}, tout est couvert.`) : conseil ? `Mets de côté ${conseil}.` : "Tout est déjà de côté : rien à ajouter.";
+  const n = d.echeances.length, e = d.echeances[0];
+  return `<div class="cg-reponse${d.trou ? " cg-manque" : ""}"><p class="cg-grand">${phrase}</p>
+    ${d.versement && d.trou ? `<p>Pour tout payer : ${conseil}.</p>` : ""}
+    <p>De quoi payer ${n > 1 ? `tes ${n} dépenses prévues` : "ta dépense prévue"} d'ici ${nomMois(d.par_mois.at(-1).mois)}
+      (<span class="montant">${euros(d.total)}</span>). La prochaine : ${echapper(e.libelle)}, <span class="montant">${euros(e.montant)}</span> en ${nomMois(e.mois)}.</p></div>`;
 }
 
 function pot(d) {
@@ -69,47 +67,54 @@ function pot(d) {
     <button type="button" class="btn" data-regler>${icone("settings")}Régler</button></p>`;
 }
 
-function factures(d) {
-  const ligne = (f) => {
-    const quand = f.incluse ? (f.prochaine ? `prochaine en ${nomMois(f.prochaine)}` : f.periodicite === "Une seule fois" ? "passée ou lointaine" : "") : "pas comptée";
-    const texte = `<span>${echapper(f.libelle)}<small>${[echapper(f.periodicite), quand].filter(Boolean).join(" · ")}</small></span>`;
-    return `<li class="${f.incluse ? "" : "cg-retiree"}">${f.genre === "charge"
-      ? `<label><input type="checkbox" data-charge="${f.id}"${f.incluse ? " checked" : ""}>${texte}</label>` : `<label>${texte}</label>`}
-      <b class="montant">${euros(f.montant)}</b>${f.genre === "depense"
-  ? `<button type="button" class="btn btn-ghost btn-icone" data-retirer="${f.id}" title="Retirer">${icone("trash", `Retirer ${echapper(f.libelle)}`)}</button>` : "<span></span>"}</li>`;
+const bouton = (action, d, nom, texte) => `<button type="button" class="btn btn-ghost btn-icone" data-${action}="${d.id}" title="${texte}">${icone(nom, `${texte} : ${echapper(d.libelle)}`)}</button>`;
+
+function depenses(d) {
+  const ligne = (x) => {
+    const quand = x.en_retard ? `prévue en ${nomMois(x.prochaine)} : payée ?` : `${x.prochaine ? nomMois(x.prochaine) : ""}${x.annee ? "" : ", chaque année"}`;
+    const part = Math.round((x.couvert / x.montant) * 100);
+    const etat = x.en_retard ? "" : x.couvert >= x.montant ? `<span class="cg-pret">${icone("check")}l'argent est là</span>`
+      : `<span class="montant">${euros(x.couvert)}</span> de côté`;
+    return `<li data-depense="${x.id}"${x.en_retard ? ' class="cg-retard"' : ""}><div><b>${echapper(x.libelle)}</b><small>${quand}</small></div>
+      <div class="cg-somme"><b class="montant">${euros(x.montant)}</b><small>${etat}</small></div>
+      <div class="cg-actions">${bouton("payer", x, "check", "C'est payé")}${bouton("modifier", x, "pencil", "Modifier")}${bouton("retirer", x, "trash", "Retirer")}</div>
+      ${x.en_retard ? "" : `<span class="cg-jauge" aria-hidden="true"><i style="width:${part}%"></i></span>`}</li>`;
   };
-  return `<h3>Ce qu'elle doit payer</h3>
-    ${d.factures.length ? `<ul class="cg-factures">${d.factures.map(ligne).join("")}</ul>`
-    : `<p class="tb-vide">Aucune charge annuelle, semestrielle ou trimestrielle dans tes charges.</p>`}
-    <button type="button" class="btn cg-ajout" data-ajouter-depense>${icone("plus")}Ajouter une dépense prévue</button>`;
+  return `<h3>Ce que je prévois</h3><ul class="cg-depenses">${d.depenses.map(ligne).join("")}</ul>
+    <button type="button" class="btn cg-ajout" data-ajouter-depense>${icone("plus")}Ajouter une dépense</button>`;
 }
 
 function detail(d) {
   return `<details class="cg-detail"><summary>Mois par mois : ce que tu mets, ce qui part, ce qui reste</summary><div class="table-defile"><table class="table">
-    <thead><tr><th scope="col">Mois</th><th scope="col" class="num">Tu mets</th><th scope="col" class="num">Factures</th><th scope="col" class="num">Il reste</th></tr></thead>
+    <thead><tr><th scope="col">Mois</th><th scope="col" class="num">Tu mets</th><th scope="col" class="num">Dépenses</th><th scope="col" class="num">Il reste</th></tr></thead>
     <tbody>${d.par_mois.map((m) => `<tr><td>${nomMois(m.mois)}</td><td class="num"><span class="montant">${euros(m.verse)}</span></td>
       <td class="num"><span class="montant">${m.sorties ? euros(m.sorties) : "–"}</span></td><td class="num"><b class="montant">${euros(m.pot)}</b></td></tr>`).join("")}</tbody></table></div></details>`;
 }
 
+const IDEES = ["Révision de la voiture", "Vacances", "Travaux", "Cadeaux de Noël"];
+
 function carte(d) {
-  const intro = `<p class="cg-intro">Certaines factures tombent une ou quelques fois par an. La cagnotte, c'est l'argent que tu gardes pour
-    elles, là où tu veux (un livret, par exemple). Pécule calcule combien ; il ne déplace pas d'argent.</p>`;
-  if (!d.echeances.length) return intro + factures(d);
-  const bouton = (mode, texte) => `<button type="button" class="btn btn-ghost" data-mode="${mode}" aria-pressed="${d.mode === mode}">${texte}</button>`;
+  const intro = `<p class="cg-intro">Ce que tu prévois de payer en plus de tes charges : une révision, des vacances, des travaux… Pécule calcule
+    combien mettre de côté pour que l'argent soit là le moment venu ; il ne déplace pas d'argent.</p>`;
+  if (!d.depenses.length) {
+    return `${intro}<div class="cg-reponse"><p class="cg-grand">Que prévois-tu ?</p><div class="cg-choix cg-idees">${IDEES.map((x) => `
+      <button type="button" class="btn" data-idee="${x}">${icone("plus")}${x}</button>`).join("")}
+      <button type="button" class="btn" data-ajouter-depense>${icone("plus")}Autre chose</button></div></div>`;
+  }
+  if (!d.echeances.length) return intro + depenses(d) + pot(d);
+  const choix = (mode, texte) => `<button type="button" class="btn btn-ghost" data-mode="${mode}" aria-pressed="${d.mode === mode}">${texte}</button>`;
   return `${intro}<div class="cg-choix" role="group" aria-label="Quand mettre de côté">Je mets de côté
-      ${bouton("mois", "un peu chaque mois")}${bouton("primes", "sur mes primes")}</div>
-    ${d.mode === "primes" ? primes(d) : reponse(d)}${pot(d)}
-    <h3>Les factures des douze prochains mois</h3>${parMois(d)}
-    ${d.mode === "primes" ? "" : detail(d)}${factures(d)}`;
+      ${choix("mois", "un peu chaque mois")}${choix("primes", "sur mes primes")}</div>
+    ${d.mode === "primes" ? primes(d) : reponse(d)}${pot(d)}${depenses(d)}
+    <h3>Quand il faudra payer</h3>${parMois(d)}${d.mode === "primes" ? "" : detail(d)}`;
 }
 
-const AIDE = lire(`<p>Exemple : 600 € d'assurance en janvier et 1 200 € de taxe en octobre, c'est 1 800 € par an, donc 150 € par
-    mois. Le jour où la facture arrive, l'argent est là.</p>
-    <p>Si une facture arrive bientôt et que tu n'as pas assez de côté, Pécule demande <b>plus au début</b>, puis le rythme
-    normal. « Mois par mois » montre ce que la cagnotte contient à chaque fin de mois.</p>
+const AIDE = lire(`<p>Exemple : 1 200 € de vacances dans six mois, c'est 200 € par mois. Le moment venu, l'argent est là.</p>
+    <p>Tes <b>charges</b>, même annuelles, n'y sont pas : elles partent de ton compte courant.</p>
+    <p>Si une dépense arrive bientôt, Pécule demande <b>plus au début</b>, puis moins. Ce que tu as déjà de côté va d'abord à la
+    dépense qui arrive en premier : c'est la barre sous chaque ligne.</p>
+    <p><b>C'est payé</b> (la coche) : une dépense qui revient chaque année passe à l'année suivante, les autres quittent la liste.</p>
     <p><b>Sur mes primes</b> : rien chaque mois, mais une part de chaque prime, assez pour tenir jusqu'à la suivante.</p>
-    <p><b>Ce qu'elle doit payer</b> : tes charges qui ne tombent pas tous les mois. Décoche celles que tu paies autrement (elles
-    restent dans Charges), et ajoute ce que Pécule ne connaît pas : cadeaux de Noël, vacances, révision de la voiture…</p>
     <p><b>Régler</b> : où est l'argent, et combien tu mets vraiment chaque mois si tu préfères ton propre montant.</p>`);
 
 /** Une boîte de dialogue : ses champs, puis `envoyer(formulaire)` ; une erreur s'affiche dedans. */
@@ -160,22 +165,39 @@ function regler(d, relire) {
   f.elements.livret.addEventListener("change", nommer);
 }
 
-function ajouterDepense(relire) {
+/** Ajoute une dépense (`x` : au plus un nom proposé), ou modifie celle qui a un id. */
+function saisirDepense(x, relire) {
   const maintenant = new Date(), an = maintenant.getFullYear();
-  const f = dialogue("Ajouter une dépense prévue", `
-      <label class="field"><span>Nom</span><input type="text" name="libelle" required maxlength="80" autocomplete="off" placeholder="ex. Cadeaux de Noël"></label>
-      <label class="field"><span>Montant (€)</span><input type="text" name="montant" required inputmode="decimal" autocomplete="off"></label>
-      <label class="field"><span>Mois</span><select name="mois">${MOIS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join("")}</select></label>
-      <label class="field"><span>Revient</span><select name="annee"><option value="">chaque année</option>
-        ${[an, an + 1, an + 2].map((a) => `<option value="${a}">une seule fois, en ${a}</option>`).join("")}</select></label>`, async () => {
-    await api.post("/api/cagnotte/depenses", { libelle: f.elements.libelle.value, montant: lireMontant(f.elements.montant),
-      mois: Number(f.elements.mois.value), annee: f.elements.annee.value ? Number(f.elements.annee.value) : null });
+  const mois = x.mois || maintenant.getMonth() + 1;
+  const annees = [...new Set([an, an + 1, an + 2, an + 3, x.annee || an])].sort();
+  const choisie = x.id ? x.annee : null;
+  const f = dialogue(x.id ? "Modifier la dépense" : "Ajouter une dépense", `
+      <label class="field"><span>Nom</span><input type="text" name="libelle" required maxlength="80" autocomplete="off" placeholder="ex. Révision de la voiture" value="${echapper(x.libelle || "")}"></label>
+      <label class="field"><span>Montant (€)</span><input type="text" name="montant" required inputmode="decimal" autocomplete="off" value="${x.montant ? pourChamp(x.montant) : ""}"><small>même à peu près</small></label>
+      <label class="field"><span>Mois</span><select name="mois">${MOIS.map((m, i) => `<option value="${i + 1}"${i + 1 === mois ? " selected" : ""}>${m}</option>`).join("")}</select></label>
+      <label class="field"><span>Quand</span><select name="annee">
+        ${annees.map((a) => `<option value="${a}"${a === choisie ? " selected" : ""}>une seule fois, en ${a}</option>`).join("")}
+        <option value=""${x.id && !x.annee ? " selected" : ""}>chaque année</option></select></label>`, async () => {
+    const corps = { libelle: f.elements.libelle.value, montant: lireMontant(f.elements.montant),
+      mois: Number(f.elements.mois.value), annee: f.elements.annee.value ? Number(f.elements.annee.value) : null };
+    if (!x.id && corps.annee === an && corps.mois < maintenant.getMonth() + 1) throw new Error("Ce mois est déjà passé : choisis l'année suivante.");
+    if (x.id) await api.put(`/api/cagnotte/depenses/${x.id}`, corps);
+    else await api.post("/api/cagnotte/depenses", corps);
     await relire();
-  }, "Ajouter");
+  }, x.id ? "Enregistrer" : "Ajouter");
+  if (x.libelle && !x.id) f.elements.montant.focus();
+}
+
+/** Ce que « C'est payé » va faire, dit avant de le faire. */
+function confirmerPaye(d, x) {
+  const suite = x.annee ? "Elle quitte la liste." : "Elle passe à l'année suivante.";
+  const pot = d.livret_id ? (d.montant ? " Pense à baisser la part du livret dans « Régler »." : "") : d.pot
+    ? ` ${euros(Math.min(d.pot, x.montant))} sont retirés de ce que tu as de côté.` : "";
+  return confirm(`« ${x.libelle} » est payée ? ${suite}${pot}`);
 }
 
 enregistrer({
-  id: "cagnotte", titre: "Cagnotte des charges annuelles", page: "charges",
+  id: "cagnotte", titre: "Cagnotte des dépenses prévues", page: "charges",
   async afficher(corps, ctx) {
     let d = await ctx.charger("/api/cagnotte");
     const dessiner = () => { corps.innerHTML = carte(d) + AIDE; };
@@ -188,15 +210,16 @@ enregistrer({
     const faire = async (action) => { try { await action(); } catch (err) { api.toast(err.message, "erreur"); } await relire(); };
     dessiner();
     corps.addEventListener("click", (ev) => {
-      const mode = ev.target.closest("[data-mode]"), retirer = ev.target.closest("[data-retirer]");
-      if (ev.target.closest("[data-regler]")) regler(d, relire);
-      else if (ev.target.closest("[data-ajouter-depense]")) ajouterDepense(relire);
-      else if (mode) faire(() => api.put("/api/cagnotte/mode", { mode: mode.dataset.mode }));
-      else if (retirer && confirm("Retirer cette dépense de la cagnotte ?")) faire(() => api.del(`/api/cagnotte/depenses/${retirer.dataset.retirer}`));
-    });
-    corps.addEventListener("change", (ev) => {
-      const id = ev.target.dataset?.charge;
-      if (id) faire(() => api.put(`/api/cagnotte/charges/${id}`, { incluse: ev.target.checked }));
+      const b = ev.target.closest("button");
+      if (!b) return;
+      const { mode, idee, payer, modifier, retirer } = b.dataset;
+      const x = d.depenses.find((y) => y.id === Number(payer || modifier || retirer));
+      if ("regler" in b.dataset) regler(d, relire);
+      else if (idee || "ajouterDepense" in b.dataset) saisirDepense({ libelle: idee }, relire);
+      else if (mode) faire(() => api.put("/api/cagnotte/mode", { mode }));
+      else if (modifier) saisirDepense(x, relire);
+      else if (payer && confirmerPaye(d, x)) faire(() => api.post(`/api/cagnotte/depenses/${x.id}/payee`, {}));
+      else if (retirer && confirm(`Retirer « ${x.libelle} » de la cagnotte ?`)) faire(() => api.del(`/api/cagnotte/depenses/${x.id}`));
     });
   },
 });

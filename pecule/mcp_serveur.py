@@ -64,8 +64,8 @@ Repères :
   tant que les relevés ne sont pas tous importés, le taux du jour ne veut rien dire.
 - Dans la prevision, repris_de sur une ligne : l'année n'a pas encore son propre réglage, celui de cette année-là
   s'applique ; a_preparer dit ce que l'année emprunte encore (l'utilisateur les copie avec « Préparer » dans la page).
-- budgets_du_mois : où en est chaque budget ce mois-ci (dépensé, reste, rythme). cagnotte : les charges annuelles à
-  venir et combien garder par mois ou sur chaque prime pour les payer. qui_achete_quoi : les dépenses de chaque personne
+- budgets_du_mois : où en est chaque budget ce mois-ci (dépensé, reste, rythme). cagnotte : les dépenses que le
+  foyer prévoit lui-même (vacances, travaux…) et combien garder par mois ou sur chaque prime pour les payer. qui_achete_quoi : les dépenses de chaque personne
   d'après ses cartes ; « Commun » est ce qui n'est à personne en particulier. bilan_de_l_annee : une année en cours se
   compare à la même période de l'année d'avant (comparaison), jamais à l'année entière.
 - Une opération partagée entre plusieurs catégories apparaît en plusieurs lignes ; montant_releve est alors son montant
@@ -349,9 +349,9 @@ def creer(chemin: Path) -> MCPServer:
 
     @serveur.tool(name="cagnotte", annotations=LECTURE)
     def lire_cagnotte() -> dict[str, Any]:
-        """La cagnotte des charges annuelles : les charges des douze prochains mois qui ne tombent pas tous les mois, ce
-        qui est déjà de côté pour elles, combien verser à partir de maintenant (`plan`, ou `versement`
-        choisi et `trou` s'il ne suffit pas), les charges comptées ou retirées (`factures`), et combien garder sur chaque prime à venir."""
+        """La cagnotte des dépenses prévues à la main (révision, vacances, travaux…) ; les charges, même annuelles, n'en
+        font pas partie. Ce qui est déjà de côté, combien verser à partir de maintenant (`plan`, ou `versement` choisi et
+        `trou` s'il ne suffit pas), chaque dépense et ce qui est couvert, et combien garder sur chaque prime à venir."""
         return lire(lambda c: cagnotte.calculer(c, date.today()))
 
     @serveur.tool(name="qui_achete_quoi", annotations=LECTURE)

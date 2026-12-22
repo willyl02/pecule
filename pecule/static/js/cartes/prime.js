@@ -14,10 +14,10 @@ const VERS = { cagnotte: "dans la", credit: "sur", epargne: "sur" };
 function conseil(d) {
   return `<section class="pr-conseil"><h3>Une répartition possible pour <span class="montant">${euros(d.montant)}</span>${d.mois ? `, en ${nomMois(d.mois)}` : ""}</h3><ol>${d.conseil.map((c) => `
     <li data-genre="${c.genre}">${GENRES[c.genre]} <b class="montant">${euros(c.montant)}</b> ${VERS[c.genre]}
-      <b>${echapper(c.genre === "cagnotte" ? "cagnotte des charges annuelles" : c.nom === "Un livret" ? "un livret" : c.nom)}</b>${c.genre === "cagnotte"
-  ? (d.mois ? " : de quoi payer ce qui tombe jusqu'à la prime suivante" : " : les prochaines grosses échéances ne sont pas couvertes") : c.genre === "credit" ? " : il coûte plus que l'épargne ne rapporte" : ""}.</li>`).join("")}</ol>
+      <b>${echapper(c.genre === "cagnotte" ? "cagnotte des dépenses prévues" : c.nom === "Un livret" ? "un livret" : c.nom)}</b>${c.genre === "cagnotte"
+  ? (d.mois ? " : de quoi payer ce qui tombe jusqu'à la prime suivante" : " : de quoi payer tes dépenses prévues d'ici un an") : c.genre === "credit" ? " : il coûte plus que l'épargne ne rapporte" : ""}.</li>`).join("")}</ol>
     <p class="pr-origine">C'est une simulation : Pécule n'enregistre rien et ne déplace pas d'argent. La
-      <a href="#/charges">cagnotte</a>, c'est ce que tu gardes de côté pour les factures annuelles.</p></section>`;
+      <a href="#/charges">cagnotte</a>, c'est ce que tu gardes de côté pour les dépenses que tu prévois : vacances, travaux…</p></section>`;
 }
 
 function credit(c) {
@@ -37,8 +37,8 @@ function resultat(d) {
     ${m.mois.toLocaleString("fr-FR")} mois de charges fixes. En dessous de trois mois, garder une partie de la prime en réserve évite d'emprunter au premier imprévu.</span></p>` : "";
   return `${conseil(d)}${prudence}
     <h3>Les choix un par un</h3><ul class="pr-options">
-      <li class="pr-option${c.manque ? " pr-bon" : ""}"><h4>Cagnotte des charges annuelles</h4><ul><li>${c.manque
-  ? `${d.mois ? "à garder" : "il manque"} <b class="montant">${euros(c.manque)}</b>${c.prochaine ? ` ; prochaine échéance : ${echapper(c.prochaine.libelle)}, <span class="montant">${euros(c.prochaine.montant)}</span> en ${nomMois(c.prochaine.mois)}` : ""}`
+      <li class="pr-option${c.manque ? " pr-bon" : ""}"><h4>Cagnotte des dépenses prévues</h4><ul><li>${c.manque
+  ? `${d.mois ? "à garder" : "il manque"} <b class="montant">${euros(c.manque)}</b>${c.prochaine ? ` ; prochaine dépense : ${echapper(c.prochaine.libelle)}, <span class="montant">${euros(c.prochaine.montant)}</span> en ${nomMois(c.prochaine.mois)}` : ""}`
   : d.mois ? "rien à garder sur cette prime" : "rien ne manque aujourd'hui"}</li></ul></li>
       ${d.credits.map((x) => credit({ ...x, demande: d.montant })).join("")}
       <li class="pr-option"><h4>${e ? `${echapper(e.nom)} <small>${taux(e.taux)}</small>` : "Un livret"}</h4><ul><li>${e
@@ -46,14 +46,14 @@ function resultat(d) {
   : 'aucun livret dans <a href="#/epargne">Épargne</a> : Pécule ne connaît pas de taux'}</li></ul></li></ul>`;
 }
 
-const AIDE = lire(`<p>Tape un montant : Pécule compare la même somme mise dans la <b>cagnotte</b> des charges annuelles, dans le
+const AIDE = lire(`<p>Tape un montant : Pécule compare la même somme mise dans la <b>cagnotte</b> des dépenses prévues, dans le
     <b>remboursement anticipé</b> de chaque crédit (durée raccourcie) et sur ton <b>livret</b> au meilleur taux.</p>
     <p>Une <b>prime prévue</b> (les boutons) est comparée à sa date : la cagnotte prend ce qu'il faut garder jusqu'à la prime
     suivante. Pour une somme que tu as déjà, tape-la et choisis « je l'ai déjà ».</p>
     <p>Un crédit « vaut le coup » quand les intérêts économisés, indemnité déduite, dépassent ce que la somme rapporterait
     sur le livret jusqu'à la fin prévue du crédit. L'<b>indemnité</b> affichée est le maximum que la loi permet ; ton contrat
     peut prévoir moins, ou rien.</p>
-    <p>L'ordre proposé : la cagnotte d'abord (une échéance non couverte finit en découvert), puis les crédits qui valent le
+    <p>L'ordre proposé : la cagnotte d'abord (une dépense non couverte finit en découvert), puis les crédits qui valent le
     coup, du plus cher au moins cher, puis l'épargne. C'est un calcul, pas un conseil financier : de l'argent remboursé ne
     se récupère pas, celui du livret si.</p>`);
 

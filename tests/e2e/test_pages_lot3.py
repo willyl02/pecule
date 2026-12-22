@@ -1,4 +1,4 @@
-"""Budgets du mois, cagnotte des charges annuelles et « Que faire de cette prime ? », sur la démo."""
+"""Budgets du mois, cagnotte des dépenses prévues et « Que faire de cette prime ? », sur la démo."""
 from outils import attendre
 
 PRIMES = """async () => {
@@ -29,27 +29,35 @@ def test_budgets_du_mois(ouvrir):
 
 
 def test_cagnotte_et_prime(ouvrir):
-    page, erreurs, capturer = ouvrir("charges", "[data-carte='cagnotte'] .cg-mois")
+    page, erreurs, capturer = ouvrir("charges", "[data-carte='cagnotte'] [data-idee]")
     assert page.evaluate(PRIMES) == 200
     page.reload()
     carte = page.locator("section[data-carte='cagnotte']")
-    carte.locator(".cg-reponse").wait_for()
-    assert "par mois" in carte.locator(".cg-grand").inner_text()
+    def remplir(montant, mois, annee):
+        page.locator("#cg-form [name=montant]").fill(montant)
+        page.locator("#cg-form [name=mois]").select_option(mois)
+        page.locator("#cg-form [name=annee]").select_option(annee)
+        page.locator("#cg-form [type=submit]").click()
+        page.locator("#cg-form").wait_for(state="detached")
+    carte.locator("[data-idee='Vacances']").click()
+    assert page.locator("#cg-form [name=libelle]").input_value() == "Vacances"
+    remplir("240", "3", "2027")
+    carte.locator(".cg-reponse .cg-grand", has_text="60 € par mois jusqu'en mars 2027, puis plus rien").wait_for()
     carte.locator("[data-ajouter-depense]").click()
-    page.locator("#cg-form [name=libelle]").fill("Cadeaux Exemple")
-    page.locator("#cg-form [name=montant]").fill("240")
-    page.locator("#cg-form [name=mois]").select_option("11")
-    page.locator("#cg-form [type=submit]").click()
-    attendre(lambda: "Cadeaux Exemple" in carte.locator(".cg-factures").inner_text())
+    page.locator("#cg-form [name=libelle]").fill("Révision Exemple")
+    remplir("300", "12", "")
+    revision = carte.locator("[data-depense]", has_text="Révision Exemple")
+    assert "décembre 2026, chaque année" in revision.inner_text()
     capturer("cagnotte-mois")
     page.once("dialog", lambda b: b.accept())
-    carte.locator("[data-retirer]").click()
-    attendre(lambda: "Cadeaux Exemple" not in carte.locator(".cg-factures").inner_text())
-    premiere = carte.locator("[data-charge]").first
-    premiere.uncheck()
-    attendre(lambda: carte.locator(".cg-retiree").count() == 1)
-    carte.locator("[data-charge]").first.check()
-    attendre(lambda: carte.locator(".cg-retiree").count() == 0)
+    revision.locator("[data-payer]").click()
+    attendre(lambda: "décembre 2027" in revision.inner_text())
+    revision.locator("[data-modifier]").click()
+    remplir("350", "11", "2027")
+    attendre(lambda: "350,00" in revision.inner_text() and "novembre 2027" in revision.inner_text())
+    page.once("dialog", lambda b: b.accept())
+    revision.locator("[data-retirer]").click()
+    attendre(lambda: carte.locator("[data-depense]").count() == 1)
     carte.locator("[data-mode=primes]").click()
     carte.locator(".cg-primes").wait_for()
     assert "D'ici la prime de mai 2027" in carte.inner_text()
@@ -57,6 +65,7 @@ def test_cagnotte_et_prime(ouvrir):
     page.locator("#cg-form [name=montant]").fill("500")
     page.locator("#cg-form [type=submit]").click()
     attendre(lambda: "la cagnotte suffit" in carte.inner_text())
+    page.mouse.move(0, 0)                                                        # referme la bulle du graphique voisin
     capturer("cagnotte")
     carte.locator("a", has_text="Qu'en faire").last.click()
     prime = page.locator("section[data-carte='prime']")
