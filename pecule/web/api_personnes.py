@@ -15,6 +15,7 @@ from .. import (
     claude_desktop,
     config,
     journal,
+    logos,
     palettes,
     personnes,
     rappel_import,
@@ -34,7 +35,7 @@ PREFERENCES: dict[str, set[str]] = {
     "page_ouverture": set(PAGES),
     "palette": set(palettes.PALETTES),
     "accent": set(palettes.ACCENTS),
-    "raccourci_claude": {"oui", "non"},   # le raccourci Claude Desktop à côté du logo (oui par défaut)
+    "raccourci_claude": {"oui", "non"},   # le raccourci Claude Desktop en bas du menu (oui par défaut)
 }
 
 
@@ -69,9 +70,10 @@ def moi(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
                           for n, x in palettes.ACCENTS.items()],
               "styles": apparence.catalogue()}
     if not isinstance(qui, Personne):
-        return {**commun, "installation": True, "id": None, "nom": None, "preferences": {}}
+        return {**commun, "installation": True, "id": None, "nom": None, "preferences": {},
+                "logo_banque": None}
     return {**commun, "installation": False, "id": qui.id, "nom": qui.nom,
-            "preferences": personnes.preferences(c, qui.id)}
+            "preferences": personnes.preferences(c, qui.id), "logo_banque": logos.choisi(c, qui.id)}
 
 
 @routeur.get("/personnes")

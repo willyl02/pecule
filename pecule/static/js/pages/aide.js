@@ -142,6 +142,10 @@ const GUIDE = [
     grisé.</p>
     <p>Le style choisi remplace l'ancienne couleur d'accentuation ; chacun de vous deux a le sien, sur tous ses
     appareils.</p>`],
+  ["bank", "Mettre le logo de ta banque",
+   `<p>Dans ${reglage("logo", "Logo de la banque")} : choisis une image (un PNG carré, 512 × 512 par exemple), donne-lui un nom, puis
+    « Importer ». Elle s'affiche en haut du menu, à côté de « Pécule ». Tu peux en importer plusieurs : « Afficher » choisit
+    celle que tu vois, un second clic la retire. Chaque personne du foyer a son choix.</p>`],
   ["chart", "La prévision",
    `<p>Les douze mois de l'année, poste par poste. Chaque mois a un mode : <b>Auto</b> (le réel pour les mois terminés,
     la simulation ensuite), <b>Réel</b> ou <b>Simulation</b>. En simulation, clique une case pour saisir un montant

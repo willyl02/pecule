@@ -1503,7 +1503,7 @@ body.installation .main { border-left: 0; }
 .cl-analyse { display: grid; gap: 6px; }
 .cl-analyse label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cl-analyse input[type=number] { width: 64px; }
-/* 0.9.3 : le raccourci Claude Desktop, à côté du logo */
+/* 0.9.3 : le raccourci Claude Desktop, en bas du menu */
 .rail-tete { display: flex; align-items: center; gap: 6px; }
 .rail-tete .brand { min-width: 0; padding-right: 0; }
 .raccourci-claude { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none;
@@ -1515,7 +1515,19 @@ body.installation .main { border-left: 0; }
 .raccourci-claude svg { width: 18px; height: 18px; stroke-width: 2.2; }
 .rc-question { position: absolute; right: -5px; bottom: -5px; min-width: 15px; height: 15px; border-radius: 99px;
   background: var(--btn-ink); color: var(--btn-text); font: 700 10px/15px var(--font); text-align: center; }
-.topbar .raccourci-claude { margin-left: 2px; width: 32px; height: 32px; }
+.rail-actions { align-items: center; flex: none; }
+.logo-banque { flex: none; display: inline-flex; margin-left: 4px; }
+.logo-banque[hidden] { display: none; }
+.logo-banque img { display: block; width: 34px; height: 34px; object-fit: contain; border-radius: 8px; }
+.topbar .logo-banque img { width: 30px; height: 30px; }
+.lg-liste { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 10px; max-width: 620px; }
+.lg-liste li, .lg-ajout { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 10px; }
+.lg-liste li[data-choisi] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.lg-liste img, .lg-apercu img { display: block; width: 48px; height: 48px; object-fit: contain; border-radius: 8px; }
+.lg-liste input { flex: 1 1 160px; min-width: 0; padding: 7px 10px; border: 1px solid var(--base); border-radius: 8px; background: var(--surface); }
+.lg-ajout { max-width: 620px; align-items: flex-start; }
+.lg-ajout .field { flex: 1 1 200px; margin: 0; }
+.lg-apercu:empty { display: none; }
 :root[data-theme="dark"] .raccourci-claude { color: #e08a6a; }
 @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .raccourci-claude { color: #e08a6a; } }
 .cl-desktop { margin: 4px 0 12px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 10px; background: var(--surface); }

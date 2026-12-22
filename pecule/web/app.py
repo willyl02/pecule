@@ -22,6 +22,7 @@ from . import (
     api_fiscalite,
     api_imports,
     api_journal,
+    api_logos,
     api_maison,
     api_mises_a_jour,
     api_personnes,
@@ -85,6 +86,7 @@ def create_app(chemin_base: Path | None = None) -> FastAPI:
     app.include_router(api_claude.routeur, prefix="/api")
     app.include_router(api_assistant.routeur, prefix="/api")
     app.include_router(api_imports.routeur, prefix="/api")
+    app.include_router(api_logos.routeur, prefix="/api")
     app.include_router(api_documents.routeur, prefix="/api")
     api_sauvegardes.installer(app)
     app.include_router(api_reprise.routeur, prefix="/api")

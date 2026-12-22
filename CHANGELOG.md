@@ -1,5 +1,11 @@
 # Historique des versions
 
+## 0.26.0 — Le logo de ta banque
+
+- **Logo de la banque** (Réglages) : importe une image (PNG carré de préférence), donne-lui un nom ; elle s'affiche en haut du
+  menu, à côté de « Pécule ». Plusieurs logos possibles, chacun choisit le sien. Ils suivent les sauvegardes.
+- Le raccourci **Claude Desktop** passe en bas du menu, à gauche du bouton clair / sombre.
+
 ## 0.25.0 — La cagnotte des dépenses prévues
 
 - La cagnotte ne sert plus qu'à **ce que tu prévois toi-même** : révision de la voiture, vacances, travaux, cadeaux… Les charges

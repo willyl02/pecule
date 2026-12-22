@@ -131,7 +131,8 @@ function annee() {
 
 function peindreBarre() {
   const moi = etat.moi;
-  peindreRaccourci(moi);   // le raccourci Claude Desktop à côté du logo
+  peindreRaccourci(moi);   // le raccourci Claude Desktop, en bas du menu
+  peindreLogoBanque(moi.logo_banque);
   const choisie = annee();
   $("#annee").innerHTML = moi.annees.map((a) => `<option value="${a}" ${a === choisie ? "selected" : ""}>${a}</option>`).join("");
   const badge = $("#badge-journal");
@@ -149,6 +150,14 @@ function peindreBarre() {
     $("#main").insertAdjacentHTML("afterbegin", `<div class="demo-bandeau" id="demo-bandeau" role="note">${icone("info")}
       <span><b>Démo</b> : un foyer inventé, dans une base temporaire effacée en quittant. Tes vraies données ne sont pas touchées.</span></div>`);
   } else if (!moi.demo && bandeau) bandeau.remove();
+}
+
+/** Le logo de banque choisi (Réglages → Logo de la banque), à côté de « Pécule ». */
+function peindreLogoBanque(l) {
+  document.querySelectorAll("[data-logo-banque]").forEach((el) => {
+    el.hidden = !l;
+    el.innerHTML = l ? `<img src="/api/logos/${l.id}/image" alt="${echapper(l.nom)}" title="${echapper(l.nom)}">` : "";
+  });
 }
 
 function pageCourante() { return location.hash.slice(2).split("?")[0]; }
