@@ -23,7 +23,8 @@ function primes(d) {
       <p>${liste(avant.echeances)} : <b class="montant">${euros(avant.montant)}</b> à payer${avant.manque
   ? `, il manque <b class="montant">${euros(avant.manque)}</b> dans la cagnotte` : ", la cagnotte suffit"}.</p></li>` : "";
   return `<section class="cg-primes"><h3>Ce qu'il faut garder sur chaque prime</h3><ul>${premier}${d.primes.map((p) => `
-    <li class="${p.suffit ? "" : "cg-manque"}"><h4>Prime de ${nomMois(p.mois)} <small>environ <span class="montant">${euros(p.surplus)}</span> de plus qu'un mois ordinaire</small></h4>
+    <li class="${p.suffit ? "" : "cg-manque"}"><h4>Prime de ${nomMois(p.mois)} <small>${p.saisie ? `<span class="montant">${euros(p.surplus)}</span>, saisis dans Revenus`
+    : `estimée à <span class="montant">${euros(p.surplus)}</span> : ce que ce mois a de plus qu'un mois ordinaire`}</small></h4>
       <p>${p.a_garder ? `Garde <b class="montant">${euros(p.a_garder)}</b> pour : ${liste(p.echeances)}.` : p.besoin
     ? "La cagnotte couvre déjà ce qui vient ensuite : rien à garder." : "Rien de gros avant la prime suivante : rien à garder."}
       ${p.suffit ? (p.libre ? ` Il en reste <b class="montant">${euros(p.libre)}</b>.
@@ -46,7 +47,9 @@ function carte(d) {
       « Récurrences détectées », dans <a href="#/charges">Charges</a>, peut en trouver dans ton journal.</p>`;
   }
   const ou = d.livret_id ? `sur ${echapper(d.livrets.find((l) => l.id === d.livret_id)?.nom || "")}` : d.pot ? "montant donné à la main" : "rien pour l'instant";
-  return `<div class="tb-tuiles">
+  return `<p class="cg-intro">De l'argent à garder pour les factures qui ne tombent pas tous les mois. Ce n'est pas un compte à part :
+      Pécule calcule combien il en faut, et c'est toi qui gardes la somme où tu veux, sur un livret par exemple.</p>
+    <div class="tb-tuiles">
       ${tuile("À mettre de côté", euros(d.mensuel), "chaque mois, toute l'année")}
       ${tuile("Déjà dans la cagnotte", euros(d.pot), `${ou} · <button type="button" class="btn-lien" data-regler>Modifier</button>`)}
       ${tuile("Il manque aujourd'hui", d.manque ? euros(d.manque) : "Rien", d.manque

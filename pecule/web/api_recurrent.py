@@ -109,6 +109,7 @@ def supprimer_echelonne(id: int, c: sqlite3.Connection = Depends(conn), qui: Per
 class MoisDuRevenu(BaseModel):
     annee: int
     montants: list[Any]
+    primes: list[Any] | None = None
 
 
 @routeur.get("/revenus/{id}/mois")
@@ -120,7 +121,7 @@ def mois_du_revenu(id: int, annee: int, c: sqlite3.Connection = Depends(conn)) -
 @routeur.put("/revenus/{id}/mois")
 def enregistrer_mois_du_revenu(id: int, corps: MoisDuRevenu, c: sqlite3.Connection = Depends(conn),
                                qui: Personne = Depends(personne)) -> dict:
-    recurrent.enregistrer_mois(c, qui.id, id, corps.annee, corps.montants)
+    recurrent.enregistrer_mois(c, qui.id, id, corps.annee, corps.montants, corps.primes)
     return {"ok": True}
 
 

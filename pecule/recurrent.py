@@ -12,7 +12,7 @@ from .argent import diviser
 from .db import en_lecture_seule, sans_accents, transaction
 from .doublons import normaliser
 from .echeancier import (annees_des_montants, echeances_echelonne, libelle_echelonne, mois_prevus, montant_revenu,
-                         periodicites)
+                         periodicites, primes_prevues)
 
 QUOI = ("charges", "revenus")
 MAINTENANT = "strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
@@ -24,7 +24,7 @@ CHAMPS = {
 }
 # Ce qu'une ligne lue contient en plus de ses champs : renvoyé tel quel par l'interface, ignoré à l'écriture.
 LECTURE_SEULE = {"id", "doublon_verifie", "ordre", "cree_par", "cree_le", "modifie_par", "modifie_le", "cree_par_nom",
-                 "modifie_par_nom", "occurrences", "cout_annuel", "cout_mensuel", "alertes", "mois_prevus",
+                 "modifie_par_nom", "occurrences", "cout_annuel", "cout_mensuel", "alertes", "mois_prevus", "primes_prevues",
                  "mois_repris_de", "credit", "suspendue_le", "reprise", "suspendue_motif"}
 _NOM = {"charges": ("charge", "La charge"), "revenus": ("revenu", "Le revenu")}
 
@@ -52,6 +52,7 @@ def lister(conn: sqlite3.Connection, quoi: str, *, annee: int | None = None) -> 
         liens = credits.charges_liees(conn, date.today())
     annee = annee or date.today().year
     prevus = mois_prevus(conn, annee) if quoi == "revenus" else {}
+    primes = primes_prevues(conn, annee) if quoi == "revenus" else {}
     origines = annees_des_montants(conn, annee) if quoi == "revenus" else {}
     reprises = _reprises(conn) if quoi == "charges" else {}
     lignes = []
@@ -65,6 +66,7 @@ def lister(conn: sqlite3.Connection, quoi: str, *, annee: int | None = None) -> 
         if quoi == "revenus":
             du_revenu = prevus.get(ligne["id"], {})
             ligne["mois_prevus"] = [du_revenu.get(m) for m in range(1, 13)]
+            ligne["primes_prevues"] = [primes.get(ligne["id"], {}).get(m) for m in range(1, 13)]
             origine = origines.get(ligne["id"])
             ligne["mois_repris_de"] = origine if origine != annee else None
             if ligne["variable"] and du_revenu:
@@ -250,20 +252,24 @@ def mois_du_revenu(conn: sqlite3.Connection, id: int, annee: int) -> dict:
     viennent si celle-ci n'a pas encore les siens (repris_de)."""
     r = _revenu(conn, id)
     du_revenu = mois_prevus(conn, annee).get(id, {})
+    primes = primes_prevues(conn, annee).get(id, {})
     origine = annees_des_montants(conn, annee).get(id)
     return {"id": id, "annee": annee, "repris_de": origine if origine != annee else None,
             "variable": bool(r["variable"]), "habituel": r["montant"],
-            "montants": [du_revenu.get(m) for m in range(1, 13)]}
+            "montants": [du_revenu.get(m) for m in range(1, 13)], "primes": [primes.get(m) for m in range(1, 13)]}
 
 
 def enregistrer_mois(conn: sqlite3.Connection, personne_id: int | None, id: int, annee: int,
-                     montants: list) -> None:
+                     montants: list, primes: list | None = None) -> None:
     """Remplace les douze montants prévus de l'année (centimes ; None efface le mois, 0 : rien ce mois-là). Tout
     effacer alors qu'une année d'avant a les siens garde le montant habituel en janvier : sans aucun montant, l'année
-    reprendrait ceux d'avant."""
-    if not isinstance(montants, list) or len(montants) != 12:
+    reprendrait ceux d'avant.
+    `primes` : la part de chaque montant qui est une prime (None : pas dit). Une prime sans montant du mois s'ajoute au
+    montant habituel."""
+    primes = [None] * 12 if primes is None else primes
+    if any(not isinstance(x, list) or len(x) != 12 for x in (montants, primes)):
         raise ValueError("Il faut douze montants, de janvier à décembre.")
-    for m in montants:
+    for m in [*montants, *primes]:
         if m is not None and (isinstance(m, bool) or not isinstance(m, int) or m < 0):
             raise ValueError("Un montant du mois est un nombre de centimes positif (ou vide).")
     if isinstance(annee, bool) or not isinstance(annee, int) or not 1900 <= annee <= 2999:
@@ -271,12 +277,18 @@ def enregistrer_mois(conn: sqlite3.Connection, personne_id: int | None, id: int,
     with transaction(conn):
         revenu = _revenu(conn, id)
         libelle = revenu["libelle"]
+        montants = [(revenu["montant"] or 0) + p if m is None and p else m for m, p in zip(montants, primes)]
+        for i, (m, p) in enumerate(zip(montants, primes), start=1):
+            if m is not None and p is not None and p > m:
+                raise ValueError(f"La prime du mois {i} dépasse le total du mois : le montant du mois est le salaire"
+                                 " et la prime réunis.")
         if all(m is None for m in montants) and conn.execute(
                 "SELECT 1 FROM revenus_mois WHERE revenu_id = ? AND annee < ?", (id, annee)).fetchone():
             montants = [revenu["montant"] or 0, *montants[1:]]
         conn.execute("DELETE FROM revenus_mois WHERE revenu_id = ? AND annee = ?", (id, annee))
-        conn.executemany("INSERT INTO revenus_mois (revenu_id, annee, mois, montant) VALUES (?, ?, ?, ?)",
-                         [(id, annee, m, v) for m, v in enumerate(montants, start=1) if v is not None])
+        conn.executemany("INSERT INTO revenus_mois (revenu_id, annee, mois, montant, prime) VALUES (?, ?, ?, ?, ?)",
+                         [(id, annee, m, v, p) for m, (v, p) in enumerate(zip(montants, primes), start=1)
+                          if v is not None])
         actions.noter(conn, personne_id, "revenu : montants du mois", f"{libelle} ({annee})")
 
 

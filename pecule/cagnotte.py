@@ -4,7 +4,8 @@
 Deux façons de la remplir :
 - **chaque mois** : le même versement toute l'année (le coût annuel divisé par douze, à l'euro au-dessus). `a_avoir` est ce
   que la cagnotte doit déjà contenir pour que ce rythme suffise dès la prochaine échéance ; `manque`, ce qui lui manque ;
-- **sur les primes** : un mois de prime rapporte 20 % de plus que le mois médian (taux_charges.PIC). Chaque prime
+- **sur les primes** : les primes saisies dans la grille des revenus (« dont prime ») ; pour un mois où rien n'est dit,
+  un mois qui rapporte 20 % de plus que le mois médian (taux_charges.PIC) en est une, estimée. Chaque prime
   garde de quoi payer ce qui tombe après elle, jusqu'à la prime suivante comprise ; ce qui tombe avant la première
   prime doit déjà être de côté.
 
@@ -19,7 +20,7 @@ from datetime import date
 from . import actions, epargne
 from .a_venir import a_venir_du, jour_du_mois, mois_plus
 from .db import transaction
-from .echeancier import Echeance, _fins_de_credit, du, periodicites, rythme
+from .echeancier import Echeance, _fins_de_credit, du, periodicites, primes_prevues, rythme
 from .tableau_de_bord import compte_suivi
 from .taux_charges import PIC, _mediane, revenus_par_mois
 
@@ -87,20 +88,30 @@ def _echeances(conn: sqlite3.Connection, aujourdhui: date, nombre: int) -> tuple
     return sorted(trouvees, key=lambda e: (e["date"], -e["montant"], e["charge_id"])), annuel
 
 
-def _primes(conn: sqlite3.Connection, aujourdhui: date, nombre: int) -> list[tuple[str, int, int]]:
-    """Les mois de prime sur `nombre` mois à partir de celui-ci : (mois, revenus, ce qui dépasse le mois médian). Le mois
-    en cours ne compte que si un revenu y est encore attendu."""
+def _primes(conn: sqlite3.Connection, aujourdhui: date, nombre: int) -> list[tuple[str, int, int, bool]]:
+    """Les mois de prime sur `nombre` mois à partir de celui-ci : (mois, revenus, prime, saisie ?). La prime est celle
+    qui a été saisie, tous revenus réunis, sinon ce qui dépasse le mois médian. Le mois en cours ne compte que si un
+    revenu y est encore attendu."""
     par_annee: dict[int, list[int]] = {}
+    saisies: dict[int, dict[int, int]] = {}
     trouves = []
     for k in range(nombre):
         a, m = mois_plus(aujourdhui.year, aujourdhui.month, k)
         revenus = par_annee.setdefault(a, revenus_par_mois(conn, a) if a not in par_annee else [])
-        mediane = _mediane(revenus)
-        if not mediane or revenus[m - 1] <= mediane * PIC:
+        if a not in saisies:
+            saisies[a] = {}
+            for du_revenu in primes_prevues(conn, a).values():
+                for n, p in du_revenu.items():
+                    saisies[a][n] = saisies[a].get(n, 0) + p
+        prime = saisies[a].get(m)
+        if prime is None:
+            mediane = _mediane(revenus)
+            prime = revenus[m - 1] - mediane if mediane and revenus[m - 1] > mediane * PIC else 0
+        if not prime:
             continue
         if k == 0 and not a_venir_du(conn, compte_suivi(conn)).du_mois(a, m, "revenus"):
             continue
-        trouves.append((f"{a:04d}-{m:02d}", revenus[m - 1], revenus[m - 1] - mediane))
+        trouves.append((f"{a:04d}-{m:02d}", revenus[m - 1], prime, m in saisies[a]))
     return trouves
 
 
@@ -123,21 +134,21 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
         return [e for e in toutes if apres < e["mois"] <= jusqu_a]
 
     primes, avant_prime = [], None
-    prevues = _primes(conn, aujourdhui, 2 * HORIZON + 1) if annuel else []
+    prevues = _primes(conn, aujourdhui, 2 * HORIZON + 1)
     if any(p[0] in mois for p in prevues):
         siennes = entre("", prevues[0][0])
         besoin = sum(e["montant"] for e in siennes)
         avant_prime = {"montant": besoin, "manque": max(besoin - pot, 0), "echeances": siennes}
         reste = max(pot - besoin, 0)
-        for i, (cle, revenus, surplus) in enumerate(prevues):
+        for i, (cle, revenus, surplus, saisie) in enumerate(prevues):
             if cle not in mois:
                 break
-            fin = prevues[i + 1][0] if i + 1 < len(prevues) else toutes[-1]["mois"]
+            fin = prevues[i + 1][0] if i + 1 < len(prevues) else max([cle, *(e["mois"] for e in toutes)])
             siennes = entre(cle, fin)
             besoin = sum(e["montant"] for e in siennes)
             garder = max(besoin - reste, 0)
             reste = max(reste - besoin, 0)
-            primes.append({"mois": cle, "revenus": revenus, "surplus": surplus, "jusqu_a": fin, "besoin": besoin,
+            primes.append({"mois": cle, "revenus": revenus, "surplus": surplus, "saisie": saisie, "jusqu_a": fin, "besoin": besoin,
                            "a_garder": garder, "suffit": garder <= surplus, "libre": max(surplus - garder, 0),
                            "echeances": siennes})
     return {"echeances": echeances, "annuel": annuel, "mensuel": mensuel, "a_avoir": a_avoir, "pot": pot,

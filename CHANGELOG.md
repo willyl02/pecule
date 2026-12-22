@@ -1,5 +1,14 @@
 # Historique des versions
 
+## 0.23.0 — Dont prime
+
+- **Dont prime** : dans la grille d'un salaire irrégulier (Revenus), écris sous chaque mois la part qui est une prime, même
+  à peu près. La cagnotte et « Que faire de cette prime ? » prennent ton montant ; sans rien, Pécule l'estime comme avant et
+  le dit.
+- « Que faire de cette prime ? » rappelle que c'est une simulation : rien n'est enregistré. Il propose aussi les primes
+  quand il n'y a aucune charge annuelle.
+- La cagnotte des charges annuelles explique en une phrase ce qu'elle est.
+
 ## 0.22.0 — Anticiper, partager, faire le bilan
 
 **Anticiper**

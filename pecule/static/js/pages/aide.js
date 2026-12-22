@@ -191,7 +191,9 @@ const GUIDE = [
     de 50 à 70 %, à surveiller ; au-delà, élevé. Ajoute la tuile au Tableau de bord par « Modifier la vue → Ajouter une
     tuile ».</p>`],
   ["archive", "La cagnotte des charges annuelles",
-   `<p>Dans <a href="#/charges">Charges</a> : les charges qui ne tombent pas tous les mois (assurance, taxe, abonnement
+   `<p>La cagnotte n'est pas un compte : c'est l'argent à garder pour les grosses factures de l'année. Pécule dit combien, toi
+    tu le gardes où tu veux.</p>
+    <p>Dans <a href="#/charges">Charges</a> : les charges qui ne tombent pas tous les mois (assurance, taxe, abonnement
     annuel), mois par mois, et ce qu'il faut garder pour les payer. Deux façons : un versement égal <b>chaque mois</b>, ou
     une part de <b>chaque prime</b>, assez grosse pour tenir jusqu'à la suivante.</p>
     <p>Sous « Déjà dans la cagnotte », « Modifier » dit où elle est : un livret, ou un montant tapé à la main. Pécule dit
@@ -199,7 +201,8 @@ const GUIDE = [
   ["bank", "Que faire de cette prime ?",
    `<p>Dans <a href="#/epargne">Épargne</a> : tape une somme, Pécule compare ce qu'elle rapporte si tu complètes la cagnotte
     des charges annuelles, si tu rembourses un crédit en avance (lequel, combien d'intérêts et de mois en moins, indemnité
-    maximale déduite) ou si tu la mets sur un livret. Il propose une répartition ; rien n'est enregistré.</p>
+    maximale déduite) ou si tu la mets sur un livret. Il propose une répartition. C'est une simulation : aucun
+    clic n'enregistre quoi que ce soit ni ne déplace d'argent.</p>
     <p>Pour un crédit immobilier, l'indemnité affichée est le maximum que la loi autorise : ton contrat peut prévoir moins.
     Vérifie-le avant de rembourser.</p>`],
   ["income", "Les revenus",
@@ -213,6 +216,9 @@ const GUIDE = [
     devine le mot propre à chacun d'après les montants (vérifie-le). Le choix de l'année au-dessus de la grille prépare
     l'année suivante ; tant qu'elle n'a pas ses propres montants, elle reprend ceux de l'année d'avant (primes
     comprises).</p>
+    <p><b>Dont prime</b> : sous chaque mois, écris la part qui est une prime, même à peu près. La cagnotte et « Que faire de
+    cette prime ? » prennent alors ce montant. Sans rien, Pécule l'estime : un mois qui dépasse de 20 % le mois médian, tous
+    revenus réunis. 0 : pas de prime ce mois-là.</p>
     <p>Dans <a href="#/prevision">la Prévision</a>, le poste d'une catégorie qui contient un salaire irrégulier suit ces
     montants mois par mois (la colonne Réglage affiche « revenus ») ; une saisie par-dessus un mois reste possible.</p>`],
   ["chart", "L'analyse",

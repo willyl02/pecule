@@ -3,7 +3,7 @@ import pytest
 
 from datetime import date
 
-from pecule import actions, personnes, recurrent
+from pecule import actions, personnes, prevision, recurrent
 
 
 @pytest.fixture
@@ -144,6 +144,24 @@ def test_revenu_irregulier_montants_du_mois_et_cout_annuel(conn, qui):
     recurrent.enregistrer(conn, qui, "revenus", id=i, champs={"variable": False})
     assert recurrent.lister(conn, "revenus", annee=2026)[0]["cout_annuel"] == 12 * 200000   # décoché : l'habituel
     assert actions.lister(conn)[1]["quoi"] == "revenu : montants du mois"
+
+
+def test_dont_prime(conn, qui):
+    i = _revenu(conn, qui, variable=True)
+    primes = [None] * 4 + [150000, 0] + [None] * 5 + [90000]
+    recurrent.enregistrer_mois(conn, qui, i, 2026, [None] * 5 + [210000] + [None] * 5 + [300000], primes)
+    d = recurrent.mois_du_revenu(conn, i, 2026)
+    assert d["primes"] == primes
+    assert (d["montants"][4], d["montants"][5], d["montants"][11]) == (350000, 210000, 300000)   # mai : habituel + prime
+    assert recurrent.lister(conn, "revenus", annee=2026)[0]["primes_prevues"] == primes
+    prevision.preparer(conn, qui, 2027)
+    assert recurrent.mois_du_revenu(conn, i, 2027)["primes"] == primes
+    for mauvais in ([1] * 11, [-1] + [None] * 11):
+        with pytest.raises(ValueError):
+            recurrent.enregistrer_mois(conn, qui, i, 2026, [None] * 12, mauvais)
+    with pytest.raises(ValueError, match="dépasse"):
+        recurrent.enregistrer_mois(conn, qui, i, 2026, [100] + [None] * 11, [200] + [None] * 11)
+    assert recurrent.mois_du_revenu(conn, i, 2026)["primes"] == primes
 
 
 def test_revenu_irregulier_refuse_les_montants_impossibles(conn, qui):

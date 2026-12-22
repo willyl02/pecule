@@ -71,6 +71,20 @@ def test_sur_les_primes(conn, foyer):
         "2027-05", 150000, 120000, 30000, True)
 
 
+def test_la_prime_saisie_remplace_l_estimation(conn, foyer):
+    id = recurrent.enregistrer(conn, foyer, "revenus", id=None, champs=SALAIRE)
+    montants = [None] * 4 + [350000] + [None] * 6 + [300000]
+    # mars : 100 € seulement, sous le seuil de l'estimation ; mai : 0, pas une prime ; décembre : estimée
+    recurrent.enregistrer_mois(conn, foyer, id, 2026, montants, [None] * 2 + [10000, None, 0] + [None] * 7)
+    assert [(p["mois"], p["surplus"], p["saisie"]) for p in cagnotte.calculer(conn, LE)["primes"]] == [
+        ("2026-12", 100000, False), ("2027-03", 10000, True)]
+    recurrent.enregistrer_mois(conn, foyer, id, 2026, montants, [None] * 11 + [80000])
+    assert cagnotte.calculer(conn, LE)["primes"][0]["surplus"] == 80000
+    conn.execute("DELETE FROM charges")                              # sans charge annuelle, les primes restent proposées
+    assert [(p["mois"], p["a_garder"], p["libre"]) for p in cagnotte.calculer(conn, LE)["primes"]] == [
+        ("2026-12", 0, 80000), ("2027-05", 0, 150000)]
+
+
 def test_le_pot_allege_la_prime_et_une_prime_trop_petite_se_voit(conn, foyer):
     id = recurrent.enregistrer(conn, foyer, "revenus", id=None, champs=SALAIRE)
     recurrent.enregistrer_mois(conn, foyer, id, 2026, [None] * 4 + [300000] + [None] * 7)

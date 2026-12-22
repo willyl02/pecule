@@ -248,33 +248,38 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
   const ANNEE = new Date().getFullYear();
   const notePrimes = (annee) => (annee ? `Montants repris de ${annee} : « Enregistrer » les garde pour cette année, ajustés si tu veux.` : "");
   function grilleMois(l) {
-    const montants = l.mois_prevus || Array(12).fill(null);
+    const montants = l.mois_prevus || Array(12).fill(null), primes = l.primes_prevues || Array(12).fill(null);
     return `<fieldset class="rv-mois" ${l.variable ? "" : "hidden"}>
       <legend>Montant prévu de chaque mois
         <select name="annee_mois" aria-label="Année">${[ANNEE - 1, ANNEE, ANNEE + 1].map((a) => `<option ${
   a === ANNEE ? "selected" : ""}>${a}</option>`).join("")}</select></legend>
-      <div class="rv-grille">${MOIS.map((m, i) => `<label class="field"><span>${m}</span><input type="text" inputmode="decimal"
-        data-mois="${i + 1}" value="${pourChamp(montants[i])}" placeholder="${pourChamp(l.montant) || "habituel"}"></label>`).join("")}</div>
+      <div class="rv-grille">${MOIS.map((m, i) => `<div class="rv-case"><label class="field"><span>${m}</span><input type="text" inputmode="decimal"
+        data-mois="${i + 1}" value="${pourChamp(montants[i])}" placeholder="${pourChamp(l.montant) || "habituel"}"></label>
+        <label class="rv-prime"><span>dont prime<span class="sr-only"> en ${m}</span></span><input type="text" inputmode="decimal"
+        data-prime-mois="${i + 1}" value="${pourChamp(primes[i])}"></label></div>`).join("")}</div>
       <p class="rv-aide" data-repris ${l.mois_repris_de ? "" : "hidden"}>${notePrimes(l.mois_repris_de)}</p>
-      <p class="rv-aide">Vide : le montant habituel. 0 : rien ce mois-là. Ces montants nourrissent la projection du mois
+      <p class="rv-aide"><b>Dont prime</b> : la part du montant qui est une prime, même à peu près. Le montant du mois est le
+        total, prime comprise ; si tu le laisses vide, la prime s'ajoute au montant habituel. Sans rien, Pécule estime les
+        primes d'après les gros mois ; 0 : pas de prime ce mois-là.</p>
+      <p class="rv-aide">Montant vide : le montant habituel. 0 : rien ce mois-là. Ces montants nourrissent la projection du mois
         et la prévision.</p>
       <div class="inline-actions"><button class="btn" type="button" data-reel>${icone("download")}Reprendre le réel des mois passés</button>
         <span class="rv-critere" role="status"></span></div>
     </fieldset>`;
   }
 
-  function montantsGrille(form) {
-    return [...form.querySelectorAll("[data-mois]")].map((champ) => {
+  function montantsGrille(form, selecteur = "[data-mois]", quoi = "Montant") {
+    return [...form.querySelectorAll(selecteur)].map((champ, i) => {
       const v = versCentimes(champ.value);
-      if (Number.isNaN(v) || (v !== null && v < 0)) throw new Error(`Montant de ${MOIS[champ.dataset.mois - 1]} illisible.`);
+      if (Number.isNaN(v) || (v !== null && v < 0)) throw new Error(`${quoi} de ${MOIS[i]} illisible.`);
       return v;
     });
   }
 
   /** Remplit la grille ; un mois sans valeur est vidé (effacer) ou laissé tel qu'il est (le réel ne touche pas aux
    *  mois pas encore finis, qu'on a peut-être déjà saisis). */
-  function remplirGrille(form, montants, { effacer = false } = {}) {
-    form.querySelectorAll("[data-mois]").forEach((champ, i) => {
+  function remplirGrille(form, montants, { effacer = false, selecteur = "[data-mois]" } = {}) {
+    form.querySelectorAll(selecteur).forEach((champ, i) => {
       if (montants[i] !== null && montants[i] !== undefined) champ.value = pourChamp(montants[i]);
       else if (effacer) champ.value = "";
     });
@@ -411,6 +416,7 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       try {
         const r = await api.get(`/api/revenus/${form.dataset.id}/mois?annee=${e.target.value}`);
         remplirGrille(form, r.montants, { effacer: true });
+        remplirGrille(form, r.primes, { effacer: true, selecteur: "[data-prime-mois]" });
         const note = form.querySelector("[data-repris]");
         note.hidden = !r.repris_de;
         note.textContent = notePrimes(r.repris_de);
@@ -424,7 +430,8 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
     e.preventDefault();
     try {
       const champs = lireFormulaire(form);
-      const mois = champs.variable ? { annee: Number(form.annee_mois.value), montants: montantsGrille(form) } : null;
+      const mois = champs.variable ? { annee: Number(form.annee_mois.value), montants: montantsGrille(form),
+        primes: montantsGrille(form, "[data-prime-mois]", "Prime") } : null;
       if (form.dataset.id) {
         await api.put(`/api/${quoi}/${form.dataset.id}`, champs);
         if (mois) await api.put(`/api/revenus/${form.dataset.id}/mois`, mois);

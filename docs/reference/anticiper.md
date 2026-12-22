@@ -24,7 +24,9 @@ alimente un livret, ou rangée en Épargne, n'en fait pas partie.
 
 - **Chaque mois** : coût annuel / 12, à l'euro au-dessus. `a_avoir` = ce que la cagnotte doit déjà contenir pour que ce
   rythme suffise dès la prochaine échéance ; `manque` = ce qui lui manque.
-- **Sur les primes** : un mois de prime rapporte 20 % de plus que le mois médian. Chaque prime garde de quoi payer ce qui
+- **Sur les primes** : la prime saisie dans la grille d'un revenu irrégulier (`revenus_mois.prime`, comprise dans le montant
+  du mois), tous revenus réunis. Un mois où rien n'est dit est estimé : 20 % de plus que le mois médian, et la prime est
+  l'écart à ce mois médian ; 0 saisi : pas de prime. Chaque prime garde de quoi payer ce qui
   tombe après elle, jusqu'à la suivante comprise. Ce qui tombe avant la première doit déjà être de côté.
 
 Ce qui est déjà de côté : un montant saisi, ou le solde d'un livret (table `meta`).

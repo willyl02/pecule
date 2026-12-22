@@ -8,14 +8,16 @@ import { nomMois } from "./nav-mois.js";
 
 const lire = (texte) => `<details class="tb-lire"><summary>${icone("info")}Comment lire</summary>${texte}</details>`;
 const taux = (t) => (t === null || t === undefined ? "taux inconnu" : `${(t * 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`);
-const GENRES = { cagnotte: "Mets", credit: "Rembourse", epargne: "Garde" };
+const GENRES = { cagnotte: "Mettre", credit: "Rembourser", epargne: "Garder" };
 const VERS = { cagnotte: "dans la", credit: "sur", epargne: "sur" };
 
 function conseil(d) {
   return `<section class="pr-conseil"><h3>Une répartition possible pour <span class="montant">${euros(d.montant)}</span>${d.mois ? `, en ${nomMois(d.mois)}` : ""}</h3><ol>${d.conseil.map((c) => `
     <li data-genre="${c.genre}">${GENRES[c.genre]} <b class="montant">${euros(c.montant)}</b> ${VERS[c.genre]}
       <b>${echapper(c.genre === "cagnotte" ? "cagnotte des charges annuelles" : c.nom === "Un livret" ? "un livret" : c.nom)}</b>${c.genre === "cagnotte"
-  ? (d.mois ? " : de quoi payer ce qui tombe jusqu'à la prime suivante" : " : les prochaines grosses échéances ne sont pas couvertes") : c.genre === "credit" ? " : il coûte plus que l'épargne ne rapporte" : ""}.</li>`).join("")}</ol></section>`;
+  ? (d.mois ? " : de quoi payer ce qui tombe jusqu'à la prime suivante" : " : les prochaines grosses échéances ne sont pas couvertes") : c.genre === "credit" ? " : il coûte plus que l'épargne ne rapporte" : ""}.</li>`).join("")}</ol>
+    <p class="pr-origine">C'est une simulation : Pécule n'enregistre rien et ne déplace pas d'argent. La
+      <a href="#/charges">cagnotte</a>, c'est ce que tu gardes de côté pour les factures annuelles.</p></section>`;
 }
 
 function credit(c) {
@@ -66,12 +68,17 @@ enregistrer({
       <button type="submit" class="btn btn-primary">Comparer</button>
       ${primes.length ? '<button type="button" class="btn btn-ghost" data-prime="" aria-pressed="false">je l\'ai déjà</button>' : ""}
       ${primes.slice(0, 3).map((p) => `<button type="button" class="btn btn-ghost" data-prime="${p.mois}" aria-pressed="false">prime de ${nomMois(p.mois)}</button>`).join("")}</form>
-      <div class="pr-resultat" aria-live="polite"></div>${AIDE}`;
+      <p class="pr-origine" data-origine hidden></p><div class="pr-resultat" aria-live="polite"></div>${AIDE}`;
     const f = corps.querySelector("form"), sortie = corps.querySelector(".pr-resultat");
     const comparer = async () => {
       const montant = versCentimes(f.elements.montant.value);
       if (!montant || Number.isNaN(montant) || montant < 0) { sortie.innerHTML = '<p class="msg">Écris un montant, par exemple 1 500.</p>'; return; }
       f.querySelectorAll("[data-prime]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.prime === (prevue?.mois || ""))));
+      const origine = corps.querySelector("[data-origine]");
+      origine.hidden = !prevue;
+      if (prevue) origine.innerHTML = prevue.saisie ? 'Montant repris de « dont prime », dans <a href="#/revenus">Revenus</a>.'
+        : `Prime estimée : ce que ${nomMois(prevue.mois)} a de plus qu'un mois ordinaire. Pour donner le vrai montant, remplis
+          « dont prime » dans la grille du salaire, dans <a href="#/revenus">Revenus</a>.`;
       try { sortie.innerHTML = resultat(await api.get(`/api/prime?montant=${montant}${prevue ? `&mois=${prevue.mois}` : ""}`)); }
       catch (err) { sortie.innerHTML = `<p class="msg">${echapper(err.message)}</p>`; }
     };

@@ -117,8 +117,8 @@ def preparer(conn: sqlite3.Connection, personne_id: int | None, annee: int) -> d
         conn.executemany("INSERT INTO prevision_reglages (annee, poste, categorie, valeur) VALUES (?, ?, ?, ?)",
                          [(annee, poste, categorie, valeur) for poste, categorie, valeur, _ in reglages])
         for id, origine in revenus:
-            conn.execute("INSERT INTO revenus_mois (revenu_id, annee, mois, montant)"
-                         " SELECT revenu_id, ?, mois, montant FROM revenus_mois WHERE revenu_id = ? AND annee = ?",
+            conn.execute("INSERT INTO revenus_mois (revenu_id, annee, mois, montant, prime)"
+                         " SELECT revenu_id, ?, mois, montant, prime FROM revenus_mois WHERE revenu_id = ? AND annee = ?",
                          (annee, id, origine))
         if reglages or revenus:
             actions.noter(conn, personne_id, "prévision : année préparée",

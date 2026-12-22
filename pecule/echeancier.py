@@ -89,6 +89,18 @@ def mois_prevus(conn: sqlite3.Connection, annee: int) -> dict[int, dict[int, int
     return prevus
 
 
+def primes_prevues(conn: sqlite3.Connection, annee: int) -> dict[int, dict[int, int]]:
+    """Les primes saisies (« dont prime ») des revenus irréguliers, prises dans la même année que leurs montants :
+    revenu → {mois: prime}. Un mois absent : rien n'a été dit."""
+    primes: dict[int, dict[int, int]] = {}
+    for rid, mois, prime in conn.execute(
+            "SELECT m.revenu_id, m.mois, m.prime FROM revenus_mois m JOIN revenus r ON r.id = m.revenu_id"
+            " WHERE r.variable = 1 AND m.prime IS NOT NULL AND m.annee ="
+            " (SELECT max(annee) FROM revenus_mois WHERE revenu_id = m.revenu_id AND annee <= ?)", (annee,)):
+        primes.setdefault(rid, {})[mois] = prime
+    return primes
+
+
 def annees_des_montants(conn: sqlite3.Connection, annee: int) -> dict[int, int]:
     """Revenu → l'année d'où viennent ses montants prévus pour `annee` (elle-même, ou une année d'avant)."""
     return dict(conn.execute("SELECT revenu_id, max(annee) FROM revenus_mois WHERE annee <= ? GROUP BY revenu_id",
