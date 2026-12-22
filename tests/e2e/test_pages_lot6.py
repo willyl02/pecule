@@ -125,9 +125,9 @@ def test_patrimoine_s_affiche(ouvrir):
     assert len(mois) == 11
     assert [s["nom"] for s in series(page, "#pa-graphique")] == ["Comptes", "Livrets", "Biens", "Dettes", "Net"]
     assert page.locator("#pa-tuiles .tb-tuile").count() == 4
-    # en tête de page, juste après les projets d'épargne (lot 10)
-    assert page.evaluate("[...document.querySelectorAll('#page section.card')].slice(0, 2)"
-                         ".map((s) => s.id || s.dataset.carte)") == ["projets", "ep-patrimoine"]
+    # en tête de page, après les projets d'épargne (lot 10) et « Que faire de cette prime ? »
+    assert page.evaluate("[...document.querySelectorAll('#page section.card')].slice(0, 3)"
+                         ".map((s) => s.id || s.dataset.carte)") == ["projets", "prime", "ep-patrimoine"]
     assert all(n in page.inner_text("#pa-legende") for n in ("Comptes", "Livrets", "Biens", "Dettes", "Net"))
     capturer("epargne-patrimoine")
     assert not erreurs

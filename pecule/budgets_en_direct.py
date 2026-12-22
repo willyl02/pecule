@@ -2,8 +2,8 @@
 ce qu'il reste et si le rythme tient jusqu'à la fin du mois. Les budgets sont ceux de la Prévision (le réglage de
 l'année, ou la saisie du mois), les dépenses celles de la vision budget, achats de carte à leur date.
 
-États : `sans` (pas de budget), `attente` (rien n'est encore relevé ce mois-ci), `depasse`, `vite` (en cours de mois, la part dépensée dépasse de plus de dix points la
-part du mois déjà relevée), `ok`.
+États : `sans` (pas de budget), `attente` (rien n'est encore relevé ce mois-ci), `depasse`, `vite`
+(en cours de mois, la part dépensée dépasse de plus de dix points la part du mois déjà relevée), `ok`.
 """
 from __future__ import annotations
 

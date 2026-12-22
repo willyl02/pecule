@@ -52,7 +52,7 @@ const AIDE = lire(`<p>Chaque dépense va à la personne à qui est la carte (ou 
     l'épargne ne sont pas des dépenses. Clique une catégorie pour voir ses opérations dans le Journal.</p>`);
 
 enregistrer({
-  id: "qui-achete", titre: "Qui achète quoi", page: "budget",
+  id: "qui-achete", titre: "Qui achète quoi", page: "budget", largeur: "moitie",
   async afficher(corps, ctx) {
     const adresse = (d) => `/api/qui-achete-quoi${d?.mois ? `?mois=${d.mois}` : d?.annee ? `?annee=${d.annee}` : ""}`;
     let d = await ctx.charger(adresse(ctx.reglages?.periode === "annee" ? { annee: ctx.annee } : null));

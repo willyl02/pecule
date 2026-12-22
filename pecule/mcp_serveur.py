@@ -8,6 +8,7 @@ centimes. Deux écritures : `enregistrer_analyse` (le texte de l'analyse du bila
 """
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections.abc import Callable
 from datetime import date
@@ -17,9 +18,9 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from . import (__version__, analyse, bilan, budget, cartes, compteurs, db, echelonnes, epargne, explorateur, fiscalite,
-               impot, journal, patrimoine, paypal, prevision, projets, recurrent, referentiels, surveillance, tableau_de_bord,
-               tendances)
+from . import (__version__, analyse, bilan, bilan_annuel, budget, budgets_en_direct, cagnotte, cartes, compteurs, db,
+               echelonnes, epargne, explorateur, fiscalite, impot, journal, patrimoine, paypal, prevision, projets,
+               qui_achete, recurrent, referentiels, surveillance, tableau_de_bord, tendances)
 from . import credits as les_credits
 from .projection import projeter
 
@@ -63,10 +64,18 @@ Repères :
   tant que les relevés ne sont pas tous importés, le taux du jour ne veut rien dire.
 - Dans la prevision, repris_de sur une ligne : l'année n'a pas encore son propre réglage, celui de cette année-là
   s'applique ; a_preparer dit ce que l'année emprunte encore (l'utilisateur les copie avec « Préparer » dans la page).
+- budgets_du_mois : où en est chaque budget ce mois-ci (dépensé, reste, rythme). cagnotte : les charges annuelles à
+  venir et combien garder par mois ou sur chaque prime pour les payer. qui_achete_quoi : les dépenses de chaque personne
+  d'après ses cartes ; « Commun » est ce qui n'est à personne en particulier. bilan_de_l_annee : une année en cours se
+  compare à la même période de l'année d'avant (comparaison), jamais à l'année entière.
+- Une opération partagée entre plusieurs catégories apparaît en plusieurs lignes ; montant_releve est alors son montant
+  entier sur le relevé.
 - credits : les crédits du foyer par rubrique (immobilier, banque, organisme), chacun avec son restant dû estimé
   aujourd'hui, sa mensualité, sa fin estimée, ses intérêts restants et ses échéances retrouvées dans le journal.
 """
 
+MOIS_INVALIDE = {"erreur": "Mois invalide : AAAA-MM."}
+_MOIS = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 BASE_ABSENTE = "Pécule n'a pas encore de base : ouvre Pécule une première fois."
 LECTURE = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 ECRITURE_ANALYSE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True,
@@ -104,7 +113,7 @@ def _resume(conn: sqlite3.Connection, du: str, au: str) -> dict:
 
 
 _CHAMPS_OPERATION = ("date", "type", "categorie", "sous_categorie", "libelle", "montant", "compte", "commentaire",
-                     "budget", "pointee")
+                     "budget", "pointee", "montant_releve")
 
 
 def creer(chemin: Path) -> MCPServer:
@@ -316,6 +325,42 @@ def creer(chemin: Path) -> MCPServer:
         sous-catégorie, besoin / envie / épargne face à la cible, les cinq plus grosses dépenses, le patrimoine en fin
         de mois et l'analyse déjà enregistrée (ou rien). Vision budget."""
         return lire(lambda c: bilan_ou_erreur(c, mois))
+
+    @serveur.tool(name="bilan_de_l_annee", annotations=LECTURE)
+    def lire_bilan_de_l_annee(annee: int) -> dict[str, Any]:
+        """Le bilan d'une année : revenus, dépenses, solde et taux d'épargne face à la même période de l'année d'avant
+        (avant, comparaison ; rien si le journal ne la couvre pas), mois par mois, par catégorie avec l'écart, besoin /
+        envie / épargne, les plus gros achats, les prélèvements dont le montant a changé, le patrimoine au début et à la
+        fin, ce qui a été payé sur chaque crédit. Vision budget, arrêté au dernier relevé (au)."""
+        return lire(lambda c: bilan_annuel.calculer(c, annee, date.today()))
+
+    @serveur.tool(name="budgets_du_mois", annotations=LECTURE)
+    def lire_budgets_du_mois(mois: str | None = None) -> dict[str, Any]:
+        """Les budgets d'un mois (AAAA-MM ; sans mois, le mois en cours) : pour chaque catégorie, le budget, ce qui est
+        déjà dépensé, ce qu'il reste, la moyenne des six mois d'avant et l'état (ok, vite : le rythme ne tient pas
+        jusqu'à la fin du mois, depasse, attente : aucun relevé encore ce mois-ci, sans : pas de budget)."""
+        def calcul(c):
+            if mois is None:
+                return budgets_en_direct.calculer(c, date.today())
+            if not _MOIS.fullmatch(mois):
+                return MOIS_INVALIDE
+            return budgets_en_direct.calculer(c, date.today(), (int(mois[:4]), int(mois[5:7])))
+        return lire(calcul)
+
+    @serveur.tool(name="cagnotte", annotations=LECTURE)
+    def lire_cagnotte() -> dict[str, Any]:
+        """La cagnotte des charges annuelles : les charges des douze prochains mois qui ne tombent pas tous les mois, ce
+        qui est déjà de côté pour elles, combien verser chaque mois, et combien garder sur chaque prime à venir."""
+        return lire(lambda c: cagnotte.calculer(c, date.today()))
+
+    @serveur.tool(name="qui_achete_quoi", annotations=LECTURE)
+    def lire_qui_achete_quoi(annee: int | None = None, mois: str | None = None) -> dict[str, Any]:
+        """Les dépenses de chaque personne du foyer par catégorie, d'après les comptes et les cartes qui sont à elle
+        (personne 0, « Commun » : un compte sans titulaire). mois (AAAA-MM) ou annee entière ; sans rien, le dernier
+        mois du journal. Vision budget, sans l'épargne."""
+        if mois is not None and not _MOIS.fullmatch(mois):
+            return MOIS_INVALIDE
+        return lire(lambda c: qui_achete.calculer(c, date.today(), annee=annee, mois=mois))
 
     @serveur.tool(name="patrimoine", annotations=LECTURE)
     def lire_patrimoine() -> dict[str, Any]:

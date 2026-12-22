@@ -41,12 +41,25 @@ const GUIDE = [
     relevés chargés.</p>
     <p>Plus court : la barre tout en haut du <a href="#/tableau-de-bord">Tableau de bord</a> (« Relevés CSV », « PayPal »,
     « Facture d'eau », « Facture d'électricité », « Impôts et taxes ») ouvre le choix des fichiers, puis Importer en montre
-    l'aperçu. Tu peux aussi y déposer tes fichiers.</p>`],
+    l'aperçu. Tu peux aussi y déposer tes fichiers.</p>
+    <p>Après l'import, <b>Dernier import : ce qui a changé</b> résume tout : les opérations ajoutées, les prélèvements qui
+    ont augmenté ou baissé, ce qui est attendu et pas encore vu, les nouveaux libellés, les budgets dépassés et ce qui
+    reste à classer. Il reste en tête de la page Importer.</p>
+    <p><b>Le rappel</b> : quand un relevé a plus de 10 jours de retard, un bandeau le dit en haut du Tableau de bord et le
+    badge « Journal à jour au » change de couleur. « Plus tard » le repousse de trois jours, pour toi seulement. Le délai
+    se règle dans Importer, au-dessus du journal des imports (« jamais » l'arrête).</p>`],
   ["warning", "Un trou entre deux relevés",
    `<p>Si le nouveau relevé commence plus d'un jour après la fin du précédent, l'aperçu l'annonce : « N jours manquants :
     retélécharge à partir du … ». Le mieux : retélécharge le relevé depuis cette date (un relevé qui recouvre des jours déjà
     chargés ne crée pas de doublons), puis dépose-le à la place. Si tu continues quand même, ces jours ne seront jamais
     importés : il faudra saisir leurs opérations à la main dans le <a href="#/journal">Journal</a>.</p>`],
+  ["split", "Partager une opération",
+   `<p>Un passage au supermarché, c'est parfois des courses, un vêtement et une ampoule. Dans le
+    <a href="#/journal">Journal</a>, ouvre l'opération (le crayon) puis « <b>Partager</b> » : choisis la catégorie et le
+    montant de chaque part. La première part prend ce qui reste ; « Ajouter une part » en crée d'autres.</p>
+    <p>Chaque part compte dans sa catégorie, partout (budgets, analyses, bilans). Pour la banque, rien ne change :
+    réimporter le relevé ne crée pas de doublon, pointer une part les pointe toutes, et une charge partagée reste un seul
+    prélèvement. « Modifier le partage » puis « Annuler le partage » remet l'opération entière.</p>`],
   ["upload", "Reprendre le classeur, puis comparer",
    `<p>Une seule fois, pour quitter Excel : ${reglage("reprise", "Reprise du classeur")}. Choisis le classeur : Pécule en lit
     une copie (le classeur n'est jamais modifié), montre ce qu'il va reprendre et les lignes qu'il n'a pas pu lire. « Reprendre
@@ -177,6 +190,18 @@ const GUIDE = [
     ne paie compte pour sa mensualité. Les versements vers l'épargne sont donnés à part. Sous 50 %, c'est confortable ;
     de 50 à 70 %, à surveiller ; au-delà, élevé. Ajoute la tuile au Tableau de bord par « Modifier la vue → Ajouter une
     tuile ».</p>`],
+  ["archive", "La cagnotte des charges annuelles",
+   `<p>Dans <a href="#/charges">Charges</a> : les charges qui ne tombent pas tous les mois (assurance, taxe, abonnement
+    annuel), mois par mois, et ce qu'il faut garder pour les payer. Deux façons : un versement égal <b>chaque mois</b>, ou
+    une part de <b>chaque prime</b>, assez grosse pour tenir jusqu'à la suivante.</p>
+    <p>Sous « Déjà dans la cagnotte », « Modifier » dit où elle est : un livret, ou un montant tapé à la main. Pécule dit
+    alors ce qu'il manque.</p>`],
+  ["bank", "Que faire de cette prime ?",
+   `<p>Dans <a href="#/epargne">Épargne</a> : tape une somme, Pécule compare ce qu'elle rapporte si tu complètes la cagnotte
+    des charges annuelles, si tu rembourses un crédit en avance (lequel, combien d'intérêts et de mois en moins, indemnité
+    maximale déduite) ou si tu la mets sur un livret. Il propose une répartition ; rien n'est enregistré.</p>
+    <p>Pour un crédit immobilier, l'indemnité affichée est le maximum que la loi autorise : ton contrat peut prévoir moins.
+    Vérifie-le avant de rembourser.</p>`],
   ["income", "Les revenus",
    `<p>Les rentrées qui reviennent (salaires, allocations…), dans le même tableau que les charges. Elles alimentent la
     projection du mois et la prévision ; leur jour d'encaissement les place dans le mois.</p>
@@ -212,6 +237,17 @@ const GUIDE = [
     <p>Par défaut, une catégorie de nature Épargne va en épargne ; pour les autres, la part couverte par les charges
     récurrentes est incompressible et le reste pilotable. Le tableau sous le schéma permet de ranger une catégorie dans
     un autre bloc.</p>`],
+  ["gauge", "Les budgets du mois en direct",
+   `<p>En tête de <a href="#/budget">Budget</a> : pour chaque catégorie, ce qui est dépensé, ce qu'il reste et les jours
+    restants. « <b>Ça part vite</b> » prévient quand le rythme ne tiendra pas jusqu'à la fin du mois, « Dépassé » quand
+    c'est fait. Tant qu'aucun relevé du mois n'est importé, la tuile le dit au lieu de faire croire que tout va bien.</p>
+    <p>Ce sont les budgets de la <a href="#/prevision">Prévision</a> : le crayon en change un, ici et
+    là-bas. Une catégorie sans budget propose sa moyenne des six derniers mois. Les flèches montrent les autres mois.</p>`],
+  ["users", "Qui achète quoi",
+   `<p>Aussi dans <a href="#/budget">Budget</a> : les dépenses de chacun, par catégorie, pour un mois ou une année. Dis
+    d'abord <b>à qui est chaque carte</b> (en bas de la tuile). Un compte ou une carte laissé « Commun » compte pour vous
+    deux : c'est le cas du compte joint, de ses prélèvements et des chèques. Un clic sur une catégorie ouvre ses
+    opérations.</p>`],
   ["bars", "Les graphiques",
    `<p><a href="#/graphiques">Graphiques</a> : l'année en sept graphiques. Le rythme des revenus et des dépenses et le
     solde du compte en fin de mois puis jour par jour (un point par journée jusqu'à la dernière date du journal, avec le
@@ -392,6 +428,12 @@ const GUIDE = [
     <b>Faire l'analyse maintenant</b>, ou laisse Pécule la faire tout seul : « Jamais d'elle-même », « Dès qu'un mois
     complet est importé », ou « Chaque mois, à partir du jour choisi » (pour le dernier mois complet sans analyse ; après
     un échec, Pécule réessaie quelques heures plus tard).</p>`],
+  ["print", "Le bilan de l'année, à imprimer",
+   `<p>Dans <a href="#/bilan">Bilan</a>, le bouton « Bilan de l'année » ouvre l'année entière : revenus, dépenses, épargne,
+    les mois, les catégories, les plus gros achats, les prélèvements qui ont bougé, le patrimoine et les crédits. Une année
+    en cours se compare aux <b>mêmes mois</b> de l'année d'avant ; si le journal ne les a pas tous, rien n'est comparé.</p>
+    <p>« <b>Imprimer</b> » sort deux pages A4, en clair même si Pécule est en sombre ; choisis « Enregistrer au format
+    PDF » comme imprimante pour en garder un fichier.</p>`],
   ["chat", "Poser tes questions à Claude",
    `<p>La tuile <b>Demander à Claude</b>, en tête du Tableau de bord, est une messagerie : pose ta question (« combien
     avons-nous épargné cette année ? », « le dernier import est-il complet ? »), Claude va chercher les chiffres dans
@@ -464,7 +506,7 @@ export async function afficher(conteneur) {
       échelonnés, les pages pour comprendre (analyse, tendances, explorateur, budget, graphiques), les cartes et PayPal,
       la surveillance et l'épargne, et la maison : l'eau, l'électricité et la fiscalité (taxe foncière, fiscalité locale,
       impôt sur le revenu), et pour voir clair : le reste à vivre du mois, le calendrier des prélèvements, le patrimoine,
-      les projets d'épargne, les hypothèses « Et si… », le bilan du mois et les crédits, avec Claude qui lit tout sans rien modifier, sauf écrire l'analyse du bilan du mois et enregistrer les crédits qu'on lui donne. Voici les
+      les projets d'épargne, les hypothèses « Et si… », le bilan du mois et de l'année et les crédits, avec Claude qui lit tout sans rien modifier, sauf écrire l'analyse du bilan du mois et enregistrer les crédits qu'on lui donne. Voici les
       gestes, pas à pas.</div></div></div>
     <div class="aide">
       <div class="cards aide-guide">${GUIDE.map(([ic, titre, texte], i) => `<details class="card"${i === 0 ? " open" : ""}>

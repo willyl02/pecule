@@ -31,8 +31,8 @@ TEXTE_MIN, TEXTE_MAX = 2, 40
 LARGEUR_CARTE: dict[str, int] = {
     **{carte: 12 for carte in vues.CARTES},
     "douze-mois": 8,
-    "rapprochement": 4, "flux-compte": 4, "excedent": 4, "socle-charges": 4, "credits-fins": 6, "taux-charges": 6, "budgets-mois": 6,
-    "qui-achete": 6,
+    "rapprochement": 4, "flux-compte": 4, "excedent": 4, "socle-charges": 4, "credits-fins": 6, "taux-charges": 6,
+    "budgets-mois": 6, "qui-achete": 6,
     "postes-lourds": 6, "fixe-variable": 6, "socle-categorie": 6, "depenses-identifiees": 6,
 }
 

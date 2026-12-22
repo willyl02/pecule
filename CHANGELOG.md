@@ -1,5 +1,27 @@
 # Historique des versions
 
+## 0.22.0 — Anticiper, partager, faire le bilan
+
+**Anticiper**
+- **Budgets du mois en direct** (Budget) : dépensé, reste et jours restants pour chaque catégorie, avec une alerte quand
+  le rythme ne tiendra pas. Le crayon change le budget, ici et dans la Prévision.
+- **Cagnotte des charges annuelles** (Charges) : combien garder, chaque mois ou sur chaque prime, pour payer les charges
+  qui ne tombent pas tous les mois.
+- **« Que faire de cette prime ? »** (Épargne) : la même somme dans la cagnotte, dans un crédit (lequel) ou sur un livret,
+  avec ce que chaque choix rapporte.
+
+**Comprendre**
+- **Qui achète quoi** (Budget) : dis à qui est chaque carte, et vois les dépenses de chacun par catégorie.
+- **Bilan de l'année** (Bilan → « Bilan de l'année ») : deux pages A4 à imprimer, comparées aux mêmes mois de l'année d'avant.
+- **Partager une opération** entre plusieurs catégories (Journal → crayon → « Partager »). Réimporter le relevé ne crée
+  pas de doublon et la charge reste reconnue.
+
+**Importer**
+- Un **résumé après chaque import** : ce qui a changé, les prélèvements qui ont bougé, ce qui manque, ce qui reste à classer.
+- Un **rappel** quand un relevé a plus de 10 jours de retard (réglable, ou jamais, dans Importer).
+
+Claude lit aussi les budgets du mois, la cagnotte, qui achète quoi et le bilan de l'année (31 outils).
+
 ## 0.21.0 — Prêt pour 2027, et des chiffres plus justes
 
 **Changer d'année**

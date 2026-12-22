@@ -150,3 +150,14 @@ déjà présentes ignorées, dont M par référence`).
    `x achat(s), y prélèvement(s) bancaire(s)`.
 
 Le rapprochement avec le journal bancaire est décrit dans [cartes-paypal.md](cartes-paypal.md).
+
+## 8. Le résumé et le rappel (Pécule, 0.22.0)
+
+**Résumé du dernier import** (`pecule/resume_import.py`) : tous les fichiers importés ensemble. Il se recalcule sur le
+journal d'aujourd'hui : une ligne classée depuis n'est plus « à classer ». Un prélèvement « a bougé » au-delà de 1 € et de
+2 % par rapport au dernier d'avant cet import. Les opérations d'un import repris du classeur ne lui sont pas liées : ce
+sont alors celles de son compte, sur ses dates.
+
+**Rappel** (`pecule/rappel_import.py`) : un relevé (compte suivi, chaque carte) est en retard au-delà du seuil (10 jours
+par défaut ; 5, 10, 15, 30 ou jamais). Un compte sans rien depuis 60 jours, quand d'autres sont à jour, est tenu pour
+fermé. « Plus tard » : trois jours, pour la personne qui l'a demandé.

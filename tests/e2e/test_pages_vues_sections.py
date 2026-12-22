@@ -82,8 +82,9 @@ def test_modifier_la_vue_d_une_section(ouvrir):
 def test_zone_videe_reste_vide_et_se_remplit(ouvrir):
     page, erreurs, _ = ouvrir("budget", "[data-zone='budget'] > [data-carte='schema-flux']")
     page.click(".vue-outils [data-vue='modifier']")
-    page.click("[data-zone='budget'] > [data-carte='schema-flux'] [data-outil='retirer']")
-    attendre(lambda: page.locator("[data-zone='budget'] > .tuile").count() == 0)
+    for reste, carte in ((2, "budgets-mois"), (1, "qui-achete"), (0, "schema-flux")):
+        page.click(f"[data-zone='budget'] > [data-carte='{carte}'] [data-outil='retirer']")
+        attendre(lambda: page.locator("[data-zone='budget'] > .tuile").count() == reste)
     page.click(".vue-outils [data-vue='terminer']")
     page.wait_for_selector(".vue-outils [data-vue='modifier']")
     attendre(lambda: page.locator("#bu-table tbody tr").count() > 0)

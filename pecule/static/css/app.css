@@ -1864,7 +1864,11 @@ body.installation .main { border-left: 0; }
 .ri-calme svg { width: 17px; height: 17px; }
 .im-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 #im-rappel { font-size: 14px; color: var(--ink-2); }
-@media (max-width: 640px) { .qa-barres { display: none; } .qa-table th, .qa-table td { padding-left: 4px; padding-right: 4px; font-size: 13.5px; } }
+@media (max-width: 640px) {
+  .qa-barres { display: none; }
+  .qa-table th, .qa-table td { padding-left: 4px; padding-right: 4px; font-size: 13px; }
+  .qa-table th { white-space: normal; }
+}
 
 /* ---- le bilan de l'année ---- */
 .ba-phrase { font-size: 17px; line-height: 1.5; max-width: 75ch; margin: 0 0 14px; }

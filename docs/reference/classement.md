@@ -86,3 +86,16 @@ sous-catégorie (R16), nouveau nom (R17), et un aperçu calculé :
   un renommage les met tous à jour.
 - Mode 1 avec une règle existante sur le même mot-clé (même texte, sans casse) : la règle est mise à jour, pas
   dupliquée.
+
+## 6. Partager une opération (Pécule, 0.22.0)
+
+Une opération peut être répartie entre plusieurs catégories (deux parts au moins, dont la somme fait son montant). La
+première part **garde la ligne** du relevé (son id, sa référence, son import) avec un montant réduit ; `montant_releve` y
+garde le montant d'origine et `partage`, sur toutes les parts, désigne cette ligne.
+
+- Les sommes par catégorie lisent `operations` : chaque part compte dans la sienne.
+- Tout ce qui compare le journal à la banque ou à une échéance (doublons d'import, PayPal, rattachement des charges,
+  crédits, retards) lit la vue `releve` : une ligne par opération, à son montant d'origine.
+- Une part est « classée à la main » : ni les règles rejouées ni le reclassement par libellé n'y touchent.
+- Pointer une part les pointe toutes. Le montant d'une part ne se change, et une part ne se supprime, qu'en refaisant ou en
+  annulant le partage. Une opération hors budget ne se partage pas.

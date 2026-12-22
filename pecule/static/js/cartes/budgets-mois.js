@@ -56,7 +56,7 @@ const AIDE = lire(`<p>Les budgets sont ceux de <a href="#/prevision">la Prévisi
     catégorie ici, coche « budget variable » dans <a href="#/reglages/referentiels">Réglages → Listes</a>.</p>`);
 
 enregistrer({
-  id: "budgets-mois", titre: "Budgets du mois", page: "budget",
+  id: "budgets-mois", titre: "Budgets du mois", page: "budget", largeur: "moitie",
   async afficher(corps, ctx) {
     let d = await ctx.charger("/api/budgets-du-mois");
     const courant = d.statut === "en_cours" ? d.mois : null;

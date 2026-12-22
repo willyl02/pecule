@@ -14,7 +14,7 @@ from pecule import db, mcp_serveur, referentiels
 OUTILS = {"statut", "operations", "resume_periode", "tableau_de_bord", "prevision", "charges", "revenus", "echelonnes",
           "analyse", "detail_categorie", "tendances", "explorer", "budget", "categories", "cartes", "paypal",
           "surveillance", "epargne", "eau", "electricite", "fiscalite", "bilan_du_mois", "patrimoine", "projets_epargne",
-          "credits", "enregistrer_analyse", "enregistrer_credits"}
+          "credits", "bilan_de_l_annee", "budgets_du_mois", "cagnotte", "qui_achete_quoi", "enregistrer_analyse", "enregistrer_credits"}
 ECRITURES = {"enregistrer_analyse", "enregistrer_credits"}
 RACINE = Path(__file__).resolve().parents[1]
 
@@ -61,12 +61,27 @@ def base(tmp_path):
 
 def test_outils_en_lecture_seule_sauf_l_analyse(base):
     outils = _async(mcp_serveur.creer(base).list_tools())
-    assert {o.name for o in outils} == OUTILS and len(OUTILS) == 27
+    assert {o.name for o in outils} == OUTILS and len(OUTILS) == 31
     for o in outils:
         assert o.annotations.read_only_hint is (o.name not in ECRITURES), o.name
         assert o.annotations.open_world_hint is False and o.description, o.name
     ecriture = next(o for o in outils if o.name == "enregistrer_analyse")
     assert ecriture.annotations.destructive_hint is False and ecriture.annotations.idempotent_hint is True
+
+
+def test_anticiper_et_bilan_de_l_annee(base):
+    serveur = mcp_serveur.creer(base)
+    b = _appeler(serveur, "bilan_de_l_annee", annee=2026)
+    assert (b["chiffres"]["revenus"], b["chiffres"]["depenses"], b["au"]) == (200000, 52000, "2026-02-05")
+    assert _appeler(serveur, "bilan_de_l_annee", annee=2020)["mois"] == []
+    m = _appeler(serveur, "budgets_du_mois", mois="2026-01")
+    assert m["mois"] == "2026-01"
+    assert "erreur" in _appeler(serveur, "budgets_du_mois", mois="janvier")
+    assert "erreur" not in _appeler(serveur, "budgets_du_mois")
+    assert "erreur" not in _appeler(serveur, "cagnotte")
+    q = _appeler(serveur, "qui_achete_quoi", mois="2026-01")
+    assert "erreur" not in q and "erreur" not in _appeler(serveur, "qui_achete_quoi", annee=2026)
+    assert "erreur" in _appeler(serveur, "qui_achete_quoi", mois="janvier")
 
 
 def test_operations_filtrees(base):
@@ -123,7 +138,8 @@ def test_chaque_outil_repond_sur_la_demo(tmp_path, monkeypatch):
         "paypal": {"annee": 2026, "nature": "Achat"}, "surveillance": {}, "epargne": {"annee": 2026},
         "eau": {}, "electricite": {}, "fiscalite": {"onglet": "impot"}, "bilan_du_mois": {}, "patrimoine": {},
         "projets_epargne": {},
-        "credits": {},
+        "credits": {}, "bilan_de_l_annee": {"annee": 2026}, "budgets_du_mois": {}, "cagnotte": {},
+        "qui_achete_quoi": {"annee": 2026},
     }
     assert set(appels) == OUTILS - ECRITURES
     for nom, arguments in appels.items():
