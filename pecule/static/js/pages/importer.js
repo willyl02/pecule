@@ -4,6 +4,7 @@ import * as api from "../api.js";
 import * as documents from "../documents.js";
 import { dateCourte, echapper, euros } from "../format.js";
 import { icone } from "../icones.js";
+import { montrerResume } from "../resume-import.js";
 
 const pluriel = (n, mot, pl = `${mot}s`) => `${n.toLocaleString("fr-FR")} ${n > 1 ? pl : mot}`;
 const echec = (err) => api.toast(err.message, "erreur");
@@ -106,13 +107,16 @@ export async function afficher(conteneur, parametres) {
     </label>
     <section id="im-documents" aria-live="polite"></section>
     <section id="im-apercu" aria-live="polite"></section>
-    <h2 class="im-h2">Journal des imports</h2>
+    <div id="im-resume"></div>
+    <div class="im-tete"><h2 class="im-h2">Journal des imports</h2><label id="im-rappel" hidden>Prévenir quand le journal a du retard
+      <select aria-label="Prévenir quand le journal a du retard"></select></label></div>
     <div id="im-journal"></div>`;
   const depot = conteneur.querySelector("#im-depot");
   const choix = depot.querySelector("input");
   const zone = conteneur.querySelector("#im-apercu");
   const zonePdf = conteneur.querySelector("#im-documents");
   const journal = conteneur.querySelector("#im-journal");
+  const resume = conteneur.querySelector("#im-resume");
 
   const rechargerJournal = async () => { journal.innerHTML = journalDesImports(await api.get("/api/imports")); };
 
@@ -137,7 +141,7 @@ export async function afficher(conteneur, parametres) {
       try {
         const r = await api.post(`/api/imports/${encodeURIComponent(apercu.id)}/executer`);
         zone.innerHTML = rapport(r);
-        await Promise.all([rechargerJournal(), parametres.app.rafraichirMoi()]);
+        await Promise.all([rechargerJournal(), parametres.app.rafraichirMoi(), montrerResume(resume)]);
       } catch (err) {
         echec(err);
         bouton.disabled = false;
@@ -179,5 +183,15 @@ export async function afficher(conteneur, parametres) {
     enAttente = null;
     preparer(fichiers);
   }
-  await rechargerJournal();
+  const rappel = conteneur.querySelector("#im-rappel");
+  const brancherRappel = async () => {
+    const r = await api.get("/api/rappel-import");
+    const choix = rappel.querySelector("select");
+    choix.innerHTML = r.seuils.map((s) => `<option value="${s}"${s === r.seuil ? " selected" : ""}>${s ? `après ${s} jours` : "jamais"}</option>`).join("");
+    rappel.hidden = false;
+    choix.addEventListener("change", async () => {
+      try { await api.put("/api/rappel-import", { jours: Number(choix.value) }); await parametres.app.rafraichirMoi(); api.toast("Enregistré.", "ok"); } catch (err) { echec(err); }
+    });
+  };
+  await Promise.all([rechargerJournal(), montrerResume(resume), brancherRappel()]);
 }

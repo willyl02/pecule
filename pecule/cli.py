@@ -108,12 +108,14 @@ def preparer_demo(dossier: Path | None = None) -> Path:
         conn.execute("INSERT INTO meta (cle, valeur) VALUES ('dossier_sauvegardes', ?)"
                      " ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur", (str(dossier / "sauvegardes"),))
         a = personnes.enregistrer(conn, id=None, nom="Personne A", logins=["a@exemple.fr"], ce_pc=True)
-        personnes.enregistrer(conn, id=None, nom="Personne B", logins=["b@exemple.fr"], ce_pc=False)
+        b = personnes.enregistrer(conn, id=None, nom="Personne B", logins=["b@exemple.fr"], ce_pc=False)
         classeur = dossier / "classeur-demo.xlsx"
         foyer = FoyerFictif()
         # Deux passes : une reprise d'essai donne les chiffres de Pécule à poser dans le classeur, puis la vraie.
         fabriquer(classeur, foyer, valeurs_calculees=valeurs_de_la_demo(foyer, 2026))
         appliquer.remplacer_tout(conn, a, lire(classeur))
+        for carte, titulaire in (("1111", a), ("2222", b)):      # chacun sa carte, le compte est commun
+            conn.execute("UPDATE comptes SET titulaire_id = ? WHERE numero_carte = ?", (titulaire, carte))
         _projets_demo(conn, a)
         _credits_demo(conn, a)
     finally:

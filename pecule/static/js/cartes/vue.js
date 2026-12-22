@@ -17,6 +17,7 @@ import "./bilan.js";
 import "./epargne.js";
 import "./projets.js";
 import "./budgets-mois.js";
+import "./qui-achete.js";
 import "./cagnotte.js";
 import "./prime.js";
 import "./prevision.js";

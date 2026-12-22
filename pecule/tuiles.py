@@ -32,6 +32,7 @@ LARGEUR_CARTE: dict[str, int] = {
     **{carte: 12 for carte in vues.CARTES},
     "douze-mois": 8,
     "rapprochement": 4, "flux-compte": 4, "excedent": 4, "socle-charges": 4, "credits-fins": 6, "taux-charges": 6, "budgets-mois": 6,
+    "qui-achete": 6,
     "postes-lourds": 6, "fixe-variable": 6, "socle-categorie": 6, "depenses-identifiees": 6,
 }
 
@@ -41,7 +42,7 @@ LARGEUR_CARTE: dict[str, int] = {
 ZONES: dict[str, tuple[tuple[str, int], ...]] = {
     "graphiques": (("rythme", 12), ("revenus-au-solde", 12), ("postes-lourds", 6), ("socle-categorie", 6),
                    ("fixe-variable", 6), ("depenses-identifiees", 6)),
-    "budget": (("budgets-mois", 12), ("schema-flux", 12)),
+    "budget": (("budgets-mois", 12), ("qui-achete", 12), ("schema-flux", 12)),
     "charges-haut": (("taux-charges", 12), ("cagnotte", 12), ("calendrier", 12)),
     "charges-lourdes": (("charges-lourdes", 12),),
     "tendances": (("pareto", 12), ("moyenne-mobile", 12), ("regle-5030", 12)),
@@ -83,6 +84,9 @@ TYPES: dict[str, dict] = {
 TYPES["assistant"] = {"page": None, "libelle": "Demander à Claude", "largeur": 12, "hauteur": 0, "reglages": []}
 TYPES["indicateurs"]["reglages"] = [
     {"cle": "chiffres", "genre": "chiffres", "libelle": "Chiffres affichés", "defaut": list(CHIFFRES)}]
+
+TYPES["qui-achete"]["reglages"] = [
+    _choix("periode", "Période", [("mois", "Le dernier mois du journal"), ("annee", "L'année affichée")], "mois")]
 
 # Les graphiques du mois montrent, d'une couleur à part, les revenus récurrents encore attendus (projection.py).
 for _carte in ("flux-compte", "excedent", "douze-mois", "rythme"):

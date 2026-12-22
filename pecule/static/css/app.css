@@ -116,6 +116,8 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .bar { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px 14px; padding: 14px 0 0; }
 .badge-journal { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--surface);
   box-shadow: 0 0 0 1px var(--hair); color: var(--ink-2); font-size: 13.5px; }
+.badge-journal { text-decoration: none; }
+.badge-journal.en-retard, .badge-journal.en-retard svg { color: var(--warn); }
 .badge-journal svg { width: 15px; height: 15px; color: var(--muted); }
 .annee { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
 .annee select { min-height: 32px; padding: 4px 8px; font-weight: 600; color: var(--ink); }
@@ -1811,3 +1813,39 @@ body.installation .main { border-left: 0; }
 .pr-marque { display: inline-flex; align-items: center; gap: 4px; color: var(--good); font-size: 13px; }
 .pr-marque svg { width: 14px; height: 14px; }
 @media (max-width: 720px) { .cg-mois { grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 12px; } .cg-detail li { grid-template-columns: 84px 1fr auto; } }
+
+/* qui achète quoi, résumé d'import, rappel */
+.qa-periode { display: inline-flex; gap: 2px; }
+.qa-periode [aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
+.qa-pastille { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; }
+.table-defile { overflow-x: auto; margin-top: 12px; }
+.qa-table a { text-decoration: none; }
+.qa-table a:hover { text-decoration: underline; }
+.qa-table th[scope="row"] { font-weight: 500; text-align: left; }
+.qa-barres { width: 28%; min-width: 90px; }
+.qa-barre { display: flex; gap: 2px; height: 10px; }
+.qa-barre i { min-width: 2px; border-radius: 2px; }
+.qa-qui { margin-top: 12px; }
+.qa-qui summary { cursor: pointer; color: var(--ink-2); }
+.qa-qui ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; max-width: 460px; }
+.qa-qui label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.qa-qui small { color: var(--muted); }
+.qa-qui select, #im-rappel select { padding: 5px 8px; border: 1px solid var(--base); border-radius: 8px; background: var(--surface); }
+.ri-resume { margin-bottom: 18px; }
+.ri-resume h2 { margin: 0 0 2px; font-size: 17px; }
+.ri-resume .tb-tuiles { margin-top: 12px; }
+.ri-resume a { color: var(--accent); }
+.ri-points { display: grid; gap: 14px 28px; margin-top: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.ri-point h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font: 600 15px/1.3 var(--font); }
+.ri-point h3 svg { width: 16px; height: 16px; color: var(--muted); }
+.ri-attention h3 svg { color: var(--warn); }
+.ri-point ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14.5px; overflow-wrap: anywhere; }
+.ri-point p { margin: 6px 0 0; font-size: 14px; }
+.ri-point small { color: var(--muted); }
+.ri-hausse { color: var(--bad); font-weight: 600; }
+.ri-baisse { color: var(--good); font-weight: 600; }
+.ri-calme { display: flex; align-items: center; gap: 6px; margin: 14px 0 0; color: var(--good); }
+.ri-calme svg { width: 17px; height: 17px; }
+.im-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+#im-rappel { font-size: 14px; color: var(--ink-2); }
+@media (max-width: 640px) { .qa-barres { display: none; } .qa-table th, .qa-table td { padding-left: 4px; padding-right: 4px; font-size: 13.5px; } }

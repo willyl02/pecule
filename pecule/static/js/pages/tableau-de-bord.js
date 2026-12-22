@@ -5,7 +5,7 @@
 // « Modifier la vue » : déplacer (boutons ou glisser-déposer), élargir, rehausser, régler (roue crantée), retirer,
 // ajouter, revenir à la vue d'origine ; chaque changement est enregistré aussitôt (préférence `tableau_de_bord`).
 import * as api from "../api.js";
-import { MOIS, echapper, euros } from "../format.js";
+import { MOIS, dateCourte, echapper, euros } from "../format.js";
 import { icone } from "../icones.js";
 import { carte, contexte } from "../cartes/index.js";
 import { catalogue, defauts, monterVue, regler } from "../cartes/vue.js";
@@ -77,6 +77,23 @@ function bandeauAlerte(zone, a) {
   });
 }
 
+// Le journal prend du retard : tous les calculs en partent.
+async function bandeauRappel(page) {
+  const r = await api.get("/api/rappel-import");
+  if (!r.montrer || !page.isConnected) return;
+  const zone = page.querySelector("#tb-rappel");
+  const dates = r.en_retard.length === r.releves.length ? [...new Set(r.en_retard.map((x) => x.au))] : [];
+  zone.innerHTML = `<div class="tb-alerte-decouvert" role="status">${icone("calendar")}
+    <p>${dates.length === 1 ? `Les relevés s'arrêtent au <b>${dateCourte(dates[0])}</b>, il y a ${r.jours} jours`
+    : `Des relevés prennent du retard : ${r.en_retard.map((x) => `<b>${echapper(x.compte)}</b> au ${dateCourte(x.au)}`).join(", ")}`}.
+      Reste à vivre, budgets et projection partent de là.</p>
+    <a class="btn btn-primary" href="#/importer">Importer</a>
+    <button type="button" class="btn btn-ghost" title="Me le redire dans trois jours">Plus tard</button></div>`;
+  zone.querySelector("button").addEventListener("click", async () => {
+    try { await api.post("/api/rappel-import/plus-tard"); zone.innerHTML = ""; } catch (err) { api.toast(err.message, "erreur"); }
+  });
+}
+
 let edition = false;   // le mode « Modifier la vue » survit au redessin de la page
 
 export async function afficher(conteneur, parametres) {
@@ -91,12 +108,14 @@ export async function afficher(conteneur, parametres) {
       <button type="button" class="btn btn-primary" id="tb-terminer">${icone("check")}Terminer</button>
       <span class="tb-compte" id="tb-compte"></span>`
     : `<button type="button" class="btn" id="tb-modifier">${icone("pencil")}Modifier la vue</button>`}</div></div>
+    <div id="tb-rappel"></div>
     <div id="tb-alerte"></div>
     <div class="tuile-grille" id="tb-cartes"></div>
     <dialog class="ma-dialogue" id="tb-catalogue" aria-label="Ajouter une tuile"></dialog>
     <dialog class="ma-dialogue" id="tb-reglage" aria-label="Régler la tuile"></dialog></div>`;
   const page = conteneur.querySelector(".tb-page");
   brancherImports(page);
+  if (!edition) bandeauRappel(page).catch(() => { /* le rappel attendra le prochain affichage */ });
   // les boutons d'en-tête répondent dès qu'ils sont là ; ceux qui ont besoin de la vue attendent qu'elle soit lue
   const outils = {};
   const vueLue = new Promise((resoudre) => { outils.resoudre = resoudre; });

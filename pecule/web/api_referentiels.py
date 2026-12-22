@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from .. import qui_achete
 from .. import referentiels as R
 from ..personnes import Personne
+from .api_tableau_de_bord import _mois
 from .securite import conn, personne
 
 routeur = APIRouter(dependencies=[Depends(personne)])
@@ -96,6 +99,25 @@ def comptes(c: sqlite3.Connection = Depends(conn)) -> list[dict]:
 @routeur.post("/comptes")
 def enregistrer_compte(corps: Compte, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)):
     return {"id": R.enregistrer_compte(c, qui.id, **corps.model_dump())}
+
+
+class Titulaire(BaseModel):
+    titulaire_id: int | None = None
+
+
+@routeur.put("/comptes/{id}/titulaire")
+def attribuer_compte(id: int, corps: Titulaire, c: sqlite3.Connection = Depends(conn),
+                     qui: Personne = Depends(personne)):
+    """À qui est ce compte ou cette carte ; vide : commun."""
+    qui_achete.attribuer(c, qui.id, id, corps.titulaire_id)
+    return {"ok": True}
+
+
+@routeur.get("/qui-achete-quoi")
+def qui_achete_quoi(annee: int | None = None, mois: str | None = None, c: sqlite3.Connection = Depends(conn)) -> dict:
+    if mois:
+        mois = "%04d-%02d" % _mois(mois)
+    return qui_achete.calculer(c, date.today(), annee=annee, mois=mois)
 
 
 @routeur.delete("/comptes/{id}")

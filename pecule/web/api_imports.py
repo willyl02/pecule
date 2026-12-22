@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 
 from fastapi import APIRouter, Depends, File, UploadFile
+from pydantic import BaseModel, StrictInt
 from starlette.concurrency import run_in_threadpool
 
-from .. import assistant
+from .. import assistant, rappel_import, resume_import
 from ..imports import pipeline
 from ..personnes import Personne
 from .securite import conn, personne
@@ -31,6 +33,32 @@ def executer(apercu_id: str, c: sqlite3.Connection = Depends(conn), qui: Personn
     resultat = pipeline.executer(c, qui.id, apercu_id)
     assistant.PLANIFICATEUR.reveiller()   # un mois complet de plus : l'analyse programmée regarde tout de suite
     return resultat
+
+
+@routeur.get("/imports/dernier")
+def resume_du_dernier_import(c: sqlite3.Connection = Depends(conn)) -> dict:
+    return {"resume": resume_import.dernier(c, date.today())}
+
+
+@routeur.get("/rappel-import")
+def rappel(c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    return rappel_import.etat(c, date.today(), qui.id)
+
+
+class Rappel(BaseModel):
+    jours: StrictInt
+
+
+@routeur.put("/rappel-import")
+def regler_rappel(corps: Rappel, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    rappel_import.regler(c, qui.id, corps.jours)
+    return {"ok": True}
+
+
+@routeur.post("/rappel-import/plus-tard")
+def rappeler_plus_tard(c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    rappel_import.plus_tard(c, qui.id, date.today())
+    return {"ok": True}
 
 
 @routeur.get("/imports")

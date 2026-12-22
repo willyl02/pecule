@@ -134,6 +134,8 @@ function peindreBarre() {
   $("#annee").innerHTML = moi.annees.map((a) => `<option value="${a}" ${a === choisie ? "selected" : ""}>${a}</option>`).join("");
   const badge = $("#badge-journal");
   badge.hidden = !moi.journal_a_jour;
+  badge.classList.toggle("en-retard", Boolean(moi.journal_en_retard));
+  badge.title = moi.journal_en_retard ? `${moi.journal_en_retard} jours de retard : importe le relevé` : "Importer un relevé";
   badge.innerHTML = moi.journal_a_jour ? `${icone("calendar")}Journal à jour au ${dateCourte(moi.journal_a_jour)}` : "";
   const ou = moi.login ? `par Tailscale (${moi.login})` : "sur ce PC";
   $("#who").innerHTML = `${icone("user")}<span>${echapper(moi.nom)}</span>`;

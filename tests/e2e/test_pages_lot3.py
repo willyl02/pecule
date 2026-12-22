@@ -50,3 +50,46 @@ def test_cagnotte_et_prime(ouvrir):
     assert ", en" not in prime.locator(".pr-conseil h3").inner_text() and "Vaut le coup" in prime.inner_text()
     capturer("prime")
     assert erreurs == []
+
+
+def test_qui_achete_quoi(ouvrir):
+    page, erreurs, capturer = ouvrir("budget", "section[data-carte='qui-achete'] .qa-table")
+    carte = page.locator("section[data-carte='qui-achete']")
+    assert "novembre 2026" in carte.inner_text()                                 # le dernier mois du journal
+    valeurs = lambda: [t.inner_text() for t in carte.locator(".tb-valeur").all()]
+    avant = valeurs()
+    carte.locator(".qa-qui summary").click()
+    choix = carte.locator(".qa-qui li", has_text="Carte 2222").locator("select")
+    choix.select_option(label="Commun")
+    attendre(lambda: valeurs()[1].startswith("0,00"))
+    carte.locator(".qa-qui li", has_text="Carte 2222").locator("select").select_option(label="Personne B")
+    attendre(lambda: valeurs() == avant)
+    carte.locator("[data-periode='annee']").click()
+    attendre(lambda: carte.locator(".tb-nav-libelle").inner_text() == "2026")
+    carte.locator("[data-periode='mois']").click()
+    attendre(lambda: "novembre 2026" in carte.inner_text())
+    capturer("qui_achete")
+    carte.locator(".qa-table a", has_text="Sorties").first.click()
+    page.wait_for_selector("#j-table tbody tr")
+    assert page.locator("#j-filtres [name=categorie]").input_value() == "Sorties"
+    assert erreurs == []
+
+
+def test_rappel_et_resume_d_import(ouvrir):
+    page, erreurs, capturer = ouvrir("tableau-de-bord", "#tb-rappel .tb-alerte-decouvert")
+    assert "Les relevés s'arrêtent au 30/11/2026" in page.locator("#tb-rappel").inner_text()
+    assert "en-retard" in page.get_attribute("#badge-journal", "class")
+    page.locator("#tb-rappel button").click()
+    attendre(lambda: page.locator("#tb-rappel").inner_text() == "")
+    page.reload()
+    page.wait_for_selector("[data-carte='indicateurs']")
+    page.wait_for_timeout(500)
+    assert page.locator("#tb-rappel").inner_text() == ""                         # plus tard : trois jours de calme
+    page.click("#badge-journal")
+    page.wait_for_selector("#ri-resume")
+    assert "Attendus, pas encore vus" in page.inner_text("#ri-resume")
+    assert page.locator("#ri-resume .tb-valeur").first.inner_text() == "38"
+    page.locator("#im-rappel select").select_option("0")
+    attendre(lambda: "en-retard" not in page.get_attribute("#badge-journal", "class"))
+    capturer("resume_import")
+    assert erreurs == []

@@ -17,6 +17,7 @@ from .. import (
     journal,
     palettes,
     personnes,
+    rappel_import,
     tuiles,
     vues,
 )
@@ -58,7 +59,8 @@ class PreferenceEnvoyee(BaseModel):
 def moi(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
     qui = request.state.personne
     commun = {"version": __version__, "annee": date.today().year, "annees": journal.annees(c),
-              "journal_a_jour": journal.derniere_date(c), "local": request.state.local, "login": request.state.login,
+              "journal_a_jour": journal.derniere_date(c),
+              "journal_en_retard": rappel_import.etat(c, date.today())["jours"], "local": request.state.local, "login": request.state.login,
               "demo": config.est_demo(),
               "claude_desktop": bool(request.state.local) and claude_desktop.est_installe(),
               "palettes": [{"id": n, "libelle": x["libelle"], "clair": x["clair"], "sombre": x["sombre"]}

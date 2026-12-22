@@ -1,12 +1,12 @@
 // La carte « Que faire de cette prime ? » : la même somme dans la cagnotte, dans un crédit ou sur un livret, avec ce que
 // chaque choix rapporte. Rien n'est enregistré : c'est un comparateur.
 import * as api from "../api.js";
-import { MOIS, echapper, euros, pourChamp, versCentimes } from "../format.js";
+import { echapper, euros, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
 import { enregistrer } from "./index.js";
+import { nomMois } from "./nav-mois.js";
 
 const lire = (texte) => `<details class="tb-lire"><summary>${icone("info")}Comment lire</summary>${texte}</details>`;
-const nomMois = (m) => (m ? `${MOIS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}` : "");
 const taux = (t) => (t === null || t === undefined ? "taux inconnu" : `${(t * 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`);
 const GENRES = { cagnotte: "Mets", credit: "Rembourse", epargne: "Garde" };
 const VERS = { cagnotte: "dans la", credit: "sur", epargne: "sur" };

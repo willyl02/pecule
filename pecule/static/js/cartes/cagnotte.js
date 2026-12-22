@@ -4,10 +4,9 @@ import * as api from "../api.js";
 import { MOIS, dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
 import { enregistrer } from "./index.js";
+import { MOIS_COURTS, nomMois } from "./nav-mois.js";
 
 const lire = (texte) => `<details class="tb-lire"><summary>${icone("info")}Comment lire</summary>${texte}</details>`;
-const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-const nomMois = (m) => `${MOIS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 const tuile = (titre, valeur, note, classe = "") => `<div class="tb-tuile ${classe}"><span class="tb-titre">${titre}</span>
   <b class="tb-valeur"><span class="montant">${valeur}</span></b>${note ? `<small>${note}</small>` : ""}</div>`;
 

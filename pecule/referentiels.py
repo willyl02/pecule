@@ -177,7 +177,7 @@ def _numero(texte: str | None) -> str:
 def lister_comptes(conn: sqlite3.Connection) -> list[dict]:
     usage = dict(conn.execute("SELECT compte, count(*) FROM operations GROUP BY compte").fetchall())
     return [{**dict(r), "operations": usage.get(r["nom"], 0)}
-            for r in conn.execute("SELECT id, nom, nature, numero_compte, numero_carte, decouvert, ordre"
+            for r in conn.execute("SELECT id, nom, nature, numero_compte, numero_carte, decouvert, ordre, titulaire_id"
                                   " FROM comptes ORDER BY ordre, id")]
 
 
