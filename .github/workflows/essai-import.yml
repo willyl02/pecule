@@ -1,0 +1,54 @@
+# Temporaire (branche jetable) : l'import de 3 CSV depuis le Tableau de bord, sous Windows, avec le vrai Edge.
+name: Essai import (temporaire)
+on:
+  push:
+    branches: [claude/essai-import-windows]
+permissions:
+  contents: read
+concurrency:
+  group: essai-import
+  cancel-in-progress: true
+jobs:
+  source:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: {run: {shell: pwsh}}
+    env: {PYTHONUTF8: "1"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {enable-cache: true}
+      - run: uv sync --frozen
+      - run: uv run --frozen --with pywinauto --with pillow python scripts/essai_import_windows.py --captures caps
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: source, path: caps}
+  installee:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: {run: {shell: pwsh}}
+    env: {PYTHONUTF8: "1", GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: {enable-cache: true}
+      - run: uv sync --frozen
+      - name: Pécule 0.29.0 installée
+        run: |
+          gh release download v0.29.0 --pattern "Pecule-Setup-*.exe" --dir setup
+          $p = Start-Process (Get-ChildItem setup/*.exe).FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -PassThru
+          $null = $p.Handle; $p.WaitForExit()
+          $f = Join-Path $env:LOCALAPPDATA "Pecule\instance.json"
+          for ($i = 0; $i -lt 90 -and -not (Test-Path $f); $i++) { Start-Sleep 1 }
+          $port = (Get-Content $f -Raw | ConvertFrom-Json).port
+          $url = "http://127.0.0.1:$port"
+          $corps = @{ nom = "Personne A"; logins = @("a@exemple.fr"); ce_pc = $true } | ConvertTo-Json
+          Invoke-RestMethod "$url/api/personnes" -Method Post -Headers @{ "X-Pecule" = "1" } -ContentType "application/json; charset=utf-8" -Body $corps | Out-Null
+          "URL=$url" >> $env:GITHUB_ENV
+      - run: uv run --frozen --with pywinauto --with pillow python scripts/essai_import_windows.py --captures caps --url $env:URL
+      - name: Journal de Pécule
+        if: always()
+        run: Get-Content (Join-Path $env:LOCALAPPDATA "Pecule\pecule.log") -Tail 60
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: installee, path: caps}
