@@ -49,7 +49,7 @@ export async function envoyer(url, formulaire) {
   return reponse.json();
 }
 
-const PAUSES = [300, 1500];   // avant le deuxième, puis le troisième envoi (ms)
+const PAUSES = [300, 1200, 3000];   // avant chaque nouvel envoi (ms) : le temps qu'un antivirus rende les fichiers
 
 /** Le fichier recopié en mémoire ; s'il est illisible, le fichier lui-même (un nouvel envoi a encore sa chance). */
 async function copier(fichier) {

@@ -270,6 +270,7 @@ const EDITION = new Set();   // les sections en mode « Modifier la vue » (le m
  * et « Ajouter une tuile ici ». Un changement n'enregistre et ne redessine que la zone. Elle ne lève jamais : une page
  * peut la lancer sans l'attendre, et brancher ses propres formulaires tout de suite. */
 export async function afficherZone(el, zone, ctx) {
+  const edition = EDITION.has(ctx.page);   // lu d'emblée : un « Modifier » cliqué pendant la lecture redessine la page
   let lu;
   try {
     lu = await api.get(`/api/vues/${encodeURIComponent(zone)}`);
@@ -279,7 +280,6 @@ export async function afficherZone(el, zone, ctx) {
   }
   const { types: typesListe, vue } = lu;
   if (!el.isConnected) return;
-  const edition = EDITION.has(ctx.page);
   el.className = `tuile-grille vue-zone${edition ? " vue-edition" : ""}`;
   el.dataset.zone = zone;
   const types = Object.fromEntries(typesListe.map((t) => [t.type, t]));

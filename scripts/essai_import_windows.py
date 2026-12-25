@@ -102,12 +102,12 @@ def glisser(page, obs, cible, chemins):
     fenetre = obs.cdp.send("Browser.getWindowForTarget")["windowId"]
     obs.cdp.send("Browser.setWindowBounds", {"windowId": fenetre, "bounds": {"windowState": "normal"}})
     obs.cdp.send("Browser.setWindowBounds", {"windowId": fenetre,
-                                             "bounds": {"left": 0, "top": 0, "width": 1000, "height": 400}})
+                                             "bounds": {"left": 0, "top": 0, "width": 1000, "height": 460}})
     lot = chemins[0].parent
     subprocess.Popen(["explorer.exe", str(lot)])
     exp = Desktop(backend="uia").window(title_re=rf"^{lot.name}( .*)?$", class_name="CabinetWClass")
     exp.wait("visible", timeout=25)
-    win32gui.MoveWindow(exp.wrapper_object().handle, 0, 405, 1000, 340, True)
+    win32gui.MoveWindow(exp.wrapper_object().handle, 0, 465, 1000, 300, True)
     page.wait_for_timeout(1500)
     elements = [e for e in exp.descendants(control_type="ListItem")]
     if len(elements) < 3:
@@ -247,6 +247,22 @@ def main():
         return choisir
 
     with sync_playwright() as pw:
+        print("== 1. fichiers tenus par un autre programme au moment du choix", flush=True)
+        nav = pw.chromium.launch(headless=False, channel="msedge")
+        page = nav.new_page()
+        obs = Observateur(page, url)
+        page.goto(f"{url}/#/tableau-de-bord")
+        for verrou in (0.7, 3, 6):
+            for depart in ("tableau", "importer"):
+                def choisir(page, cible, chemins):
+                    with page.expect_file_chooser() as c:
+                        page.click(cible)
+                    page.wait_for_timeout(600)
+                    verrouiller(chemins, verrou)
+                    c.value.set_files([str(x) for x in chemins])
+                essai(page, obs, url, f"verrou-{verrou}s", depart, fabriquer(telecharges), choisir, captures)
+                page.wait_for_timeout(max(0, verrou * 1000 - 700))
+        nav.close()
         print("== 2. vraie fenêtre « Ouvrir », Edge en mode application", flush=True)
         from pecule import desktop
         exe = desktop.navigateur_appli()
@@ -280,7 +296,7 @@ def main():
                 except Exception:
                     traceback.print_exc()
         print("== 3. glisser-déposer depuis l'Explorateur", flush=True)
-        for tour, ordre in enumerate((("tableau", "importer"), ("importer", "tableau"), ("tableau", "importer")), 1):
+        for tour, ordre in enumerate((("tableau", "importer"), ("importer", "tableau")), 1):
             lot = fabriquer(telecharges)
             for depart in ordre:
                 def choisir(page, cible, chemins):
