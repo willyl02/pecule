@@ -265,6 +265,21 @@ def test_epargne_plafond(ouvrir):
     assert not erreurs
 
 
+def test_la_page_quittee_ne_repeint_pas_la_suivante(ouvrir):
+    """L'adresse change alors que la page d'avant finit de se charger : c'est la nouvelle adresse qui s'affiche."""
+    page, _, _ = ouvrir("epargne", "#ep-table tbody tr")
+    page.click("#ep-table tbody tr th a")
+    page.wait_for_selector("#lv-tuiles")
+    page.evaluate("""() => {
+        const livret = performance.getEntriesByType("resource").map((r) => r.name).find((n) => n.includes("/pages/livret.js"));
+        import(livret).then(() => { location.hash = "#/livret?id=999"; });   // juste avant que la page reprenne la main
+        dispatchEvent(new HashChangeEvent("hashchange"));
+    }""")
+    attendre(lambda: "n'existe plus" in page.inner_text("#page"))
+    page.wait_for_load_state("networkidle")
+    assert "n'existe plus" in page.inner_text("#page")
+
+
 def test_livret_tableau_de_bord(ouvrir):
     """Chaque livret a sa page : sous « Épargne » dans le bandeau, et en cliquant son nom dans le tableau."""
     page, erreurs, capturer = ouvrir("epargne", "#ep-table tbody tr")

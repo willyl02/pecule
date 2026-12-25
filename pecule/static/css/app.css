@@ -442,7 +442,7 @@ body.installation .main { border-left: 0; }
 .im-depot small { color: var(--muted); font-size: 12.5px; line-height: 1.6; }
 .im-depot.survol, .im-depot:hover { border-color: var(--accent); }
 .im-depot:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
-.im-carte, .im-rapport { margin-bottom: 18px; }
+.im-carte, .im-rapport, .im-pas-partis { margin-bottom: 18px; }
 .im-carte h2, .im-rapport h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 17px; }
 .im-rapport h2 svg { width: 20px; height: 20px; color: var(--good); }
 .im-fichiers { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
@@ -1407,6 +1407,8 @@ body.installation .main { border-left: 0; }
 .tb-imports.survol { border-color: var(--accent); background: var(--surface); }
 .tb-imports .btn { min-height: 34px; }
 .tb-imports-aide { color: var(--muted); font-size: 12.5px; margin-left: auto; }
+.tb-imports.lecture { border-style: solid; border-color: var(--accent); }
+.tb-imports.lecture .tb-imports-aide { color: var(--ink); font-weight: 600; }
 .tb-taille { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; padding: 10px 12px 12px;
   border: 1px solid var(--hair); border-radius: 10px; }
 .tb-taille .champ { align-content: start; }
@@ -1418,7 +1420,7 @@ body.installation .main { border-left: 0; }
 .tb-auto { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; color: var(--ink-2); }
 @media (max-width: 640px) {
   .tb-taille { grid-template-columns: 1fr; }
-  .tb-imports-aide { display: none; }
+  .tb-imports:not(.lecture) .tb-imports-aide { display: none; }
 }
 
 /* L'alerte « Une nouvelle version est disponible ! » (bandeau) et sa fenêtre */

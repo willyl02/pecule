@@ -197,7 +197,8 @@ function pageParDefaut() {
 }
 
 async function router() {
-  const [chemin, requete] = location.hash.slice(1).split("?");
+  const ici = location.hash;
+  const [chemin, requete] = ici.slice(1).split("?");
   const id = (chemin || "").replace(/^\//, "");
   const page = etat.pages[id];
   if (!page) { history.replaceState(null, "", `#/${pageParDefaut()}`); return router(); }
@@ -228,6 +229,7 @@ async function router() {
     return;
   }
   if (passage !== etat.passage) return;  // l'utilisateur est déjà ailleurs
+  if (location.hash !== ici) return router();   // il vient d'y partir : l'événement n'est pas encore arrivé
   conteneur.innerHTML = "";
   try {
     await module.afficher(conteneur, parametres);

@@ -191,7 +191,7 @@ def test_echelonnes_ajout_et_apercu(ouvrir, demo):
 
     page, erreurs, capturer = ouvrir("echelonnes", "#ec-formulaire")
     avant = _api(page, "/api/echelonnes")
-    assert page.locator(".ec-plan").count() == len(avant["plans"])
+    _attendre(lambda: page.locator(".ec-plan").count() == len(avant["plans"]))
     controle = "#ec-formulaire .ec-controle"
     ajouter = "#ec-formulaire [type=submit]"
 

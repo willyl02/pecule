@@ -7,11 +7,10 @@ import { icone } from "./icones.js";
 const PREFIXE = "pecule-lecture-";
 const memoire = new Map();   // si sessionStorage est refusé (navigation privée stricte)
 
-/** Envoie les PDF à lire ; rend un document par fichier (statut, titre, message, saisies, contrôles). */
+/** Envoie les PDF à lire ; rend un document par fichier (statut, titre, message, saisies, contrôles). À appeler dans
+ * l'événement même du choix (voir api.faireLire). */
 export async function lirePdf(fichiers) {
-  const formulaire = new FormData();
-  for (const f of fichiers) formulaire.append("fichiers", f, f.name);
-  return (await api.envoyer("/api/documents/lire", formulaire)).documents;
+  return (await api.faireLire("/api/documents/lire", fichiers)).documents;
 }
 
 /** Garde une saisie le temps d'ouvrir sa page ; rend le jeton qui la reprend. */
@@ -86,12 +85,13 @@ export function brancher(racine, zone) {
   const champ = racine.querySelector("[data-lire-pdf]");
   racine.querySelector("[data-action='lire-pdf']").addEventListener("click", () => champ.click());
   champ.addEventListener("change", async () => {
-    const fichiers = [...champ.files];
+    const nombre = champ.files.length;
+    if (!nombre) return;
+    const lecture = lirePdf(champ.files);
     champ.value = "";
-    if (!fichiers.length) return;
-    zone.innerHTML = `<p class="msg">Lecture de ${fichiers.length > 1 ? `${fichiers.length} PDF` : "ton PDF"}…</p>`;
+    zone.innerHTML = `<p class="msg">Lecture de ${nombre > 1 ? `${nombre} PDF` : "ton PDF"}…</p>`;
     try {
-      montrer(zone, await lirePdf(fichiers));
+      montrer(zone, await lecture);
     } catch (err) {
       zone.innerHTML = "";
       api.toast(err.message, "erreur");

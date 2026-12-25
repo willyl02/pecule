@@ -79,6 +79,46 @@ def test_modifier_la_vue_d_une_section(ouvrir):
     assert not erreurs
 
 
+def test_modifier_pendant_que_les_cartes_se_dessinent(ouvrir):
+    """« Modifier la vue » cliqué avant la fin du dessin : la tuile ajoutée ensuite s'affiche bien."""
+    page, erreurs, _ = ouvrir("budget", "[data-zone='budget'] > [data-carte='schema-flux']")
+    page.evaluate("""() => {
+        const vrai = window.fetch;
+        window.fetch = async (url, options) => {
+          const reponse = await vrai(url, options);
+          if (window.tenir && String(url).includes("/api/vues/budget")) {
+            window.tenir = false;
+            await new Promise((ok) => { window.rendre = ok; });
+          }
+          if (window.ralentir && String(url).includes("/api/categories")) {
+            window.ralentir = false;
+            await new Promise((ok) => setTimeout(ok, 600));
+          }
+          return reponse; };
+        window.tenir = true;
+        dispatchEvent(new HashChangeEvent("hashchange"));   // la page se redessine ; ses cartes attendent
+    }""")
+    page.wait_for_function("() => window.rendre")
+    page.evaluate("window.ralentir = true")
+    page.click(".vue-outils [data-vue='modifier']")
+    page.evaluate("window.rendre()")   # les cartes d'avant arrivent pendant que la page se redessine
+    page.click("[data-zone='budget'] [data-zone-ajouter]")
+    page.wait_for_selector(".vue-outils [data-vue='terminer']")
+    tuiles = page.locator("[data-zone='budget'] > .tuile")
+    attendre(lambda: tuiles.count() == 3)
+    page.click("#vue-catalogue [data-ajouter='schema-flux']")
+    attendre(lambda: tuiles.count() == 4)
+    assert not erreurs, erreurs
+
+
+def test_une_zone_dont_la_page_est_partie_ne_leve_rien(ouvrir):
+    """Une charge enregistrée, puis la page quittée avant son redessin : la zone n'existe plus, et rien ne casse."""
+    page, erreurs, _ = ouvrir("charges", "#tc-taux")
+    page.evaluate("""async () => (await import("/static/js/cartes/vue.js"))
+        .afficherZone(document.querySelector("#zone-partie"), "charges-lourdes", { page: "charges" })""")
+    assert not erreurs, erreurs
+
+
 def test_zone_videe_reste_vide_et_se_remplit(ouvrir):
     page, erreurs, _ = ouvrir("budget", "[data-zone='budget'] > [data-carte='schema-flux']")
     page.click(".vue-outils [data-vue='modifier']")

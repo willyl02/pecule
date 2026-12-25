@@ -1,5 +1,15 @@
 # Historique des versions
 
+## 0.29.1 — Importer depuis le Tableau de bord, sans « Failed to fetch »
+
+- **Barre d'imports du Tableau de bord** : les fichiers partent au moment même où tu les choisis, puis la page Importer s'ouvre
+  sur leur aperçu. Si un autre programme (un antivirus, un dossier synchronisé) tient encore les fichiers, Pécule réessaie
+  tout seul pendant quelques secondes. Pareil sur la page Importer et pour « Lire un PDF ».
+- **Si l'envoi ne passe vraiment pas**, un message en français dit pourquoi et quoi faire. Sur la page Importer, « Réessayer »
+  reprend les mêmes fichiers sans avoir à les choisir à nouveau.
+- **Affichage** : une page quittée pendant qu'elle se charge ne se redessine plus par-dessus la suivante, et une tuile ajoutée
+  juste après « Modifier la vue » apparaît toujours.
+
 ## 0.29.0 — L'échéancier d'électricité lu dans son PDF
 
 - **« Lire un PDF »** reconnaît l'échéancier d'électricité reçu à part de la facture : les dates et les montants sont lus, il

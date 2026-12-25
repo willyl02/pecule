@@ -85,11 +85,26 @@ function journalDesImports(liste) {
       </div>`).join("")}</div>`;
 }
 
-let enAttente = null;   // fichiers choisis ailleurs (barre d'imports du Tableau de bord), lus à l'ouverture de la page
+const lireReleves = (fichiers) => api.faireLire("/api/imports/apercu", fichiers);
 
-/** Ouvre la page Importer avec `fichiers` déjà déposés : leur aperçu s'affiche comme après un dépôt. */
-export function importer(fichiers) {
-  enAttente = [...fichiers];
+/** Fait lire les fichiers choisis ou déposés, relevés d'un côté et PDF de l'autre. L'envoi part tout de suite. */
+function lancer(choisis) {
+  const estPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+  const pdf = [...choisis].filter(estPdf), releves = [...choisis].filter((f) => !estPdf(f));
+  return {
+    nbPdf: pdf.length, documents: pdf.length ? documents.lirePdf(pdf) : null,
+    nbReleves: releves.length, apercu: releves.length ? lireReleves(releves) : null,
+  };
+}
+
+let enAttente = null;   // lecture lancée ailleurs (barre d'imports du Tableau de bord), montrée à l'ouverture de la page
+
+/** Fait lire `fichiers`, puis ouvre la page Importer sur leur aperçu. La page ne change qu'une fois la lecture finie :
+ * l'envoi se passe ainsi exactement comme depuis la page Importer. À appeler dans l'événement du choix ou du dépôt. */
+export async function importer(fichiers) {
+  const lecture = lancer(fichiers);
+  await Promise.allSettled([lecture.documents, lecture.apercu]);
+  enAttente = lecture;
   if (location.hash.startsWith("#/importer")) dispatchEvent(new HashChangeEvent("hashchange"));
   else location.hash = "#/importer";
 }
@@ -150,38 +165,48 @@ export async function afficher(conteneur, parametres) {
     });
   };
 
-  const lirePdf = async (pdf) => {
-    zonePdf.innerHTML = `<p class="msg">Lecture de ${pluriel(pdf.length, "PDF", "PDF")}…</p>`;
+  /** Attend une lecture dans sa zone, puis montre ce qu'elle rend ; si les fichiers ne sont pas partis, ils sont
+   * gardés : « Réessayer » les renvoie avec `relire`. Venus d'une autre page (`insister`), ils sont d'abord renvoyés
+   * d'ici, sans rien demander. */
+  const suivre = async (ou, quoi, lecture, montrerLu, relire, insister = false) => {
+    ou.innerHTML = `<p class="msg">Lecture de ${quoi}…</p>`;
     try {
-      documents.montrer(zonePdf, await documents.lirePdf(pdf));
-    } catch (err) { zonePdf.innerHTML = ""; echec(err); }
+      montrerLu(await lecture);
+    } catch (err) {
+      if (err.fichiers && insister) { suivre(ou, quoi, relire(err.fichiers), montrerLu, relire); return; }
+      ou.innerHTML = "";
+      if (!err.fichiers) { echec(err); return; }
+      const plusieurs = err.fichiers.length > 1;
+      const conseil = err.illisible
+        ? `Un autre programme (antivirus, synchronisation…) ${plusieurs ? "tient encore l'un d'eux" : "le tient encore"}, ou il a changé sur le disque. Clique sur «&nbsp;Réessayer&nbsp;» ; si ça ne suffit pas, choisis-${plusieurs ? "les" : "le"} à nouveau.`
+        : `${plusieurs ? "Ils sont gardés" : "Il est gardé"} en mémoire : vérifie que Pécule est toujours ouvert, puis clique sur «&nbsp;Réessayer&nbsp;».`;
+      ou.innerHTML = `<div class="card im-pas-partis" role="alert">
+          <p class="im-erreur">${icone("warning")}<b>${echapper(err.message)}</b></p>
+          <p>${conseil}</p>
+          <div class="inline-actions"><button class="btn btn-primary" type="button" data-reessayer>Réessayer</button>
+            <button class="btn btn-ghost" type="button" data-rechoisir>${plusieurs ? "Les" : "Le"} choisir à nouveau</button></div></div>`;
+      ou.querySelector("[data-reessayer]").addEventListener("click",
+        () => suivre(ou, quoi, relire(err.fichiers), montrerLu, relire));
+      ou.querySelector("[data-rechoisir]").addEventListener("click", () => choix.click());
+    }
   };
 
-  const preparer = async (tous) => {
-    const estPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
-    const pdf = tous.filter(estPdf), fichiers = tous.filter((f) => !estPdf(f));
-    if (pdf.length) lirePdf(pdf);
-    if (!fichiers.length) return;
-    const formulaire = new FormData();
-    for (const f of fichiers) formulaire.append("fichiers", f, f.name);
-    zone.innerHTML = `<p class="msg">Lecture de ${pluriel(fichiers.length, "fichier")}…</p>`;
-    try {
-      montrer(await api.envoyer("/api/imports/apercu", formulaire));
-    } catch (err) { zone.innerHTML = ""; echec(err); }
+  const montrerLecture = ({ nbPdf, documents: pdf, nbReleves, apercu }, insister) => {
+    if (nbPdf) suivre(zonePdf, pluriel(nbPdf, "PDF", "PDF"), pdf, (lus) => documents.montrer(zonePdf, lus), documents.lirePdf, insister);
+    if (nbReleves) suivre(zone, pluriel(nbReleves, "fichier"), apercu, montrer, lireReleves, insister);
   };
 
-  choix.addEventListener("change", () => { preparer([...choix.files]); choix.value = ""; });
+  choix.addEventListener("change", () => { montrerLecture(lancer(choix.files)); choix.value = ""; });
   depot.addEventListener("dragover", (e) => { e.preventDefault(); depot.classList.add("survol"); });
   depot.addEventListener("dragleave", () => depot.classList.remove("survol"));
   depot.addEventListener("drop", (e) => {
     e.preventDefault();
     depot.classList.remove("survol");
-    preparer([...e.dataTransfer.files]);
+    montrerLecture(lancer(e.dataTransfer.files));
   });
   if (enAttente) {
-    const fichiers = enAttente;
+    montrerLecture(enAttente, true);
     enAttente = null;
-    preparer(fichiers);
   }
   const rappel = conteneur.querySelector("#im-rappel");
   const brancherRappel = async () => {

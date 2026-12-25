@@ -38,29 +38,34 @@ function barreImports() {
   return `<nav class="tb-imports" aria-label="Importer">
     ${IMPORTS.map((x) => `<button type="button" class="btn" data-import="${x.id}" title="${echapper(x.aide)}">${icone(x.icone)}${echapper(x.libelle)}</button>`).join("")}
     <input type="file" id="tb-fichiers" multiple hidden>
-    <span class="tb-imports-aide">ou dépose tes fichiers ici</span></nav>`;
+    <span class="tb-imports-aide" role="status">ou dépose tes fichiers ici</span></nav>`;
 }
 
 function brancherImports(page) {
   const barre = page.querySelector(".tb-imports");
   const champ = barre.querySelector("#tb-fichiers");
+  // L'envoi part ici même, dans l'événement ; la page Importer s'ouvre une fois les fichiers lus
+  const lire = (fichiers) => {
+    const nombre = fichiers.length;
+    if (!nombre) return;
+    importer(fichiers);
+    barre.classList.add("lecture");
+    barre.querySelectorAll("[data-import]").forEach((b) => { b.disabled = true; });
+    barre.querySelector(".tb-imports-aide").textContent = `Lecture de ${nombre > 1 ? `tes ${nombre} fichiers` : "ton fichier"}…`;
+  };
   barre.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-import]");
     if (!b) return;
     champ.accept = IMPORTS.find((x) => x.id === b.dataset.import).accept;
     champ.click();
   });
-  champ.addEventListener("change", () => {
-    const fichiers = [...champ.files];
-    champ.value = "";
-    if (fichiers.length) importer(fichiers);
-  });
+  champ.addEventListener("change", () => { lire(champ.files); champ.value = ""; });
   barre.addEventListener("dragover", (ev) => { ev.preventDefault(); barre.classList.add("survol"); });
   barre.addEventListener("dragleave", () => barre.classList.remove("survol"));
   barre.addEventListener("drop", (ev) => {
     ev.preventDefault();
     barre.classList.remove("survol");
-    if (ev.dataTransfer.files.length) importer(ev.dataTransfer.files);
+    lire(ev.dataTransfer.files);
   });
 }
 

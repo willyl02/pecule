@@ -41,7 +41,9 @@ const GUIDE = [
     relevés chargés.</p>
     <p>Plus court : la barre tout en haut du <a href="#/tableau-de-bord">Tableau de bord</a> (« Relevés CSV », « PayPal »,
     « Facture d'eau », « Facture d'électricité », « Impôts et taxes ») ouvre le choix des fichiers, puis Importer en montre
-    l'aperçu. Tu peux aussi y déposer tes fichiers.</p>
+    l'aperçu. Tu peux aussi y déposer tes fichiers. Si un autre programme (un antivirus,
+    par exemple) tient encore les fichiers, Pécule réessaie tout seul pendant quelques secondes ; si rien ne passe,
+    « Réessayer » reprend les mêmes fichiers.</p>
     <p>Après l'import, <b>Dernier import : ce qui a changé</b> résume tout : les opérations ajoutées, les prélèvements qui
     ont augmenté ou baissé, ce qui est attendu et pas encore vu, les nouveaux libellés, les budgets dépassés et ce qui
     reste à classer. Il reste en tête de la page Importer.</p>
