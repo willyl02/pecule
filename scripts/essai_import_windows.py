@@ -88,6 +88,13 @@ CENTRE = """(s) => { const r = document.querySelector(s).getBoundingClientRect()
             (screenY + outerHeight - innerHeight - b + r.y + r.height / 2) * devicePixelRatio]; }"""
 
 
+GUETTER = """() => { window.recus = []; if (window.guette) return; window.guette = true;
+    for (const t of ["dragenter", "drop"]) addEventListener(t, (e) => {
+      const ou = e.target.closest?.(".tb-imports, #im-depot");
+      window.recus.push(`${t} sur ${ou ? (ou.id || ou.className) : e.target.nodeName + "." + e.target.className} à ${e.clientX},${e.clientY}`
+        + (t === "drop" ? ` : ${e.dataTransfer.files.length} fichier(s)` : "")); }, true); }"""
+
+
 def glisser(page, obs, cible, chemins):
     """Les trois fichiers sélectionnés dans l'Explorateur, tirés à la souris jusque dans Pécule."""
     import win32gui
@@ -109,15 +116,23 @@ def glisser(page, obs, cible, chemins):
     keyboard.send_keys("^a")
     page.evaluate("window.scrollTo(0, 0)")
     page.wait_for_timeout(6000)
-    r = elements[0].rectangle()
-    x0, y0 = r.left + 45, r.mid_point().y
-    x1, y1 = (round(v) for v in page.evaluate(CENTRE, cible))
-    mouse.press(coords=(x0, y0))
-    for i in range(1, 26):
-        mouse.move(coords=(x0 + (x1 - x0) * i // 25, y0 + (y1 - y0) * i // 25))
-        time.sleep(0.03)
-    time.sleep(0.4)
-    mouse.release(coords=(x1, y1))
+    page.evaluate(GUETTER)
+    for tentative in range(1, 5):
+        r = elements[0].rectangle()
+        x0, y0 = r.left + 45, r.mid_point().y
+        x1, y1 = (round(v) for v in page.evaluate(CENTRE, cible))
+        mouse.press(coords=(x0, y0))
+        for i in range(1, 26):
+            mouse.move(coords=(x0 + (x1 - x0) * i // 25, y0 + (y1 - y0) * i // 25))
+            time.sleep(0.03)
+        time.sleep(0.4)
+        mouse.release(coords=(x1, y1))
+        page.wait_for_timeout(500)
+        recus = page.evaluate("window.recus")
+        print(f"       tentative {tentative}, de {x0},{y0} à {x1},{y1} :", recus[-3:], flush=True)
+        if any(x.startswith("drop sur") for x in recus):
+            break
+        page.screenshot(path=f"caps/glisse-rate-{tentative}.png")
     win32gui.PostMessage(exp.wrapper_object().handle, 0x0010, 0, 0)
 
 
@@ -232,22 +247,6 @@ def main():
         return choisir
 
     with sync_playwright() as pw:
-        print("== 1. fenêtre simulée ; fichiers libres, puis verrouillés 0,7 s", flush=True)
-        nav = pw.chromium.launch(headless=False, channel="msedge")
-        page = nav.new_page()
-        obs = Observateur(page, url)
-        page.goto(f"{url}/#/tableau-de-bord")
-        for verrou in (0, 0.7):
-            for depart in ("tableau", "importer", "tableau", "importer"):
-                def choisir(page, cible, chemins):
-                    with page.expect_file_chooser() as c:
-                        page.click(cible)
-                    page.wait_for_timeout(600)
-                    if verrou:
-                        verrouiller(chemins, verrou)
-                    c.value.set_files([str(x) for x in chemins])
-                essai(page, obs, url, f"verrou-{verrou}s", depart, fabriquer(telecharges), choisir, captures)
-        nav.close()
         print("== 2. vraie fenêtre « Ouvrir », Edge en mode application", flush=True)
         from pecule import desktop
         exe = desktop.navigateur_appli()
@@ -270,7 +269,7 @@ def main():
         print(exe, nav.version, page.url, flush=True)
         page.set_default_timeout(20000)
         obs = Observateur(page, url)
-        for tour, (ordre, attente) in enumerate(((("tableau", "importer"), 6), (("importer", "tableau"), 1)), 1):
+        for tour, (ordre, attente) in enumerate(((("tableau",), 1),), 1):
             lot = fabriquer(telecharges)
             for depart in ordre:
                 def choisir(page, cible, chemins):
@@ -281,7 +280,7 @@ def main():
                 except Exception:
                     traceback.print_exc()
         print("== 3. glisser-déposer depuis l'Explorateur", flush=True)
-        for tour, ordre in enumerate((("tableau", "importer"),), 1):
+        for tour, ordre in enumerate((("tableau", "importer"), ("importer", "tableau"), ("tableau", "importer")), 1):
             lot = fabriquer(telecharges)
             for depart in ordre:
                 def choisir(page, cible, chemins):
