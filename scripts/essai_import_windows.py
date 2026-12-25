@@ -68,11 +68,61 @@ class Observateur:
             self.notes.append(f"{nom} → {texte}")
 
 
+def trouver_fenetre():
+    """La fenêtre de fichiers : la seule boîte de dialogue qui a une case « Nom du fichier » (contrôle 1148)."""
+    from pywinauto import Desktop, findwindows
+    vues = set()
+    for _ in range(100):
+        for h in findwindows.find_windows(class_name="#32770", visible_only=True, top_level_only=True):
+            w = Desktop(backend="win32").window(handle=h)
+            vues.add(w.window_text())
+            if w.child_window(class_name="Edit", control_id=1148).exists(timeout=0):
+                return w
+        time.sleep(0.2)
+    raise RuntimeError(f"fenêtre « Ouvrir » introuvable ; boîtes vues : {vues}")
+
+
+CENTRE = """(s) => { const r = document.querySelector(s).getBoundingClientRect(), b = (outerWidth - innerWidth) / 2;
+    return [(screenX + b + r.x + r.width / 2) * devicePixelRatio,
+            (screenY + outerHeight - innerHeight - b + r.y + r.height / 2) * devicePixelRatio]; }"""
+
+
+def glisser(page, obs, cible, chemins):
+    """Les trois fichiers sélectionnés dans l'Explorateur, tirés à la souris jusque dans Pécule."""
+    import win32gui
+    from pywinauto import Desktop, keyboard, mouse
+    fenetre = obs.cdp.send("Browser.getWindowForTarget")["windowId"]
+    obs.cdp.send("Browser.setWindowBounds", {"windowId": fenetre, "bounds": {"windowState": "normal"}})
+    obs.cdp.send("Browser.setWindowBounds", {"windowId": fenetre,
+                                             "bounds": {"left": 0, "top": 0, "width": 1000, "height": 400}})
+    lot = chemins[0].parent
+    subprocess.Popen(["explorer.exe", str(lot)])
+    exp = Desktop(backend="uia").window(title_re=rf"^{lot.name}( .*)?$", class_name="CabinetWClass")
+    exp.wait("visible", timeout=25)
+    win32gui.MoveWindow(exp.wrapper_object().handle, 0, 405, 1000, 340, True)
+    page.wait_for_timeout(1500)
+    elements = [e for e in exp.descendants(control_type="ListItem")]
+    if len(elements) < 3:
+        raise RuntimeError(f"Explorateur : {[e.window_text() for e in elements]}")
+    elements[0].click_input()
+    keyboard.send_keys("^a")
+    page.evaluate("window.scrollTo(0, 0)")
+    page.wait_for_timeout(6000)
+    r = elements[0].rectangle()
+    x0, y0 = r.left + 45, r.mid_point().y
+    x1, y1 = (round(v) for v in page.evaluate(CENTRE, cible))
+    mouse.press(coords=(x0, y0))
+    for i in range(1, 26):
+        mouse.move(coords=(x0 + (x1 - x0) * i // 25, y0 + (y1 - y0) * i // 25))
+        time.sleep(0.03)
+    time.sleep(0.4)
+    mouse.release(coords=(x1, y1))
+    win32gui.PostMessage(exp.wrapper_object().handle, 0x0010, 0, 0)
+
+
 def fenetre_ouvrir(chemins, attente, captures, nom):
     """La vraie fenêtre « Ouvrir » : le dossier, puis les trois noms entre guillemets, puis Ouvrir."""
-    from pywinauto import Desktop
-    fen = Desktop(backend="win32").window(class_name="#32770", visible_only=True)
-    fen.wait("visible", timeout=25)
+    fen = trouver_fenetre()
     champ = fen.child_window(class_name="Edit", control_id=1148)
     bouton = fen.child_window(class_name="Button", control_id=1)
     champ.set_edit_text(str(chemins[0].parent))
@@ -161,8 +211,7 @@ def main():
         return choisir
 
     with sync_playwright() as pw:
-        print("== 1. fenêtre de fichiers simulée", flush=True)
-        for canal in (["msedge", "chrome"] if sys.platform == "win32" else [None]):
+        for canal in ([] if sys.platform == "win32" else [None]):
             try:
                 options = {"channel": canal} if canal else {"executable_path": "/opt/pw-browsers/chromium"}
                 nav = pw.chromium.launch(headless=sys.platform != "win32", **options)
@@ -212,7 +261,16 @@ def main():
                     essai(page, obs, url, f"reel-{tour}-attente-{attente}s", depart, lot, choisir, captures)
                 except Exception:
                     traceback.print_exc()
-                    page.screenshot(path=captures / f"exception-{tour}-{depart}.png")
+        print("== 3. glisser-déposer depuis l'Explorateur", flush=True)
+        for tour, ordre in enumerate((("tableau", "importer"), ("importer", "tableau")), 1):
+            lot = fabriquer(telecharges)
+            for depart in ordre:
+                def choisir(page, cible, chemins):
+                    glisser(page, obs, ".tb-imports" if depart == "tableau" else "#im-depot", chemins)
+                try:
+                    essai(page, obs, url, f"glisse-{tour}", depart, lot, choisir, captures)
+                except Exception:
+                    traceback.print_exc()
         nav.close()
 
 
