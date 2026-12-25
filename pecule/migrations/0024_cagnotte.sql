@@ -12,9 +12,9 @@ CREATE TABLE cagnotte_depenses (
     annee    INTEGER
 );
 
-UPDATE preferences SET valeur = json_object('version', 2, 'tuiles', (
+UPDATE preferences SET valeur = json_object('version', 2, 'tuiles', json((
         SELECT json_group_array(json(t)) FROM (
             SELECT '{"id":"c4a9e01b","type":"charges-repartition","w":12,"h":0,"titre":"","reglages":{}}' AS t
-            UNION ALL SELECT value FROM json_each(preferences.valeur, '$.tuiles'))))
+            UNION ALL SELECT value FROM json_each(preferences.valeur, '$.tuiles')))))
 WHERE cle = 'vue_charges-lourdes' AND CASE WHEN json_valid(valeur) THEN json_type(valeur, '$.tuiles') = 'array'
     AND json_array_length(valeur, '$.tuiles') < 30 ELSE 0 END;
