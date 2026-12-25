@@ -341,7 +341,7 @@ const GUIDE = [
   ["upload", "Lire une facture ou un avis en PDF",
    `<p>« <b>Lire un PDF</b> », en haut des pages <a href="#/eau">Eau</a>, <a href="#/electricite">Électricité</a> et
     <a href="#/fiscalite">Fiscalité</a> (ou en déposant le PDF dans <a href="#/importer">Importer</a>), lit une facture
-    d'eau ou d'électricité, un avis de taxe foncière, un avis d'impôt sur le revenu ou l'échéancier du service déchets.</p>
+    d'eau ou d'électricité, un échéancier d'électricité, un avis de taxe foncière, un avis d'impôt sur le revenu ou l'échéancier du service déchets.</p>
     <p>L'aperçu dit ce qui a été reconnu (« Facture d'eau du … ») ou pourquoi Pécule ne peut rien en faire : document
     inconnu, PDF sans texte (une image scannée), PDF protégé par un mot de passe, avoir sans relevé de compteur.
     « <b>Vérifier et enregistrer</b> » ouvre le formulaire habituel de la page, pré-rempli : chaque champ lu est marqué
@@ -352,7 +352,7 @@ const GUIDE = [
     montants de la facture, jusqu'à la fin de l'année du dernier prélèvement.</p>
     <p>Une facture d'électricité n'annonce pas ses mensualités : le bouton « <b>Échéancier</b> », en haut des pages Eau et
     Électricité, les saisit en quelques champs (mensualité, jour, premier mois, nombre) et met la charge à jour de la même
-    façon.</p>
+    façon. Si tu as reçu l'échéancier en PDF, « Lire un PDF » le remplit tout seul.</p>
     <p>Le PDF est lu en mémoire et n'est <b>jamais</b> gardé, ni sur le PC ni dans la sauvegarde. Un nouveau fournisseur
     ou une nouvelle mise en page n'est pas reconnu : envoie un exemple (montants masqués si tu veux) pour qu'un lecteur
     soit ajouté ; d'ici là, saisis-le à la main.</p>`],

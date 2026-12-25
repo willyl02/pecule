@@ -27,11 +27,12 @@ function choixCharge(v) {
     ${proposees.map((c) => `<label class="check" data-ech-doublon="${c.id}"><input type="checkbox" name="ech_pause" value="${c.id}"> Mettre en pause « ${nom(c)} » (même poste)</label>`).join("")}`;
 }
 
-/** Celui que la facture annonce : ce qui sera prélevé, et la charge à mettre à jour (cochée d'office). */
-export function blocLu(v, echeances) {
-  return `<fieldset class="ma-echeancier" id="ma-echeancier"><legend>${icone("calendar")}Échéancier lu dans la facture</legend>
+/** Celui que la facture annonce : ce qui sera prélevé, et la charge à mettre à jour (cochée d'office).
+ * `seul` : un échéancier reçu à part, sans facture à enregistrer. */
+export function blocLu(v, echeances, { seul = false } = {}) {
+  return `<fieldset class="ma-echeancier" id="ma-echeancier"><legend>${icone("calendar")}Échéancier lu dans ${seul ? "le PDF" : "la facture"}</legend>
     <ul>${lignes(echeances)}</ul>
-    <label class="check"><input type="checkbox" name="poser_echeancier" checked> Mettre à jour mes charges fixes avec cet échéancier</label>
+    ${seul ? "" : '<label class="check"><input type="checkbox" name="poser_echeancier" checked> Mettre à jour mes charges fixes avec cet échéancier</label>'}
     <div data-ech-suite>${choixCharge(v)}</div></fieldset>`;
 }
 

@@ -88,3 +88,4 @@ décembre.
 
 Une facture d'électricité n'annonce pas ses mensualités : l'échéancier se saisit (mensualité, jour, premier mois, nombre,
 solde éventuel) et suit les mêmes règles. La mensualité du compteur d'électricité prend alors la nouvelle valeur.
+L'échéancier d'électricité reçu en PDF se lit aussi : chaque ligne du tableau (date, montant) devient un prélèvement.

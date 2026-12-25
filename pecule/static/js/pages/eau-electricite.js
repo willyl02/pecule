@@ -325,11 +325,15 @@ function ouvrirSaisie(conteneur, v, f, redessiner, lecture = null) {
   form.querySelector("input[name='index_fin']").focus();
 }
 
-/** L'échéancier reçu à part de la facture, saisi à la main. */
-function ouvrirEcheancier(conteneur, v, redessiner) {
+/** L'échéancier reçu à part de la facture : lu dans son PDF (`lues`), ou saisi à la main. */
+function ouvrirEcheancier(conteneur, v, redessiner, lues = []) {
+  if (lues.length && lues.at(-1).date < E.aujourdhui()) {
+    api.toast("Cet échéancier est terminé : tes charges ne changent pas.", "erreur");
+    return;
+  }
   const dialogue = conteneur.querySelector("#ma-dialogue");
   dialogue.innerHTML = `<form id="ma-ech-form" class="ma-form" novalidate><h2>Nouvel échéancier ${v.compteur.nom === "Eau" ? "d'eau" : "d'électricité"}</h2>
-    ${E.blocSaisi(v)}<p class="ma-erreur" role="alert"></p>
+    ${lues.length ? E.blocLu(v, lues, { seul: true }) : E.blocSaisi(v)}<p class="ma-erreur" role="alert"></p>
     <div class="inline-actions"><button class="btn btn-primary" type="submit">Mettre à jour la charge</button>
       <button class="btn btn-ghost" type="button" data-action="fermer">Annuler</button></div></form>`;
   const form = dialogue.querySelector("form");
@@ -339,14 +343,14 @@ function ouvrirEcheancier(conteneur, v, redessiner) {
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     try {
-      await api.post(`/api/maison/${v.compteur.id}/echeancier`, E.lire(form));
+      await api.post(`/api/maison/${v.compteur.id}/echeancier`, E.lire(form, lues));
       dialogue.close();
       api.toast("Échéancier enregistré, charges fixes mises à jour.", "ok");
       await redessiner();
     } catch (err) { form.querySelector(".ma-erreur").textContent = err.message; }
   });
   dialogue.showModal();
-  form.ech_montant.select();
+  if (lues.length) form.ech_charge.focus(); else form.ech_montant.select();
 }
 
 // ================================================================== la page
@@ -425,7 +429,9 @@ export async function afficher(conteneur, parametres) {
 
   documents.brancher(racine, racine.querySelector("#lp-apercu"));
   const lecture = documents.reprendre(parametres.query.get("lecture"));
-  if (lecture?.page === id) {
+  if (lecture?.page === id && lecture.onglet === "echeancier") {
+    ouvrirEcheancier(conteneur, v, redessiner, lecture.champs.echeancier);
+  } else if (lecture?.page === id) {
     const existante = lecture.existant === null ? null : v.factures.find((x) => x.id === lecture.existant) || null;
     ouvrirSaisie(conteneur, v, existante, redessiner, lecture);
   }

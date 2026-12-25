@@ -1,5 +1,10 @@
 # Historique des versions
 
+## 0.29.0 — L'échéancier d'électricité lu dans son PDF
+
+- **« Lire un PDF »** reconnaît l'échéancier d'électricité reçu à part de la facture : les dates et les montants sont lus, il
+  reste à vérifier la charge fixe à remplacer.
+
 ## 0.28.0 — L'échéancier d'électricité, et le solde des crédits au moment de la prime
 
 - **Échéancier** (Électricité et Eau) : un nouveau bouton pour saisir les mensualités reçues à part de la facture : mensualité,

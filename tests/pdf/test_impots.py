@@ -67,5 +67,6 @@ def test_document_inconnu():
 
 
 def test_ordre_des_lecteurs():
-    assert [l.type for l in LECTEURS] == ["eau", "electricite", "taxe_fonciere", "impot", "dechets"]
-    assert LECTEURS[:2] == (compteurs.EAU, compteurs.ELECTRICITE)
+    assert [l.type for l in LECTEURS] == ["eau", "echeancier_electricite", "electricite", "taxe_fonciere", "impot",
+                                          "dechets"]
+    assert LECTEURS[:3] == (compteurs.EAU, compteurs.ECHEANCIER_ELECTRICITE, compteurs.ELECTRICITE)

@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import sqlite3
 
-from .compteurs import EAU, ELECTRICITE
+from .compteurs import EAU, ECHEANCIER_ELECTRICITE, ELECTRICITE
 from .impots import DECHETS, IMPOT, TAXE_FONCIERE
 from .texte import Lecteur, PdfIllisible, PdfProtege, PdfSansTexte, extraire
 
-LECTEURS: tuple[Lecteur, ...] = (EAU, ELECTRICITE, TAXE_FONCIERE, IMPOT, DECHETS)
+LECTEURS: tuple[Lecteur, ...] = (EAU, ECHEANCIER_ELECTRICITE, ELECTRICITE, TAXE_FONCIERE, IMPOT, DECHETS)
 
 
 def reconnaitre(texte: str) -> Lecteur | None:
@@ -55,6 +55,8 @@ def lire_document(contenu: bytes, conn: sqlite3.Connection, nom: str) -> dict:
         return {**document, "statut": "rien", "message": lecture["rien"] or "Document reconnu, mais rien à enregistrer."}
     if all(s["existant"] is not None for s in saisies):
         document["message"] = "Déjà enregistré : le formulaire s'ouvre en modification."
+    elif any(s["onglet"] == "echeancier" for s in saisies):
+        document["message"] = "Vérifie les prélèvements et la charge fixe à mettre à jour."
     elif any(s["manquants"] for s in saisies):
         document["message"] = "Vérifie les champs trouvés et complète ceux qui manquent."
     else:

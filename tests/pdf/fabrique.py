@@ -92,6 +92,18 @@ FACTURE_ELECTRICITE = [
     "  fournisseurs)  Conso  (kWh)  €  HT  par  kWh  150,00  €",
     "  TVA  (identique  pour  l'ensemble  des  fournisseurs)  200,00  €",
 ]
+ECHEANCIER_ELECTRICITE = [
+    "  >  ECHÉANCIER  D'ÉLECTRICITÉ",
+    "  DU  02  DÉC.  2026  N°  000000000000",
+    "  Votre prochaine facture vers le 05/12/2027",
+    "  Tableau  de  mes  mensualités  -  Electricité",
+    "  Dates  de  prélèvement  Montants  TTC",
+    *[f"  08  {m}  {{a}}  70,00  €" for m in ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.",
+                                                "oct.")],
+    "  08  nov.  {a}  65,50  €",
+    "  Vers  le  05/12/{a},  vous  recevrez  une  facture  de  solde.",
+    "  Votre  budget  sur  la  période  est  estimé  à  765,00  €  TTC",
+]
 AVOIR_ELECTRICITE = [
     "  >  FACTURE  INTERMÉDIAIRE  DU  06  OCT.  2026",
     "  Électricité et gaz exemple",

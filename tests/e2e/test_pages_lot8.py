@@ -184,3 +184,27 @@ def test_la_facture_d_electricite_propose_son_echeancier(ouvrir, tmp_path):
     assert bloc.locator("[name=ech_solde]").input_value() == "100,00"
     capturer("electricite-facture-echeancier")
     assert not erreurs
+
+
+def test_lire_l_echeancier_d_electricite(ouvrir, tmp_path):
+    an = date.today().year + 1
+    page, erreurs, capturer = ouvrir("electricite", "#ma-factures")
+    lignes = [l.replace("{a}", str(an)) for l in F.ECHEANCIER_ELECTRICITE]
+
+    def lire():
+        page.set_input_files("[data-lire-pdf]", _ecrire(tmp_path, "echeancier.pdf", lignes))
+        page.click(".lp-document [data-verifier]")
+        page.wait_for_selector("#ma-ech-form")
+    lire()
+    form = page.locator("#ma-ech-form")
+    assert "765,50" in form.inner_text() and "Électricité" in form.locator("[name=ech_charge] option:checked").inner_text()
+    capturer("electricite-echeancier-pdf")
+    if not form.is_visible():              # la capture change de thème, ce qui peut redessiner la page
+        page.reload()
+        page.wait_for_selector("#ma-factures")
+        lire()
+    form.locator("[type=submit]").click()
+    page.wait_for_selector("#ma-dialogue:not([open])", state="attached")
+    page.goto(page.url.split("#")[0] + "#/charges")
+    page.locator("tr", has=page.locator(".rc-echeancier")).get_by_text("765,50").wait_for()
+    assert not erreurs

@@ -220,3 +220,39 @@ ELECTRICITE = Lecteur(
     titre=_titre_electricite,
     lire=_lire_electricite,
 )
+
+
+# --- échéancier d'électricité, reçu à part de la facture ------------------------------------------------------------
+
+def _lire_echeancier_electricite(texte: str) -> dict:
+    """Le tableau « Dates de prélèvement / Montants TTC » : une mensualité par ligne, seule avec sa date."""
+    debut = re.search(motif("Dates de prélèvement"), texte, re.IGNORECASE)
+    echeances = []
+    une_ligne = re.compile(rf"\s*({DATE_LIBRE})\s+({_MONTANT_EXACT})\s*(?:€|EUR)?\s*")
+    for ligne in texte[debut.end():].split("\n") if debut else []:
+        trouve = une_ligne.fullmatch(ligne)
+        if trouve and (jour := date_fr(trouve.group(1))):
+            echeances.append({"date": jour, "montant": montant(trouve.group(2)), "solde": False})
+        elif echeances and ligne.strip():
+            break                                  # la fin du tableau
+    if not echeances:
+        return {"saisies": [], "controles": [],
+                "rien": "Échéancier d'électricité reconnu, mais ses mensualités n'ont pas pu être lues : saisis-les."}
+    return {"saisies": [saisie("electricite", {"echeancier": echeances}, (), onglet="echeancier")],
+            "controles": [], "rien": None}
+
+
+def _titre_echeancier(texte: str) -> str:
+    # la date suit le titre, parfois à la ligne d'après, derrière le texte de la colonne de gauche
+    trouve = re.search(motif("chéancier d'électricité") + rf".{{0,300}}?\bDU\s+({DATE_LIBRE})\s*N°", texte,
+                       re.IGNORECASE | re.DOTALL)
+    jour = date_fr(trouve.group(1)) if trouve else None
+    return f"Échéancier d'électricité du {jour_lisible(jour)}" if jour else "Échéancier d'électricité"
+
+
+ECHEANCIER_ELECTRICITE = Lecteur(
+    type="echeancier_electricite",
+    reconnait=lambda t: contient(t, "chéancier d'électricité", "Dates de prélèvement", "mensualités"),
+    titre=_titre_echeancier,
+    lire=_lire_echeancier_electricite,
+)

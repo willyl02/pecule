@@ -91,3 +91,19 @@ def test_l_eau_n_est_pas_l_electricite():
     t_eau = texte.extraire(F.pdf(F.FACTURE_EAU))
     t_elec = texte.extraire(F.pdf(F.FACTURE_ELECTRICITE))
     assert not compteurs.ELECTRICITE.reconnait(t_eau) and not compteurs.EAU.reconnait(t_elec)
+
+
+def test_lire_un_echeancier_d_electricite():
+    lignes = [l.replace("{a}", "2027") for l in F.ECHEANCIER_ELECTRICITE]
+    r = _lire(compteurs.ECHEANCIER_ELECTRICITE, lignes)
+    [s] = r["saisies"]
+    e = s["champs"]["echeancier"]
+    assert (s["page"], s["onglet"], s["manquants"]) == ("electricite", "echeancier", [])
+    assert [x["date"] for x in e] == [f"2027-{m:02d}-08" for m in range(1, 12)]
+    assert [x["montant"] for x in e] == [7000] * 10 + [6550] and not any(x["solde"] for x in e)
+    t = texte.extraire(F.pdf(lignes))
+    assert compteurs.ECHEANCIER_ELECTRICITE.titre(t) == "Échéancier d'électricité du 2 décembre 2026"
+    assert not compteurs.ELECTRICITE.reconnait(t) and not compteurs.EAU.reconnait(t)
+    assert not compteurs.ECHEANCIER_ELECTRICITE.reconnait(texte.extraire(F.pdf(F.FACTURE_ELECTRICITE)))
+    vide = _lire(compteurs.ECHEANCIER_ELECTRICITE, [l for l in lignes if "€" not in l])
+    assert vide["saisies"] == [] and "saisis-les" in vide["rien"]
