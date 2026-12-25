@@ -49,7 +49,7 @@ def charges_possibles(conn: sqlite3.Connection, compteur: str, categorie: str | 
                       sous_categorie: str | None) -> list[dict]:
     """Les charges en service ; `propose` : celles du compteur (sa sous-catégorie, à défaut son nom dans le libellé)."""
     charges = [dict(r) for r in conn.execute(
-        "SELECT id, libelle, categorie, sous_categorie, montant, periodicite FROM charges WHERE suspendue_le IS NULL"
+        "SELECT id, libelle, categorie, sous_categorie, montant, periodicite, jour FROM charges WHERE suspendue_le IS NULL"
         " ORDER BY ordre, id")]
     for c in charges:
         c["propose"] = bool(categorie) and (c["categorie"], c["sous_categorie"]) == (categorie, sous_categorie)

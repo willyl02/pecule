@@ -66,10 +66,11 @@ def test_prevision_saisie_et_mode(ouvrir):
 
     # Décembre en Simulation : les saisies du mois sont effacées après confirmation
     avant = prevision()
+    page.evaluate("document.querySelector('#pv-table').dataset.ancien = '1'")
     page.select_option("#pv-table select[data-mode='12']", "Simulation")
     _attendre(lambda: prevision()["mois"][11]["mode"] == "Simulation")
     assert any("seront effacées" in m for m in messages), messages
-    page.wait_for_selector("#pv-table select[data-mode='12'] >> nth=0")
+    page.wait_for_selector("#pv-table:not([data-ancien]) select[data-mode='12']")     # la page s'est redessinée
     base = ligne(prevision(), "Sorties")
     assert not base["saisies"][11]
 

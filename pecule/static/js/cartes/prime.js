@@ -11,17 +11,28 @@ const taux = (t) => (t === null || t === undefined ? "taux inconnu" : `${(t * 10
 const GENRES = { cagnotte: "Mettre", credit: "Rembourser", epargne: "Garder" };
 const VERS = { cagnotte: "dans la", credit: "sur", epargne: "sur" };
 
+/** Le remboursement solde-t-il le crédit ? Pour une prime à venir, ce qu'il en restera ce mois-là. */
+function enEntier(d, c) {
+  const credit = d.credits.find((x) => x.id === c.id);
+  if (!credit || c.montant < credit.restant) return "";
+  return d.mois ? ` (tout ce qu'il en restera en ${nomMois(d.mois)})` : " (tout ce qu'il en reste)";
+}
+
 function conseil(d) {
   return `<section class="pr-conseil"><h3>Une répartition possible pour <span class="montant">${euros(d.montant)}</span>${d.mois ? `, en ${nomMois(d.mois)}` : ""}</h3><ol>${d.conseil.map((c) => `
     <li data-genre="${c.genre}">${GENRES[c.genre]} <b class="montant">${euros(c.montant)}</b> ${VERS[c.genre]}
       <b>${echapper(c.genre === "cagnotte" ? "cagnotte des dépenses prévues" : c.nom === "Un livret" ? "un livret" : c.nom)}</b>${c.genre === "cagnotte"
-  ? (d.mois ? " : de quoi payer ce qui tombe jusqu'à la prime suivante" : " : de quoi payer tes dépenses prévues d'ici un an") : c.genre === "credit" ? " : il coûte plus que l'épargne ne rapporte" : ""}.</li>`).join("")}</ol>
+  ? (d.mois ? " : de quoi payer ce qui tombe jusqu'à la prime suivante" : " : de quoi payer tes dépenses prévues d'ici un an") : c.genre === "credit" ? `${enEntier(d, c)} : il coûte plus que l'épargne ne rapporte` : ""}.</li>`).join("")}</ol>
+    ${d.mois && d.credits.length ? `<p class="pr-origine" data-solde-prevu>${icone("calendar")}<span>Les crédits sont pris à leur solde prévu fin ${nomMois(d.mois)}, une fois
+      payées toutes les mensualités jusque-là, pas à celui d'aujourd'hui.</span></p>` : ""}
     <p class="pr-origine">C'est une simulation : Pécule n'enregistre rien et ne déplace pas d'argent. La
       <a href="#/charges">cagnotte</a>, c'est ce que tu gardes de côté pour les dépenses que tu prévois : vacances, travaux…</p></section>`;
 }
 
 function credit(c) {
-  const lignes = [c.sans_taux ? "sans taux connu, Pécule ne peut pas compter les intérêts" : `<b class="montant">${euros(c.economie_interets)}</b> d'intérêts en moins`,
+  const lignes = [c.mois ? `restera <b class="montant">${euros(c.restant)}</b> fin ${nomMois(c.mois)} (<span class="montant">${euros(c.restant_aujourdhui)}</span> aujourd'hui)`
+    : `reste <b class="montant">${euros(c.restant)}</b>`,
+  c.sans_taux ? "sans taux connu, Pécule ne peut pas compter les intérêts" : `<b class="montant">${euros(c.economie_interets)}</b> d'intérêts en moins`,
     c.solde ? `crédit soldé : <span class="montant">${euros(c.mensualite)}</span> de moins par mois` : c.mois_gagnes > 0
       ? `fini ${c.mois_gagnes} mois plus tôt (${nomMois(c.nouvelle_fin)})` : "",
     c.indemnite_max ? `jusqu'à <span class="montant">${euros(c.indemnite_max)}</span> d'indemnité : vérifie ton contrat` : "",
@@ -33,14 +44,14 @@ function credit(c) {
 
 function resultat(d) {
   const m = d.matelas, e = d.epargne, c = d.cagnotte;
-  const prudence = m.mois !== null && m.mois < 3 ? `<p class="tb-attention">${icone("info")}<span>Tes livrets (<span class="montant">${euros(m.epargne)}</span>) couvrent
+  const prudence = m.mois !== null && m.mois < 3 ? `<p class="tb-attention">${icone("info")}<span>Tes livrets (<span class="montant">${euros(m.epargne)}</span>${d.mois ? " aujourd'hui" : ""}) couvrent
     ${m.mois.toLocaleString("fr-FR")} mois de charges fixes. En dessous de trois mois, garder une partie de la prime en réserve évite d'emprunter au premier imprévu.</span></p>` : "";
   return `${conseil(d)}${prudence}
     <h3>Les choix un par un</h3><ul class="pr-options">
       <li class="pr-option${c.manque ? " pr-bon" : ""}"><h4>Cagnotte des dépenses prévues</h4><ul><li>${c.manque
   ? `${d.mois ? "à garder" : "il manque"} <b class="montant">${euros(c.manque)}</b>${c.prochaine ? ` ; prochaine dépense : ${echapper(c.prochaine.libelle)}, <span class="montant">${euros(c.prochaine.montant)}</span> en ${nomMois(c.prochaine.mois)}` : ""}`
   : d.mois ? "rien à garder sur cette prime" : "rien ne manque aujourd'hui"}</li></ul></li>
-      ${d.credits.map((x) => credit({ ...x, demande: d.montant })).join("")}
+      ${d.credits.map((x) => credit({ ...x, demande: d.montant, mois: d.mois })).join("")}
       <li class="pr-option"><h4>${e ? `${echapper(e.nom)} <small>${taux(e.taux)}</small>` : "Un livret"}</h4><ul><li>${e
   ? `<b class="montant">${euros(e.interets_un_an)}</b> d'intérêts en un an, et l'argent reste disponible`
   : 'aucun livret dans <a href="#/epargne">Épargne</a> : Pécule ne connaît pas de taux'}</li></ul></li></ul>`;
@@ -49,7 +60,7 @@ function resultat(d) {
 const AIDE = lire(`<p>Tape un montant : Pécule compare la même somme mise dans la <b>cagnotte</b> des dépenses prévues, dans le
     <b>remboursement anticipé</b> de chaque crédit (durée raccourcie) et sur ton <b>livret</b> au meilleur taux.</p>
     <p>Une <b>prime prévue</b> (les boutons) est comparée à sa date : la cagnotte prend ce qu'il faut garder jusqu'à la prime
-    suivante. Pour une somme que tu as déjà, tape-la et choisis « je l'ai déjà ».</p>
+    suivante, et chaque crédit est pris au solde qu'il aura à la fin de ce mois-là. Pour une somme que tu as déjà, tape-la et choisis « je l'ai déjà ».</p>
     <p>Un crédit « vaut le coup » quand les intérêts économisés, indemnité déduite, dépassent ce que la somme rapporterait
     sur le livret jusqu'à la fin prévue du crédit. L'<b>indemnité</b> affichée est le maximum que la loi permet ; ton contrat
     peut prévoir moins, ou rien.</p>

@@ -107,6 +107,14 @@ def regler(conn: sqlite3.Connection, personne_id: int | None, compteur: str, *, 
         actions.noter(conn, personne_id, "réglages du compteur", reglage.nom)
 
 
+def poser_mensualite(conn: sqlite3.Connection, personne_id: int | None, compteur: str, mensualite: int) -> None:
+    """La mensualité d'un nouvel échéancier. Celle de l'eau vient de sa dernière facture : elle n'est pas touchée ici."""
+    if not _reglage(compteur).mensualite_par_facture:
+        with transaction(conn):
+            conn.execute(f"UPDATE compteurs SET mensualite = ?, modifie_par = ?, modifie_le = {MAINTENANT} WHERE id = ?",
+                         (mensualite, personne_id, compteur))
+
+
 # ------------------------------------------------------------------ factures reçues
 def lister_factures(conn: sqlite3.Connection, compteur: str) -> list[dict]:
     _reglage(compteur)

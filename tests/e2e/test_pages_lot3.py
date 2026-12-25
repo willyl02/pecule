@@ -71,10 +71,16 @@ def test_cagnotte_et_prime(ouvrir):
     prime = page.locator("section[data-carte='prime']")
     prime.locator(".pr-conseil").wait_for()
     assert prime.locator("[data-prime='2027-11']").get_attribute("aria-pressed") == "true"
+    # une prime à venir : les crédits à leur solde de ce mois-là, à côté de celui d'aujourd'hui
+    assert "solde prévu fin novembre 2027" in prime.locator("[data-solde-prevu]").inner_text()
+    assert "restera" in prime.locator(".pr-options").inner_text() and "aujourd'hui)" in prime.locator(".pr-options").inner_text()
+    capturer("prime-a-venir")
+    prime = page.locator("section[data-carte='prime']")
     prime.locator("[name=montant]").fill("1500")
     prime.locator("[data-prime='']").click()
     attendre(lambda: "1 500,00 €" in prime.locator(".pr-conseil h3").inner_text().replace("\xa0", " "))
     assert ", en" not in prime.locator(".pr-conseil h3").inner_text() and "Vaut le coup" in prime.inner_text()
+    assert prime.locator("[data-solde-prevu]").count() == 0
     capturer("prime")
     assert erreurs == []
 

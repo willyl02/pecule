@@ -74,7 +74,13 @@ def test_une_prime_a_venir(conn, qui, livret):
     assert aujourdhui["mois"] is None and mai["mois"] == "2027-05"
     assert mai["conseil"][0] == {"genre": "cagnotte", "id": None, "nom": "Cagnotte des dépenses prévues",
                                  "montant": 40000}
-    assert mai["credits"][0]["restant"] < aujourdhui["credits"][0]["restant"]
+    # le solde de mai : cinq mensualités de moins, à l'euro près celui de l'échéancier du crédit
+    [fiche] = credits.calculer(conn, LE)["credits"]
+    prevu = credits.simuler_anticipe(conn, fiche["id"], montant=1, date="2027-05-28", aujourdhui=LE)["restant_alors"]
+    assert mai["credits"][0]["restant"] == prevu < 300000 - 4 * 20000
+    assert mai["credits"][0]["restant_aujourdhui"] == aujourdhui["credits"][0]["restant"] == 300000
+    solde = next(x for x in prime.comparer(conn, 900000, LE, "2027-05")["conseil"] if x["genre"] == "credit")
+    assert solde["montant"] == prevu                                 # solder en mai ne demande que ce qu'il en restera
     assert mai["credits"][0]["economie_interets"] < aujourdhui["credits"][0]["economie_interets"]
 
 

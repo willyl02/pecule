@@ -9,6 +9,9 @@ anticipé d'un crédit ou sur un livret, avec ce que chaque choix rapporte. Rien
 - Livret : celui au meilleur taux. `sur_livret` est ce que la même somme y rapporterait jusqu'à la fin prévue du crédit.
   Un crédit vaut le coup quand ce qu'il économise, indemnité déduite, dépasse ce montant.
 
+Pour une prime à venir, chaque crédit est pris à son solde de ce moment-là (`restant`, à la fin du mois de la prime, donc
+après l'échéance du mois) ; `restant_aujourdhui` est montré à côté.
+
 Le conseil suit cet ordre : la cagnotte d'abord (un trou se paie en découvert), puis les crédits qui valent le coup, du
 plus cher au moins cher, puis le livret.
 """
@@ -79,6 +82,7 @@ def comparer(conn: sqlite3.Connection, montant: int, aujourdhui: date, mois: str
         sur_livret = round(mis * ((1 + taux_livret) ** (duree / 12) - 1))
         les_credits.append({
             "id": d["id"], "nom": d["nom"], "famille": d["famille"], "taux": annuel, "restant": restant,
+            "restant_aujourdhui": d["calcul"]["restant_estime"],
             "montant": mis, "solde": mis >= restant, "mensualite": d["mensualite"], "fin": avant["fin"],
             "nouvelle_fin": court["fin"], "mois_gagnes": court["mois_gagnes"],
             "economie_interets": court["economie_interets"], "indemnite_max": indemnite, "sur_livret": sur_livret,

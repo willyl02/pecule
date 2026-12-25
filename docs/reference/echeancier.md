@@ -85,3 +85,6 @@ l'abandonne.
 
 Exemple inventé : solde de 200 € en janvier, puis 50 € de février à octobre → 650 € pour l'année ; rien en novembre et en
 décembre.
+
+Une facture d'électricité n'annonce pas ses mensualités : l'échéancier se saisit (mensualité, jour, premier mois, nombre,
+solde éventuel) et suit les mêmes règles. La mensualité du compteur d'électricité prend alors la nouvelle valeur.

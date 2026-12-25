@@ -194,13 +194,14 @@ def _lire_electricite(texte: str) -> dict:
     }
     montants = {k: v for k, v in montants.items() if v is not None}
     total = montant(apres(texte, "Total TTC", NOMBRE))
+    reglees = _dernier_de_ligne(texte, "Mensualités réglées")
     champs = {
         "date_facture": date_fr(apres(texte, "FACTURE D'ÉLECTRICITÉ DU", DATE_LIBRE)),
         "debut": date_fr(periodes[0][0]) if periodes else None,
         "fin": date_fr(periodes[-1][1]) if periodes else None,
         "index_depart": principal[0], "index_fin": principal[1],
         "index_depart_2": hp[0], "index_fin_2": hp[1],
-        "montants": montants, "total_facture": total,
+        "montants": montants, "total_facture": total, "reglees": abs(reglees) if reglees is not None else None,
     }
     return {"saisies": [saisie("electricite", champs, ("date_facture", "debut", "fin", "index_depart", "index_fin",
                                                         "total_facture"),

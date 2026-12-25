@@ -350,6 +350,9 @@ const GUIDE = [
     <p>Une facture d'eau qui annonce ses prélèvements (le solde, puis les mensualités) propose aussi de <b>mettre à jour tes
     charges fixes</b> : la charge choisie garde son ancien montant jusqu'à la première échéance, puis suit les dates et les
     montants de la facture, jusqu'à la fin de l'année du dernier prélèvement.</p>
+    <p>Une facture d'électricité n'annonce pas ses mensualités : le bouton « <b>Échéancier</b> », en haut des pages Eau et
+    Électricité, les saisit en quelques champs (mensualité, jour, premier mois, nombre) et met la charge à jour de la même
+    façon.</p>
     <p>Le PDF est lu en mémoire et n'est <b>jamais</b> gardé, ni sur le PC ni dans la sauvegarde. Un nouveau fournisseur
     ou une nouvelle mise en page n'est pas reconnu : envoie un exemple (montants masqués si tu veux) pour qu'un lecteur
     soit ajouté ; d'ici là, saisis-le à la main.</p>`],

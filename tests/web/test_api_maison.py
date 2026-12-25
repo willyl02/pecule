@@ -83,3 +83,16 @@ def test_la_facture_pose_son_echeancier_sur_la_charge(client, deux_personnes, lo
     assert client.post("/api/maison/eau/factures", json={**FACTURE, "echeancier": pose}, headers=ECRIRE).status_code == 200
     [c] = client.get("/api/charges").json()
     assert (c["montant"], c["cout_annuel"], c["echeancier"]["annee"]) == (5000, 25000, an)
+
+
+def test_un_echeancier_d_electricite_saisi_a_la_main(client, deux_personnes, logement, base):
+    an = date.today().year + 1
+    corps = {"charge_id": None, "echeances": [{"date": f"{an}-{m:02d}-08", "montant": 7000, "solde": False}
+                                              for m in range(1, 12)]}
+    r = client.post("/api/maison/electricite/echeancier", json=corps, headers=ECRIRE)
+    assert r.status_code == 200
+    [c] = client.get("/api/charges").json()
+    assert (c["id"], c["libelle"], c["cout_annuel"], c["jour"]) == (r.json()["charge_id"], "Électricité", 77000, 8)
+    assert client.get("/api/maison/electricite").json()["en_ce_moment"]["mensualite"] == 7000
+    assert client.post("/api/maison/electricite/echeancier", json={"echeances": []}, headers=ECRIRE).status_code == 400
+    assert client.post("/api/maison/gaz/echeancier", json=corps, headers=ECRIRE).status_code == 404

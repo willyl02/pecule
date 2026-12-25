@@ -60,10 +60,25 @@ def _enregistrer(c: sqlite3.Connection, qui: Personne, compteur: str, id: int | 
     with transaction(c):
         id = compteurs.enregistrer_facture(c, qui.id, compteur, id=id, **corps.model_dump(exclude={"echeancier"}))
         if corps.echeancier:
-            fiche = compteurs.lire_compteur(c, compteur)
-            echeanciers.appliquer(c, qui.id, **corps.echeancier.model_dump(), libelle=fiche["reglage"].nom,
-                                  categorie=fiche["categorie"] or "", sous_categorie=fiche["sous_categorie"] or "")
+            _poser(c, qui, compteur, corps.echeancier)
     return {"id": id}
+
+
+def _poser(c: sqlite3.Connection, qui: Personne, compteur: str, lu: EcheancierLu) -> int:
+    with transaction(c):
+        fiche = compteurs.lire_compteur(c, compteur)
+        charge = echeanciers.appliquer(c, qui.id, **lu.model_dump(), libelle=fiche["reglage"].nom,
+                                       categorie=fiche["categorie"] or "", sous_categorie=fiche["sous_categorie"] or "")
+        montant = c.execute("SELECT montant FROM charges WHERE id = ?", (charge,)).fetchone()[0]
+        compteurs.poser_mensualite(c, qui.id, compteur, montant)
+    return charge
+
+
+@routeur.post("/maison/{compteur}/echeancier")
+def poser_echeancier(compteur: str, corps: EcheancierLu, c: sqlite3.Connection = Depends(conn),
+                     qui: Personne = Depends(personne)) -> dict:
+    """Un échéancier saisi à la main (reçu à part de la facture)."""
+    return {"charge_id": _poser(c, qui, _compteur(compteur), corps)}
 
 
 @routeur.get("/maison/{compteur}")

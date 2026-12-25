@@ -144,3 +144,43 @@ def test_l_echeancier_de_la_facture_d_eau_met_la_charge_a_jour(ouvrir, tmp_path)
     page.locator(".rc-aide-echeancier").wait_for()
     capturer("charges-echeancier")
     assert not erreurs
+
+
+def test_saisir_l_echeancier_d_electricite(ouvrir):
+    page, erreurs, capturer = ouvrir("electricite", "#ma-factures")
+    page.click("[data-action=echeancier]")
+    form = page.locator("#ma-ech-form")
+    form.locator("[name=ech_montant]").fill("70")
+    form.locator("[name=ech_nombre]").fill("11")
+    attendre(lambda: "770,00" in form.locator("[data-ech-apercu]").inner_text())
+    form.locator("[name=ech_solde]").fill("30")
+    form.locator("[type=submit]").click()
+    attendre(lambda: "date de prélèvement du solde" in form.locator(".ma-erreur").inner_text())
+    form.locator("[name=ech_solde]").fill("")
+    assert "Électricité" in form.locator("[name=ech_charge] option:checked").inner_text()
+    capturer("electricite-echeancier")
+    if not form.is_visible():              # la capture change de thème, ce qui peut redessiner la page
+        page.reload()
+        page.click("[data-action=echeancier]")
+        form.locator("[name=ech_montant]").fill("70")
+    form.locator("[type=submit]").click()
+    page.wait_for_selector("#ma-dialogue:not([open])", state="attached")
+    attendre(lambda: "70,00" in page.inner_text("#ma-tuiles"))
+    page.goto(page.url.split("#")[0] + "#/charges")
+    page.locator("tr", has=page.locator(".rc-echeancier")).get_by_text("770,00").wait_for()
+    assert not erreurs
+
+
+def test_la_facture_d_electricite_propose_son_echeancier(ouvrir, tmp_path):
+    page, erreurs, capturer = ouvrir("electricite", "#ma-factures")
+    page.set_input_files("[data-lire-pdf]", _ecrire(tmp_path, "elec.pdf", F.FACTURE_ELECTRICITE))
+    page.click(".lp-document [data-verifier]")
+    bloc = page.locator("#ma-dialogue[open] #ma-echeancier")
+    bloc.wait_for()
+    assert page.input_value("#ma-form [name=reglees]") in ("1100,00", "1 100,00")
+    assert "100,00" in bloc.locator("[data-ech-solde-facture]").inner_text()
+    assert not bloc.locator("[name=ech_montant]").is_visible()
+    bloc.locator("[name=poser_echeancier]").check()
+    assert bloc.locator("[name=ech_solde]").input_value() == "100,00"
+    capturer("electricite-facture-echeancier")
+    assert not erreurs

@@ -51,7 +51,7 @@ def test_lire_une_facture_d_electricite():
                            "index_depart": 20000, "index_fin": 23000, "index_depart_2": 1000, "index_fin_2": 2600,
                            "montants": {"abonnement": 15000, "consommation": 70000, "services": 0, "taxes": 15000,
                                         "tva": 20000},
-                           "total_facture": 120000}
+                           "total_facture": 120000, "reglees": 110000}
     assert r["controles"] == [] and r["rien"] is None
 
 

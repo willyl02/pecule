@@ -1,5 +1,14 @@
 # Historique des versions
 
+## 0.28.0 — L'échéancier d'électricité, et le solde des crédits au moment de la prime
+
+- **Échéancier** (Électricité et Eau) : un nouveau bouton pour saisir les mensualités reçues à part de la facture : mensualité,
+  jour, premier mois, nombre, et le solde s'il y en a un. La charge fixe suit alors ces prélèvements, comme pour l'eau. Aussi
+  proposé en enregistrant une facture d'électricité.
+- **Facture d'électricité en PDF** : les mensualités réglées sont lues, et le solde (à payer ou en ta faveur) s'affiche.
+- **« Que faire de cette prime ? »** : pour une prime à venir, chaque crédit montre ce qu'il en restera ce mois-là, à côté du
+  solde d'aujourd'hui. Le calcul partait déjà du solde futur ; l'écran le dit maintenant.
+
 ## 0.27.0 — L'échéancier de la facture d'eau dans les charges
 
 - **Facture d'eau** : « Lire un PDF » lit aussi l'échéancier (le prélèvement du solde, puis chaque mensualité) et propose de
