@@ -10,6 +10,18 @@ async function lireErreur(reponse) {
   return erreur;
 }
 
+/** `fetch`, avec une phrase claire quand rien n'est revenu de Pécule (le navigateur dit alors « Failed to fetch »). */
+async function appeler(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch (err) {
+    const erreur = new Error("Pécule n'a pas répondu : réessaie dans un instant.");
+    erreur.reseau = true;
+    erreur.cause = err;
+    throw erreur;
+  }
+}
+
 async function requete(methode, url, corps) {
   const options = { method: methode, headers: { Accept: "application/json" } };
   if (methode !== "GET") {
@@ -19,7 +31,7 @@ async function requete(methode, url, corps) {
       options.body = JSON.stringify(corps);
     }
   }
-  const reponse = await fetch(url, options);
+  const reponse = await appeler(url, options);
   if (!reponse.ok) throw await lireErreur(reponse);
   return reponse.status === 204 ? null : reponse.json();
 }
@@ -32,9 +44,50 @@ export const del = (url) => requete("DELETE", url);
 
 /** Envoi de fichiers (formulaire multipart). */
 export async function envoyer(url, formulaire) {
-  const reponse = await fetch(url, { method: "POST", headers: { "X-Pecule": "1", Accept: "application/json" }, body: formulaire });
+  const reponse = await appeler(url, { method: "POST", headers: { "X-Pecule": "1", Accept: "application/json" }, body: formulaire });
   if (!reponse.ok) throw await lireErreur(reponse);
   return reponse.json();
+}
+
+const PAUSES = [300, 1500];   // avant le deuxième, puis le troisième envoi (ms)
+
+/** Le fichier recopié en mémoire ; s'il est illisible, le fichier lui-même (un nouvel envoi a encore sa chance). */
+async function copier(fichier) {
+  try {
+    return new File([await fichier.arrayBuffer()], fichier.name, { type: fichier.type });
+  } catch {
+    return fichier;
+  }
+}
+
+/** Fait lire des fichiers par Pécule (relevés, PDF). Rien n'est écrit : un envoi perdu peut donc être refait.
+ *
+ * À appeler dans l'événement même du choix ou du dépôt : l'envoi et la copie en mémoire partent aussitôt. Un fichier
+ * choisi reste sur le disque ; s'il y change ou disparaît avant d'être parti (antivirus, dossier synchronisé,
+ * téléchargement à peine fini), le navigateur refuse de l'envoyer jusqu'à ce qu'on le choisisse à nouveau. La copie
+ * prend alors le relais. Si rien ne passe, l'erreur garde les `fichiers` pour réessayer plus tard, et dit si l'un
+ * d'eux est `illisible` (seul un nouveau choix le débloquera). */
+export async function faireLire(url, choisis) {
+  const originaux = [...choisis];
+  const copies = Promise.all(originaux.map(copier));
+  let fichiers = originaux;
+  for (let essai = 0; ; essai++) {
+    const formulaire = new FormData();
+    for (const f of fichiers) formulaire.append("fichiers", f, f.name);
+    try {
+      return await envoyer(url, formulaire);
+    } catch (err) {
+      if (!err.reseau) throw err;   // Pécule a répondu : son message dit ce qui ne va pas
+      fichiers = await copies;
+      if (essai === PAUSES.length) {
+        err.message = `Le navigateur n'a pas réussi à envoyer ${fichiers.length > 1 ? `tes ${fichiers.length} fichiers` : "ton fichier"} à Pécule.`;
+        err.fichiers = fichiers;
+        err.illisible = fichiers.some((f, i) => f === originaux[i]);
+        throw err;
+      }
+      await new Promise((ok) => { setTimeout(ok, PAUSES[essai]); });
+    }
+  }
 }
 
 /** Petit message en bas à droite ; genre : "info", "ok" ou "erreur". */

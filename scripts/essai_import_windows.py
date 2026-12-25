@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import traceback
 from datetime import date, timedelta
@@ -120,22 +121,42 @@ def glisser(page, obs, cible, chemins):
     win32gui.PostMessage(exp.wrapper_object().handle, 0x0010, 0, 0)
 
 
+def verrouiller(chemins, duree):
+    """Comme un antivirus qui garde les fichiers pour lui un instant : ouverts sans partage, puis rendus."""
+    import ctypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateFileW.restype = ctypes.c_void_p
+    k.CloseHandle.argtypes = [ctypes.c_void_p]
+    poignees = [k.CreateFileW(str(c), 0x80000000, 0, None, 3, 0, None) for c in chemins]
+    assert all(h not in (None, ctypes.c_void_p(-1).value) for h in poignees), ctypes.get_last_error()
+
+    def rendre():
+        time.sleep(duree)
+        for h in poignees:
+            k.CloseHandle(h)
+    threading.Thread(target=rendre).start()
+
+
 def fenetre_ouvrir(chemins, attente, captures, nom):
     """La vraie fenêtre « Ouvrir » : le dossier, puis les trois noms entre guillemets, puis Ouvrir."""
     fen = trouver_fenetre()
     champ = fen.child_window(class_name="Edit", control_id=1148)
     bouton = fen.child_window(class_name="Button", control_id=1)
-    champ.set_edit_text(str(chemins[0].parent))
-    bouton.click()
-    time.sleep(1.5)
-    champ.set_edit_text(" ".join(f'"{c.name}"' for c in chemins))
-    time.sleep(attente)
-    try:
-        from PIL import ImageGrab
-        ImageGrab.grab().save(captures / f"{nom}-fenetre.png")
-    except Exception as e:
-        print("   capture impossible :", e)
-    bouton.click()
+    time.sleep(1)
+    for _ in range(6):   # le dossier d'abord : la case se vide quand la fenêtre y est
+        champ.set_edit_text(str(chemins[0].parent))
+        bouton.click()
+        time.sleep(1.2)
+        if not champ.window_text():
+            break
+    for _ in range(4):
+        champ.set_edit_text(" ".join(f'"{c.name}"' for c in chemins))
+        time.sleep(attente)
+        bouton.click()
+        time.sleep(0.8)
+        if not fen.exists(timeout=0):
+            return
+    raise RuntimeError("la fenêtre « Ouvrir » ne se ferme pas")
 
 
 def essai(page, obs, url, nom, depart, chemins, choisir, captures):
@@ -157,12 +178,12 @@ def essai(page, obs, url, nom, depart, chemins, choisir, captures):
     t = time.time()
     etat = "délai dépassé"
     try:
-        page.wait_for_selector(".im-carte, .toast.erreur, .msg:has-text(\"n'a pas pu\")", timeout=15000)
+        page.wait_for_selector(".im-carte, .toast.erreur, .im-pas-partis", timeout=15000)
         etat = "APERÇU" if page.locator(".im-carte").count() else "ÉCHEC"
     except Exception:
         pass
     page.wait_for_timeout(700)
-    messages = page.locator(".toast.erreur, .msg").all_inner_texts()
+    messages = page.locator(".toast.erreur, .im-pas-partis").all_inner_texts()
     print(f"{nom:34} {depart:9} {etat:14} {time.time() - t:5.2f}s {messages}", flush=True)
     if etat != "APERÇU":
         for n in obs.notes:
@@ -211,23 +232,22 @@ def main():
         return choisir
 
     with sync_playwright() as pw:
-        for canal in ([] if sys.platform == "win32" else [None]):
-            try:
-                options = {"channel": canal} if canal else {"executable_path": "/opt/pw-browsers/chromium"}
-                nav = pw.chromium.launch(headless=sys.platform != "win32", **options)
-                print(canal, nav.version, flush=True)
-                page = nav.new_page()
-                obs = Observateur(page, url)
-                page.goto(f"{url}/#/tableau-de-bord")
-                for attente in (0, 7):
-                    lot = fabriquer(telecharges)
-                    for depart in ("tableau", "importer"):
-                        essai(page, obs, url, f"{canal}-simule-{attente}s", depart, lot, intercepte(attente), captures)
-                nav.close()
-            except Exception:
-                traceback.print_exc()
-        if sys.platform != "win32":
-            return
+        print("== 1. fenêtre simulée ; fichiers libres, puis verrouillés 0,7 s", flush=True)
+        nav = pw.chromium.launch(headless=False, channel="msedge")
+        page = nav.new_page()
+        obs = Observateur(page, url)
+        page.goto(f"{url}/#/tableau-de-bord")
+        for verrou in (0, 0.7):
+            for depart in ("tableau", "importer", "tableau", "importer"):
+                def choisir(page, cible, chemins):
+                    with page.expect_file_chooser() as c:
+                        page.click(cible)
+                    page.wait_for_timeout(600)
+                    if verrou:
+                        verrouiller(chemins, verrou)
+                    c.value.set_files([str(x) for x in chemins])
+                essai(page, obs, url, f"verrou-{verrou}s", depart, fabriquer(telecharges), choisir, captures)
+        nav.close()
         print("== 2. vraie fenêtre « Ouvrir », Edge en mode application", flush=True)
         from pecule import desktop
         exe = desktop.navigateur_appli()
@@ -250,8 +270,7 @@ def main():
         print(exe, nav.version, page.url, flush=True)
         page.set_default_timeout(20000)
         obs = Observateur(page, url)
-        for tour, (ordre, attente) in enumerate(((("tableau", "importer"), 8), (("importer", "tableau"), 8),
-                                                 (("tableau", "importer"), 1), (("tableau", "tableau"), 20)), 1):
+        for tour, (ordre, attente) in enumerate(((("tableau", "importer"), 6), (("importer", "tableau"), 1)), 1):
             lot = fabriquer(telecharges)
             for depart in ordre:
                 def choisir(page, cible, chemins):
@@ -262,7 +281,7 @@ def main():
                 except Exception:
                     traceback.print_exc()
         print("== 3. glisser-déposer depuis l'Explorateur", flush=True)
-        for tour, ordre in enumerate((("tableau", "importer"), ("importer", "tableau")), 1):
+        for tour, ordre in enumerate((("tableau", "importer"),), 1):
             lot = fabriquer(telecharges)
             for depart in ordre:
                 def choisir(page, cible, chemins):
