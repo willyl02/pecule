@@ -18,7 +18,7 @@ from . import actions, recurrent
 from .argent import diviser
 from .db import transaction
 from .doublons import normaliser
-from .echeancier import periodicites, plus_mois, rythme
+from .echeancier import echeances_fixees, periodicites, plus_mois, rythme
 
 # Écart médian entre deux lignes (en jours) → périodicité, et la périodicité standard à créer si elle manque.
 ECARTS = [(25, 35, "Mensuel"), (50, 70, "Bimestriel"), (80, 100, "Trimestriel"), (160, 200, "Semestriel"),
@@ -187,7 +187,7 @@ def plan(conn: sqlite3.Connection) -> dict:
     Le journal ne mesure que l'écart entre deux lignes : une charge dont la périodicité a déjà cet écart la garde
     (« Mensuel (10 mois) » ne devient pas « Mensuel »)."""
     charges = [dict(r) for r in conn.execute("SELECT * FROM charges ORDER BY ordre, id")]
-    connues = periodicites(conn)
+    connues, fixees = periodicites(conn), echeances_fixees(conn)
     marchands = [(normaliser(r["marchand"]), r["marchand"]) for r in conn.execute("SELECT marchand FROM echelonnes")]
     resultat = {"a_mettre_a_jour": [], "a_jour": [], "a_creer": [], "laisses": []}
     for g in detecter(conn):
@@ -209,6 +209,10 @@ def plan(conn: sqlite3.Connection) -> dict:
              or g.libelle in (c["commentaire"] or "").upper()), None)
         if charge is None:
             resultat["a_creer"].append({"groupe": groupe, "charge": _nouvelle_charge(g)})
+            continue
+        if max(fixees.get(charge["id"], {"": []})) >= f"{date.today():%Y-%m}":
+            resultat["laisses"].append({"groupe": groupe,
+                                        "raison": f"la charge « {charge['libelle']} » suit l'échéancier de sa facture"})
             continue
         changements = {champ: [charge[champ], getattr(g, champ)] for champ in ("montant", "periodicite", "jour")
                        if charge[champ] != getattr(g, champ)}

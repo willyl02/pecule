@@ -347,6 +347,9 @@ const GUIDE = [
     « <b>Vérifier et enregistrer</b> » ouvre le formulaire habituel de la page, pré-rempli : chaque champ lu est marqué
     « lu dans le PDF », ceux qui manquent « à saisir », et les contrôles (un total qui ne tombe pas juste) s'affichent en
     tête. Rien n'est enregistré avant « Enregistrer » ; un document déjà saisi s'ouvre en modification.</p>
+    <p>Une facture d'eau qui annonce ses prélèvements (le solde, puis les mensualités) propose aussi de <b>mettre à jour tes
+    charges fixes</b> : la charge choisie garde son ancien montant jusqu'à la première échéance, puis suit les dates et les
+    montants de la facture, jusqu'à la fin de l'année du dernier prélèvement.</p>
     <p>Le PDF est lu en mémoire et n'est <b>jamais</b> gardé, ni sur le PC ni dans la sauvegarde. Un nouveau fournisseur
     ou une nouvelle mise en page n'est pas reconnu : envoie un exemple (montants masqués si tu veux) pour qu'un lecteur
     soit ajouté ; d'ici là, saisis-le à la main.</p>`],

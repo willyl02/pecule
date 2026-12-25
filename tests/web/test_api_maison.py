@@ -1,4 +1,6 @@
 """API des compteurs d'eau et d'électricité : la vue, les réglages, les factures."""
+from datetime import date
+
 import pytest
 
 from pecule import referentiels
@@ -66,3 +68,18 @@ def test_ecriture_depuis_le_telephone(client, deux_personnes, logement, base):
     telephone = {**ECRIRE, "Host": "pc.exemple.ts.net", "Tailscale-User-Login": "b@exemple.fr"}
     assert client.post("/api/maison/eau/factures", json=FACTURE, headers=telephone).status_code == 200
     assert base.execute("SELECT cree_par FROM factures").fetchone()[0] == deux_personnes["b"]
+
+
+def test_la_facture_pose_son_echeancier_sur_la_charge(client, deux_personnes, logement, base):
+    an = date.today().year + 1
+    charge = client.post("/api/charges", json={"libelle": "Eau Exemple", "montant": 4000}, headers=ECRIRE).json()["id"]
+    [c] = client.get("/api/maison/eau").json()["charges"]
+    assert (c["id"], c["propose"]) == (charge, True)
+    pose = {"charge_id": charge, "echeances": [{"date": f"{an}-01-11", "montant": 20000, "solde": True},
+                                               {"date": f"{an}-02-04", "montant": 5000, "solde": False}]}
+    refus = client.post("/api/maison/eau/factures", json={**FACTURE, "echeancier": {**pose, "echeances": []}},
+                        headers=ECRIRE)
+    assert refus.status_code == 400 and client.get("/api/maison/eau").json()["factures"] == []   # les deux, ou rien
+    assert client.post("/api/maison/eau/factures", json={**FACTURE, "echeancier": pose}, headers=ECRIRE).status_code == 200
+    [c] = client.get("/api/charges").json()
+    assert (c["montant"], c["cout_annuel"], c["echeancier"]["annee"]) == (5000, 25000, an)

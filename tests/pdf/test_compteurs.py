@@ -30,6 +30,19 @@ def test_lire_une_facture_d_eau_2026():
     assert s["manquants"] == ["debut"] and r["controles"] == []
 
 
+def test_lire_l_echeancier_d_une_facture_d_eau():
+    lignes = [l.replace("{a}", "2027") for l in F.FACTURE_EAU_ECHEANCIER]
+    r = _lire(compteurs.EAU, lignes)
+    e = r["saisies"][0]["champs"]["echeancier"]
+    assert e[0] == {"date": "2027-01-11", "montant": 20000, "solde": True}
+    assert e[1] == {"date": "2027-02-02", "montant": 5000, "solde": False}
+    assert e[-1] == {"date": "2027-09-09", "montant": 4996, "solde": False} and len(e) == 9 and r["controles"] == []
+    en_cours = _lire(compteurs.EAU, [l.replace("Votre  nouvel  échéancier*", "Echéancier  en  cours") for l in lignes])
+    assert en_cours["saisies"][0]["champs"]["echeancier"] == e
+    faux = _lire(compteurs.EAU, [l.replace("prélever : 399,96", "prélever : 450,00") for l in lignes])
+    assert "échéancier" in faux["controles"][0]
+
+
 def test_lire_une_facture_d_electricite():
     r = _lire(compteurs.ELECTRICITE, F.FACTURE_ELECTRICITE)
     [s] = r["saisies"]

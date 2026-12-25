@@ -58,6 +58,18 @@ FACTURE_EAU_2026 = [
     "  Sous-total  général  :  420,00  HT  150,00  300,00  450,00",
 ]
 
+# la même, avec le cadre des prélèvements : le solde, puis les mensualités (l'année {a} se remplace)
+FACTURE_EAU_ECHEANCIER = [
+    *FACTURE_EAU_2026,
+    "  prélevées  sur  Prélèvement  du  solde*",
+    "  ci-dessous  :  11/01/{a}  200,00",
+    "  Total  ......  :  200,00",
+    "  Titulaire  Votre  nouvel  échéancier*",
+    *[f"  Réf.  0{m}/0{m}/{{a}}  50,00Montant  de  la  mensualité : 50,00" for m in range(2, 9)],
+    "  09/09/{a}  49,96Total  restant  à  prélever : 399,96",
+    "  Total  ......  :  399,96",
+]
+
 # --- factures d'électricité : heures pleines / heures creuses, un changement de compteur, un avoir ----------------
 FACTURE_ELECTRICITE = [
     "  >  FACTURE  D'ÉLECTRICITÉ  DU  02  DÉC.  2026",

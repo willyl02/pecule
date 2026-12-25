@@ -81,6 +81,33 @@ def _index_eau(texte: str) -> tuple[int | None, int | None, str | None]:
     return None, None, None
 
 
+_MONTANT_EXACT = r"(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+),\d{2}"
+
+
+def _echeancier(texte: str) -> list[dict]:
+    """Les prélèvements annoncés : celui du solde, puis les mensualités, à leurs dates (le cadre tient sur une page)."""
+    page = next((p for p in texte.split("\f") if contient(p, "chéancier")), "")
+    echeances, genre = [], None
+    for ligne in page.split("\n"):
+        if contient(ligne, "chéancier"):      # « échéancier », « Echéancier en cours »
+            genre = "mensualite"
+        elif contient(ligne, "Prélèvement du solde"):
+            genre = "solde"
+        trouve = re.search(rf"({DATE})[^\S\n]+({_MONTANT_EXACT})", ligne)
+        if genre and trouve and (jour := date_fr(trouve.group(1))):
+            echeances.append({"date": jour, "montant": montant(trouve.group(2)), "solde": genre == "solde"})
+    return echeances
+
+
+def _controle_echeancier(texte: str, echeances: list[dict]) -> list[str]:
+    attendu = _premier(texte, ("Total restant à prélever",))
+    somme = sum(e["montant"] for e in echeances if not e["solde"])
+    if not echeances or attendu is None or somme == attendu:
+        return []
+    return [(f"Les mensualités de l'échéancier ({euros_lisibles(somme)}) ne tombent pas sur le total imprimé "
+             f"({euros_lisibles(attendu)}) : vérifie-les.")]
+
+
 def _lire_eau(texte: str) -> dict:
     depart, fin_index, releve = _index_eau(texte)
     periode = re.search(rf"DU\s*({DATE})\s*AU\s*({DATE})", texte, re.IGNORECASE)
@@ -94,17 +121,19 @@ def _lire_eau(texte: str) -> dict:
     montants = {k: v for k, v in montants.items() if v is not None}
     total = (_dernier_de_ligne(texte, "Sous-total général") if contient(texte, "Sous-total général")
              else _dernier_de_ligne(texte, "Total général"))
+    echeancier = _echeancier(texte)
     champs = {
         "date_facture": date_fr(apres(texte, "FACTURE du", DATE_LIBRE)),
         "debut": date_fr(periode.group(1)) if periode else None,
         "fin": releve or (date_fr(periode.group(2)) if periode else None),
         "index_depart": depart, "index_fin": fin_index, "montants": montants, "total_facture": total,
         "mensualite": _premier(texte, ("Montant des mensualités", "Montant de la mensualité")),
+        "echeancier": echeancier or None,
     }
     return {"saisies": [saisie("eau", champs, ("date_facture", "debut", "fin", "index_depart", "index_fin",
                                                 "total_facture", "mensualite"),
                                montants_attendus=("eau", "assainissement", "organismes"))],
-            "controles": _controle(montants, total), "rien": None}
+            "controles": _controle(montants, total) + _controle_echeancier(texte, echeancier), "rien": None}
 
 
 EAU = Lecteur(

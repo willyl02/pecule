@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from .db import sans_accents
-from .echeancier import Echeance, du_au_mois, periodicites, rythme
+from .echeancier import Echeance, du_au_mois, echeances_fixees, periodicites, rythme
 from .journal import derniere_date, derniere_date_du_compte
 from .surveillance import rattacher, repartir
 
@@ -79,13 +79,15 @@ class AVenir:
         conn = self.conn
         connues = periodicites(conn)
         suivis: dict[tuple[str, int], _Suivi] = {}
-        rattachees = rattacher(conn)
+        rattachees, fixees = rattacher(conn), echeances_fixees(conn)
         for c in conn.execute("SELECT id, montant, periodicite, premier_mois, libelle_bancaire FROM charges").fetchall():
             id, lignes = c["id"], rattachees.get(c["id"], [])
+            siennes = fixees.get(id, {})
+            montants = {c["montant"], *(e["montant"] for du_mois in siennes.values() for e in du_mois)}
             suivis["charge", id] = _Suivi(
                 tuple((_jour(l["date"]), l["compte"]) for l in lignes
-                      if not c["montant"] or _plausible(l["montant"], c["montant"])),
-                rythme(connues.get(c["periodicite"]), c["premier_mois"]).pas,
+                      if not c["montant"] or any(_plausible(l["montant"], m) for m in montants)),
+                1 if siennes else rythme(connues.get(c["periodicite"]), c["premier_mois"]).pas,
                 nouveau=not lignes and bool((c["libelle_bancaire"] or "").strip()))
         self._lire_revenus(connues, suivis)
         self._lire_echelonnes(suivis)

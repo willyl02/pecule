@@ -116,6 +116,13 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       c.derniere && !c.termine ? ` · dernière ${dateCourte(c.derniere)}` : ""}${auto}</span>` : ""}`;
   }
 
+  /** L'échéancier lu sur la facture de la charge : jusqu'à quand, et chaque prélèvement au survol. */
+  const lignesEcheancier = (l) => l.echeancier.echeances.map((e) => `${dateCourte(e.date)} : ${euros(e.montant)}${e.solde ? " (solde)" : ""}`);
+  function echeancierTag(l) {
+    if (!l.echeancier?.echeances.length) return "";
+    return `<span class="tag rc-echeances rc-echeancier" title="${echapper(lignesEcheancier(l).join("\n"))}">${icone("calendar")}échéancier ${l.echeancier.annee}</span>`;
+  }
+
   /** En pause : depuis quand, et si le journal montre que l'abonnement a repris. */
   function pauseTags(l) {
     if (!l.suspendue_le) return "";
@@ -137,6 +144,7 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       l.doublon_verifie ? '<span class="tag" title="Alerte de doublon écartée">vérifiée</span>' : "",
       livretTag(l),
       creditTag(l),
+      echeancierTag(l),
       l.variable ? '<span class="tag rc-irregulier" title="Montant prévu mois par mois">irrégulier</span>' : "",
       pauseTags(l),
     ].join("");
@@ -230,6 +238,8 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
         ${charge && l.credit ? `<label class="check rc-fin-credit"><input type="checkbox" name="fin_avec_credit" ${l.fin_avec_credit ? "checked" : ""}>Retirer
           à la fin du crédit${l.credit.derniere ? ` (dernière échéance le ${dateCourte(l.credit.derniere)})` : ""}</label>` : ""}
       </div>
+      ${l.echeancier?.echeances.length ? `<p class="rc-aide-echeancier">${icone("calendar")}<span>Cette charge suit l'échéancier de sa facture :
+        ${lignesEcheancier(l).map(echapper).join(" · ")}. Changer ici le montant, la périodicité, le jour ou le 1<sup>er</sup> mois l'abandonne.</span></p>` : ""}
       ${charge ? "" : grilleMois(l)}
       ${neuf ? "" : `<p class="j-histoire">${echapper(historique(l))}</p>`}
       <div class="inline-actions">

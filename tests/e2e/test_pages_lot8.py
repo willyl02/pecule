@@ -1,5 +1,7 @@
 """Lot 8 « Lire les PDF » dans le navigateur, sur la démo : « Lire un PDF », l'aperçu, le formulaire pré-rempli.
 Les PDF sont inventés (tests/pdf/fabrique.py) et écrits dans tmp_path."""
+from datetime import date
+
 from outils import attendre
 
 from tests.pdf import fabrique as F
@@ -104,4 +106,41 @@ def test_lecture_au_telephone(ouvrir, tmp_path):
     page.wait_for_selector(".lp-document.lp-rien")
     assert "rien à enregistrer" in page.inner_text(".lp-document.lp-rien")
     assert page.evaluate("document.documentElement.scrollWidth") <= 375
+    assert not erreurs
+
+
+def test_l_echeancier_de_la_facture_d_eau_met_la_charge_a_jour(ouvrir, tmp_path):
+    lignes = [l.replace("{a}", str(date.today().year + 1)) for l in F.FACTURE_EAU_ECHEANCIER]
+    lignes = [l.replace("8 juillet 2026", "18 décembre 2026").replace("960  1010  Relevé  18/05/2026", "1469  1530  Relevé  14/12/2026")
+              for l in lignes]
+    page, erreurs, capturer = ouvrir("eau", "#ma-factures")
+    bloc = page.locator("#ma-dialogue[open] #ma-echeancier")
+
+    def lire():
+        page.set_input_files("[data-lire-pdf]", _ecrire(tmp_path, "eau.pdf", lignes))
+        page.click(".lp-document [data-verifier]")
+        bloc.wait_for()
+
+    lire()
+    capturer("eau-echeancier")
+    page.reload()                       # la capture change de thème, ce qui redessine la page et ferme le formulaire
+    page.wait_for_selector("#ma-factures")
+    lire()
+    assert "599,96" in bloc.inner_text() and "solde de la facture" in bloc.inner_text()
+    assert "Eau" in bloc.locator("[name=ech_charge] option:checked").inner_text()
+    assert bloc.locator("[data-ech-doublon]:visible").count() == 0
+    bloc.locator("[name=poser_echeancier]").uncheck()
+    assert not bloc.locator("[name=ech_charge]").is_visible()
+    bloc.locator("[name=poser_echeancier]").check()
+    page.click("#ma-form button[type=submit]")
+    page.wait_for_selector("#ma-dialogue:not([open])", state="attached")
+    page.goto(page.url.split("#")[0] + "#/charges")
+    etiquette = page.locator(".rc-echeancier")
+    etiquette.first.wait_for()
+    assert etiquette.count() == 1
+    ligne = page.locator("tr", has=etiquette)
+    assert "599,96" in ligne.inner_text() and "50,00" in ligne.inner_text()
+    ligne.locator("td").first.click()
+    page.locator(".rc-aide-echeancier").wait_for()
+    capturer("charges-echeancier")
     assert not erreurs

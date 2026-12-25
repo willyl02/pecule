@@ -1,5 +1,15 @@
 # Historique des versions
 
+## 0.27.0 — L'échéancier de la facture d'eau dans les charges
+
+- **Facture d'eau** : « Lire un PDF » lit aussi l'échéancier (le prélèvement du solde, puis chaque mensualité) et propose de
+  mettre à jour la charge fixe correspondante. Elle garde son ancien montant jusqu'à la première échéance, puis suit les
+  dates et les montants exacts ; les mois sans prélèvement ne comptent rien.
+- Projection, prévision, calendrier, surveillance et résumé d'import suivent cet échéancier ; le coût annuel de la charge est
+  la somme de ses prélèvements de l'année.
+- **Charges** : une étiquette « échéancier » montre les prélèvements prévus. Changer le montant ou le rythme à la main
+  l'abandonne.
+
 ## 0.26.0 — Le logo de ta banque
 
 - **Logo de la banque** (Réglages) : importe une image (PNG carré de préférence), donne-lui un nom ; elle s'affiche en haut du

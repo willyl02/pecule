@@ -122,6 +122,17 @@ def periodicites(conn: sqlite3.Connection) -> dict[str, dict]:
                                                      " FROM periodicites")}
 
 
+def echeances_fixees(conn: sqlite3.Connection) -> dict[int, dict[str, list[dict]]]:
+    """Les échéanciers posés sur les charges : charge → {mois AAAA-MM: ses échéances}. Un mois présent mais vide : rien
+    ne tombe ce mois-là."""
+    fixees: dict[int, dict[str, list[dict]]] = {}
+    for r in conn.execute("SELECT charge_id, jour, montant, solde FROM charges_echeances ORDER BY charge_id, jour, solde"):
+        du_mois = fixees.setdefault(r["charge_id"], {}).setdefault(r["jour"][:7], [])
+        if r["montant"]:
+            du_mois.append({"date": r["jour"], "montant": r["montant"], "solde": bool(r["solde"])})
+    return fixees
+
+
 def _fins_de_credit(conn: sqlite3.Connection) -> dict[int, str]:
     """Charge cochée « retirer à la fin du crédit » → le dernier mois (AAAA-MM) où elle tombe : celui de la dernière
     échéance du crédit, le mois courant s'il est déjà soldé. Sans charge cochée, rien à calculer."""
@@ -160,11 +171,16 @@ def du_au_mois(conn: sqlite3.Connection, annee: int, mois: int, *, quoi: str, po
     origine = "charge" if quoi == "charges" else "revenu"
     resultat = []
     fins = _fins_de_credit(conn) if quoi == "charges" else {}
+    fixees = echeances_fixees(conn) if quoi == "charges" else {}
     for r in conn.execute(f"SELECT id, libelle, categorie, sous_categorie, montant, periodicite, jour, {premier}"
                           f" FROM {quoi} WHERE {pour} <> 0 AND coalesce(montant, 0) > 0"
                           f"{' AND suspendue_le IS NULL' if quoi == 'charges' else ''} ORDER BY ordre, id"):
         if r["id"] in fins and f"{annee:04d}-{mois:02d}" > fins[r["id"]]:
             continue                 # après la dernière échéance du crédit qu'elle paie
+        if (du_mois := fixees.get(r["id"], {}).get(f"{annee:04d}-{mois:02d}")) is not None:
+            resultat += [Echeance(origine, r["id"], r["libelle"], r["categorie"], r["sous_categorie"], e["montant"],
+                                  int(e["date"][8:10])) for e in du_mois]
+            continue                 # l'échéancier de sa facture remplace la périodicité
         if du(rythme(connues.get(r["periodicite"]), r["premier_mois"]), mois):
             resultat.append(Echeance(origine, r["id"], r["libelle"], r["categorie"], r["sous_categorie"],
                                      r["montant"], r["jour"]))

@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from . import budgets_en_direct, classement, referentiels, surveillance
+from . import budgets_en_direct, classement, echeancier, referentiels, surveillance
 
 PLUS_GROSSES = 5
 ECART_MIN, ECART_PART = 100, 0.02        # un prélèvement a bougé au-delà de 1 € et de 2 %
@@ -13,7 +13,7 @@ ECART_MIN, ECART_PART = 100, 0.02        # un prélèvement a bougé au-delà de
 
 def _mouvements(conn: sqlite3.Connection, ids: set[int], rattaches: dict[int, list[dict]]) -> list[dict]:
     """Les charges dont le dernier prélèvement, arrivé dans cet import, n'a pas le montant du précédent."""
-    trouves = []
+    trouves, fixees = [], echeancier.echeances_fixees(conn)
     for c in conn.execute("SELECT id, libelle, montant FROM charges WHERE suspendue_le IS NULL ORDER BY ordre, id"):
         siens = rattaches.get(c["id"], [])
         if len(siens) < 2 or siens[-1]["id"] not in ids:
@@ -25,7 +25,8 @@ def _mouvements(conn: sqlite3.Connection, ids: set[int], rattaches: dict[int, li
             continue
         trouves.append({"charge_id": c["id"], "libelle": c["libelle"], "date": siens[-1]["date"][:10],
                         "avant": avant["montant"], "apres": siens[-1]["montant"], "ecart": ecart,
-                        "declare": c["montant"], "a_jour": c["montant"] == siens[-1]["montant"]})
+                        "declare": c["montant"], "a_jour": c["montant"] == siens[-1]["montant"]
+                        or surveillance.prevu_par_l_echeancier(fixees.get(c["id"]), siens[-1])})
     return sorted(trouves, key=lambda m: -m["ecart"])
 
 

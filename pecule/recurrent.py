@@ -11,8 +11,8 @@ from . import actions, credits, doublons, surveillance
 from .argent import diviser
 from .db import en_lecture_seule, sans_accents, transaction
 from .doublons import normaliser
-from .echeancier import (annees_des_montants, echeances_echelonne, libelle_echelonne, mois_prevus, montant_revenu,
-                         periodicites, primes_prevues)
+from .echeancier import (annees_des_montants, du, echeances_echelonne, echeances_fixees, libelle_echelonne,
+                         mois_prevus, montant_revenu, periodicites, primes_prevues, rythme)
 
 QUOI = ("charges", "revenus")
 MAINTENANT = "strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')"
@@ -25,7 +25,7 @@ CHAMPS = {
 # Ce qu'une ligne lue contient en plus de ses champs : renvoyé tel quel par l'interface, ignoré à l'écriture.
 LECTURE_SEULE = {"id", "doublon_verifie", "ordre", "cree_par", "cree_le", "modifie_par", "modifie_le", "cree_par_nom",
                  "modifie_par_nom", "occurrences", "cout_annuel", "cout_mensuel", "alertes", "mois_prevus", "primes_prevues",
-                 "mois_repris_de", "credit", "suspendue_le", "reprise", "suspendue_motif"}
+                 "mois_repris_de", "credit", "suspendue_le", "reprise", "suspendue_motif", "echeancier"}
 _NOM = {"charges": ("charge", "La charge"), "revenus": ("revenu", "Le revenu")}
 
 
@@ -42,6 +42,18 @@ def cout_annuel(montant: int | None, occurrences: int | None) -> int | None:
     return montant * occurrences
 
 
+def _echeancier(ligne: dict, fixees: dict[str, list[dict]] | None, periodicite: dict | None) -> dict | None:
+    """L'échéancier en cours (ou à venir) d'une charge : ses échéances et ce que coûte son année, celle de la dernière.
+    None s'il n'y en a pas, ou si son année est passée."""
+    if not fixees or int(max(fixees)[:4]) < date.today().year:
+        return None
+    annee, r = int(max(fixees)[:4]), rythme(periodicite, ligne["premier_mois"])
+    mois = {m: fixees.get(f"{annee}-{m:02d}") for m in range(1, 13)}
+    total = sum(sum(e["montant"] for e in du_mois) if du_mois is not None
+                else (ligne["montant"] or 0) * du(r, m) for m, du_mois in mois.items())
+    return {"annee": annee, "total": total, "echeances": [e for du_mois in mois.values() for e in du_mois or []]}
+
+
 def lister(conn: sqlite3.Connection, quoi: str, *, annee: int | None = None) -> list[dict]:
     """Les charges ou les revenus, avec leur coût annuel. Celui d'un revenu irrégulier se compte mois par mois sur
     l'année `annee` (par défaut, l'année en cours) : le montant prévu du mois, ou à défaut le montant habituel."""
@@ -55,6 +67,7 @@ def lister(conn: sqlite3.Connection, quoi: str, *, annee: int | None = None) -> 
     primes = primes_prevues(conn, annee) if quoi == "revenus" else {}
     origines = annees_des_montants(conn, annee) if quoi == "revenus" else {}
     reprises = _reprises(conn) if quoi == "charges" else {}
+    fixees = echeances_fixees(conn) if quoi == "charges" else {}
     lignes = []
     for r in conn.execute(f"SELECT t.*, pc.nom AS cree_par_nom, pm.nom AS modifie_par_nom FROM {_quoi(quoi)} t"
                           " LEFT JOIN personnes pc ON pc.id = t.cree_par LEFT JOIN personnes pm ON pm.id = t.modifie_par"
@@ -71,6 +84,10 @@ def lister(conn: sqlite3.Connection, quoi: str, *, annee: int | None = None) -> 
             ligne["mois_repris_de"] = origine if origine != annee else None
             if ligne["variable"] and du_revenu:
                 ligne["cout_annuel"] = sum(montant_revenu(ligne, m, du_revenu, connues) for m in range(1, 13))
+        if quoi == "charges":
+            ligne["echeancier"] = _echeancier(ligne, fixees.get(ligne["id"]), periodicite)
+            if ligne["echeancier"]:
+                ligne["cout_annuel"] = ligne["echeancier"]["total"]
         ligne["cout_mensuel"] = None if ligne["cout_annuel"] is None else diviser(ligne["cout_annuel"], 12)
         if quoi == "charges":
             ligne["alertes"] = alertes.get(ligne["id"], [])
@@ -193,12 +210,21 @@ def enregistrer(conn: sqlite3.Connection, personne_id: int | None, quoi: str, *,
         if not valeurs:
             return id
         affectations = ", ".join(f"{c} = ?" for c in valeurs)
+        if quoi == "charges":
+            _abandonner_l_echeancier(conn, id, valeurs)
         if conn.execute(f"UPDATE {quoi} SET {affectations}, modifie_par = ?, modifie_le = {MAINTENANT} WHERE id = ?",
                         (*valeurs.values(), personne_id, id)).rowcount == 0:
             raise ValueError(f"{article} n'existe plus.")
         libelle = conn.execute(f"SELECT libelle FROM {quoi} WHERE id = ?", (id,)).fetchone()[0]
         actions.noter(conn, personne_id, f"{nom} modifié{'e' if quoi == 'charges' else ''}", libelle)
     return id
+
+
+def _abandonner_l_echeancier(conn: sqlite3.Connection, id: int, valeurs: dict) -> None:
+    """Un montant ou un rythme changé à la main l'emporte sur l'échéancier lu dans une facture."""
+    avant = conn.execute("SELECT montant, jour, periodicite, premier_mois FROM charges WHERE id = ?", (id,)).fetchone()
+    if avant and any(c in valeurs and valeurs[c] != avant[c] for c in avant.keys()):
+        conn.execute("DELETE FROM charges_echeances WHERE charge_id = ?", (id,))
 
 
 def supprimer(conn: sqlite3.Connection, personne_id: int | None, quoi: str, id: int) -> None:

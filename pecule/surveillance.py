@@ -70,7 +70,7 @@ def _attendues(conn, rattaches) -> list[dict]:
     periodicites = echeancier.periodicites(conn)
     suivi, dates = compte_suivi(conn), {}
     comptes = {r[0] for r in conn.execute("SELECT nom FROM comptes")}
-    resultat = []
+    resultat, fixees = [], echeancier.echeances_fixees(conn)
     for c in conn.execute("SELECT id, libelle, categorie, montant, jour, periodicite, premier_mois, projection,"
                           " libelle_bancaire FROM charges WHERE projection = 1 AND jour IS NOT NULL AND suspendue_le IS NULL"
                           " ORDER BY ordre, id"):
@@ -81,10 +81,16 @@ def _attendues(conn, rattaches) -> list[dict]:
                                                 else journal.derniere_date(conn))[:10])
         au = dates[compte]
         mois, dernier_jour = au.isoformat()[:7], calendar.monthrange(au.year, au.month)[1]
-        prevue = au.replace(day=min(c["jour"], dernier_jour))
+        montant, jour = c["montant"], c["jour"]
+        du_mois = fixees.get(c["id"], {}).get(mois)
+        if du_mois is not None:
+            if not du_mois:
+                continue             # l'échéancier de sa facture : rien ce mois-ci
+            montant, jour = du_mois[0]["montant"], int(du_mois[0]["date"][8:10])
+        prevue = au.replace(day=min(jour, dernier_jour))
         if prevue > au:
             continue
-        if not echeancier.du(echeancier.rythme(periodicites.get(c["periodicite"]), c["premier_mois"]), au.month):
+        if du_mois is None and not echeancier.du(echeancier.rythme(periodicites.get(c["periodicite"]), c["premier_mois"]), au.month):
             continue
         if any(p["date"][:7] == mois or abs((date.fromisoformat(p["date"][:10]) - prevue).days) <= JOURS_D_ECART
                for p in prelevements):
@@ -94,19 +100,31 @@ def _attendues(conn, rattaches) -> list[dict]:
         else:
             motif = "Rien trouvé ce mois-ci"
         resultat.append({"charge_id": c["id"], "libelle": c["libelle"], "categorie": c["categorie"],
-                         "montant": c["montant"], "jour": c["jour"],
+                         "montant": montant, "jour": jour,
                          "dernier": prelevements[-1]["date"] if prelevements else None, "motif": motif})
     resultat.sort(key=lambda a: a["jour"])   # tri stable : à jour égal, l'ordre de la table
     return resultat
 
 
+def prevu_par_l_echeancier(fixees: dict[str, list[dict]] | None, prelevement: dict) -> bool:
+    """Vrai si l'échéancier de la charge annonçait ce prélèvement (à 1 € près), ce mois-là ou autour de sa date."""
+    jour = date.fromisoformat(prelevement["date"][:10])
+    return any(abs(e["montant"] - prelevement["montant"]) <= 100
+               and abs((date.fromisoformat(e["date"]) - jour).days) <= JOURS_D_ECART
+               for du_mois in (fixees or {}).values() for e in du_mois)
+
+
 def _ecarts(conn, rattaches) -> list[dict]:
-    resultat = []
+    resultat, fixees = [], echeancier.echeances_fixees(conn)
     for c in conn.execute("SELECT id, libelle, montant FROM charges WHERE montant > 0 AND suspendue_le IS NULL"
                           " ORDER BY ordre, id"):
         prelevements = rattaches.get(c["id"], [])
         if len(prelevements) < 3:
             continue
+        siennes = fixees.get(c["id"], {})
+        if siennes and (prelevements[-1]["date"][:7] < max(siennes) and prelevements[-1]["date"][:7] not in siennes
+                        or prevu_par_l_echeancier(siennes, prelevements[-1])):
+            continue                 # l'échéancier explique les montants (ou n'a pas encore commencé)
         montants = sorted(p["montant"] for p in prelevements)
         paliers = [montants[0]]
         for m in montants[1:]:

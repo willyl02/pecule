@@ -2,7 +2,7 @@
 // graphiques (docs/reference/compteurs.md). Une seule page pour les deux compteurs : l'identifiant de la page.
 import * as api from "../api.js";
 import * as documents from "../documents.js";
-import { dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
+import { MOIS, dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
 import * as G from "../graphiques.js";
 import { icone } from "../icones.js";
 
@@ -287,23 +287,65 @@ function preremplir(form, v, lecture) {
   documents.preremplir(form, valeurs, lecture);
 }
 
+const jourLong = (iso) => `${Number(iso.slice(8, 10))} ${MOIS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+
+/** Le nouvel échéancier lu dans la facture : ce qui sera prélevé, et la charge fixe à mettre à jour (cochée d'office). */
+function blocEcheancier(v, echeances) {
+  const total = echeances.reduce((s, e) => s + e.montant, 0);
+  const proposees = v.charges.filter((c) => c.propose);
+  const choisie = proposees[0]?.id ?? null;
+  const nom = (c) => `${echapper(c.libelle)} : ${euros(c.montant)}${c.periodicite ? `, ${echapper(c.periodicite)}` : ""}`;
+  return `<fieldset class="ma-echeancier" id="ma-echeancier"><legend>${icone("calendar")}Échéancier lu dans la facture</legend>
+    <ul>${echeances.map((e) => `<li><span>${jourLong(e.date)}${e.solde ? " <small>solde de la facture</small>" : ""}</span><b class="montant">${euros(e.montant)}</b></li>`).join("")}
+      <li class="ma-ech-total"><span>Total</span><b class="montant">${euros(total)}</b></li></ul>
+    <label class="check"><input type="checkbox" name="poser_echeancier" checked> Mettre à jour mes charges fixes avec cet échéancier</label>
+    <div data-ech-suite><label class="field"><span>Charge à remplacer</span><select name="ech_charge">
+      ${v.charges.map((c) => `<option value="${c.id}"${c.id === choisie ? " selected" : ""}>${nom(c)}</option>`).join("")}
+      <option value=""${choisie === null ? " selected" : ""}>Aucune : créer la charge « ${echapper(v.compteur.nom)} »</option></select>
+      <small>L'ancien montant reste jusqu'à la première échéance.</small></label>
+    ${proposees.map((c) => `<label class="check" data-ech-doublon="${c.id}"><input type="checkbox" name="ech_pause" value="${c.id}"> Mettre en pause « ${nom(c)} » (même poste)</label>`).join("")}</div>
+  </fieldset>`;
+}
+
+function brancherEcheancier(form) {
+  const maj = () => {
+    form.querySelector("[data-ech-suite]").hidden = !form.poser_echeancier.checked;
+    form.querySelectorAll("[data-ech-doublon]").forEach((l) => { l.hidden = l.dataset.echDoublon === form.ech_charge.value; });
+  };
+  form.poser_echeancier.addEventListener("change", maj);
+  form.ech_charge.addEventListener("change", maj);
+  maj();
+}
+
+const lireEcheancier = (form, echeances) => (form.poser_echeancier?.checked ? {
+  echeances, charge_id: form.ech_charge.value ? Number(form.ech_charge.value) : null,
+  pauses: [...form.querySelectorAll("[data-ech-doublon]:not([hidden]) input:checked")].map((x) => Number(x.value)),
+} : null);
+
 function ouvrirSaisie(conteneur, v, f, redessiner, lecture = null) {
   const dialogue = conteneur.querySelector("#ma-dialogue");
   dialogue.innerHTML = formulaire(v, f);
   const form = dialogue.querySelector("#ma-form");
   form.nouveau?.addEventListener("change", () => { form.querySelector("#ma-depart").hidden = !form.nouveau.checked; });
   if (lecture) preremplir(form, v, lecture);
+  // un échéancier déjà terminé (une vieille facture) ne change plus rien aux charges
+  const echeances = lecture?.champs.echeancier || [];
+  if (echeances.length && echeances.at(-1).date >= new Date().toLocaleDateString("sv-SE")) {
+    form.querySelector(".ma-erreur").insertAdjacentHTML("beforebegin", blocEcheancier(v, echeances));
+    brancherEcheancier(form);
+  }
   form.querySelector("[data-action='fermer']").addEventListener("click", () => dialogue.close());
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const erreur = form.querySelector(".ma-erreur");
     erreur.textContent = "";
     try {
-      const corps = { ...lireFormulaire(form, v), depuis_pdf: documents.depuisPdf(form) };
+      const corps = { ...lireFormulaire(form, v), depuis_pdf: documents.depuisPdf(form),
+        echeancier: lireEcheancier(form, echeances) };
       const url = `/api/maison/${v.compteur.id}/factures`;
       if (form.dataset.id) await api.put(`${url}/${form.dataset.id}`, corps); else await api.post(url, corps);
       dialogue.close();
-      api.toast(form.dataset.id ? "Facture modifiée." : "Facture enregistrée.", "ok");
+      api.toast(`${form.dataset.id ? "Facture modifiée" : "Facture enregistrée"}${corps.echeancier ? ", charges fixes mises à jour" : ""}.`, "ok");
       await redessiner();
     } catch (err) {
       erreur.textContent = err.message;

@@ -69,3 +69,19 @@ Exemple inventé : une assurance trimestrielle de 90 € prélevée le 12, 1er m
   mois pour `Mensuel (4 mois)`. Pécule n'a qu'une règle, celle de ce document.
 - Le jour de prélèvement 29, 30 ou 31 d'un mois plus court est ramené au dernier jour du mois par la projection.
 - Une périodicité inconnue (absente de *Paramètres* J5:J30) donne occ vide : la charge ne tombe jamais.
+
+## 6. L'échéancier d'une facture (propre à Pécule)
+
+Une facture d'eau mensualisée annonce le prélèvement de son solde et ses mensualités, à leurs dates. Posé sur une charge
+(`charges_echeances`), cet échéancier remplace sa périodicité, mois par mois :
+
+- avant la première échéance (à partir du mois courant) : l'ancien montant, là où l'ancien rythme le faisait tomber ;
+- de la première échéance à décembre de l'année de la dernière : les montants de la facture ; un mois sans échéance vaut 0 ;
+- ensuite : la périodicité de la charge, avec la mensualité la plus fréquente de l'échéancier.
+
+Le **coût annuel** de la charge est alors la somme de l'année de la dernière échéance, solde compris. Un nouvel échéancier
+remplace l'ancien à partir de son premier mois. Un montant, un jour, une périodicité ou un 1er mois changé à la main
+l'abandonne.
+
+Exemple inventé : solde de 200 € en janvier, puis 50 € de février à octobre → 650 € pour l'année ; rien en novembre et en
+décembre.

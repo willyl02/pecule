@@ -1062,6 +1062,18 @@ body.installation .main { border-left: 0; }
 .ma-champs input, .ma-champs select { width: 100%; min-width: 0; }
 .ma-form > .check { margin: 0 0 14px; }
 .ma-form > .field input { width: 100%; }
+.ma-echeancier { min-width: 0; margin: 0 0 14px; padding: 6px 14px 12px; border: 1px solid var(--accent); border-radius: 10px; }
+.ma-echeancier legend { display: flex; align-items: center; gap: 6px; padding: 0 6px; font-weight: 600; }
+.ma-echeancier legend svg, .rc-aide-echeancier svg { width: 17px; height: 17px; flex: none; color: var(--accent); }
+.ma-echeancier ul { list-style: none; margin: 0 0 12px; padding: 0; columns: 2 220px; column-gap: 28px; font-size: 14px; }
+.ma-echeancier li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; break-inside: avoid; }
+.ma-echeancier li small { color: var(--muted); }
+.ma-echeancier .ma-ech-total { font-weight: 600; }
+.ma-echeancier .field { margin: 10px 0 0; }
+.ma-echeancier select { width: 100%; min-width: 0; }
+.ma-echeancier [data-ech-doublon] { margin-top: 8px; }
+.ma-echeancier [hidden] { display: none; }
+.rc-aide-echeancier { grid-column: 1 / -1; display: flex; gap: 8px; margin: 0; font-size: 14px; color: var(--ink-2); }
 .ma-erreur { min-height: 1.3em; margin: 4px 0 10px; color: var(--bad); font-weight: 500; }
 .ma-erreur:empty { min-height: 0; margin: 0; }
 @media (max-width: 560px) {
