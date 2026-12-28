@@ -1,5 +1,10 @@
 # Historique des versions
 
+## 0.30.0 — Le solde théorique validé en un clic
+
+- **Rapprochement bancaire** (Tableau de bord) : à côté du solde théorique, « Valider » le reprend comme solde du relevé et
+  l'enregistre. Plus besoin de le retaper quand c'est bien celui de ta banque.
+
 ## 0.29.1 — Importer depuis le Tableau de bord, sans « Failed to fetch »
 
 - **Barre d'imports du Tableau de bord** : les fichiers partent au moment même où tu les choisis, puis la page Importer s'ouvre

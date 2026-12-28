@@ -615,6 +615,8 @@ body.installation .main { border-left: 0; }
 .tb-chiffres dt { color: var(--ink-2); font-size: 14px; }
 .tb-chiffres dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .tb-chiffres dd small { color: var(--muted); font-size: 12.5px; }
+.tb-valider { min-height: 28px; padding: 2px 10px; margin-right: 8px; font-size: 13px; }
+.tb-valider svg { width: 14px; height: 14px; }
 .tb-chiffres .tb-fort dt, .tb-chiffres .tb-fort dd { font-weight: 600; color: var(--ink); }
 .tb-chiffres .tb-alerte dd .montant { color: var(--bad); }
 .tb-ecart { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border-radius: 999px; font-variant-numeric: tabular-nums; }

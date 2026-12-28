@@ -240,7 +240,9 @@ function carteRapprochement(r, comptes) {
     <dl class="tb-chiffres">
       <div><dt>Revenus pointés</dt><dd class="montant revenu">${euros(r.revenus_pointes)}</dd></div>
       <div><dt>Dépenses pointées</dt><dd class="montant">${euros(r.depenses_pointees)}</dd></div>
-      <div><dt>Solde théorique</dt><dd class="montant">${euros(r.solde_theorique)}</dd></div>
+      <div><dt>Solde théorique</dt><dd><button class="btn tb-valider" type="button" data-valider="${r.solde_theorique}" ${r.ecart === 0 ? "disabled" : ""}
+        title="Oui, c'est bien le solde de mon relevé">${icone("check")}${r.ecart === 0 ? "Validé" : "Valider"}</button>
+        <span class="montant">${euros(r.solde_theorique)}</span></dd></div>
       <div class="tb-fort"><dt>Écart</dt><dd>${ecart}</dd></div>
     </dl>
     <div class="inline-actions">
@@ -406,6 +408,15 @@ function brancherRapprochement(conteneur, comptes, recharger) {
     } catch (err) {
       api.toast(err.message, "erreur");
     }
+  });
+  // « Valider » : le solde théorique affiché (calculé avec le solde de départ enregistré) devient celui du relevé
+  corps.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-valider]");
+    if (!b) return;
+    const champs = b.form.elements;
+    champs.solde_depart.value = champs.solde_depart.defaultValue;
+    champs.solde_releve.value = pourChamp(Number(b.dataset.valider));
+    b.form.requestSubmit();
   });
   corps.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -599,7 +610,8 @@ enregistrer({
     corps.innerHTML = `<div id="tb-rapp-corps">${carteRapprochement(d.rapprochement, d.comptes)}</div>
       ${lire(`<p>Il porte sur <b>tout le journal</b>, pas sur l'année. Le solde de départ, plus les revenus pointés, moins
         les dépenses pointées, doit redonner le solde affiché par la banque : l'<b>écart</b> doit être nul. Sinon, une
-        ligne pointée est fausse ou manque.</p>`)}`;
+        ligne pointée est fausse ou manque. Si le solde théorique est bien celui de ta banque, <b>Valider</b> le reprend
+        comme solde du relevé, sans le retaper.</p>`)}`;
     brancherRapprochement(corps, d.comptes, ctx.recharger);
   },
 });

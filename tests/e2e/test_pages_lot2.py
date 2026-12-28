@@ -37,6 +37,12 @@ def test_tableau_de_bord_s_affiche(ouvrir):
     page.wait_for_selector("#tb-rapprochement [name=solde_releve]")
     assert page.input_value("#tb-rapprochement [name=solde_releve]") == "10,00"
     assert releve != "10,00"
+    # « Valider » : le solde théorique devient, en un clic, celui du relevé
+    page.click("#tb-rapprochement [data-valider]")
+    _attendre(lambda: "tb-ecart-nul" in (rapprochement.locator(".tb-ecart").get_attribute("class") or ""))
+    assert page.input_value("#tb-rapprochement [name=solde_releve]") == releve
+    assert page.inner_text("#tb-rapprochement [data-valider]").strip() == "Validé"
+    assert page.is_disabled("#tb-rapprochement [data-valider]")
     lien = page.get_attribute("#tb-rapprochement a.tb-non-pointees", "href")
     assert re.fullmatch(r"#/journal\?compte=[^&]+&pointee=false&annee=toutes", lien)
 
