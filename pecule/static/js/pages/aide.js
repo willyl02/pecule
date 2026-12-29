@@ -50,6 +50,10 @@ const GUIDE = [
     <p><b>Le rappel</b> : quand un relevé a plus de 10 jours de retard, un bandeau le dit en haut du Tableau de bord et le
     badge « Journal à jour au » change de couleur. « Plus tard » le repousse de trois jours, pour toi seulement. Le délai
     se règle dans Importer, au-dessus du journal des imports (« jamais » l'arrête).</p>`],
+  ["search", "Un prélèvement au mauvais nom",
+   `<p>La banque confond parfois deux abonnements proches. À l'import, quand son libellé complet désigne une autre de tes charges, au
+    bon montant, Pécule corrige le nom et le classement. Pour une ligne déjà importée, redépose le même relevé : rien n'est ajouté en
+    double, et l'aperçu dit « libellé de la banque corrigé ».</p>`],
   ["warning", "Un trou entre deux relevés",
    `<p>Si le nouveau relevé commence plus d'un jour après la fin du précédent, l'aperçu l'annonce : « N jours manquants :
     retélécharge à partir du … ». Le mieux : retélécharge le relevé depuis cette date (un relevé qui recouvre des jours déjà

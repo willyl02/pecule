@@ -169,3 +169,46 @@ def test_import_retrouve_un_remboursement_anticipe_surveille(conn, foyer, qui):
     lignes = dix_lignes() + [banque(date(2026, 3, 17), "REMB ANTICIPE PRET EXEMPLE", -150000)]
     r = executer(conn, qui, preparer(conn, [csv_compte(NUMERO, *MARS, lignes)]).id)
     assert [(x["anticipe_id"], x["credit"], x["montant"]) for x in r["anticipes"]] == [(a, "Prêt Exemple", 150000)]
+
+
+def _deux_abonnements(conn):
+    """Une box à 40,00 € et un forfait à 10,00 € chez le même opérateur ; la banque simplifie parfois l'un en l'autre."""
+    conn.executemany("INSERT INTO charges (libelle, montant, periodicite, jour, categorie, sous_categorie, libelle_bancaire)"
+                     " VALUES (?, ?, 'Mensuelle', 5, ?, ?, ?)",
+                     [("Box", 4000, "Télécom", "Internet", "TELEBOX"), ("Forfait", 1000, "Télécom", "Mobile", "TELE MOBILE")])
+
+
+def _importer_prelevement(conn, qui, montant, complet, reference="EXB1", simplifie="TELEBOX"):
+    from dataclasses import replace
+    ligne = replace(banque(date(2026, 3, 8), simplifie, montant, reference), libelle_complet=complet)
+    r = executer(conn, qui, preparer(conn, [csv_compte(NUMERO, *MARS, [ligne])]).id)
+    return r["fichiers"][0]["nouvelles"], [tuple(x) for x in conn.execute("SELECT libelle, sous_categorie FROM operations")]
+
+
+@pytest.mark.parametrize("reference", ["EXB1", ""])
+def test_le_libelle_complet_corrige_la_banque(conn, foyer, qui, reference):
+    _deux_abonnements(conn)
+    assert _importer_prelevement(conn, qui, -1000, "PRLV Tele Mobile", reference) == (1, [("TELE MOBILE", "Mobile")])
+    # le même relevé une seconde fois : rien de neuf
+    assert _importer_prelevement(conn, qui, -1000, "PRLV Tele Mobile", reference) == (0, [("TELE MOBILE", "Mobile")])
+
+
+@pytest.mark.parametrize("montant, complet", [
+    (-4000, "PRLV Tele Mobile"),        # le montant de la box : la banque a raison
+    (-1000, "PRLV Autre Exemple"),      # le libellé complet ne dit aucune charge
+    (-1000, "PRLV Telebox Tele Mobile"),  # le libellé simplifié y est aussi : rien à corriger
+    (-7000, "PRLV Tele Mobile"),        # aucun montant ne colle
+    (1000, "VIR Tele Mobile"),          # un remboursement
+    (-1000, "")])
+def test_sinon_le_libelle_simplifie_reste(conn, foyer, qui, montant, complet):
+    _deux_abonnements(conn)
+    assert _importer_prelevement(conn, qui, montant, complet)[1][0][0] == "TELEBOX"
+
+
+@pytest.mark.parametrize("a_la_main", [0, 1])
+def test_redeposer_le_releve_corrige_une_ligne_deja_importee(conn, foyer, qui, a_la_main):
+    assert _importer_prelevement(conn, qui, -1000, "PRLV Tele Mobile")[1][0][0] == "TELEBOX"     # charges pas encore déclarées
+    conn.execute("UPDATE operations SET categorie = 'Divers', sous_categorie = 'Choix', classee_main = ?", (a_la_main,))
+    _deux_abonnements(conn)
+    n, ops = _importer_prelevement(conn, qui, -1000, "PRLV Tele Mobile")
+    assert (n, ops) == (0, [("TELE MOBILE", "Choix" if a_la_main else "Mobile")])

@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 0.32.1 — Un prélèvement mal nommé par la banque retrouve sa charge
+
+- **Import** : la banque confond parfois deux abonnements proches dans son libellé simplifié. Quand le libellé complet désigne une
+  autre de tes charges, au bon montant, Pécule prend le bon nom et le bon classement. La charge n'est plus annoncée « pas encore
+  prélevée » à tort.
+- **Lignes déjà importées** : redépose le même relevé, Pécule corrige leur libellé sans rien ajouter en double.
+
 ## 0.32.0 — Les mêmes livrets dans Épargne et dans les Réglages
 
 - **Réglages → Comptes** montre maintenant tes livrets, sous les comptes. Ce sont ceux de la page Épargne : ajouté, modifié ou

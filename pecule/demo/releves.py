@@ -42,7 +42,7 @@ def _banque(lignes: list[LigneBanque]) -> bytes:
     for l in lignes:
         debit, credit = (_montant(l.montant), "") if l.montant < 0 else ("", _montant(l.montant))
         valeur = l.date_valeur or l.date
-        champs = [l.date.strftime("%d/%m/%Y"), l.libelle, l.libelle, l.reference, "", _type_operation(l.libelle),
+        champs = [l.date.strftime("%d/%m/%Y"), l.libelle, l.libelle_complet or l.libelle, l.reference, "", _type_operation(l.libelle),
                   l.cat_banque, l.sc_banque, debit, credit, l.date.strftime("%d/%m/%Y"), valeur.strftime("%d/%m/%Y"), "0"]
         sortie.append(";".join(_champ(c, ";") for c in champs))
     return ("\r\n".join(sortie) + "\r\n").encode("cp1252")

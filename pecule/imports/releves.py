@@ -39,6 +39,7 @@ class LigneBanque:
     cat_banque: str
     sc_banque: str
     date_valeur: Date | None
+    libelle_complet: str = field(default="", compare=False)      # « PRLV … » : qui prélève vraiment
 
 
 @dataclass(frozen=True)
@@ -136,7 +137,7 @@ def _lignes_banque(nom: str, contenu: str) -> list[LigneBanque]:
         trouvees.append(LigneBanque(
             numero_ligne=numero_ligne, date=jour, libelle=champs[1].strip(), montant=montant,
             reference=champs[3].strip(), cat_banque=champs[6].strip(), sc_banque=champs[7].strip(),
-            date_valeur=lecture.date(champs[11])))
+            date_valeur=lecture.date(champs[11]), libelle_complet=champs[2].strip()))
     return trouvees
 
 

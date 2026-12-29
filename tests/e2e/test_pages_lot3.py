@@ -75,6 +75,7 @@ def test_cagnotte_et_prime(ouvrir):
     assert "solde prévu fin novembre 2027" in prime.locator("[data-solde-prevu]").inner_text()
     assert "restera" in prime.locator(".pr-options").inner_text() and "aujourd'hui)" in prime.locator(".pr-options").inner_text()
     capturer("prime-a-venir")
+    page.wait_for_timeout(800)                                                   # la capture redessine la page : après la saisie, elle l'effacerait
     prime = page.locator("section[data-carte='prime']")
     prime.locator("[name=montant]").fill("1500")
     prime.locator("[data-prime='']").click()

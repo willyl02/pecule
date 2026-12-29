@@ -13,7 +13,7 @@ from __future__ import annotations
 import secrets
 import sqlite3
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date as Date
 from datetime import datetime
 from pathlib import PurePath
@@ -22,7 +22,8 @@ from .. import actions, classement, credits, referentiels, sauvegardes
 from ..db import transaction
 from . import cartes, couverture, paypal
 from .dedoublonnage import Deduplicateur
-from .releves import LigneIllisible, Releve, ReleveInconnu, reconnaitre
+from .libelles import Correcteur, Correction
+from .releves import LigneBanque, LigneIllisible, Releve, ReleveInconnu, reconnaitre
 
 DUREE_APERCU = 30 * 60  # secondes
 _horloge = time.monotonic
@@ -43,6 +44,7 @@ class ApercuFichier:
     nouvelles: int = 0
     connues: int = 0
     connues_par_reference: int = 0
+    corrigees: int = 0        # lignes déjà présentes dont le libellé, faux dans l'export, est corrigé
     a_classer: int = 0
     montant: int = 0          # centimes : somme des montants des lignes nouvelles (achats seulement pour PayPal)
     erreur: str | None = None
@@ -93,18 +95,33 @@ def _compte_carte(conn: sqlite3.Connection, personne_id: int | None, numero: str
     return nom
 
 
+def _corriger_connue(conn: sqlite3.Connection, compte: str, ligne: LigneBanque, juste: Correction,
+                     classement_: tuple[str, str]) -> bool:
+    """Une ligne importée avec le libellé faux de la banque le perd ; son classement suit, sauf s'il a été fait à la main."""
+    ou = (compte, ligne.reference.strip(), ligne.date.isoformat(), ligne.libelle.strip())
+    filtre = "compte = ? AND reference = ? AND date = ? AND libelle = ? AND reference <> ''"
+    conn.execute(f"UPDATE operations SET categorie = ?, sous_categorie = ? WHERE {filtre}"
+                 " AND classee_main = 0 AND partage IS NULL", (*classement_, *ou))
+    return conn.execute(f"UPDATE operations SET libelle = ? WHERE {filtre}", (juste.libelle, *ou)).rowcount > 0
+
+
 def _ecrire_banque(conn: sqlite3.Connection, personne_id: int | None, releve: Releve, compte: str, import_id: int,
                    classeur: classement.Classeur, f: ApercuFichier, fin_prec: Date | None) -> None:
     dedup = Deduplicateur(conn, compte, releve.debut, fin_prec)
     carte = releve.genre == "carte"
+    correcteur = None if carte else Correcteur(conn)
     for ligne in releve.lignes:
-        trouvee = dedup.connue(ligne)
+        juste = correcteur.corriger(ligne) if correcteur else None
+        classe = classeur.par_regle(juste.libelle) or (juste.categorie, juste.sous_categorie) if juste else None
+        trouvee = dedup.connue(ligne) or (juste and dedup.connue(replace(ligne, libelle=juste.libelle)))
         if trouvee:
+            if juste and trouvee == "reference":
+                f.corrigees += _corriger_connue(conn, compte, ligne, juste, classe)
             f.connues += 1
             f.connues_par_reference += trouvee == "reference"
             continue
-        libelle = ligne.libelle.strip()
-        categorie, sous_categorie = classeur.classer(libelle, ligne.cat_banque, ligne.sc_banque)
+        libelle = juste.libelle if juste else ligne.libelle.strip()
+        categorie, sous_categorie = classe or classeur.classer(libelle, ligne.cat_banque, ligne.sc_banque)
         if carte:
             commentaire = f"Achat carte {releve.numero} - {ligne.cat_banque} / {ligne.sc_banque}"
             reglement = ligne.date_valeur.isoformat() if ligne.date_valeur else None

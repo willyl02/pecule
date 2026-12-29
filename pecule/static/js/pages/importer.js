@@ -43,6 +43,7 @@ function carteFichier(f) {
       <p class="im-chiffres"><b>${pluriel(f.nouvelles, "ligne nouvelle", "lignes nouvelles")}</b>${
         f.nouvelles ? ` (${euros(f.montant)}${f.genre === "paypal" ? " d'achats" : ""})` : ""}${
         f.connues ? ` · ${pluriel(f.connues, "déjà présente", "déjà présentes")}${f.connues_par_reference ? `, dont ${f.connues_par_reference} par référence` : ""}` : ""}${
+        f.corrigees ? ` · ${pluriel(f.corrigees, "libellé de la banque corrigé", "libellés de la banque corrigés")}` : ""}${
         f.a_classer ? ` · <span class="im-a-classer">${f.a_classer} à classer</span>` : ""}</p>
       ${badgeCouverture(f)}`;
   return `<li class="im-fichier${f.erreur ? " erreur" : ""}${f.statut === "TROU" ? " trou" : ""}">
@@ -59,7 +60,8 @@ function rapport(r) {
       <h2>${icone("check")}Import terminé : ${pluriel(ajoutees, "ligne ajoutée", "lignes ajoutées")}</h2>
       <ul class="im-points">
         ${r.fichiers.map((f) => `<li><b>${echapper(f.nom)}</b> : ${pluriel(f.nouvelles, "ligne")}${
-          f.connues ? `, ${pluriel(f.connues, "déjà présente", "déjà présentes")}` : ""}</li>`).join("")}
+          f.connues ? `, ${pluriel(f.connues, "déjà présente", "déjà présentes")}` : ""}${
+          f.corrigees ? `, ${pluriel(f.corrigees, "libellé corrigé", "libellés corrigés")}` : ""}</li>`).join("")}
         <li>${r.neutralises ? `${pluriel(r.neutralises, "règlement de carte neutralisé", "règlements de carte neutralisés")} (hors budget : leurs achats y sont déjà)` : "Aucun nouveau règlement de carte à neutraliser"}</li>
         ${p.lignes ? `<li>PayPal : ${pluriel(p.appariees, "ligne bancaire retrouvée", "lignes bancaires retrouvées")} sur ${p.lignes}${
           p.classees ? `, ${pluriel(p.classees, "classée", "classées")} d'après le marchand` : ""}</li>` : ""}

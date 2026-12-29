@@ -55,7 +55,7 @@ Les anciens noms donnent la même source qu'avant : un relevé renommé va sur l
 |---|---|---|
 | 1 | Date de comptabilisation | **date de l'opération** au journal ; ligne ignorée si ce n'est pas une date |
 | 2 | Libellé simplifié | **libellé** au journal ; base du classement et de la clé de doublon |
-| 3 | Libellé de l'opération | non lu |
+| 3 | Libellé de l'opération | remplace le libellé simplifié d'un prélèvement quand lui seul désigne une charge du foyer, à moins de 20 % de son montant |
 | 4 | Référence | **référence bancaire** (colonne O) ; tranche les doublons quand elle existe |
 | 5 | Informations complémentaires | non lu |
 | 6 | Type d'opération | non lu |
