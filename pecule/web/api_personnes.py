@@ -125,6 +125,12 @@ def definir_preference(corps: PreferenceEnvoyee, c: sqlite3.Connection = Depends
         valeur = apparence.valider(donnee, _palette(c, qui))
         personnes.definir_preference(c, qui.id, corps.cle, json.dumps(valeur, separators=(",", ":")))
         return {"ok": True}
+    if corps.cle == "adresse_banque":   # le site qu'ouvre « Ma banque » (Tableau de bord), ou rien
+        if not (corps.valeur or "").strip():
+            c.execute("DELETE FROM preferences WHERE personne_id = ? AND cle = ?", (qui.id, corps.cle))
+        else:
+            personnes.definir_preference(c, qui.id, corps.cle, personnes.adresse_web(corps.valeur))
+        return {"ok": True}
     permises = PREFERENCES.get(corps.cle)
     if permises is None:
         raise ValueError(f"Préférence inconnue : {corps.cle}.")

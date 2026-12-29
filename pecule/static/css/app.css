@@ -1546,6 +1546,7 @@ body.installation .main { border-left: 0; }
 .lg-liste img, .lg-apercu img { display: block; width: 48px; height: 48px; object-fit: contain; border-radius: 8px; }
 .lg-liste input { flex: 1 1 160px; min-width: 0; padding: 7px 10px; border: 1px solid var(--base); border-radius: 8px; background: var(--surface); }
 .lg-ajout { max-width: 620px; align-items: flex-start; }
+#lg-adresse { margin-bottom: 18px; }
 .lg-ajout .field { flex: 1 1 200px; margin: 0; }
 .lg-apercu:empty { display: none; }
 :root[data-theme="dark"] .raccourci-claude { color: #e08a6a; }

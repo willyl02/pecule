@@ -1,5 +1,10 @@
 # Historique des versions
 
+## 0.31.0 — « Ma banque » en un clic
+
+- **Rapprochement bancaire** (Tableau de bord) : « Ma banque » ouvre le site de ta banque dans ton navigateur, pour comparer ton
+  solde. L'adresse se donne une fois, dans Réglages → Logo et site de la banque ; chaque personne a la sienne.
+
 ## 0.30.0 — Le solde théorique validé en un clic
 
 - **Rapprochement bancaire** (Tableau de bord) : à côté du solde théorique, « Valider » le reprend comme solde du relevé et

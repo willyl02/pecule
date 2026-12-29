@@ -219,7 +219,15 @@ function graphiqueSocle(el, dm, ind) {
 }
 
 // ------------------------------------------------------------------ rapprochement
-function carteRapprochement(r, comptes) {
+// Le site s'ouvre dans le navigateur, jamais dans Pécule : son adresse reste visible avant de taper un code
+function boutonBanque(adresse) {
+  return adresse
+    ? `<a class="btn" data-ma-banque href="${echapper(adresse)}" target="_blank" rel="noopener noreferrer"
+        title="Ouvre le site de ta banque dans ton navigateur">${icone("bank")}Ma banque</a>`
+    : `<a class="btn" data-ma-banque href="#/reglages?section=logo" title="Donne d'abord l'adresse du site de ta banque">${icone("bank")}Ma banque</a>`;
+}
+
+function carteRapprochement(r, comptes, adresse) {
   let ecart = '<span class="tb-ecart tb-ecart-vide">saisis le solde du relevé</span>';
   if (r.ecart !== null && r.ecart !== undefined) {
     ecart = r.ecart === 0
@@ -247,6 +255,7 @@ function carteRapprochement(r, comptes) {
     </dl>
     <div class="inline-actions">
       <button class="btn btn-primary" type="submit">Enregistrer</button>
+      ${boutonBanque(adresse)}
       ${n ? `<a class="tb-non-pointees" href="${lien}">${n} ligne${n > 1 ? "s" : ""} non pointée${n > 1 ? "s" : ""}</a>`
     : '<span class="tb-tout-pointe">Toutes les lignes sont pointées.</span>'}
     </div>
@@ -398,13 +407,13 @@ function graphiqueProjection(pr, { anDernier = true } = {}) {
   });
 }
 
-function brancherRapprochement(conteneur, comptes, recharger) {
+function brancherRapprochement(conteneur, comptes, adresse, recharger) {
   const corps = conteneur.querySelector("#tb-rapp-corps");
   corps.addEventListener("change", async (e) => {
     if (e.target.name !== "compte") return;
     try {
       const r = await api.get(`/api/rapprochement?compte=${encodeURIComponent(e.target.value)}`);
-      corps.innerHTML = carteRapprochement(r, comptes);
+      corps.innerHTML = carteRapprochement(r, comptes, adresse);
     } catch (err) {
       api.toast(err.message, "erreur");
     }
@@ -607,12 +616,13 @@ enregistrer({
   id: "rapprochement", titre: "Rapprochement bancaire", page: "tableau-de-bord", largeur: "tiers",
   async afficher(corps, ctx) {
     const d = await donnees(ctx);
-    corps.innerHTML = `<div id="tb-rapp-corps">${carteRapprochement(d.rapprochement, d.comptes)}</div>
+    corps.innerHTML = `<div id="tb-rapp-corps">${carteRapprochement(d.rapprochement, d.comptes, d.adresse_banque)}</div>
       ${lire(`<p>Il porte sur <b>tout le journal</b>, pas sur l'année. Le solde de départ, plus les revenus pointés, moins
         les dépenses pointées, doit redonner le solde affiché par la banque : l'<b>écart</b> doit être nul. Sinon, une
         ligne pointée est fausse ou manque. Si le solde théorique est bien celui de ta banque, <b>Valider</b> le reprend
-        comme solde du relevé, sans le retaper.</p>`)}`;
-    brancherRapprochement(corps, d.comptes, ctx.recharger);
+        comme solde du relevé, sans le retaper. <b>Ma banque</b> ouvre son site dans ton navigateur ; l'adresse se change dans
+        <a href="#/reglages?section=logo">Réglages → Logo et site de la banque</a>.</p>`)}`;
+    brancherRapprochement(corps, d.comptes, d.adresse_banque, ctx.recharger);
   },
 });
 

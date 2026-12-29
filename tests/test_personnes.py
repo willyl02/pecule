@@ -105,3 +105,12 @@ def test_journal_des_actions(conn):
     assert actions.lister(conn, limite=1)[0]["quoi"] == "reprise du classeur"
     assert [x["quoi"] for x in actions.depuis(conn, "2000-01-01")] == ["import", "reprise du classeur"]
     assert actions.depuis(conn, "2999-01-01") == []
+
+
+def test_adresse_de_la_banque():
+    assert personnes.adresse_web(" www.banque-exemple.test/espace ") == "https://www.banque-exemple.test/espace"
+    assert personnes.adresse_web("https://banque-exemple.test/a?b=1") == "https://banque-exemple.test/a?b=1"
+    for fausse in ("http://banque-exemple.test", "javascript:alert(1)", "https://", "https://moi:code@banque-exemple.test",
+                   "ma banque", "https://banque-exemple.test/" + "a" * 500, "https://[banque"):
+        with pytest.raises(ValueError, match="adresse"):
+            personnes.adresse_web(fausse)

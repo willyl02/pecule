@@ -23,12 +23,13 @@ class Rapprochement(BaseModel):
 
 
 @routeur.get("/tableau-de-bord")
-def tableau_de_bord(annee: int, c: sqlite3.Connection = Depends(conn)) -> dict:
+def tableau_de_bord(annee: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
     compte = T.compte_suivi(c)
     return {"compte": compte, "comptes": [r[0] for r in c.execute("SELECT nom FROM comptes ORDER BY ordre, id")],
             "indicateurs": T.indicateurs(c, annee), "douze_mois": T.douze_mois(c, annee, compte),
             "rapprochement": T.rapprochement(c, compte), "projection": projeter(c, compte, date.today()),
-            "alerte": alerte_decouvert(c, compte, date.today())}
+            "alerte": alerte_decouvert(c, compte, date.today()),
+            "adresse_banque": personnes.preference(c, qui.id, "adresse_banque")}
 
 
 def _mois(texte: str) -> tuple[int, int]:

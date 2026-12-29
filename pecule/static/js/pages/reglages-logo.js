@@ -1,4 +1,4 @@
-// Réglages → Logo de la banque : importer un PNG, lui donner un nom, choisir celui qui s'affiche à côté de « Pécule ».
+// Réglages → Logo et site de la banque : l'adresse qu'ouvre « Ma banque » (Tableau de bord) ; importer un PNG, lui donner un nom, choisir celui qui s'affiche à côté de « Pécule ».
 import * as api from "../api.js";
 import { echapper } from "../format.js";
 import { icone } from "../icones.js";
@@ -18,8 +18,15 @@ async function enPng(fichier) {
 }
 
 async function logo(boite, parametres) {
-  const { logos, choisi } = await api.get("/api/logos");
-  boite.innerHTML = `<p class="st-intro">Le logo de ta banque s'affiche en haut du menu, à côté de « Pécule ». Les logos importés servent à tout
+  const [{ logos, choisi }, moi] = await Promise.all([api.get("/api/logos"), api.get("/api/moi")]);
+  boite.innerHTML = `<h3>Le site de ta banque</h3>
+    <form class="lg-ajout" id="lg-adresse" novalidate>
+      <label class="field"><span>Adresse du site</span><input type="text" inputmode="url" name="adresse" maxlength="500" autocomplete="off"
+        value="${echapper(moi.preferences.adresse_banque || "")}" placeholder="https://…">
+        <small>Le bouton « Ma banque » du Tableau de bord l'ouvre dans ton navigateur. Pécule ne voit ni ton identifiant ni ton code.</small></label>
+      <button class="btn btn-primary" type="submit">Enregistrer</button></form>
+    <h3>Le logo</h3>
+    <p class="st-intro">Le logo de ta banque s'affiche en haut du menu, à côté de « Pécule ». Les logos importés servent à tout
       le foyer ; chacun choisit celui qu'il voit.</p>
     ${logos.length ? `<h3>Tes logos</h3><ul class="lg-liste">${logos.map((l) => `
       <li data-logo="${l.id}"${l.id === choisi?.id ? " data-choisi" : ""}><img src="/api/logos/${l.id}/image" alt="">
@@ -41,6 +48,11 @@ async function logo(boite, parametres) {
       await logo(boite, parametres);
     } catch (err) { api.toast(err.message, "erreur"); }
   };
+  boite.querySelector("#lg-adresse").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const valeur = e.target.elements.adresse.value.trim();
+    faire(() => api.post("/api/preferences", { cle: "adresse_banque", valeur: valeur || null }), valeur ? "Adresse enregistrée." : "Adresse retirée.");
+  });
   boite.querySelectorAll("[data-logo]").forEach((li) => {
     const id = Number(li.dataset.logo), nom = li.querySelector("input");
     nom.addEventListener("change", () => {
@@ -81,4 +93,4 @@ async function logo(boite, parametres) {
   });
 }
 
-export const SECTION_LOGO = { id: "logo", titre: "Logo de la banque", resume: "L'image à côté de « Pécule », en haut du menu", icone: "bank", afficher: logo };
+export const SECTION_LOGO = { id: "logo", titre: "Logo et site de la banque", resume: "L'image en haut du menu, et l'adresse qu'ouvre « Ma banque »", icone: "bank", afficher: logo };

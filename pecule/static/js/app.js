@@ -152,7 +152,7 @@ function peindreBarre() {
   } else if (!moi.demo && bandeau) bandeau.remove();
 }
 
-/** Le logo de banque choisi (Réglages → Logo de la banque), à côté de « Pécule ». */
+/** Le logo de banque choisi (Réglages → Logo et site de la banque), à côté de « Pécule ». */
 function peindreLogoBanque(l) {
   document.querySelectorAll("[data-logo-banque]").forEach((el) => {
     el.hidden = !l;

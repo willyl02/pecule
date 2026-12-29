@@ -12,6 +12,7 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass
 from typing import Literal
+from urllib.parse import urlsplit
 
 from .db import transaction
 
@@ -102,6 +103,21 @@ def preference(conn: sqlite3.Connection, personne_id: int, cle: str, defaut: str
 def preferences(conn: sqlite3.Connection, personne_id: int) -> dict[str, str]:
     return {r["cle"]: r["valeur"] for r in conn.execute(
         "SELECT cle, valeur FROM preferences WHERE personne_id = ? ORDER BY cle", (personne_id,))}
+
+
+def adresse_web(texte: str) -> str:
+    """L'adresse du site de la banque : https seulement, sans identifiant dedans."""
+    adresse = texte.strip()
+    if "://" not in adresse and ":" not in adresse:
+        adresse = f"https://{adresse}"
+    try:
+        morceaux = urlsplit(adresse)
+        bonne = morceaux.scheme == "https" and "." in (morceaux.hostname or "") and "@" not in morceaux.netloc
+    except ValueError:
+        bonne = False
+    if not bonne or len(adresse) > 500 or any(x.isspace() for x in adresse):
+        raise ValueError("Cette adresse ne va pas : colle celle du site de ta banque, qui commence par https://.")
+    return adresse
 
 
 def definir_preference(conn: sqlite3.Connection, personne_id: int, cle: str, valeur: str | None) -> None:
