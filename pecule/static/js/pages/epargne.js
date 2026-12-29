@@ -119,10 +119,14 @@ function controle(e, annee) {
     <p class="an-note"><span>${categories.length ? `Les opérations de ${annee} au journal : ${liens}.` : "Aucune catégorie de nature Épargne dans tes catégories."}</span></p></div>`;
 }
 
-function formulaire(e, livret = null) {
+/** Le nom d'un livret dans une phrase : « Vacances », ou le livret de telle personne. */
+const nomEnPhrase = (l) => (l.nom ? `« ${l.nom} »` : `le livret de ${l.titulaire}`);
+
+/** Le formulaire d'un livret, le même ici et dans Réglages → Comptes ; `second` : le bouton à côté d'« Enregistrer ». */
+export function formulaire(e, livret = null, { id = livret ? "ep-modifier" : "ep-ajouter",
+  second = '<button class="btn btn-ghost" type="button" data-action="annuler">Annuler</button>' } = {}) {
   const pris = new Set(e.livrets.filter((l) => !livret || l.id !== livret.id).map((l) => couple(l)));
   const libres = e.sous_categories_epargne.filter((c) => !pris.has(couple(c)));
-  const id = livret ? "ep-modifier" : "ep-ajouter";
   if (!libres.length && !e.categories_epargne.length) {
     return `<p class="an-note" id="${id}">${icone("info")}<span>Un livret se rattache à une catégorie de nature Épargne : crée-la dans
       <a href="#/reglages?section=categories">Réglages → Catégories</a>.</span></p>`;
@@ -146,7 +150,7 @@ function formulaire(e, livret = null) {
       <label class="field ep-nouvelle" hidden><span>Nom de la nouvelle sous-catégorie</span><input type="text" name="nouvelle_sc"
         autocomplete="off" placeholder="ex. Livret A Enfant"></label>
       <div class="inline-actions"><button class="btn btn-primary" type="submit">${livret ? "Enregistrer" : `${icone("plus")}Ajouter le livret`}</button>
-        ${livret ? '<button class="btn btn-ghost" type="button" data-action="annuler">Annuler</button>' : ""}</div>
+        ${livret ? second : ""}</div>
     </form>`;
 }
 
@@ -187,6 +191,31 @@ function brancherAides(f, plafondsUsuels) {
   montrer();
 }
 
+/** Branche le formulaire d'un livret ; `apres` redessine la page une fois le livret enregistré. */
+export function brancherFormulaire(f, e, apres) {
+  if (f?.tagName !== "FORM") return;
+  brancherAides(f, e.plafonds_usuels);
+  f.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try {
+      await enregistrerLivret(f);
+      api.toast(f.dataset.id ? "Livret modifié." : "Livret ajouté.", "ok");
+      apres();
+    } catch (err) { echec(err); }
+  });
+}
+
+export async function supprimerLivret(livret, apres) {
+  if (!confirm(`Supprimer ${nomEnPhrase(livret)} (${livret.sous_categorie}) et ses soldes ? Le journal n'est pas touché.`)) return;
+  try {
+    await api.del(`/api/livrets/${livret.id}`);
+    api.toast("Livret supprimé.", "ok");
+    apres();
+  } catch (err) { echec(err); }
+}
+
+export const listeTitulaires = (e) => `<datalist id="ep-titulaires">${e.titulaires_connus.map((n) => `<option value="${echapper(n)}"></option>`).join("")}</datalist>`;
+
 export async function afficher(conteneur, parametres) {
   const annee = parametres.annee;
   const e = await api.get(`/api/epargne?${new URLSearchParams({ annee })}`);
@@ -216,10 +245,11 @@ export async function afficher(conteneur, parametres) {
           que le livret.</p>`)}
         ${tableau(e, annee)}
         ${parTitulaire(e)}
-        <datalist id="ep-titulaires">${e.titulaires_connus.map((n) => `<option value="${echapper(n)}"></option>`).join("")}</datalist>
+        ${listeTitulaires(e)}
         <div id="ep-edition"></div>
         <h3 class="ep-titre">Ajouter un livret</h3>
-        ${formulaire(e)}</section>
+        ${formulaire(e)}
+        <p class="an-note">${icone("info")}<span>Tes livrets sont aussi dans <a href="#/reglages?section=comptes">Réglages → Comptes</a>.</span></p></section>
       <section class="card tb-carte"><h2>Contrôle d'attribution</h2>
         ${lire(`<p>Tout ce que le journal a mis dans les catégories d'épargne cette année, face à ce qui est rattaché aux
           livrets. Le reste à reclasser devrait tendre vers 0 : une opération d'épargne sans sous-catégorie, ou dans une
@@ -261,26 +291,14 @@ export async function afficher(conteneur, parametres) {
   }));
 
   // ajouter, modifier, supprimer un livret
-  const brancherFormulaire = (f) => {
-    if (f?.tagName !== "FORM") return;
-    brancherAides(f, e.plafonds_usuels);
-    f.addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      try {
-        await enregistrerLivret(f);
-        api.toast(f.dataset.id ? "Livret modifié." : "Livret ajouté.", "ok");
-        redessiner();
-      } catch (err) { echec(err); }
-    });
-  };
-  brancherFormulaire(conteneur.querySelector("#ep-ajouter"));
+  brancherFormulaire(conteneur.querySelector("#ep-ajouter"), e, redessiner);
   // les boutons des livrets seulement : les cartes (projets, patrimoine) ont les leurs
   const livrets = conteneur.querySelector("#ep-livrets");
   livrets.querySelectorAll("[data-action=modifier]").forEach((b) => b.addEventListener("click", () => {
     const livret = e.livrets.find((l) => String(l.id) === b.dataset.id);
     const zone = conteneur.querySelector("#ep-edition");
-    zone.innerHTML = `<h3 class="ep-titre">Modifier ${livret.nom ? `« ${echapper(livret.nom)} »` : `le livret de ${echapper(livret.titulaire)}`}</h3>${formulaire(e, livret)}`;
-    brancherFormulaire(zone.querySelector("#ep-modifier"));
+    zone.innerHTML = `<h3 class="ep-titre">Modifier ${echapper(nomEnPhrase(livret))}</h3>${formulaire(e, livret)}`;
+    brancherFormulaire(zone.querySelector("#ep-modifier"), e, redessiner);
     zone.querySelector("[data-action=annuler]")?.addEventListener("click", () => { zone.innerHTML = ""; });
     zone.querySelector("[name=titulaire]")?.focus();
   }));
@@ -320,13 +338,6 @@ export async function afficher(conteneur, parametres) {
     });
     f.elements.solde.focus();
   }));
-  livrets.querySelectorAll("[data-action=supprimer]").forEach((b) => b.addEventListener("click", async () => {
-    const livret = e.livrets.find((l) => String(l.id) === b.dataset.id);
-    if (!confirm(`Supprimer ${livret.nom ? `« ${livret.nom} »` : `le livret de ${livret.titulaire}`} (${livret.sous_categorie}) et ses soldes ? Le journal n'est pas touché.`)) return;
-    try {
-      await api.del(`/api/livrets/${livret.id}`);
-      api.toast("Livret supprimé.", "ok");
-      redessiner();
-    } catch (err) { echec(err); }
-  }));
+  livrets.querySelectorAll("[data-action=supprimer]").forEach((b) => b.addEventListener("click", () =>
+    supprimerLivret(e.livrets.find((l) => String(l.id) === b.dataset.id), redessiner)));
 }

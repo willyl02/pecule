@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 0.32.0 — Les mêmes livrets dans Épargne et dans les Réglages
+
+- **Réglages → Comptes** montre maintenant tes livrets, sous les comptes. Ce sont ceux de la page Épargne : ajouté, modifié ou
+  supprimé d'un côté, un livret l'est aussi de l'autre.
+- Un ancien compte de nature « Épargne » sans opération le dit : il n'est relié à aucun livret et peut être supprimé. Cette nature
+  n'est plus proposée pour un nouveau compte.
+
 ## 0.31.0 — « Ma banque » en un clic
 
 - **Rapprochement bancaire** (Tableau de bord) : « Ma banque » ouvre le site de ta banque dans ton navigateur, pour comparer ton

@@ -218,6 +218,10 @@ textarea { min-height: 80px; resize: vertical; width: 100%; }
 .ref-titre b { font: 600 17px var(--font-figures); }
 .ref-check { align-self: center; margin-bottom: 10px; }
 .ref-actions { grid-column: 1 / -1; }
+.ref-epargne-vide { grid-column: 1 / -1; margin: 0 0 10px; }
+#st-livrets { margin-top: 26px; }
+#st-livrets .ep-form { gap: 0 14px; }
+#st-livrets .ep-form .inline-actions { grid-column: 1 / -1; margin: 0; }
 .sc-liste { display: grid; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--hair); }
 .sc { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; }
 .sc input { min-height: 32px; padding: 5px 9px; }

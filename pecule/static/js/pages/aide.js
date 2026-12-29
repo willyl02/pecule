@@ -309,6 +309,8 @@ const GUIDE = [
     (Livret A, LDDS, LEP, Livret Jeune, CEL, PEL), à corriger pour un livret de banque ; la page dit ce qu'il reste
     avant le plafond, ou de combien il est dépassé. Chaque livret a sa propre sous-catégorie, c'est elle qui lui
     attribue les virements : pour un deuxième Livret A, choisis « Nouvelle sous-catégorie » dans le formulaire.</p>
+    <p>Tes livrets se retrouvent dans ${reglage("comptes", "Comptes")} : ce sont les mêmes, tu peux les ajouter, les modifier ou les
+    supprimer d'un côté comme de l'autre.</p>
     <p>Chaque livret a son <b>tableau de bord</b> : clique son nom dans Épargne, ou son entrée sous « Épargne » dans le
     bandeau. Il montre l'année du livret, la projection des dix années suivantes au rythme des douze derniers mois (ou
     à un versement par mois que tu simules), l'année où le plafond serait atteint et les derniers mouvements.</p>

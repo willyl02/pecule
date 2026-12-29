@@ -216,7 +216,7 @@ async function router() {
   const conteneur = $("#page");
   const parametres = {
     page, query: new URLSearchParams(requete || ""), moi: etat.moi, annee: annee(), menu: etat.menu,
-    app: { rafraichirMoi, definirPreference, toast: api.toast },
+    app: { rafraichirMoi, rafraichirLivrets, definirPreference, toast: api.toast },
   };
   let module;
   try {

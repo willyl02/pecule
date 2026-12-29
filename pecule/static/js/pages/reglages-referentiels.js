@@ -1,11 +1,12 @@
 // Réglages → Catégories, Comptes, Périodicités, Hypothèses : édition sur place, confirmation avant suppression.
 import * as api from "../api.js";
-import { echapper, MOIS, pourChamp, versCentimes } from "../format.js";
+import { echapper, euros, MOIS, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
+import { brancherFormulaire, formulaire, listeTitulaires, supprimerLivret } from "./epargne.js";
 
 export const SECTIONS_REFERENTIELS = [
   { id: "categories", titre: "Catégories", resume: "Et leurs sous-catégories, nature 50/30/20, budget variable", icone: "pie", afficher: categories },
-  { id: "comptes", titre: "Comptes", resume: "Compte courant, cartes à débit différé, épargne", icone: "card", afficher: comptes },
+  { id: "comptes", titre: "Comptes", resume: "Compte courant, cartes à débit différé, livrets", icone: "card", afficher: comptes },
   { id: "periodicites", titre: "Périodicités", resume: "Mensuel, trimestriel… et leur 1er mois", icone: "calendar", afficher: periodicites },
   { id: "hypotheses", titre: "Hypothèses", resume: "Taux et frais utilisés dans les calculs", icone: "trend", afficher: hypotheses },
 ];
@@ -141,14 +142,41 @@ const texte = (nom, libelle, valeur, extra = "") => `<label class="field"><span>
 
 const NATURES_COMPTE = [["courant", "Compte courant"], ["carte", "Carte à débit différé"], ["epargne", "Épargne"], ["autre", "Autre"]];
 
-function comptes(boite) {
+async function comptes(boite, parametres) {
+  boite.innerHTML = '<div></div><section id="st-livrets"></section>';
+  await Promise.all([listeComptes(boite.firstElementChild), livrets(boite.lastElementChild, parametres)]);
+}
+
+/** Les livrets de la page Épargne, avec le même formulaire : ce sont les mêmes, modifiés ici ou là-bas. */
+async function livrets(zone, parametres) {
+  const e = await api.get(`/api/epargne?${new URLSearchParams({ annee: parametres.annee })}`);
+  const apres = () => { parametres.app.rafraichirLivrets(); livrets(zone, parametres).catch(echec); };
+  const supprimer = `<button class="btn btn-ghost btn-danger" type="button" data-supprimer-livret>${icone("trash")}Supprimer</button>`;
+  zone.innerHTML = `<h3>Tes livrets</h3>
+    <p class="st-intro">Les mêmes que dans <a href="#/epargne">Épargne</a> : ajouté, modifié ou supprimé ici, un livret l'est aussi là-bas,
+      et inversement. Leurs soldes se saisissent dans Épargne.</p>
+    ${listeTitulaires(e)}
+    <div class="cards">${e.livrets.map((l) => `<div class="card" data-livret="${l.id}">
+      <div class="ref-titre"><b>${echapper(l.nom || l.titulaire)}</b><small><a href="#/livret?id=${l.id}">estimé à ${euros(l.solde_estime)}</a></small></div>
+      ${formulaire(e, l, { id: `st-livret-${l.id}`, second: supprimer })}</div>`).join("") || '<p class="st-intro">Aucun livret pour l\'instant.</p>'}
+      <div class="card"><div class="ref-titre"><b>Ajouter un livret</b></div>${formulaire(e, null, { id: "st-livret-ajouter" })}</div></div>`;
+  zone.querySelectorAll("form").forEach((f) => brancherFormulaire(f, e, apres));
+  zone.querySelectorAll("[data-supprimer-livret]").forEach((b) => b.addEventListener("click", () =>
+    supprimerLivret(e.livrets.find((l) => String(l.id) === b.closest("[data-livret]").dataset.livret), apres)));
+}
+
+function listeComptes(boite) {
   return listeEditable(boite, {
     intro: `Les comptes du journal. Pour une <b>carte à débit différé</b>, ses 4 chiffres de fin : ce sont eux qui, dans le
-      nom d'un fichier d'export, disent à quel compte il appartient. Renommer un compte met à jour tout le journal.`,
+      nom d'un fichier d'export, disent à quel compte il appartient. Renommer un compte met à jour tout le journal.
+      Tes livrets sont plus bas.`,
     url: "/api/comptes", titre: (x) => x.nom || "Nouveau compte", ajouter: "Ajouter un compte",
     nouveau: () => ({ id: null, nom: "", nature: "courant", numero_compte: "", numero_carte: "", decouvert: 0 }),
-    champs: (x) => `${texte("nom", "Nom", x.nom, "required")}
-      <label class="field"><span>Nature</span><select name="nature">${NATURES_COMPTE.map(([v, l]) =>
+    // « Épargne » ne se propose plus : un livret s'ajoute avec les livrets ; un ancien compte garde sa nature
+    champs: (x) => `${x.nature === "epargne" && !x.operations ? `<p class="an-note ref-epargne-vide">${icone("info")}<span>Ce compte n'a aucune
+        opération et n'est relié à aucun livret. Tes livrets sont plus bas : tu peux le supprimer.</span></p>` : ""}
+      ${texte("nom", "Nom", x.nom, "required")}
+      <label class="field"><span>Nature</span><select name="nature">${NATURES_COMPTE.filter(([v]) => v !== "epargne" || x.nature === v).map(([v, l]) =>
         `<option value="${v}" ${x.nature === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       ${texte("numero_compte", "Numéro de compte", x.numero_compte, 'autocomplete="off"')}
       ${texte("numero_carte", "Carte : 4 chiffres de fin", x.numero_carte, 'inputmode="numeric" maxlength="4" autocomplete="off"')}
