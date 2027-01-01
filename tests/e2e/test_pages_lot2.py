@@ -157,8 +157,6 @@ def test_charges_edition_doublon_et_recurrences(ouvrir):
     assert page.locator("#rc-plan .rc-hors-budget").count() == len(plan["a_creer"]) - len(a_creer)
     assert page.locator("#rc-plan .rc-laisse").count() == len(plan["laisses"])
     assert "→" in page.inner_text("#rc-plan .rc-maj")
-    capturer("recurrences")                             # le thème change : la page se redessine, le plan se referme
-    page.click("#rc-recurrences")
     refusee, a_creer = a_creer[0]["groupe"]["libelle"], a_creer[1:]
     page.click(f"#rc-plan [data-libelle='{refusee}'] [data-choix=ignorer]")
     page.click("#rc-appliquer")
@@ -170,10 +168,9 @@ def test_charges_edition_doublon_et_recurrences(ouvrir):
     page.click("#rc-plan .rc-ignores summary")
     page.click(f"#rc-plan [data-reproposer='{refusee}']")
     page.wait_for_selector(f"#rc-plan [data-libelle='{refusee}'] [data-choix=appliquer][aria-pressed=true]")
-    page.click("#rc-fermer")
     _attendre(lambda: page.locator("#rc-table tbody tr[data-id]").count() == len(charges) + len(a_creer))
 
-    capturer("charges")
+    capturer("charges")                                 # le plan ouvert : il tient aussi sur le téléphone
     assert erreurs == []
 
 
