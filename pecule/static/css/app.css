@@ -2049,3 +2049,67 @@ button.ep-saisie[data-action] { cursor: pointer; }
 /* 0.34.1 : un geste à rattraper depuis le message */
 .toast-action { margin-left: 8px; padding: 2px 4px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600;
   text-decoration: underline; cursor: pointer; pointer-events: auto; }
+
+/* ---------------- masquer les montants, raccourcis, barre du bas au téléphone */
+:root[data-discret] input[inputmode="decimal"] { -webkit-text-security: disc; }
+.bar-outils { display: inline-flex; align-items: center; gap: 4px; }
+.topbar .bar-outils { margin-left: auto; }
+.bar-outils .icon-btn { position: relative; }
+.bar-outils [aria-pressed="true"] { color: var(--accent); background: var(--surface-2); }
+.pastille-n { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--accent-ink);
+  font: 600 12px/20px var(--font); text-align: center; }
+.raccourcis { width: min(620px, calc(100vw - 32px)); }
+.raccourcis h2 { margin: 0 0 10px; font: 600 22px var(--font-figures); }
+.raccourcis h3 { margin: 16px 0 8px; font-size: 15px; }
+.raccourcis ul { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 7px; }
+.raccourcis li { display: flex; align-items: center; gap: 12px; }
+.raccourcis li > span { flex: 0 0 74px; }
+.raccourcis .ra-pages { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.raccourcis kbd, .cs-proposition kbd { display: inline-block; min-width: 24px; padding: 2px 6px; border: 1px solid var(--hair); border-radius: 6px;
+  background: var(--surface-2); font: 600 12.5px var(--font); text-align: center; }
+.barre-bas { display: none; }
+.aide-recherche { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.aide-recherche svg { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.aide-recherche input { flex: 1 1 260px; max-width: 460px; }
+.aide-recherche small { color: var(--muted); }
+.st-travail { display: flex; flex-wrap: wrap; align-items: end; gap: 0 14px; }
+.st-travail .btn { margin-bottom: 14px; }
+@media (max-width: 900px) {
+  .bar .bar-outils { display: none; }
+  .main { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .toasts { bottom: calc(78px + env(safe-area-inset-bottom)); }
+  .barre-bas { position: fixed; inset: auto 0 0 0; z-index: 35; display: flex; padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: var(--surface); border-top: 1px solid var(--hair); }
+  .barre-bas > * { position: relative; flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 2px; padding: 5px 2px; border: 0; border-radius: 10px;
+    background: none; color: var(--ink-2); font: 500 12px var(--font); text-decoration: none; cursor: pointer; }
+  .barre-bas svg { width: 22px; height: 22px; }
+  .barre-bas [aria-current="page"] { color: var(--accent); font-weight: 600; }
+  .barre-bas .pastille-n { position: absolute; top: 0; left: calc(50% + 4px); margin: 0; font-size: 11px; line-height: 17px; min-width: 17px; padding: 0 4px; }
+}
+body.installation .barre-bas { display: none; }
+@media print { .barre-bas { display: none; } }
+
+/* À classer : une opération à la fois */
+.cs-page { max-width: 620px; display: grid; gap: 12px; }
+.cs-avance { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.cs-avance i { display: block; height: 100%; background: var(--accent); transition: width .25s; }
+.cs-fiche { touch-action: pan-y; user-select: none; }
+.cs-fiche small { color: var(--muted); font-size: 13.5px; }
+.cs-quoi { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 4px; font-size: 18px; }
+.cs-quoi b { min-width: 0; overflow-wrap: anywhere; }
+.cs-quoi .montant { font: 600 24px var(--font-figures); white-space: nowrap; }
+.cs-choix { display: grid; gap: 8px; }
+.cs-proposition { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; border: 1px solid var(--hair); border-radius: 12px;
+  background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.cs-proposition:hover { border-color: var(--accent); }
+.cs-proposition span { flex: 1; min-width: 0; }
+.cs-proposition b { display: block; font-weight: 600; }
+.cs-proposition b small { font-size: inherit; font-weight: 500; color: var(--ink-2); }
+.cs-proposition span > small { color: var(--muted); }
+.cs-proposition svg { width: 20px; height: 20px; color: var(--good); flex: none; }
+.cs-autre, .cs-gestes { display: flex; flex-wrap: wrap; gap: 8px; }
+.cs-autre select { flex: 1 1 180px; min-width: 0; }
+.cs-annuler { justify-self: start; text-align: left; }
+.cs-fin { display: grid; justify-items: center; gap: 10px; padding: 34px 16px; text-align: center; }
+.cs-fin svg { width: 34px; height: 34px; color: var(--good); }
+.cs-fin p { margin: 0; }

@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import sqlite3
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
+from .. import a_classer
 from .. import classement as K
 from ..personnes import Personne
 from .securite import conn, personne
@@ -43,6 +44,33 @@ class Reclassement(Apercu):
 
 class Rejouer(BaseModel):
     portee: K.Portee
+
+
+class Choix(BaseModel):
+    categorie: str
+    sous_categorie: str = ""
+    retenir: bool = False
+
+
+class Annulation(BaseModel):
+    ids: list[int]
+    regle_id: int | None = None
+
+
+@routeur.get("/a-classer")
+def operations_a_classer(limite: int = Query(a_classer.LIMITE, ge=1, le=1000), c: sqlite3.Connection = Depends(conn)) -> dict:
+    return a_classer.lister(c, limite)
+
+
+@routeur.post("/a-classer/annuler")
+def annuler_le_classement(corps: Annulation, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)):
+    return a_classer.annuler(c, qui.id, corps.ids, corps.regle_id)
+
+
+@routeur.post("/a-classer/{op_id}")
+def classer_une_operation(op_id: int, corps: Choix, c: sqlite3.Connection = Depends(conn),
+                          qui: Personne = Depends(personne)):
+    return a_classer.classer(c, qui.id, op_id, **corps.model_dump())
 
 
 @routeur.get("/regles")

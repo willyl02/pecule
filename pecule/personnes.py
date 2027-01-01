@@ -9,6 +9,7 @@ Qui est connecté :
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 from dataclasses import dataclass
 from typing import Literal
@@ -118,6 +119,19 @@ def adresse_web(texte: str) -> str:
     if not bonne or len(adresse) > 500 or any(x.isspace() for x in adresse):
         raise ValueError("Cette adresse ne va pas : colle celle du site de ta banque, qui commence par https://.")
     return adresse
+
+
+def temps_travail(texte: str) -> str:
+    """Le salaire net par mois (centimes) et les heures par semaine, pour lire une dépense en temps de travail."""
+    try:
+        donnee = json.loads(texte)
+        salaire, heures = donnee["salaire"], donnee["heures"]
+        bon = type(salaire) is int and 0 < salaire <= 10 ** 8 and type(heures) in (int, float) and 1 <= heures <= 80
+    except (ValueError, TypeError, KeyError):
+        bon = False
+    if not bon:
+        raise ValueError("Donne un salaire net par mois et des heures par semaine, entre 1 et 80.")
+    return json.dumps({"salaire": salaire, "heures": heures}, separators=(",", ":"))
 
 
 def definir_preference(conn: sqlite3.Connection, personne_id: int, cle: str, valeur: str | None) -> None:

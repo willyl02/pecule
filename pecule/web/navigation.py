@@ -12,6 +12,7 @@ MENU: list[dict] = [
     {"groupe": "Aujourd'hui", "pages": [_p("tableau-de-bord", "Tableau de bord", 2, "gauge"),
                                          _p("prevision", "Prévision", 2, "trend")]},
     {"groupe": "Opérations", "pages": [_p("journal", "Journal", 1, "list"),
+                                        _p("classer", "À classer", 1, "tag"),
                                         _p("importer", "Importer", 1, "upload"),
                                         _p("cartes-paypal", "Cartes & PayPal", 4, "card")]},
     {"groupe": "Récurrent", "pages": [_p("charges", "Charges", 2, "repeat"),

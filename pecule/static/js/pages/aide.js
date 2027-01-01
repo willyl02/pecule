@@ -1,7 +1,7 @@
 // Aide de Pécule : les gestes, pas à pas, et les questions fréquentes. Une page pas encore livrée serait listée à la
 // fin (lue dans le menu) ; le lot 5 livré, il n'y en a plus.
 import * as api from "../api.js";
-import { echapper } from "../format.js";
+import { echapper, plier } from "../format.js";
 import { icone } from "../icones.js";
 
 const reglage = (section, texte) => `<a href="#/reglages?section=${section}">Réglages → ${texte}</a>`;
@@ -526,7 +526,36 @@ function aVenir(menu) {
     <ul>${lots.map(([lot, pages]) => `<li><b>Lot ${lot}</b> : ${pages.map(echapper).join(", ")}.</li>`).join("")}</ul></section>`;
 }
 
-export async function afficher(conteneur) {
+const texteDe = (html) => html.replace(/<[^>]*>/g, " ");
+
+/** Les sujets de l'aide qui parlent de `q` (texte sans accents) ; ceux qui le disent dans leur titre d'abord. */
+export function chercher(q) {
+  const mots = plier(q).split(/\s+/).filter(Boolean);
+  return [...GUIDE.map(([, titre, texte]) => ({ titre: texteDe(titre), texte })), ...QUESTIONS.map(([titre, texte]) => ({ titre, texte }))]
+    .map((s) => { const t = plier(s.titre); const tout = `${t} ${plier(texteDe(s.texte))}`;
+      return { titre: s.titre, rang: mots.every((m) => t.includes(m)) ? 0 : mots.every((m) => tout.includes(m)) ? 1 : 2 }; })
+    .filter((s) => s.rang < 2).sort((a, b) => a.rang - b.rang);
+}
+
+/** Le champ de recherche : ne laisse que les sujets trouvés, et ouvre le premier. */
+function brancherRecherche(conteneur, sujet) {
+  const champ = conteneur.querySelector("#aide-chercher");
+  const fiches = [...conteneur.querySelectorAll("details.card")];
+  const filtrer = () => {
+    const q = champ.value.trim();
+    const trouves = new Set(q.length < 2 ? [] : chercher(q).map((s) => s.titre));
+    fiches.forEach((f) => { f.hidden = q.length >= 2 && !trouves.has(f.querySelector("summary b").textContent); });
+    const visibles = fiches.filter((f) => !f.hidden);
+    if (q.length >= 2) fiches.forEach((f) => { f.open = f === visibles[0]; });
+    conteneur.querySelector("#aide-compte").textContent = q.length < 2 ? "" : visibles.length
+      ? `${visibles.length} sujet${visibles.length > 1 ? "s" : ""}` : "Aucun sujet n'en parle : essaie un autre mot.";
+  };
+  champ.addEventListener("input", filtrer);
+  const voulue = sujet && fiches.find((f) => f.querySelector("summary b").textContent === sujet);
+  if (voulue) { fiches.forEach((f) => { f.open = f === voulue; }); setTimeout(() => voulue.scrollIntoView({ block: "start" })); }
+}
+
+export async function afficher(conteneur, parametres) {
   let menu = [];
   try { menu = await api.get("/api/navigation"); } catch { /* la liste des lots est un plus */ }
   conteneur.innerHTML = `<div class="head"><div><h1>Aide</h1>
@@ -538,6 +567,8 @@ export async function afficher(conteneur) {
       les projets d'épargne, les hypothèses « Et si… », le bilan du mois et de l'année et les crédits, avec Claude qui lit tout sans rien modifier, sauf écrire l'analyse du bilan du mois et enregistrer les crédits qu'on lui donne. Voici les
       gestes, pas à pas.</div></div></div>
     <div class="aide">
+      <label class="aide-recherche"><span class="sr-only">Chercher dans l'aide</span>${icone("search")}<input type="search" id="aide-chercher"
+        placeholder="Chercher dans l'aide : livret, virement, règle…" autocomplete="off"><small id="aide-compte" aria-live="polite"></small></label>
       <div class="cards aide-guide">${GUIDE.map(([ic, titre, texte], i) => `<details class="card"${i === 0 ? " open" : ""}>
         <summary>${icone(ic)}<b>${titre}</b></summary><div class="aide-texte">${texte}</div></details>`).join("")}</div>
       ${aVenir(menu)}
@@ -545,4 +576,5 @@ export async function afficher(conteneur) {
       <div class="cards">${QUESTIONS.map(([q, r]) => `<details class="card"><summary>${icone("help")}<b>${q}</b></summary>
         <div class="aide-texte"><p>${echapper(r)}</p></div></details>`).join("")}</div>
     </div>`;
+  brancherRecherche(conteneur, parametres?.query?.get("sujet"));
 }

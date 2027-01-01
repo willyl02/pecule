@@ -1,11 +1,13 @@
 // Pécule : chef d'orchestre de l'interface (bandeau, routeur, thème, année, recherche, premier lancement).
 // Chaque page est un module pages/<id>.js qui exporte afficher(conteneur, parametres).
 import * as api from "./api.js";
-import { echapper, dateCourte, euros, plier, reglerCentimes } from "./format.js";
+import { basculerDiscret, installerDiscret } from "./discret.js";
+import { echapper, dateCourte, euros, plier, reglerCentimes, reglerTravail } from "./format.js";
 import { icone, logo } from "./icones.js";
 import { appliquerApparence, peindreApparence } from "./apparence.js";
 import { demarrerAlerte } from "./mise-a-jour.js";
 import { peindreRaccourci } from "./raccourci-claude.js";
+import { installerRaccourcis } from "./raccourcis.js";
 
 const etat = { moi: null, menu: [], pages: {}, passage: 0, livrets: [], comptes: [] };
 // Les pages hors du menu, ouvertes depuis une page parente : un compte (#/compte?id=…), un livret (#/livret?id=…), le
@@ -63,6 +65,7 @@ function appliquerPreferences(prefs = {}) {
   stocker("pecule-densite", compacte ? "compacte" : null);
   if (compacte) document.documentElement.dataset.densite = "compacte"; else delete document.documentElement.dataset.densite;
   reglerCentimes(prefs.centimes !== "non");
+  reglerTravail(prefs.temps_travail);
   let apparence = null;
   try { apparence = prefs.apparence ? JSON.parse(prefs.apparence) : null; } catch (e) { apparence = null; }
   for (const [cle, defaut] of [["palette", "pecule"], ["accent", "or"]]) {
@@ -75,8 +78,10 @@ function appliquerPreferences(prefs = {}) {
 }
 
 async function rafraichirMoi() {
+  const avant = etat.moi.a_classer;
   etat.moi = await api.get("/api/moi");
   appliquerPreferences(etat.moi.preferences);
+  if (etat.moi.a_classer !== avant) peindreNav();
   peindreBarre();
 }
 
@@ -120,6 +125,13 @@ function installerChrome() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); ouvrirRecherche(); }
   });
   $("#annee").addEventListener("change", (e) => { stocker("pecule-annee", e.target.value); router(); });
+  installerDiscret(router);
+  installerRaccourcis({ pages: () => etat.pages, gestes: {
+    "/": ["Chercher", ouvrirRecherche],
+    m: ["Masquer ou afficher les montants", () => api.toast(basculerDiscret(router) ? "Montants masqués." : "Montants affichés.")],
+    n: ["Noter une opération à la main", () => { location.hash = "#/journal?ajouter=1"; }],
+  } });
+  $("#barre-bas").addEventListener("click", (e) => { if (e.target.closest("[data-menu]")) $("#rail").classList.toggle("open"); });
   peindreNav();
   peindreBarre();
   demarrerAlerte($("#mj-alerte"));   // « Une nouvelle version est disponible ! »
@@ -189,9 +201,22 @@ function peindreNav() {
   $("#nav").innerHTML = etat.menu.map((g, i) => {
     const titre = g.groupe ? `<div class="nav-group">${echapper(g.groupe)}</div>` : (i ? '<div class="nav-sep" role="separator"></div>' : "");
     return titre + g.pages.map((p) => `<a class="nav-item${p.pret ? "" : " later"}" href="#/${p.id}" ${p.id === courante ? 'aria-current="page"' : ""}
-        ${p.pret ? "" : `title="Arrive avec le lot ${p.lot}"`}>${icone(p.icone)}<span>${echapper(p.titre)}</span></a>${sousEntrees(p, courante)}`).join("");
+        ${p.pret ? "" : `title="Arrive avec le lot ${p.lot}"`}>${icone(p.icone)}<span>${echapper(p.titre)}</span>${
+      p.id === "classer" && etat.moi.a_classer ? `<i class="pastille-n">${etat.moi.a_classer}</i>` : ""}</a>${sousEntrees(p, courante)}`).join("");
   }).join("");
   $("#nav").querySelectorAll("a").forEach((a) => a.addEventListener("click", () => $("#rail").classList.remove("open")));
+  peindreBarreBas(courante);
+}
+
+/** Sur un téléphone, les pages de tous les jours restent sous le pouce. */
+const BARRE_BAS = [["tableau-de-bord", "Accueil"], ["journal", "Journal"], ["classer", "À classer"], ["comptes", "Comptes"]];
+
+function peindreBarreBas(courante) {
+  $("#barre-bas").innerHTML = BARRE_BAS.filter(([id]) => etat.pages[id]?.pret).map(([id, titre]) => {
+    const n = id === "classer" ? etat.moi.a_classer : 0;
+    return `<a href="#/${id}"${id === courante ? ' aria-current="page"' : ""}>${icone(etat.pages[id].icone)}<span>${titre}</span>${
+      n ? `<i class="pastille-n">${n > 99 ? "99+" : n}</i>` : ""}</a>`;
+  }).join("") + `<button type="button" data-menu>${icone("menu")}<span>Menu</span></button>`;
 }
 
 // ==================================================================== routeur
@@ -255,15 +280,17 @@ function ouvrirRecherche() {
   let elements = [];
   let operations = [];
   let recurrents = [];   // charges et revenus, lus à l'ouverture (quelques dizaines de lignes)
+  let aide = null;       // les sujets de la page Aide, chargés à l'ouverture
   let demande = 0;
   let minuteur;
-  const TITRES = { charges: "Charges", revenus: "Revenus", op: "Opérations" };
+  const TITRES = { charges: "Charges", revenus: "Revenus", op: "Opérations", aide: "Aide" };
   const peindre = () => {
     const q = plier(champ.value.trim());
     const pages = toutes.filter((p) => !q || plier(p.titre).includes(q)).map((p) => ({ genre: "page", p }));
     const trouves = q.length < 2 ? [] : recurrents.filter((r) => plier(r.libelle).includes(q));
     const de = (quoi) => trouves.filter((r) => r.quoi === quoi).slice(0, 5).map((r) => ({ genre: quoi, r }));
-    elements = [...pages, ...de("charges"), ...de("revenus"), ...operations.map((o) => ({ genre: "op", o }))];
+    elements = [...pages, ...de("charges"), ...de("revenus"), ...operations.map((o) => ({ genre: "op", o })),
+      ...(q.length < 3 || !aide ? [] : aide.chercher(q).slice(0, 4).map((s) => ({ genre: "aide", s })))];
     choix = Math.min(choix, Math.max(elements.length - 1, 0));
     const li = (x, i) => {
       const debut = `<li role="option" data-i="${i}" aria-selected="${i === choix}">`;
@@ -274,6 +301,7 @@ function ouvrirRecherche() {
         return `${debut}${icone("list")}<span>${echapper(x.o.libelle)}</span>
           <small>${dateCourte(x.o.date)} · ${euros(x.o.type === "Dépense" ? -x.o.montant : x.o.montant, { signe: true })}</small></li>`;
       }
+      if (x.genre === "aide") return `${debut}${icone("help")}<span>${echapper(x.s.titre)}</span></li>`;
       return `${debut}${icone(x.genre === "charges" ? "repeat" : "income")}<span>${echapper(x.r.libelle)}</span>
           <small>${euros(x.r.montant)}${x.r.periodicite ? ` · ${echapper(x.r.periodicite)}` : ""}</small></li>`;
     };
@@ -303,6 +331,7 @@ function ouvrirRecherche() {
     $("#rail").classList.remove("open");
     if (x.genre === "page") location.hash = `#/${x.p.id}`;
     else if (x.genre === "op") location.hash = `#/journal?${new URLSearchParams({ texte, annee: "toutes" })}`;
+    else if (x.genre === "aide") location.hash = `#/aide?${new URLSearchParams({ sujet: x.s.titre })}`;
     else location.hash = `#/${x.genre}?${new URLSearchParams({ texte: x.r.libelle })}`;
   };
   champ.value = "";
@@ -312,6 +341,7 @@ function ouvrirRecherche() {
     .then((lignes) => lignes.map((r) => ({ quoi, libelle: r.libelle, montant: r.montant, periodicite: r.periodicite })))
     .catch(() => [])))
     .then((listes) => { recurrents = listes.flat(); if (!fond.hidden && champ.value.trim().length >= 2) peindre(); });
+  import("./pages/aide.js").then((m) => { aide = m; }).catch(() => { /* la recherche se passe de l'aide */ });
   peindre();
   fond.hidden = false;
   champ.focus();

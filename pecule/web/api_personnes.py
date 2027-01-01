@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from .. import (
     __version__,
+    a_classer,
     actions,
     apparence,
     claude_desktop,
@@ -73,7 +74,8 @@ def moi(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
         return {**commun, "installation": True, "id": None, "nom": None, "preferences": {},
                 "logo_banque": None}
     return {**commun, "installation": False, "id": qui.id, "nom": qui.nom,
-            "preferences": personnes.preferences(c, qui.id), "logo_banque": logos.choisi(c, qui.id)}
+            "preferences": personnes.preferences(c, qui.id), "logo_banque": logos.choisi(c, qui.id),
+            "a_classer": a_classer.nombre(c)}
 
 
 @routeur.get("/personnes")
@@ -130,6 +132,12 @@ def definir_preference(corps: PreferenceEnvoyee, c: sqlite3.Connection = Depends
             c.execute("DELETE FROM preferences WHERE personne_id = ? AND cle = ?", (qui.id, corps.cle))
         else:
             personnes.definir_preference(c, qui.id, corps.cle, personnes.adresse_web(corps.valeur))
+        return {"ok": True}
+    if corps.cle == "temps_travail":   # le salaire net mensuel et les heures par semaine, ou rien
+        if corps.valeur is None:
+            c.execute("DELETE FROM preferences WHERE personne_id = ? AND cle = ?", (qui.id, corps.cle))
+        else:
+            personnes.definir_preference(c, qui.id, corps.cle, personnes.temps_travail(corps.valeur))
         return {"ok": True}
     permises = PREFERENCES.get(corps.cle)
     if permises is None:

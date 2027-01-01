@@ -1,7 +1,7 @@
 // Journal : toutes les opérations, recherche, filtres combinables, tri, pagination, édition sur place, pointage,
 // saisie à la main. Les filtres vivent dans l'adresse (#/journal?texte=…&categorie=…) : un lien les retrouve.
 import * as api from "../api.js";
-import { dateCourte, echapper, euros, MOIS, pourChamp, versCentimes } from "../format.js";
+import { dateCourte, echapper, enTravail, euros, MOIS, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
 import { monterPartage } from "../partage.js";
 
@@ -172,7 +172,7 @@ export async function afficher(conteneur, parametres) {
         <label class="check"><input type="checkbox" name="budget" ${op.budget ? "checked" : ""}> Compte dans le budget</label>
         <label class="check"><input type="checkbox" name="recurrente" ${op.recurrente ? "checked" : ""}> Récurrente</label>
       </div>
-      <p class="j-histoire">${echapper(histoire(op))}${op.partage ? `. Une part d'une opération de ${euros(op.montant_releve)}.` : op.saisie ? "" : ". Date, libellé, montant et compte viennent du relevé."}</p>
+      <p class="j-histoire">${op.type === "Dépense" && enTravail(op.montant) ? `Soit <b>${enTravail(op.montant)}</b> de ton travail. ` : ""}${echapper(histoire(op))}${op.partage ? `. Une part d'une opération de ${euros(op.montant_releve)}.` : op.saisie ? "" : ". Date, libellé, montant et compte viennent du relevé."}</p>
       <div class="inline-actions">
         <button class="btn btn-primary" type="submit">Enregistrer</button>
         <button class="btn btn-ghost" type="button" data-fermer>Annuler</button>
@@ -386,6 +386,7 @@ export async function afficher(conteneur, parametres) {
   });
 
   await charger();
+  if (q.get("ajouter")) $("#j-ajouter").click();
 }
 
 /** Sous-catégories de la catégorie choisie (cascade) ; la valeur courante est gardée même hors liste. */

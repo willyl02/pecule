@@ -9,7 +9,7 @@ ECRIRE = {"X-Pecule": "1"}
 def test_menu_conforme_a_la_spec():
     assert [(g["groupe"], [p["titre"] for p in g["pages"]]) for g in MENU] == [
         ("Aujourd'hui", ["Tableau de bord", "Prévision"]),
-        ("Opérations", ["Journal", "Importer", "Cartes & PayPal"]),
+        ("Opérations", ["Journal", "À classer", "Importer", "Cartes & PayPal"]),
         ("Récurrent", ["Charges", "Revenus"]),
         ("Comprendre", ["Bilan", "Analyse", "Tendances", "Explorateur", "Budget", "Graphiques"]),
         ("Maison", ["Eau", "Électricité", "Fiscalité"]),
@@ -22,7 +22,7 @@ def test_chaque_page_a_un_identifiant_unique_et_un_lot():
     pages = [p for g in MENU for p in g["pages"]]
     assert len({p["id"] for p in pages}) == len(pages)
     assert {p["lot"] for p in pages} == {1, 2, 3, 4, 5, 6}
-    assert {p["id"] for p in pages if p["lot"] == 1} == {"journal", "importer", "reglages", "aide"}
+    assert {p["id"] for p in pages if p["lot"] == 1} == {"journal", "classer", "importer", "reglages", "aide"}
 
 
 def test_page_servie(client):

@@ -1,7 +1,7 @@
 // Réglages : rubriques à gauche, contenu à droite (sur téléphone : la liste, puis la rubrique).
 // Les lots suivants ajoutent leurs rubriques à SECTIONS.
 import * as api from "../api.js";
-import { echapper } from "../format.js";
+import { echapper, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
 import { apparence } from "./reglages-apparence.js";
 import { SECTION_CLASSEMENT } from "./reglages-classement.js";
@@ -103,13 +103,22 @@ async function personnes(boite, parametres) {
 // ------------------------------------------------------------- affichage
 async function affichage(boite, parametres) {
   const prefs = parametres.moi.preferences || {};
+  let travail = {};
+  try { travail = JSON.parse(prefs.temps_travail || "{}"); } catch (e) { /* illisible : vide */ }
   const pagesPretes = parametres.menu.flatMap((g) => g.pages).filter((p) => p.pret);
   const choix = (cle, options, defaut) => `<div class="segmented" data-cle="${cle}">${options.map(([v, l]) =>
     `<button type="button" data-valeur="${v}" aria-pressed="${(prefs[cle] || defaut) === v}">${l}</button>`).join("")}</div>`;
   boite.innerHTML = `<p class="st-intro">Ces choix sont les tiens : chaque personne du foyer a les siens, sur tous ses appareils.</p>
     <section><h3>Thème</h3>${choix("theme", [["auto", "Automatique"], ["clair", "Clair"], ["sombre", "Sombre"]], "auto")}</section>
     <section><h3>Densité des tableaux</h3>${choix("densite", [["confortable", "Confortable"], ["compacte", "Compacte"]], "confortable")}</section>
-    <section><h3>Centimes</h3>${choix("centimes", [["oui", "Afficher"], ["non", "Arrondir à l'euro"]], "oui")}</section>
+    <section><h3>Centimes</h3>${choix("centimes", [["oui", "Afficher"], ["non", "Arrondir à l'euro"]], "oui")}
+      <p class="st-intro" style="margin-top:8px">Pour montrer l'écran à quelqu'un sans montrer tes montants : l'œil en haut de la page, ou la touche M.</p></section>
+    <section><h3>Une dépense en temps de travail</h3>
+      <p class="st-intro">Donne ton salaire : en ouvrant une dépense du Journal, tu verras combien de temps de travail elle représente.</p>
+      <form id="st-travail" class="st-travail"><label class="field"><span>Ton salaire net par mois (€)</span>
+          <input type="text" name="salaire" inputmode="decimal" autocomplete="off" value="${travail.salaire ? pourChamp(travail.salaire) : ""}"></label>
+        <label class="field"><span>Tes heures par semaine</span><input type="text" name="heures" inputmode="decimal" autocomplete="off" value="${String(travail.heures || 35).replace(".", ",")}"></label>
+        <button class="btn" type="submit">Enregistrer</button></form></section>
     <section><h3>Palette des graphiques</h3>
       <div class="st-palettes" id="st-palettes" data-cle="palette">${(parametres.moi.palettes || []).map((x) => `<button type="button"
         data-valeur="${x.id}" aria-pressed="${(prefs.palette || "pecule") === x.id}"><span class="st-nuancier">${(prefs.theme === "sombre" ? x.sombre : x.clair)
@@ -125,6 +134,17 @@ async function affichage(boite, parametres) {
     <section><h3>Page d'ouverture</h3>
       <select id="page-ouverture">${pagesPretes.map((p) => `<option value="${p.id}" ${prefs.page_ouverture === p.id ? "selected" : ""}>${echapper(p.titre)}</option>`).join("")}</select>
       <p class="st-intro" style="margin-top:8px">Les autres pages s'ajouteront à cette liste au fil des lots.</p></section>`;
+  boite.querySelector("#st-travail").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const salaire = versCentimes(e.target.salaire.value);
+    const heures = Number(e.target.heures.value.replace(",", "."));
+    try {
+      if (Number.isNaN(salaire) || salaire < 0) throw new Error("Le salaire n'est pas lisible.");
+      if (salaire && !(heures > 0 && heures <= 80)) throw new Error("Donne tes heures par semaine, entre 1 et 80.");
+      await parametres.app.definirPreference("temps_travail", salaire ? JSON.stringify({ salaire, heures }) : null);
+      api.toast(salaire ? "Enregistré : ouvre une dépense du Journal." : "Équivalence retirée.", "ok");
+    } catch (err) { api.toast(err.message, "erreur"); }
+  });
   boite.querySelectorAll(".segmented, .st-palettes").forEach((groupe) => groupe.addEventListener("click", async (e) => {
     const bouton = e.target.closest("[data-valeur]");
     if (!bouton) return;

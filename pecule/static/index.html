@@ -17,6 +17,7 @@
     try {
       const t = localStorage.getItem("pecule-theme");
       if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+      if (localStorage.getItem("pecule-discret") === "oui") document.documentElement.dataset.discret = "oui";
       if (localStorage.getItem("pecule-densite") === "compacte") document.documentElement.dataset.densite = "compacte";
       const palette = localStorage.getItem("pecule-palette");
       if (palette) document.documentElement.dataset.palette = palette;
@@ -53,16 +54,19 @@
         <button class="btn btn-ghost icon-btn" id="menu-btn" type="button" aria-label="Ouvrir le menu"></button>
         <span class="brand-mark" data-size="24" aria-hidden="true"></span><span class="brand-name">Pécule</span>
         <span class="logo-banque" data-logo-banque hidden></span>
+        <span class="bar-outils"><button class="btn btn-ghost icon-btn" type="button" data-oeil></button></span>
       </div>
       <header class="bar" id="bar">
         <span class="mj-alerte" id="mj-alerte" hidden></span>
         <a class="badge-journal" id="badge-journal" href="#/importer" hidden></a>
         <label class="annee"><span>Année</span><select id="annee" aria-label="Année affichée"></select></label>
+        <span class="bar-outils"><button class="btn btn-ghost icon-btn" type="button" data-oeil></button></span>
         <span class="who" id="who"></span>
       </header>
       <div id="page"><p class="msg">Chargement…</p></div>
     </div>
   </div>
+  <nav class="barre-bas" id="barre-bas" aria-label="Accès rapide"></nav>
   <div class="palette" id="palette" hidden>
     <div class="palette-box" role="dialog" aria-modal="true" aria-label="Rechercher une page ou une opération">
       <input id="palette-input" type="search" placeholder="Aller à une page, chercher une opération…" autocomplete="off" aria-label="Rechercher">
