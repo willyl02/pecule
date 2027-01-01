@@ -1,8 +1,8 @@
 // Ce que la banque annonce, montré à côté des comptes : son solde, et ce qui n'est pas encore sur un relevé importé.
 // Rien de tout cela n'entre dans le journal ni dans les calculs.
-import * as api from "./api.js";
 import { dateCourte, echapper, euros, pluriel } from "./format.js";
 import { icone } from "./icones.js";
+import { lireLaBanque, reste } from "./temoin.js";
 
 const PREMIERES = 12;
 
@@ -47,8 +47,8 @@ export function carte(banque) {
   const recentes = banque.attente.filter((o) => !o.ancienne), anciennes = banque.attente.filter((o) => o.ancienne);
   const total = recentes.reduce((t, o) => t + o.montant, 0);
   return `<section class="card tb-carte" id="bq-attente"><h2>Pas encore sur tes relevés</h2>
-    <div class="ep-banque-actions"><button class="btn" type="button" data-action="lire-banque">${icone("repeat")}Lire maintenant</button>
-      <span>${banque.lue_le ? `Banque lue le ${quand(banque.lue_le)}` : "Banque pas encore lue"}</span></div>
+    <div class="ep-banque-actions"><button class="btn" type="button" data-action="lire-banque"${banque.temoin.lisible && banque.temoin.restantes ? "" : " disabled"}>${icone("repeat")}Lire maintenant</button>
+      <span>${banque.lue_le ? `Banque lue le ${quand(banque.lue_le)}` : "Banque pas encore lue"}${banque.temoin.lisible ? ` · ${reste(banque.temoin)}` : ""}</span></div>
     ${banque.souci ? `<p class="im-erreur" role="alert">${icone("warning")}<span>${echapper(banque.souci)}
       <a href="#/reglages?section=banque">Voir la connexion</a></span></p>` : ""}
     <details class="tb-lire"><summary>${icone("info")}Comment lire</summary><p>Ce sont les opérations que la banque connaît déjà et que tes relevés
@@ -69,10 +69,7 @@ export function brancher(conteneur, redessiner) {
     const bouton = e.currentTarget;
     bouton.disabled = true;
     bouton.lastChild.textContent = "Lecture…";
-    try {
-      await api.post("/api/banque/lire");
-      api.toast("La banque est lue.", "ok");
-    } catch (err) { api.toast(err.message, "erreur"); }
+    await lireLaBanque();
     if (bouton.isConnected) await redessiner();
   });
 }

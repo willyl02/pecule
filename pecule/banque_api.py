@@ -126,7 +126,7 @@ def _erreur(r, chemin: str) -> ErreurBanque:
     code = code.upper() if re.fullmatch(r"\w{1,60}", code) else ""
     if r.status_code == 429 or "RATE_LIMIT" in code:
         return ErreurBanque("La banque ne permet que quelques lectures par jour, et elles sont faites : Pécule réessaiera"
-                            " demain.", "limite")
+                            " plus tard.", "limite")
     de_session = chemin.startswith(("/accounts/", "/sessions/"))
     if "SESSION" in code or "CONSENT" in code or (de_session and r.status_code in (401, 403, 404)):
         return ErreurBanque("L'autorisation donnée à la banque est finie : renouvelle-la.", "fin")

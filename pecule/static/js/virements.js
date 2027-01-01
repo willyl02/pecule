@@ -13,6 +13,7 @@ const STATUTS = {
   "attendu": ["clock", "cr-neutre", "Attendu au relevé"],
   "à moitié": ["clock", "cr-neutre", "Vu sur un relevé, attendu sur l'autre"],
   "pas retrouvé": ["warning", "cr-alerte", "Pas retrouvé au relevé"],
+  "à la banque": ["bank", "cr-ok", "Vu à la banque"],
   "retrouvé": ["check", "cr-ok", "Retrouvé"],
 };
 const SENS = { depart: "Sortie de", arrivee: "Arrivée sur" };
@@ -23,7 +24,9 @@ function cote(v, c) {
     return `<p class="vi-cote">${icone("check")}<span>${SENS[c.cote]} ${echapper(c.compte)} : <b>${echapper(o.libelle)}</b>, le ${dateCourte(o.date)}</span>
       <button type="button" class="btn btn-ghost ma-petit" data-vi="detacher" data-cote="${c.cote}" title="Ce n'est pas la bonne ligne">Pas celle-ci</button></p>`;
   }
-  return c.propositions.map((p) => `<p class="vi-cote vi-doute">${icone("help")}<span>${SENS[c.cote]} ${echapper(c.compte)}, même montant :
+  const annonce = c.banque ? `<p class="vi-cote" data-banque="${c.cote}">${icone("bank")}<span>${SENS[c.cote]} ${echapper(c.compte)}, lu à la banque :
+      <b>${echapper(c.banque.libelle)}</b>, le ${dateCourte(c.banque.date)}${c.banque.passee ? "" : " (annoncé)"}. Ton prochain relevé le classera.</span></p>` : "";
+  return annonce + c.propositions.map((p) => `<p class="vi-cote vi-doute">${icone("help")}<span>${SENS[c.cote]} ${echapper(c.compte)}, même montant :
       <b>${echapper(p.libelle)}</b>, le ${dateCourte(p.date)}</span>
       <button type="button" class="btn ma-petit" data-vi="relier" data-cote="${c.cote}" data-operation="${p.id}">C'est celle-ci</button>
       <button type="button" class="btn btn-ghost ma-petit" data-vi="ecarter" data-operation="${p.id}" title="Ne plus proposer cette ligne pour ce virement">Pas celle-ci</button></p>`).join("");
@@ -93,8 +96,8 @@ export async function ouvrir(redessiner, { de = "", vers = "" } = {}) {
       <label class="field"><span>Date</span><input type="date" name="date" required value="${aujourdhui()}"></label>
     </div>
     <label class="field"><span>Note (facultatif)</span><input type="text" name="note" maxlength="120" autocomplete="off"></label>
-    <p class="cr-aide">Pécule ne fait pas le virement : fais-le aussi chez ta banque. Il le guette dans tes prochains relevés, puis le classe
-      tout seul. Les soldes changent quand la ligne arrive.</p>
+    <p class="cr-aide">Pécule ne fait pas le virement : fais-le aussi chez ta banque. Il le guette à la banque, si elle est reliée, et
+      dans tes prochains relevés, puis le classe tout seul. Les soldes changent quand la ligne arrive.</p>
     <p class="ma-erreur" role="alert"></p>
     <div class="inline-actions"><button class="btn btn-primary" type="submit">Noter ce virement</button>
       <button class="btn btn-ghost" type="button" data-fermer>Annuler</button></div></form>`;
@@ -114,7 +117,7 @@ export async function ouvrir(redessiner, { de = "", vers = "" } = {}) {
       await api.post("/api/virements", { de: f.elements.de.value, vers: f.elements.vers.value, montant,
         date: f.elements.date.value, note: f.elements.note.value });
       dialogue.close();
-      api.toast("Virement noté : il sera guetté à tes prochains imports.");
+      api.toast("Virement noté : il sera guetté à ta banque, si elle est reliée, et dans tes prochains relevés.");
       await redessiner();
     } catch (err) { erreur.textContent = err.message; bouton.disabled = false; }
   });

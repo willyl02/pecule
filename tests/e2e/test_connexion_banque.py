@@ -2,7 +2,7 @@
 import pytest
 
 from fausse_banque import APPLICATION, BANQUE, RETOUR, il_y_a, installer, op, pem
-from pecule import banque, config
+from pecule import banque, banque_api, config
 
 
 @pytest.fixture
@@ -119,3 +119,61 @@ def test_la_page_redessinee_pendant_la_reponse_montre_quand_meme_la_banque(ouvri
     page.evaluate("window.repondre()")
     page.wait_for_selector("[data-connexion] >> text=Lue le", timeout=6000)
     assert erreurs == []
+
+
+def test_le_temoin_lit_la_banque_et_reconnait_un_virement(ouvrir, service):
+    service.active = True
+    page, erreurs, capturer = ouvrir("reglages?section=banque", "#bq-guide")
+    assert page.locator("#rail [data-temoin]").is_hidden()
+    _sans_fenetre(page)
+    _cle(page)
+    page.wait_for_selector(f"#bq-choisir option:has-text('{BANQUE}')", state="attached")
+    page.select_option("#bq-choisir select", BANQUE)
+    page.click("#bq-choisir button")
+    page.wait_for_selector("#bq-accord")
+    page.fill("#bq-retour input", f"{RETOUR}?code=abc&state={service.dernier['state']}")
+    page.click("#bq-retour button")
+    page.wait_for_selector("#rail .tm-ok")
+    assert "encore 3 lectures sur 4" in page.inner_text("[data-connexion]")
+    page.evaluate("""async () => {                                     // un logo carré, inventé : le témoin se range à sa droite
+        const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), x = c.getContext('2d');
+        x.fillStyle = '#4a6fa5'; x.fillRect(0, 0, 64, 64);
+        const corps = new FormData();
+        corps.append('nom', 'Banque Exemple');
+        corps.append('fichier', await new Promise((ok) => c.toBlob(ok, 'image/png')), 'logo.png');
+        const entetes = { 'X-Pecule': '1' };
+        const { id } = await (await fetch('/api/logos', { method: 'POST', headers: entetes, body: corps })).json();
+        await fetch('/api/logos/choix', { method: 'PUT', headers: { ...entetes, 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }); }""")
+    page.reload()
+    page.wait_for_selector("#rail .logo-banque img")
+    page.wait_for_selector("#rail .tm-ok")
+    tete = page.evaluate("""() => { const d = (s) => document.querySelector('#rail ' + s).getBoundingClientRect();
+        return [d('.logo-banque img').right, d('.tm-point').left, d('.tm-lire').right, d('.rail-tete').right]; }""")
+    assert tete[0] < tete[1] and tete[2] <= tete[3] + 1
+    livret, compte = page.evaluate("""async () => {
+        const { bouts } = await (await fetch('/api/mes-comptes')).json(), { connexions } = await (await fetch('/api/banque')).json();
+        return [bouts.find((b) => b.genre === 'livret').ref, connexions[0].comptes[0].ref]; }""")
+    page.evaluate("""([de, vers, date]) => fetch('/api/virements', { method: 'POST', headers: { 'X-Pecule': '1', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ de, vers, montant: 54321, date }) })""", [livret, compte, il_y_a(1).isoformat()])
+    page.evaluate("location.hash = '#/comptes'")
+    page.wait_for_selector("#co-liste [data-statut='attendu']")
+
+    service.operations["courant"].append(op(il_y_a(0), 54321, "VIR INTERNE EXEMPLE"))
+    page.click("#rail .tm-lire")                                     # le bouton à côté du témoin : la page suit toute seule
+    page.wait_for_selector(".toast >> text=Un virement attendu y est")
+    page.wait_for_selector("#co-liste [data-statut='à la banque']")
+    assert "VIR INTERNE EXEMPLE" in page.inner_text("#co-liste [data-banque=arrivee]")
+    assert page.inner_text("#rail .tm-lire i") == "2"
+    capturer("banque-temoin")
+    page.evaluate("(r) => { location.hash = `#/livret?id=${r.split(':')[1]}`; }", livret)
+    page.wait_for_selector("#lv-virements [data-statut='à la banque']")
+    assert "-543,21" in page.inner_text("#lv-apres").replace("\u2212", "-")
+    capturer("banque-livret")
+
+    service.erreur = banque_api.ErreurBanque("La banque ne permet que quelques lectures par jour.", "limite")
+    page.click("#rail .tm-lire")
+    page.wait_for_selector("#rail .tm-attention")
+    assert page.is_disabled("#rail .tm-lire") and "prochaine lecture possible" in page.get_attribute("#rail .tm-lire", "title")
+    page.click("#rail .tm-point")
+    page.wait_for_selector("[data-connexion] [data-action=lire][disabled]")
+    assert [e for e in erreurs if "400" not in e] == []

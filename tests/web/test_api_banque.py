@@ -22,6 +22,7 @@ def _cle(client, **k):
 
 def test_le_guide_de_bout_en_bout_en_recopiant_l_adresse(client, service):
     d = client.get("/api/banque").json()
+    assert client.get("/api/banque/temoin").json() is None
     assert d["local"] and not d["cle"]["configuree"] and d["retour"] == {"adresse": RETOUR, "automatique": False} and d["connexions"] == []
     r = _cle(client)
     assert r.status_code == 200 and r.json()["cle"] == {"configuree": True, "nom": "Pécule", "active": True} and "PRIVATE" not in r.text
@@ -35,6 +36,8 @@ def test_le_guide_de_bout_en_bout_en_recopiant_l_adresse(client, service):
     assert connexion["banque"] == BANQUE and connexion["comptes"][0]["ref"].startswith("compte:") and not d["attente"]
     service.operations["courant"] = [op(il_y_a(1), -900, "PRLV ASSURANCE EXEMPLE")]
     assert client.post("/api/banque/lire", headers=X).json()["attente"][0]["montant"] == -900
+    t = client.get("/api/banque/temoin").json()
+    assert (t["etat"], t["restantes"], t["lisible"]) == ("ok", 3, True) and "-900" not in str(t)
     vue = client.get("/api/mes-comptes").json()
     compte = vue["comptes"][0]["id"]
     assert vue["banque"]["soldes"][str(compte)]["solde"] == 123456

@@ -5,6 +5,7 @@ import { charger as chargerATraiter, quandCaChange } from "./cartes/a-traiter.js
 import { basculerDiscret, installerDiscret } from "./discret.js";
 import { echapper, dateCourte, euros, plier, reglerCentimes, reglerTravail } from "./format.js";
 import { icone, logo } from "./icones.js";
+import * as temoin from "./temoin.js";
 import { allerDansLeMenu, basculerMenu, compterDansLeMenu, installerMenu, listerDansLeMenu } from "./menu.js";
 import { appliquerApparence, peindreApparence } from "./apparence.js";
 import { demarrerAlerte } from "./mise-a-jour.js";
@@ -139,6 +140,7 @@ function installerChrome() {
   $("#barre-bas").addEventListener("click", (e) => { if (e.target.closest("[data-menu]")) basculerMenu(); });
   peindreNav();
   peindreBarre();
+  temoin.demarrer(() => { if (MONTRENT_LA_BANQUE.includes(pageCourante()) && !document.querySelector("dialog[open]")) router(); });
   demarrerAlerte($("#mj-alerte"));   // « Une nouvelle version est disponible ! »
 }
 
@@ -196,6 +198,9 @@ function peindreLogoBanque(l) {
   });
 }
 
+/** Les pages à redessiner quand le témoin vient de lire la banque. */
+const MONTRENT_LA_BANQUE = ["tableau-de-bord", "comptes", "compte", "livret", "surveillance"];
+
 function pageCourante() { return location.hash.slice(2).split("?")[0]; }
 
 /** Les comptes et les livrets du foyer, sous « Comptes » et « Épargne » : relus à chaque page (ajout, nom changé…). */
@@ -240,6 +245,7 @@ async function router(ailleurs = false) {
   peindreNav();
   rafraichirLivrets();
   rafraichirCloche();
+  temoin.rafraichir();
   basculerMenu(false);
   document.title = `${page.complet || page.titre} — Pécule`;
   // Un lien peut choisir l'année (« #/prevision?annee=2027 ») : elle devient l'année affichée.

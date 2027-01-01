@@ -46,7 +46,8 @@ export async function afficher(conteneur, parametres) {
       <section class="card tb-carte" id="co-virements"><h2>Virements</h2>
         <details class="tb-lire"><summary>${icone("info")}Comment lire</summary><p>Note ici un virement entre deux comptes, ou entre un compte et un
           livret. À chaque import, Pécule cherche la ligne du même montant, de 5 jours avant à 30 jours après la date. Si elle ressemble à un
-          virement, il la valide et la classe : dans le livret, ou hors budget entre deux comptes. En cas de doute, il te la propose.</p></details>
+          virement, il la valide et la classe : dans le livret, ou hors budget entre deux comptes. En cas de doute, il te la propose.
+          Si ta banque est reliée, « Vu à la banque » dit qu'elle l'a déjà passé, avant même le relevé.</p></details>
         <div id="co-liste">${V.liste(d.virements)}</div></section>
     </div>
     <p class="an-note">${icone("info")}<span>Ajouter, renommer ou supprimer un compte : <a href="#/reglages?section=comptes">Réglages → Comptes</a>.</span></p>`;

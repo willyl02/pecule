@@ -208,6 +208,14 @@ const GUIDE = [
     <p>Tu les vois dans <a href="#/comptes">Comptes</a> : le solde de la banque à côté de celui de Pécule, et « <b>Pas encore sur tes
     relevés</b> », les opérations que tes CSV n'ont pas encore apportées. Elles ne comptent dans aucun calcul : continue d'importer tes
     relevés, eux seuls disent quelle carte a payé, donc <b>qui a acheté quoi</b>. À l'import, chaque ligne quitte la liste.</p>
+    <p>En haut à gauche, la <b>pastille</b> à droite du logo de ta banque dit où en est la connexion : <b>verte</b>, tout va bien ; <b>orange</b>,
+    à regarder (l'accès finit bientôt, la dernière lecture a échoué ou date) ; <b>rouge</b>, l'accès est fini. Passe la souris dessus pour
+    la raison, clique pour ouvrir les Réglages.</p>
+    <p>Le bouton aux <b>deux flèches</b>, juste à côté, lit la banque tout de suite. Son petit chiffre est le nombre de lectures qui restent :
+    la loi en permet <b>quatre par 24 heures</b>. Pécule en fait trois au plus tout seul et t'en garde toujours une. À zéro, le bouton dit
+    l'heure de la prochaine.</p>
+    <p>Un <b>virement noté</b> dans Comptes passe à « <b>Vu à la banque</b> » dès qu'elle l'annonce : il n'est plus à surveiller. Il passe à
+    « Retrouvé », et les soldes de Pécule suivent, quand tu importes le relevé.</p>
     <p>« Tout concorde » veut dire que le solde de la banque est exactement celui de Pécule plus ce qui attend. Avec des cartes à débit
     différé, Pécule ne le dit que quand aucun achat n'attend, car la banque ne montre pas le débit groupé.</p>
     <p>Pécule passe par Enable Banking, un service agréé, en <b>lecture seule</b> : rien ne peut être payé ni déplacé. Ton code de banque se tape

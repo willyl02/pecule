@@ -4,6 +4,7 @@ import * as api from "../api.js";
 import { quand } from "../banque.js";
 import { dateCourte, echapper, euros, pluriel } from "../format.js";
 import { icone } from "../icones.js";
+import { lireLaBanque, rafraichir as rafraichirTemoin, reste } from "../temoin.js";
 
 export const SECTION_BANQUE = {
   id: "banque", titre: "Connexion à la banque", resume: "Lire le solde et les achats chaque jour", icone: "bank", afficher: banque,
@@ -87,14 +88,14 @@ function carteConnexion(c, etat) {
   const choix = (x) => `<option value="">Ne pas suivre</option>${[...groupes].map(([genre, l]) => `<optgroup label="${echapper(genre)}">${l.map((y) =>
     `<option value="${y.ref}"${y.ref === x.ref ? " selected" : ""}>${echapper(y.nom)}</option>`).join("")}</optgroup>`).join("")}`;
   return `<section class="card tel-carte" data-connexion="${c.id}"><h3>${icone("bank")}${echapper(c.banque)}</h3>
-    <ul class="tel-etapes">${puce(acces)}${puce(c.lue_le ? [true, `Lue le ${quand(c.lue_le)}`, "Trois fois par jour, toute seule, quand Pécule est ouvert."]
+    <ul class="tel-etapes">${puce(acces)}${puce(c.lue_le ? [true, `Lue le ${quand(c.lue_le)}`, `Trois fois par jour, toute seule, quand Pécule est ouvert. À la main : ${reste(c.lectures)} (la loi en permet ${c.lectures.sur} par 24 heures).`]
     : [false, "Pas encore lue", suivis ? "Clique sur « Lire maintenant »." : "Dis d'abord quels comptes suivre."])}</ul>
     ${c.erreur ? `<p class="im-erreur" role="alert">${icone("warning")}<span>${echapper(c.erreur)}</span></p>` : ""}
     <div class="bq-comptes">${c.comptes.map((x) => `<label><span><b>${echapper(x.nom || "Compte")}</b><small>${x.fin_iban ? `numéro finissant par ${echapper(x.fin_iban)}` : ""}${
   x.solde === null ? "" : ` · <span class="montant">${euros(x.solde)}</span>`}</small></span>
       <select data-compte="${x.id}" aria-label="${echapper(x.nom || "Compte")} est, dans Pécule">${choix(x)}</select></label>`).join("")}</div>
     ${attendue?.connexion === c.id ? accord(etat) : `<div class="inline-actions">
-      <button class="btn${c.etat === "ouverte" && suivis ? " btn-primary" : ""}" type="button" data-action="lire"${suivis && c.etat !== "finie" ? "" : " disabled"}>${icone("repeat")}Lire maintenant</button>
+      <button class="btn${c.etat === "ouverte" && suivis ? " btn-primary" : ""}" type="button" data-action="lire"${suivis && c.etat !== "finie" && c.lectures.restantes ? "" : " disabled"}>${icone("repeat")}Lire maintenant</button>
       <button class="btn${c.etat === "ouverte" ? "" : " btn-primary"}" type="button" data-action="renouveler">${icone("clock")}Renouveler l'accès</button>
       <button class="btn btn-ghost btn-danger" type="button" data-action="deconnecter">${icone("trash")}Déconnecter</button></div>`}
   </section>`;
@@ -116,6 +117,7 @@ function dessiner(boite, etat, parametres) {
     : `<section class="card tel-carte"><h3>${icone("bank")}Relier ma banque</h3><p class="tel-note">Environ un quart d'heure, une seule fois. Ensuite, un simple
         accord à redonner tous les trois à six mois.</p>${guide(etat)}</section>`}`;
   brancher(boite, etat, parametres);
+  rafraichirTemoin(true);
 }
 
 function brancher(boite, etat, parametres) {
@@ -201,7 +203,7 @@ function brancher(boite, etat, parametres) {
     redessiner(nouvel || etat);
   }));
   agir("[data-action=lire]", async () => {
-    await essayer(async () => { await api.post("/api/banque/lire"); api.toast("La banque est lue : va voir la page Comptes.", "ok"); });
+    await lireLaBanque();
     redessiner(await api.get("/api/banque"));
   });
   agir("[data-action=deconnecter]", async (b) => {

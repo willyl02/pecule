@@ -1,5 +1,15 @@
 # Historique des versions
 
+## 0.39.0 — Ta banque d'un coup d'œil
+
+- **Un témoin à droite du logo de ta banque** : vert, tout va bien ; orange, à regarder ; rouge, l'accès est fini. La souris dit pourquoi,
+  un clic ouvre les Réglages.
+- **Un bouton pour lire la banque**, juste à côté, depuis n'importe quelle page, avec le nombre de lectures qui restent. La loi en permet
+  quatre par 24 heures : Pécule en fait trois au plus tout seul et t'en garde toujours une.
+- **Tes virements notés passent à « Vu à la banque »** dès qu'elle les annonce, sans attendre le relevé. Ils quittent alors « À vérifier »
+  et les virements attendus. Le relevé importé les classe ensuite, sans rien compter deux fois.
+- **Sur la page d'un livret** : ses virements en cours, et son solde avec ceux que la banque a déjà passés.
+
 ## 0.38.0 — Tes fiches de paie
 
 - **Fiches de paie** (Mon budget) : dépose tes PDF, ou toute l'archive .zip de ton coffre-fort d'un coup. Pécule reconnaît la personne et le

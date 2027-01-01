@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 import pytest
 
 from fausse_banque import APPLICATION, BANQUE, RETOUR, il_y_a, installer, op, pem
-from pecule import a_traiter, banque, banque_api, config, mes_comptes, personnes, referentiels
+from pecule import a_traiter, banque, banque_api, config, epargne, mes_comptes, personnes, referentiels, surveillance, virements
 
 COURANT = "Compte courant"
 
@@ -265,6 +265,97 @@ def test_les_lectures_toutes_seules(conn, service, reliee, monkeypatch):
         banque.lire_si_besoin(conn)
         maintenant[0] += timedelta(minutes=30)
     assert len(service.appels) == avant + 1                             # un refus, puis six heures de calme
+
+
+def test_le_decompte_des_lectures(conn, service, reliee, monkeypatch):
+    maintenant = [datetime(2026, 3, 10, 8, 0)]
+    monkeypatch.setattr(banque, "_maintenant", lambda: maintenant[0])
+    reste = lambda: banque.lectures(conn, reliee)
+    assert reste() == {"restantes": 4, "sur": 4, "prochaine": None}
+    for _ in range(3):
+        banque.lire(conn, reliee)
+        maintenant[0] += timedelta(hours=1)
+    assert reste()["restantes"] == 1
+    maintenant[0] = datetime(2026, 3, 11, 7, 0)
+    assert banque.lire_si_besoin(conn) == 0                             # la dernière reste pour le bouton
+    banque.lire(conn, reliee)
+    assert reste() == {"restantes": 0, "sur": 4, "prochaine": "2026-03-11T08:00:00"}
+    maintenant[0] = datetime(2026, 3, 11, 8, 0)
+    assert reste()["restantes"] == 1                                    # vingt-quatre heures après la première
+    service.erreur = banque_api.ErreurBanque("Trop de lectures.", "limite")
+    with pytest.raises(ValueError):
+        banque.lire(conn, reliee)
+    assert reste() == {"restantes": 0, "sur": 4, "prochaine": "2026-03-11T14:00:00"}   # la banque a dit stop
+    service.erreur = None
+    banque.lire(conn, reliee)
+    assert reste()["prochaine"] != "2026-03-11T14:00:00"                # elle répond de nouveau : le refus est oublié
+
+
+def test_le_temoin(conn, service, reliee, monkeypatch):
+    temoin = lambda le=date.today(): banque.temoin(conn, le)
+    assert (temoin()["etat"], temoin()["raison"]) == ("attention", "pas encore lue")
+    banque.lire(conn, reliee)
+    assert temoin()["etat"] == "ok" and temoin()["lisible"] and temoin()["restantes"] == 3
+    assert "l'accès finit dans" in temoin(date.today() + timedelta(days=80))["raison"]
+    monkeypatch.setattr(banque, "_maintenant", lambda: datetime.now() + timedelta(hours=40))
+    assert temoin()["raison"] == "pas lue depuis longtemps"
+    service.erreur = banque_api.ErreurBanque("Finie.", "fin")
+    with pytest.raises(ValueError):
+        banque.lire(conn, reliee)
+    assert temoin()["etat"] == "coupee" and not temoin()["lisible"]
+    banque.deconnecter(conn, None, reliee)
+    assert temoin() is None
+
+
+def _compte_courant(conn):
+    return f"compte:{conn.execute('SELECT compte_id FROM banque_comptes').fetchone()[0]}"
+
+
+def _virement(conn, de, vers, montant, jour):
+    return virements.ajouter(conn, None, de=de, vers=vers, montant=montant, date=jour.isoformat())
+
+
+def _livret(conn):
+    return epargne.enregistrer_livret(conn, None, id=None, titulaire="Personne A", nom="Livret Vacances", categorie="Épargne",
+                                      sous_categorie="Vacances", nouvelle_sous_categorie=True)
+
+
+def test_un_virement_attendu_est_vu_a_la_banque_puis_au_releve(conn, service, reliee):
+    _virement(conn, f"livret:{_livret(conn)}", _compte_courant(conn), 20000, il_y_a(1))
+    un = lambda: virements.lister(conn)[0]
+    fiche = lambda: mes_comptes.vue(conn, date.today())["comptes"][0]
+    assert un()["statut"] == "attendu" and fiche()["attendu"] == 20000
+    service.operations["courant"] = [op(il_y_a(0), 20000, "VIR INTERNE EXEMPLE")]
+    banque.lire(conn, reliee)
+    v = un()
+    assert v["statut"] == "à la banque" and v["cotes"][0]["banque"]["libelle"] == "VIR INTERNE EXEMPLE"
+    assert fiche()["attendu"] == 0 and surveillance.calculer(conn)["virements"] == []
+    assert conn.execute("SELECT count(*) FROM operations").fetchone()[0] == 0          # rien au journal : le relevé l'écrira
+    nom = conn.execute("SELECT nom FROM comptes WHERE id = ?", (v["vers_ref"].split(":")[1],)).fetchone()[0]
+    conn.execute("INSERT INTO operations (date, type, libelle, montant, compte, categorie, sous_categorie)"
+                 " VALUES (?, 'Revenu', 'VIR INTERNE EXEMPLE', 20000, ?, 'À classer', 'À classer')", (il_y_a(0).isoformat(), nom))
+    virements.rapprocher(conn)
+    assert un()["statut"] == "retrouvé" and un()["cotes"][0]["banque"] is None and banque.en_attente(conn) == []
+
+
+@pytest.mark.parametrize("libelle, montant, jours, vu", [
+    ("ARGENT DE POCHE", -5000, 1, True), ("ARGENT DE POCHE", -5000, -9, False), ("VIR EXEMPLE", -5000, -9, True),
+    ("PRLV ABONNEMENT EXEMPLE", -5000, 0, False), ("CB MAGASIN EXEMPLE", -5000, 0, False), ("PAYPAL EXEMPLE", -5000, 0, False),
+    ("VIR EXEMPLE", 5000, 0, False), ("VIR EXEMPLE", -5001, 0, False)])
+def test_quelle_operation_de_la_banque_est_le_virement(conn, service, reliee, libelle, montant, jours, vu):
+    _virement(conn, _compte_courant(conn), f"livret:{_livret(conn)}", 5000, il_y_a(10))
+    service.operations["courant"] = [op(il_y_a(10 + jours), montant, libelle)]
+    banque.lire(conn, reliee)
+    assert (virements.lister(conn)[0]["statut"] == "à la banque") is vu
+
+
+def test_une_operation_ne_sert_qu_a_un_virement(conn, service, reliee):
+    l = _livret(conn)
+    for jours in (4, 2):
+        _virement(conn, _compte_courant(conn), f"livret:{l}", 5000, il_y_a(jours))
+    service.operations["courant"] = [op(il_y_a(2), -5000, "VIR EXEMPLE")]
+    banque.lire(conn, reliee)
+    assert [v["statut"] for v in sorted(virements.lister(conn), key=lambda v: v["date"])] == ["attendu", "à la banque"]
 
 
 def test_la_fin_puis_le_renouvellement(conn, service, reliee):

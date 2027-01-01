@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, UploadFile
 from pydantic import BaseModel, StrictInt
 from starlette.concurrency import run_in_threadpool
 
-from .. import epargne, patrimoine, personnes, projets, releves_livrets
+from .. import epargne, patrimoine, personnes, projets, releves_livrets, virements
 from ..db import transaction
 from ..personnes import Personne
 from .securite import conn, personne
@@ -128,7 +128,9 @@ def lister_livrets(c: sqlite3.Connection = Depends(conn)) -> list[dict]:
 
 @routeur.get("/livrets/{id}/tableau")
 def tableau_livret(id: int, annee: int, versement: int | None = None, c: sqlite3.Connection = Depends(conn)) -> dict:
-    return epargne.tableau_livret(c, id, annee, aujourdhui=date.today(), versement_mensuel=versement)
+    tableau = epargne.tableau_livret(c, id, annee, aujourdhui=date.today(), versement_mensuel=versement)
+    return {**tableau, "virements": [v for v in virements.lister(c) if v["statut"] != "retrouvé"
+                                     and f"livret:{id}" in (v["de_ref"], v["vers_ref"])]}
 
 
 

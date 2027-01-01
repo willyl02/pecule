@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, StrictInt
 
-from .. import banque, banque_api, config
+from .. import banque, banque_api, config, virements
 from ..personnes import Personne
 from .securite import conn, nom_tailscale, personne
 
@@ -51,6 +51,11 @@ class Cible(BaseModel):
 @routeur.get("/banque")
 def lire_etat(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
     return _etat(c, request)
+
+
+@routeur.get("/banque/temoin")
+def lire_temoin(c: sqlite3.Connection = Depends(conn)) -> dict | None:
+    return banque.temoin(c, date.today())
 
 
 @routeur.put("/banque/cle")
@@ -105,10 +110,14 @@ def rattacher(id: int, corps: Cible, request: Request, c: sqlite3.Connection = D
     return _etat(c, request)
 
 
+def _virements_vus(c: sqlite3.Connection) -> set[int]:
+    return {v["id"] for v in virements.lister(c) if v["statut"] == "à la banque"}
+
+
 @routeur.post("/banque/lire")
 def lire(c: sqlite3.Connection = Depends(conn)) -> dict:
     """« Lire maintenant » : toutes les banques reliées."""
-    souci = None
+    souci, avant = None, _virements_vus(c)
     for x in banque.connexions(c, date.today()):
         try:
             banque.lire(c, x["id"])
@@ -116,7 +125,7 @@ def lire(c: sqlite3.Connection = Depends(conn)) -> dict:
             souci = souci or e
     if souci:
         raise souci
-    return banque.apercu(c)
+    return {**banque.apercu(c), "virements_vus": len(_virements_vus(c) - avant)}
 
 
 @routeur.delete("/banque/{id}")

@@ -5,7 +5,7 @@ import * as G from "../graphiques.js";
 import { dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
 import { saisirSolde } from "../livrets-releves.js";
-import { ouvrir as nouveauVirement } from "../virements.js";
+import * as V from "../virements.js";
 
 const TAUX = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 2 });
 
@@ -31,6 +31,18 @@ function tuiles(t, annee) {
     ${taux}
     ${plafond}
   </div>`;
+}
+
+/** Le solde du livret une fois comptés les virements que la banque a déjà annoncés, sauf s'ils sont peut-être déjà dans un
+    solde saisi ou un relevé du livret. */
+function enCours(t, l, annee) {
+  const connu = [l.releve_jusqu_au, l.soldes_vus[0]?.date].filter(Boolean).map((d) => d.slice(0, 10)).sort().pop() || "";
+  const jour = (v) => v.cotes.find((c) => c.banque)?.banque.date || "";
+  const vus = t.virements.filter((v) => v.statut === "à la banque" && jour(v) > connu && jour(v).startsWith(String(annee)));
+  if (!vus.length) return "";
+  const effet = vus.reduce((s, v) => s + (v.vers_ref === `livret:${l.id}` ? v.montant : -v.montant), 0);
+  return `<p class="an-note" id="lv-apres">${icone("bank")}<span>Avec ce que la banque a déjà passé, le livret est à
+    <b class="montant">${euros(l.solde_estime + effet)}</b> (<span class="montant">${euros(effet, { signe: true })}</span>). Le solde du haut suivra au prochain relevé du compte.</span></p>`;
 }
 
 function projection(t, simule) {
@@ -134,13 +146,17 @@ export async function afficher(conteneur, parametres, versement = null) {
           les intérêts. Les taux réglementés changent : c'est une projection, pas une promesse.</p>`)}
         ${projection(t, versement !== null)}</section>
       <section class="card tb-carte"><h2>Versements prévus</h2>${prevus(t)}</section>
+      ${t.virements.length ? `<section class="card tb-carte" id="lv-virements"><h2>Virements en cours</h2>${enCours(t, l, annee)}
+        <div id="lv-virements-liste">${V.liste(t.virements)}</div></section>` : ""}
       <section class="card tb-carte"><h2>Derniers mouvements</h2>${mouvements(t)}</section>
     </div>`;
   graphique(t, annee);
   conteneur.querySelector("#lv-solde").addEventListener("click", () => saisirSolde(l, () =>
     afficher(conteneur, parametres, versement).catch((err) => api.toast(err.message, "erreur"))));
   conteneur.querySelector("#lv-virement").addEventListener("click", () =>
-    nouveauVirement(() => { location.hash = "#/comptes"; }, { de: `livret:${l.id}` }));
+    V.ouvrir(() => { location.hash = "#/comptes"; }, { de: `livret:${l.id}` }));
+  const enAttente = conteneur.querySelector("#lv-virements-liste");
+  if (enAttente) V.brancher(enAttente, () => afficher(conteneur, parametres, versement));
   const f = conteneur.querySelector("#lv-simulation");
   f.addEventListener("submit", (ev) => {
     ev.preventDefault();

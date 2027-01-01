@@ -183,7 +183,7 @@ def calculer(conn: sqlite3.Connection) -> dict:
     vide : rien à signaler."""
     from . import virements               # les virements lisent l'épargne, qui lit ce module
     virements.rapprocher(conn)
-    en_attente = [v for v in virements.lister(conn) if v["statut"] != "retrouvé"]
+    en_attente = [v for v in virements.lister(conn) if v["statut"] not in ("retrouvé", "à la banque")]
     au = journal.derniere_date(conn)
     if not au:
         return {"au": None, "attendues": [], "ecarts": [], "nouveaux": [], "non_ventiles": {"lignes": [], "total": 0},

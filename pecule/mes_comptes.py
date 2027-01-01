@@ -36,7 +36,7 @@ def _fiche(conn: sqlite3.Connection, c: dict, attente: list[dict], aujourdhui: D
             " WHERE compte = ? AND date_reglement > ?", (nom, aujourdhui.isoformat())).fetchone()[0]
     for v in attente:
         for cote in v["cotes"]:
-            if cote["compte"] == nom and cote["operation"] is None:
+            if cote["compte"] == nom and cote["operation"] is None and cote["banque"] is None:
                 fiche["attendu"] += v["montant"] if cote["cote"] == "arrivee" else -v["montant"]
     return fiche
 

@@ -4,7 +4,8 @@ Ce que la banque annonce reste à part du journal et de tous les calculs. Une le
 annoncé puis débité ne compte donc pas deux fois) et une opération « attend son relevé » tant qu'aucune ligne du journal
 n'a son montant à trois jours près. La banque ne dit pas quelle carte a payé : c'est le relevé de la carte qui le dit.
 
-Une lecture sans personne devant l'écran est limitée à quatre par jour par la loi : Pécule en fait trois au plus.
+Une lecture sans personne devant l'écran est limitée à quatre en vingt-quatre heures par la loi. Pécule compte toutes les
+siennes comme ça (il ne dit pas à la banque qui regarde) : trois au plus toutes seules, et il en reste toujours une à la main.
 """
 from __future__ import annotations
 
@@ -29,6 +30,8 @@ PAYS = "FR"
 JOURS_LUS, JOURS_MAX = 35, 85             # jours demandés à la banque : au moins, et au plus si le relevé est ancien
 ECART = 3                                 # jours entre la banque et la ligne du relevé
 TOUTES_LES = timedelta(hours=8)
+PAR_JOUR, JOURNEE = 4, timedelta(hours=24)   # lectures permises par la loi
+PERIMEE = timedelta(hours=36)             # au-delà, le témoin signale une lecture ancienne
 APRES_ECHEC = timedelta(hours=6)
 DUREE = timedelta(days=180)               # ce que la loi permet au plus ; certaines banques donnent moins
 BIENTOT = 14                              # jours avant la fin où Pécule propose de renouveler
@@ -325,6 +328,8 @@ def lire(conn: sqlite3.Connection, id: int) -> None:
         except ErreurBanque as e:
             conn.execute("UPDATE banque_connexions SET essai_le = ?, erreur = ?, finie = ? WHERE id = ?",
                          (quand.isoformat(), str(e), int(e.genre == "fin"), id))
+            if e.genre == "limite":
+                conn.execute("INSERT INTO banque_lectures (connexion_id, le, refusee) VALUES (?, ?, 1)", (id, quand.isoformat()))
             raise
         with transaction(conn):
             for compte_id, solde, operations in lus:
@@ -335,6 +340,25 @@ def lire(conn: sqlite3.Connection, id: int) -> None:
                                  f" VALUES ({compte_id}, :date, :libelle, :montant, :carte, :passee)", operations)
             conn.execute("UPDATE banque_connexions SET lue_le = ?, essai_le = NULL, erreur = NULL WHERE id = ?",
                          (quand.isoformat(), id))
+            conn.execute("DELETE FROM banque_lectures WHERE le <= ? OR (connexion_id = ? AND refusee = 1)",
+                         ((quand - JOURNEE).isoformat(), id))
+            conn.execute("INSERT INTO banque_lectures (connexion_id, le) VALUES (?, ?)", (id, quand.isoformat()))
+
+
+def lectures(conn: sqlite3.Connection, id: int) -> dict:
+    """Combien de lectures la banque permet encore, et l'heure de la prochaine quand il n'en reste plus."""
+    quand = _maintenant()
+    faites = [(datetime.fromisoformat(r["le"]), r["refusee"]) for r in conn.execute(
+        "SELECT le, refusee FROM banque_lectures WHERE connexion_id = ? AND le > ? ORDER BY le",
+        (id, (quand - JOURNEE).isoformat()))]
+    bonnes = [le for le, refusee in faites if not refusee]
+    refus = [le for le, refusee in faites if refusee and quand - le < APRES_ECHEC]      # une lecture réussie les efface
+    restantes, prochaine = max(PAR_JOUR - len(bonnes), 0), None
+    if refus:
+        restantes, prochaine = 0, refus[-1] + APRES_ECHEC
+    elif not restantes:
+        prochaine = bonnes[-PAR_JOUR] + JOURNEE
+    return {"restantes": restantes, "sur": PAR_JOUR, "prochaine": prochaine.isoformat() if prochaine else None}
 
 
 def lire_si_besoin(conn: sqlite3.Connection) -> int:
@@ -347,6 +371,8 @@ def lire_si_besoin(conn: sqlite3.Connection) -> int:
         if c["lue_le"] and quand - datetime.fromisoformat(c["lue_le"]) < TOUTES_LES:
             continue
         if c["essai_le"] and quand - datetime.fromisoformat(c["essai_le"]) < APRES_ECHEC:
+            continue
+        if lectures(conn, c["id"])["restantes"] < 2:      # la dernière reste pour le bouton
             continue
         try:
             lire(conn, c["id"])
@@ -416,16 +442,16 @@ def _ecart(conn: sqlite3.Connection, b: sqlite3.Row, attente: list[dict]) -> int
 
 def apercu(conn: sqlite3.Connection, compte_id: int | None = None) -> dict:
     """Pour les pages des comptes : le solde lu à la banque et ce qui attend son relevé. `connectee` : il y a une banque."""
-    connexions = conn.execute("SELECT * FROM banque_connexions").fetchall()
-    if not connexions:
-        return {"connectee": False, "soldes": {}, "attente": [], "lue_le": None, "souci": None}
+    lignes = conn.execute("SELECT * FROM banque_connexions").fetchall()
+    if not lignes:
+        return {"connectee": False, "soldes": {}, "attente": [], "lue_le": None, "souci": None, "temoin": None}
     attente = en_attente(conn, compte_id)
     soldes = {r["compte_id"]: {"solde": r["solde"], "au": r["solde_au"], "ecart": _ecart(conn, r, attente)} for r in conn.execute(
         "SELECT * FROM banque_comptes WHERE compte_id IS NOT NULL AND solde IS NOT NULL")
         if compte_id in (None, r["compte_id"])}
-    lues = [c["lue_le"] for c in connexions if c["lue_le"]]
+    lues = [c["lue_le"] for c in lignes if c["lue_le"]]
     return {"connectee": True, "soldes": soldes, "attente": attente, "lue_le": min(lues) if lues else None,
-            "souci": next((c["erreur"] for c in connexions if c["erreur"]), None)}
+            "souci": next((c["erreur"] for c in lignes if c["erreur"]), None), "temoin": temoin(conn, date.today())}
 
 
 def soldes(conn: sqlite3.Connection) -> dict[str, dict]:
@@ -441,12 +467,35 @@ def connexions(conn: sqlite3.Connection, aujourdhui: date) -> list[dict]:
         reste = (_jour(c["valide_jusqu_au"]) - aujourdhui).days
         sortie.append({"id": c["id"], "banque": c["banque"], "valide_jusqu_au": c["valide_jusqu_au"], "reste": max(reste, 0),
                        "etat": "finie" if c["finie"] or reste < 0 else "bientot" if reste <= BIENTOT else "ouverte",
-                       "lue_le": c["lue_le"], "erreur": c["erreur"],
+                       "lue_le": c["lue_le"], "erreur": c["erreur"], "lectures": lectures(conn, c["id"]),
                        "comptes": [{"id": b["id"], "nom": b["nom"], "fin_iban": b["fin_iban"], "solde": b["solde"],
                                     "solde_au": b["solde_au"], "ref": f"compte:{b['compte_id']}" if b["compte_id"] else
                                     f"livret:{b['livret_id']}" if b["livret_id"] else ""} for b in conn.execute(
                                         "SELECT * FROM banque_comptes WHERE connexion_id = ? ORDER BY id", (c["id"],))]})
     return sortie
+
+
+def temoin(conn: sqlite3.Connection, aujourdhui: date) -> dict | None:
+    """La pastille à côté du logo : « ok », « attention » ou « coupee », la raison en clair, et les lectures qui restent. Avec
+    plusieurs banques, la moins bien portante. None : aucune banque reliée."""
+    vues = []
+    for c in connexions(conn, aujourdhui):
+        suivie = any(x["ref"] for x in c["comptes"])
+        ancienne = c["lue_le"] and _maintenant() - datetime.fromisoformat(c["lue_le"]) > PERIMEE
+        etat_, raison = (("coupee", "l'accès est fini, renouvelle-le") if c["etat"] == "finie"
+                         else ("attention", "dis quels comptes suivre") if not suivie
+                         else ("attention", c["erreur"]) if c["erreur"]
+                         else ("attention", "pas encore lue") if not c["lue_le"]
+                         else ("attention", f"l'accès finit dans {c['reste']} jour{'s' if c['reste'] > 1 else ''}") if c["etat"] == "bientot"
+                         else ("attention", "pas lue depuis longtemps") if ancienne else ("ok", "connectée"))
+        vues.append({"etat": etat_, "banque": c["banque"], "raison": raison, "lue_le": c["lue_le"],
+                     "lisible": suivie and c["etat"] != "finie", **c["lectures"]})
+    if not vues:
+        return None
+    pire = min(vues, key=lambda v: ("coupee", "attention", "ok").index(v["etat"]))
+    lisibles = [v for v in vues if v["lisible"]]
+    compte = min(lisibles, key=lambda v: v["restantes"]) if lisibles else pire
+    return {**pire, "lisible": bool(lisibles), **{k: compte[k] for k in ("restantes", "sur", "prochaine")}}
 
 
 def etat(conn: sqlite3.Connection, aujourdhui: date, nom_reseau: str | None) -> dict:

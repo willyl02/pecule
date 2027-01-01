@@ -5,6 +5,9 @@ l'entrée du compte d'arrivée (un livret n'a pas de relevé, son mouvement se l
 arrive, Pécule la relie et la classe : au livret, dont le solde suit, ou hors budget entre deux comptes (ni une dépense
 ni un revenu). Une ligne du bon montant qui ne ressemble pas à un virement est proposée, jamais prise d'office ; refusée, elle ne
 revient plus pour ce virement. Un paiement PayPal n'est proposé que si PayPal est un des deux bouts.
+
+Entre-temps, la banque reliée peut déjà l'annoncer : le virement est dit « à la banque ». Rien n'est écrit pour autant,
+c'est toujours le relevé qui le classe et fait suivre les soldes.
 """
 from __future__ import annotations
 
@@ -17,6 +20,8 @@ from .classement import _normaliser
 from .db import en_lecture_seule, transaction
 
 AVANT, APRES = 5, 30                     # jours autour de la date notée où la ligne est cherchée
+PROCHE = 5                               # à la banque, une ligne qui ne dit pas « virement » doit tomber à peu de jours
+AUTRES = {"PRLV", "PRELEVEMENT", "CHEQUE", "CHQ", "ECHEANCE", "COTISATION", "FRAIS", "CB", "CARTE", "RETRAIT"}
 COTES = {"depart": ("de", "Dépense"), "arrivee": ("vers", "Revenu")}
 MOTS = {"VIR", "VIRT", "VRT", "VIREMENT", "VIREMENTS", "LIVRET", "EPARGNE"}
 CHAMPS = ("categorie", "sous_categorie", "budget", "classee_main")
@@ -160,16 +165,44 @@ def rapprocher(conn: sqlite3.Connection) -> list[dict]:
     return trouves
 
 
+def _a_la_banque(conn: sqlite3.Connection, virements: list[dict]) -> dict[tuple[int, str], dict]:
+    """(virement, côté) → l'opération lue à la banque qui est sans doute la sienne, et qu'aucun relevé n'a encore : même
+    compte, même sens, même montant, les plus proches en date d'abord. Un simple signalement : rien n'est relié."""
+    from .banque import en_attente
+    cherches = [(v, c) for v in virements for c in v["cotes"] if c["_operation_id"] is None]
+    lues = en_attente(conn) if cherches else []
+    paires = []
+    for v, c in cherches:
+        signe = -1 if c["cote"] == "depart" else 1
+        for o in lues:
+            if o["compte"] != c["compte"] or o["montant"] != signe * v["montant"]:
+                continue
+            mots = _normaliser(o["libelle"]).split()
+            ecart = (date.fromisoformat(o["date"]) - date.fromisoformat(v["date"])).days
+            sure = _sure(v, {"libelle": o["libelle"], "categorie": "", "sous_categorie": "", "classee_main": 0})
+            if -AVANT <= ecart <= APRES and (sure or (abs(ecart) <= PROCHE and not {*mots[:1]} & AUTRES and "PAYPAL" not in mots)):
+                paires.append((not sure, abs(ecart), v["id"], o["id"], c["cote"], o))
+    trouves, servies = {}, set()
+    for _, _, v_id, o_id, cote, o in sorted(paires, key=lambda p: p[:5]):
+        if (v_id, cote) not in trouves and o_id not in servies:
+            trouves[v_id, cote] = {k: o[k] for k in ("date", "libelle", "passee")}
+            servies.add(o_id)
+    return trouves
+
+
 def lister(conn: sqlite3.Connection) -> list[dict]:
-    """Les virements, ceux qui attendent d'abord, puis les derniers retrouvés. Statut : « attendu », « à moitié » (un
-    relevé sur deux), « pas retrouvé » (le relevé va au-delà de la période cherchée), « retrouvé »."""
+    """Les virements, ceux qui attendent d'abord, puis les derniers retrouvés. Statut : « attendu », « à la banque » (elle
+    l'annonce, le relevé manque), « à moitié » (un relevé sur deux), « pas retrouvé » (le relevé va au-delà de la période
+    cherchée), « retrouvé »."""
     virements, pris = _lire(conn), _pris(conn)
+    annonces = _a_la_banque(conn, virements)
     for v in virements:
         limite = (date.fromisoformat(v["date"]) + timedelta(days=APRES)).isoformat()
         for c in v["cotes"]:
             op_id = c.pop("_operation_id")
             o = op_id and conn.execute("SELECT id, date, libelle, montant FROM releve WHERE id = ?", (op_id,)).fetchone()
             c["operation"] = dict(o) if o else None
+            c["banque"] = annonces.get((v["id"], c["cote"]))
             c["propositions"] = [] if op_id else [{k: o[k] for k in ("id", "date", "libelle", "montant")}
                                                   for o in _candidates(conn, v, c, pris)]
             au = journal.derniere_date_du_compte(conn, c["compte"]) if c["attendu"] and not op_id else None
@@ -179,6 +212,7 @@ def lister(conn: sqlite3.Connection) -> list[dict]:
         attendus = [c for c in v["cotes"] if c["attendu"]]
         vus = sum(c["operation"] is not None for c in attendus)
         v["statut"] = ("retrouvé" if vus == len(attendus) else "pas retrouvé" if any(c["depasse"] for c in attendus)
+                       else "à la banque" if any(c["banque"] for c in v["cotes"])
                        else "à moitié" if vus else "attendu")
     attente = [v for v in virements if v["statut"] != "retrouvé"]
     return attente + [v for v in reversed(virements) if v["statut"] == "retrouvé"]
