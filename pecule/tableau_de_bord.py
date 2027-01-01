@@ -228,7 +228,7 @@ def rapprochement(conn: sqlite3.Connection, compte: str | None) -> dict:
     """Sur tout le journal : les lignes pointées reconstituent-elles le solde du relevé ?"""
     if not compte:
         return {"compte": None, "solde_depart": 0, "revenus_pointes": 0, "depenses_pointees": 0, "solde_theorique": 0,
-                "solde_releve": None, "ecart": None, "non_pointees": 0}
+                "solde_releve": None, "ecart": None, "non_pointees": 0, "banque": None}
     ligne = conn.execute("SELECT solde_depart, solde_releve FROM rapprochements WHERE compte = ?", (compte,)).fetchone()
     depart, releve = (ligne["solde_depart"], ligne["solde_releve"]) if ligne else (0, None)
     pointes = dict(conn.execute("SELECT type, sum(montant) FROM operations WHERE compte = ? AND pointee = 1"
@@ -239,7 +239,8 @@ def rapprochement(conn: sqlite3.Connection, compte: str | None) -> dict:
                                 (compte,)).fetchone()[0]
     return {"compte": compte, "solde_depart": depart, "revenus_pointes": revenus, "depenses_pointees": depenses,
             "solde_theorique": theorique, "solde_releve": releve,
-            "ecart": None if releve is None else theorique - releve, "non_pointees": non_pointees}
+            "ecart": None if releve is None else theorique - releve, "non_pointees": non_pointees,
+            "banque": banque_journal.verification(conn, compte)}
 
 
 def enregistrer_rapprochement(conn: sqlite3.Connection, personne_id: int | None, compte: str, solde_depart: int,

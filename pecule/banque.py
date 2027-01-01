@@ -423,12 +423,13 @@ def _ecart(conn: sqlite3.Connection, b: sqlite3.Row, attente: list[dict]) -> int
     if b["solde"] is None or not b["solde_sur"] or not conn.execute(
             "SELECT 1 FROM rapprochements WHERE compte = ?", (nom,)).fetchone():
         return None
-    siennes = [o for o in attente if o["compte_id"] == b["compte_id"] and o["passee"]]
+    jour = (b["lu_le"] or b["solde_au"])[:10]            # une opération datée d'après n'est pas dans le solde lu
+    siennes = [o for o in attente if o["compte_id"] == b["compte_id"] and o["passee"] and o["date"] <= jour]
     differe = conn.execute("SELECT 1 FROM comptes WHERE nature = 'carte'").fetchone()
     if differe and any(o["carte"] for o in siennes):
         return None
     lignes = conn.execute("SELECT coalesce(sum(CASE type WHEN 'Revenu' THEN montant ELSE -montant END), 0) FROM operations"
-                          " WHERE compte = ? AND banque IS NULL", (nom,)).fetchone()[0]
+                          " WHERE compte = ? AND banque IS NULL AND substr(date, 1, 10) <= ?", (nom, jour)).fetchone()[0]
     return b["solde"] - depart_des_releves(conn, nom) - lignes - sum(o["montant"] for o in siennes)
 
 

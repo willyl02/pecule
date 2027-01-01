@@ -662,6 +662,13 @@ body.installation .main { border-left: 0; }
 .tb-carte { min-width: 0; }
 .tb-carte h2 { margin: 0 0 12px; font: 600 19px/1.2 var(--font-figures); }
 .tb-h3 { margin: 18px 0 8px; font-size: 15px; font-weight: 600; }
+.tb-volet { margin-top: 16px; }
+.tb-volet > summary { display: inline-flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; list-style: none; font-size: 15px; }
+.tb-volet > summary::-webkit-details-marker { display: none; }
+.tb-volet > summary svg { width: 16px; height: 16px; color: var(--muted); transition: transform 0.15s; }
+.tb-volet[open] > summary svg { transform: rotate(90deg); }
+.tb-volet > summary span { color: var(--muted); font-size: 13.5px; }
+.tb-volet > summary:hover svg { color: var(--ink); }
 .tb-grille { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--gap); align-items: start; margin-bottom: var(--gap); }
 .tb-defile { overflow-x: auto; position: relative; }
 .tb-mois tfoot td { font-weight: 600; border-bottom: 0; border-top: 1px solid var(--base); }

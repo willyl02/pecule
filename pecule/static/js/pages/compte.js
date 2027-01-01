@@ -6,7 +6,7 @@ import * as G from "../graphiques.js";
 import { dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
 import * as V from "../virements.js";
-import { attendu, chiffre } from "./comptes.js";
+import { annonce, attendu, chiffre } from "./comptes.js";
 
 const NATURES = { courant: "Compte courant", carte: "Carte à débit différé", epargne: "Épargne", autre: "Autre compte" };
 
@@ -15,7 +15,7 @@ function tuiles(c, banque) {
     <b class="tb-valeur">${valeur}</b>${note ? `<small>${note}</small>` : ""}</div>`;
   const x = chiffre(c);
   return `<div class="tb-tuiles" id="co-tuiles">
-    ${tuile(x.titre, x.valeur, c.nature === "carte" ? "achats pas encore débités" : c.lu ? B.solde(banque, c.id) : c.au ? `au ${dateCourte(c.au)}, toutes les lignes comprises` : "aucune opération")}
+    ${tuile(x.titre, x.valeur, c.nature === "carte" ? "achats pas encore débités" : c.lu ? B.solde(banque, c.id) + annonce(c) : c.au ? `au ${dateCourte(c.au)}, toutes les lignes comprises` : "aucune opération")}
     ${B.tuile(banque, c.id)}
     ${c.attendu ? tuile("Virements attendus", `<span class="montant">${euros(c.attendu, { signe: true })}</span>`,
     c.solde === null ? "" : `<span class="montant">${euros(c.solde + c.attendu)}</span> après`) : ""}

@@ -11,6 +11,7 @@ def service(demo, monkeypatch):
     monkeypatch.setattr(config, "est_demo", lambda: False)        # sur la base de démonstration, mais comme chez quelqu'un
     faux = installer(monkeypatch, active=False)
     faux.operations["courant"] = [op(il_y_a(1), -4210, "MAGASIN EXEMPLE", statut="OTHR"), op(il_y_a(0), -1999, "PRLV ABONNEMENT EXEMPLE"),
+                                 
                                   op(il_y_a(40), -123457, "VIR TRES ANCIEN EXEMPLE")]
     return faux
 
@@ -68,7 +69,15 @@ def test_relier_sa_banque_puis_la_lire(ouvrir, service):
     page.wait_for_selector("#bq-attente >> text=1 opération,")
     capturer("banque-compte")
     page.evaluate("location.hash = '#/tableau-de-bord'")
-    page.wait_for_selector(".tb-lu-banque")
+    page.wait_for_selector("#tb-rapprochement [data-verification]")                  # la banque est lue : plus rien à saisir
+    assert page.locator("#tb-rapprochement [name=solde_releve], #tb-rapprochement [data-valider]").count() == 0
+    page.click("#tb-rapprochement [data-caler]")
+    page.wait_for_selector("#tb-rapprochement .tb-ecart-nul")
+    assert "rien à valider" in page.inner_text("#tb-rapprochement")
+    couleurs = page.evaluate("""() => { const g = window.echarts.getInstanceByDom(document.querySelector('#tb-g-solde'));
+      return [g.getOption().legend[0].textStyle.color, getComputedStyle(document.body).getPropertyValue('--ink-2').trim()]; }""")
+    assert couleurs[0] == couleurs[1]
+    capturer("banque-rapprochement")
     assert not erreurs
 
 

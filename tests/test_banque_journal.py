@@ -5,12 +5,12 @@ import pytest
 
 from fausse_banque import APPLICATION, BANQUE, il_y_a, installer, op, pem
 from pecule import (
-    a_venir, banque, banque_api, banque_journal, epargne, journal, mes_comptes, patrimoine, qui_achete, rappel_import, virements,
+    a_venir, banque, banque_api, banque_journal, epargne, journal, mes_comptes, patrimoine, projection, qui_achete, rappel_import, virements,
 )
 from pecule.demo.releves import csv_compte
 from pecule.imports import pipeline
 from pecule.imports.releves import LigneBanque
-from pecule.tableau_de_bord import solde_au
+from pecule.tableau_de_bord import enregistrer_rapprochement, rapprochement, solde_au
 
 COURANT = "Compte courant"
 
@@ -80,6 +80,52 @@ def test_le_solde_est_celui_de_la_banque(conn, service):
     assert _solde(conn) == 103950 and all(not prov for *_, prov in _journal(conn))    # comme avant, sans ligne provisoire
     banque_journal.regler(conn, None, mode="banque")
     assert _solde(conn) == 99000
+
+
+def test_une_operation_datee_de_demain_n_est_pas_dans_le_solde(conn, service):
+    conn.execute("INSERT INTO rapprochements (compte, solde_depart) VALUES (?, 100000)", (COURANT,))
+    _releve(conn, (30, -1000, "ACHAT EXEMPLE"), fin=10)
+    _lire(conn, service, op(il_y_a(-1), -250, "FRAIS EXEMPLE"), solde=99000)
+    vue = mes_comptes.vue(conn, date.today())
+    fiche = vue["comptes"][0]
+    assert (fiche["solde"], fiche["annonce"], vue["total"]) == (99000, -250, 99000)
+    assert patrimoine.calculer(conn)["actuel"]["comptes"] == 99000
+    verifie = rapprochement(conn, COURANT)["banque"]
+    assert (verifie["solde"], verifie["journal"], verifie["ecart"]) == (99000, 99000, 0)
+    compte = conn.execute("SELECT id FROM comptes WHERE nom = ?", (COURANT,)).fetchone()["id"]
+    assert banque.apercu(conn)["soldes"][compte]["ecart"] in (0, None)
+    demain = mes_comptes.vue(conn, il_y_a(-1))["comptes"][0]                          # le lendemain, sans nouvelle lecture
+    assert (demain["solde"], demain["annonce"]) == (98750, 0)
+
+
+def test_une_operation_datee_de_demain_compte_dans_la_projection(conn, service):
+    _releve(conn, (30, -1000, "ACHAT EXEMPLE"), fin=10)
+    demain = il_y_a(-1)
+    _lire(conn, service, solde=99000)
+    avant = projection.projeter(conn, COURANT, date.today(), (demain.year, demain.month))
+    _lire(conn, service, op(demain, -250, "FRAIS EXEMPLE"), solde=99000)
+    apres = projection.projeter(conn, COURANT, date.today(), (demain.year, demain.month))
+    assert apres["fin_de_mois"] == avant["fin_de_mois"] - 250
+    assert [(x["date"], x["montant"]) for x in apres["a_venir"] if x["libelle"] == "FRAIS EXEMPLE"] == [(demain.isoformat(), 250)]
+
+
+def test_la_verification_remplace_la_validation(conn, service):
+    assert rapprochement(conn, COURANT)["banque"] is None                             # pas encore de solde lu
+    _releve(conn, (30, -1000, "ACHAT EXEMPLE"), fin=10)
+    _lire(conn, service, solde=50000)
+    verifie = rapprochement(conn, COURANT)["banque"]
+    assert verifie["journal"] is None and verifie["ecart"] is None and verifie["depart"] == 51000
+    enregistrer_rapprochement(conn, None, COURANT, 60000, None)
+    assert rapprochement(conn, COURANT)["banque"]["ecart"] == 9000
+    enregistrer_rapprochement(conn, None, COURANT, verifie["depart"], None)           # « Caler sur la banque »
+    assert rapprochement(conn, COURANT)["banque"]["ecart"] == 0
+    _lire(conn, service, op(il_y_a(2), -700, "PRLV EXEMPLE"), solde=49300)            # pas pointée : elle compte quand même
+    assert rapprochement(conn, COURANT)["banque"]["ecart"] == 0
+    _lire(conn, service, op(il_y_a(2), -700, "PRLV EXEMPLE"), op(il_y_a(1), -300, "CB MAGASIN EXEMPLE"), solde=49300)
+    verifie = rapprochement(conn, COURANT)["banque"]
+    assert verifie["cartes_en_attente"] and verifie["ecart"] is None                  # l'achat attend le relevé de sa carte
+    banque_journal.regler(conn, None, mode="releves")
+    assert rapprochement(conn, COURANT)["banque"] is None
 
 
 def test_sans_solde_de_depart_la_banque_suffit(conn, service):

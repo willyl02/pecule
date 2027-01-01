@@ -76,6 +76,22 @@ def depart(conn: sqlite3.Connection, compte: str) -> int | None:
         " WHERE compte = ? AND substr(date, 1, 10) <= ?", (compte, b["jour"])).fetchone()[0]
 
 
+def verification(conn: sqlite3.Connection, compte: str) -> dict | None:
+    """Le solde lu à la banque face à celui du journal, le jour de la lecture : plus rien à pointer ni à valider. `ecart` est None
+    sans solde de départ, ou quand des achats par carte attendent encore le relevé qui dira leur carte. None : pas de banque."""
+    attendu = depart(conn, compte)
+    if attendu is None:
+        return None
+    b = conn.execute("SELECT b.solde, b.lu_le FROM banque_comptes b JOIN comptes c ON c.id = b.compte_id WHERE c.nom = ?",
+                     (compte,)).fetchone()
+    donne = conn.execute("SELECT solde_depart FROM rapprochements WHERE compte = ?", (compte,)).fetchone()
+    cartes_en_attente = bool(cartes(conn)) and conn.execute(
+        "SELECT 1 FROM operations WHERE compte = ? AND banque_carte = 1 AND date <= ?", (compte, b["lu_le"][:10])).fetchone() is not None
+    journal = None if donne is None else b["solde"] - attendu + donne[0]
+    return {"solde": b["solde"], "lu_le": b["lu_le"], "journal": journal, "depart": attendu, "cartes_en_attente": cartes_en_attente,
+            "ecart": None if journal is None or cartes_en_attente else journal - b["solde"]}
+
+
 # ------------------------------------------------------------------- rapprocher
 def _jour(texte: str) -> date:
     return date.fromisoformat(texte[:10])

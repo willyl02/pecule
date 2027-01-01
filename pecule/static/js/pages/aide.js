@@ -227,6 +227,9 @@ const GUIDE = [
     l'heure de la prochaine.</p>
     <p>Un <b>virement noté</b> dans Comptes est « Retrouvé » dès que la banque l'a passé, et le solde du livret suit. « Vu à la banque » : elle
     l'annonce seulement, ou Pécule hésite et te demande si c'est le bon.</p>
+    <p><b>Plus rien à valider</b> : au Tableau de bord, le Rapprochement bancaire compare tout seul le solde de la banque et celui du
+    journal. Un écart dit qu'une ligne manque ou compte deux fois ; « Caler sur la banque » corrige le point de départ. Une opération que
+    la banque donne déjà mais <b>datée de demain</b> n'est pas dans son solde : Comptes la montre à part, « déjà annoncé ».</p>
     <p>« Tes relevés disent pareil » : les relevés et ce qui les attend donnent exactement le solde de la banque. Sinon, Pécule écrit ce
     qu'ils donnent : un relevé manque peut-être, ou le solde de départ n'est pas le bon.</p>
     <p>Pécule passe par Enable Banking, un service agréé, en <b>lecture seule</b> : rien ne peut être payé ni déplacé. Ton code de banque se tape

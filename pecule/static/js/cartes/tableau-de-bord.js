@@ -2,8 +2,9 @@
 // les douze mois et leurs trois graphiques, le rapprochement bancaire et la projection du mois en cours
 // (docs/reference/tableau-de-bord.md). Toutes viennent d'une seule requête, gardée par le contexte.
 import * as api from "../api.js";
+import { quand } from "../banque.js";
 import { EDITEURS_REGLAGES, enregistrer } from "./index.js";
-import { MOIS, dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
+import { MOIS, dateCourte, echapper, euros, pluriel, pourChamp, versCentimes } from "../format.js";
 import * as G from "../graphiques.js";
 import { icone } from "../icones.js";
 
@@ -205,7 +206,7 @@ function graphiqueExcedent(el, dm, { aVenir = true, anDernier = true } = {}) {
   }
   const an = dm.mois.map((m) => m.solde_an_dernier ?? null);
   if (anDernier && aDesValeurs(an)) series.push({ ...courbeAnDernier(p, an), z: 4, lineStyle: { width: 0 } });
-  G.monter(el, { ...G.base(p), ...axes, legend: { show: series.length > 1 }, series });
+  G.monter(el, { ...G.base(p), ...axes, legend: { ...G.base(p).legend, show: series.length > 1 }, series });
 }
 
 function graphiqueSocle(el, dm, ind) {
@@ -227,7 +228,35 @@ function boutonBanque(adresse) {
     : `<a class="btn" data-ma-banque href="#/reglages?section=logo" title="Donne d'abord l'adresse du site de ta banque">${icone("bank")}Ma banque</a>`;
 }
 
+const choixCompte = (r, comptes) => `<label class="field"><span>Compte</span><select name="compte">${comptes.map((c) => `<option ${
+  c === r.compte ? "selected" : ""}>${echapper(c)}</option>`).join("")}</select></label>`;
+
+// La banque est lue toute seule : son solde fait foi, il n'y a rien à saisir, à pointer ni à valider
+function carteVerification(r, comptes, adresse) {
+  const b = r.banque;
+  const ecart = b.ecart === 0 ? `<span class="tb-ecart tb-ecart-nul">${icone("check")}${euros(0)}</span>`
+    : b.ecart === null ? `<span class="tb-ecart tb-ecart-vide">${b.cartes_en_attente ? "attend le relevé de ta carte" : "pas encore calé"}</span>`
+      : `<span class="tb-ecart tb-ecart-faux">${icone("warning")}${euros(b.ecart, { signe: true })}</span>`;
+  const note = b.ecart === 0 ? "Tout concorde : rien à valider."
+    : b.cartes_en_attente ? "Des achats par carte sont connus, mais pas encore leur carte : importe son relevé."
+      : b.ecart === null ? "Cale une fois le journal sur la banque : Pécule surveillera ensuite l'écart."
+        : "Une ligne manque au journal, ou y est en trop. Si tout y est, c'est le point de départ qui était faux : cale-le sur la banque.";
+  return `<form id="tb-rapprochement" class="tb-rapp" autocomplete="off">
+    <div class="tb-rapp-champs">${choixCompte(r, comptes)}</div>
+    <dl class="tb-chiffres" data-verification>
+      <div><dt>Solde à la banque <small>lu le ${quand(b.lu_le)}</small></dt><dd class="montant">${euros(b.solde)}</dd></div>
+      <div><dt>Solde d'après le journal</dt><dd class="montant">${b.journal === null ? "–" : euros(b.journal)}</dd></div>
+      <div class="tb-fort"><dt>Écart</dt><dd>${ecart}</dd></div>
+    </dl>
+    <p class="tb-reste-note">${note}</p>
+    <div class="inline-actions">
+      ${b.ecart === 0 || b.cartes_en_attente ? "" : `<button class="btn" type="button" data-caler="${b.depart}" data-releve="${r.solde_releve ?? ""}">${icone("check")}Caler sur la banque</button>`}
+      ${boutonBanque(adresse)}
+    </div></form>`;
+}
+
 function carteRapprochement(r, comptes, adresse, lus) {
+  if (r.banque) return carteVerification(r, comptes, adresse);
   let ecart = '<span class="tb-ecart tb-ecart-vide">saisis le solde du relevé</span>';
   if (r.ecart !== null && r.ecart !== undefined) {
     ecart = r.ecart === 0
@@ -238,8 +267,7 @@ function carteRapprochement(r, comptes, adresse, lus) {
   const n = r.non_pointees;
   return `<form id="tb-rapprochement" class="tb-rapp" autocomplete="off">
     <div class="tb-rapp-champs">
-      <label class="field"><span>Compte</span><select name="compte">${comptes.map((c) => `<option ${c === r.compte ? "selected" : ""}>${
-  echapper(c)}</option>`).join("")}</select></label>
+      ${choixCompte(r, comptes)}
       <label class="field"><span>Solde de départ</span><input type="text" inputmode="decimal" name="solde_depart" value="${pourChamp(r.solde_depart)}">
         <small>avant la première ligne du journal</small></label>
       <label class="field"><span>Solde du relevé</span><input type="text" inputmode="decimal" name="solde_releve" value="${pourChamp(r.solde_releve)}"
@@ -335,15 +363,11 @@ function carteProjection(pr) {
   if (!pr) return '<p class="tb-vide">Aucun compte à suivre : ajoute un compte dans Réglages → Référentiels.</p>';
   const debut = pr.debut;
   const sousDecouvert = pr.point_bas < -pr.decouvert;
-  const genre = { revenu: "Revenu", charge: "Charge", debit_differe: "Débit carte" };
   const passe = pr.statut === "réalisé", prevu = pr.statut === "prévu";
   const aVenir = pr.a_venir.length
-    ? `<ul class="tb-a-venir" id="tb-a-venir">${pr.a_venir.map((a) => `<li>
-        <span class="tb-date">${jourLong(a.date)}</span>
-        <span class="tb-lib">${echapper(a.libelle)}<small>${genre[a.genre]}</small></span>
-        <b class="montant ${a.genre === "revenu" ? "revenu" : ""}">${euros(a.genre === "revenu" ? a.montant : -a.montant, { signe: true })}</b>
-      </li>`).join("")}</ul>`
-    : `<p class="tb-vide" id="tb-a-venir">${passe ? "Mois terminé : tout est au journal." : "Rien d'autre n'est prévu d'ici la fin du mois."}</p>`;
+    ? `<details class="tb-volet" id="tb-volet-a-venir"${ouvertAVenir() ? " open" : ""}>
+        <summary>${icone("right")}<b>À venir</b><span>${pluriel(pr.a_venir.length, "ligne")}</span></summary></details>`
+    : `<h3 class="tb-h3">À venir</h3><p class="tb-vide" id="tb-a-venir">${passe ? "Mois terminé : tout est au journal." : "Rien d'autre n'est prévu d'ici la fin du mois."}</p>`;
   const intro = passe ? "Mois passé : tout vient du journal."
     : prevu ? `Mois à venir, tout projeté : il part du solde prévu fin ${MOIS[(Number(debut.slice(5, 7)) + 10) % 12]}, avec les
       revenus récurrents, les charges et les budgets de la Prévision.`
@@ -367,8 +391,30 @@ function carteProjection(pr) {
     ${sousDecouvert ? `<p class="tb-attention">${icone("warning")}Le solde passerait sous le découvert autorisé (${euros(-pr.decouvert)}).</p>` : ""}
     ${pr.sans_jour.length ? `<p class="tb-attention">${icone("warning")}Sans jour de prélèvement, donc comptées au dernier jour du mois : ${
   pr.sans_jour.map(echapper).join(", ")}.</p>` : ""}
-    <h3 class="tb-h3">À venir</h3>
     ${aVenir}`;
+}
+
+// « À venir » : replié d'origine (le Calendrier montre la même chose), et sa liste n'est écrite qu'à l'ouverture. Ouvert ou fermé
+// se retient dans ce navigateur.
+const A_VENIR = "pecule-tb-a-venir";
+const ouvertAVenir = () => { try { return localStorage.getItem(A_VENIR) === "1"; } catch { return false; } };
+const GENRES_A_VENIR = { revenu: "Revenu", charge: "Charge", debit_differe: "Débit carte" };
+function brancherAVenir(corps, pr) {
+  const volet = corps.querySelector("#tb-volet-a-venir");
+  if (!volet) return;
+  const remplir = () => {
+    if (!volet.open || volet.querySelector("ul")) return;
+    volet.insertAdjacentHTML("beforeend", `<ul class="tb-a-venir" id="tb-a-venir">${pr.a_venir.map((a) => `<li>
+        <span class="tb-date">${jourLong(a.date)}</span>
+        <span class="tb-lib">${echapper(a.libelle)}<small>${GENRES_A_VENIR[a.genre]}</small></span>
+        <b class="montant ${a.genre === "revenu" ? "revenu" : ""}">${euros(a.genre === "revenu" ? a.montant : -a.montant, { signe: true })}</b>
+      </li>`).join("")}</ul>`);
+  };
+  remplir();
+  volet.addEventListener("toggle", () => {
+    remplir();
+    try { localStorage.setItem(A_VENIR, volet.open ? "1" : "0"); } catch { /* sans stockage : replié à chaque fois */ }
+  });
 }
 
 function graphiqueProjection(pr, { anDernier = true } = {}) {
@@ -421,7 +467,20 @@ function brancherRapprochement(conteneur, comptes, adresse, lus, recharger) {
     }
   });
   // « Valider » : le solde théorique affiché (calculé avec le solde de départ enregistré) devient celui du relevé
-  corps.addEventListener("click", (e) => {
+  corps.addEventListener("click", async (e) => {
+    const caler = e.target.closest("[data-caler]");
+    if (caler) {
+      const { caler: depart, releve } = caler.dataset;
+      try {
+        await api.put("/api/rapprochement", { compte: caler.form.elements.compte.value, solde_depart: Number(depart),
+          solde_releve: releve === "" ? null : Number(releve) });
+        api.toast("Le journal est calé sur la banque.", "ok");
+        await recharger();
+      } catch (err) {
+        api.toast(err.message, "erreur");
+      }
+      return;
+    }
     const b = e.target.closest("[data-valider]");
     if (!b) return;
     const champs = b.form.elements;
@@ -619,7 +678,12 @@ enregistrer({
   async afficher(corps, ctx) {
     const d = await donnees(ctx);
     corps.innerHTML = `<div id="tb-rapp-corps">${carteRapprochement(d.rapprochement, d.comptes, d.adresse_banque, d.soldes_banque)}</div>
-      ${lire(`<p>Il porte sur <b>tout le journal</b>, pas sur l'année. Le solde de départ, plus les revenus pointés, moins
+      ${lire(d.rapprochement.banque ? `<p>Ta banque est reliée : son solde fait foi partout dans Pécule, et il n'y a <b>plus rien à valider</b>.
+        Cette tuile vérifie seulement que le journal arrive au même chiffre, toutes ses lignes comprises, pointées ou non. Une
+        opération datée de demain n'y compte pas encore, comme à la banque.</p>
+        <p>Un <b>écart</b> dit qu'une ligne manque ou compte deux fois. « Caler sur la banque » corrige le point de départ du journal quand
+        toutes les lignes sont bonnes. Avec « Les relevés d'abord » (<a href="#/reglages?section=banque">Réglages</a>), la saisie du
+        solde du relevé revient.</p>` : `<p>Il porte sur <b>tout le journal</b>, pas sur l'année. Le solde de départ, plus les revenus pointés, moins
         les dépenses pointées, doit redonner le solde affiché par la banque : l'<b>écart</b> doit être nul. Sinon, une
         ligne pointée est fausse ou manque. Si le solde théorique est bien celui de ta banque, <b>Valider</b> le reprend
         comme solde du relevé, sans le retaper. <b>Ma banque</b> ouvre son site dans ton navigateur ; l'adresse se change dans
@@ -704,6 +768,7 @@ enregistrer({
         projection, il est daté du dernier relevé importé.</p>`);
     const dessiner = (pr) => {
       corps.innerHTML = `${carteProjection(pr)}${aide}`;
+      if (pr) brancherAVenir(corps, pr);
       graphiqueProjection(pr, { anDernier: ctx.reglages?.an_dernier !== "masquer" });
     };
     const courant = d.projection;

@@ -18,13 +18,19 @@ export function attendu(c) {
     c.solde === null ? "" : `, soit <span class="montant">${euros(c.solde + c.attendu)}</span> après`}`;
 }
 
+/** Ce que la banque a déjà transmis, mais daté d'après aujourd'hui : son solde ne le compte pas encore. */
+export function annonce(c) {
+  return c.annonce ? `<small class="co-annonce">déjà annoncé : <span class="montant">${euros(c.annonce, { signe: true })}</span>, soit <span class="montant">${
+    euros(c.solde + c.annonce)}</span> après</small>` : "";
+}
+
 function fiche(c, banque) {
   const x = chiffre(c);
   return `<a class="tb-tuile co-fiche" href="#/compte?id=${c.id}" data-compte="${c.id}">
     <span class="tb-titre">${icone(c.nature === "carte" ? "card" : "wallet")}${echapper(c.nom)}</span>
     <b class="tb-valeur">${x.valeur}</b>
     <small>${c.nature === "carte" ? "achats pas encore débités" : c.lu ? "solde de la banque" : c.au ? `au ${dateCourte(c.au)}` : "aucune opération"}</small>
-    ${B.solde(banque, c.id)}${c.attendu ? `<small>${attendu(c)}</small>` : ""}</a>`;
+    ${B.solde(banque, c.id)}${annonce(c)}${c.attendu ? `<small>${attendu(c)}</small>` : ""}</a>`;
 }
 
 export async function afficher(conteneur, parametres) {

@@ -20,7 +20,10 @@ def test_tableau_de_bord_s_affiche(ouvrir):
     for graphique in ("#tb-g-flux", "#tb-g-solde", "#tb-g-socle", "#tb-g-projection"):
         _attendre(lambda: _dessine(page, graphique))
     assert "Point bas" in page.inner_text("#tb-projection")
-    assert page.locator("#tb-a-venir li").count() >= 1
+    # « À venir » : replié d'origine, sa liste n'est écrite qu'à l'ouverture, et le choix se retient
+    assert page.locator("#tb-volet-a-venir").count() == 1 and page.locator("#tb-a-venir").count() == 0
+    page.click("#tb-volet-a-venir summary")
+    _attendre(lambda: page.locator("#tb-a-venir li").count() >= 1)
     # La liste garde sa grille et ses libellés reviennent à la ligne (une autre classe du même nom les en empêchait)
     assert page.evaluate("getComputedStyle(document.querySelector('#tb-a-venir')).display") == "grid"
     assert page.evaluate("getComputedStyle(document.querySelector('#tb-a-venir .tb-lib')).whiteSpace") == "normal"
@@ -35,6 +38,7 @@ def test_tableau_de_bord_s_affiche(ouvrir):
     _attendre(lambda: "tb-ecart-faux" in (rapprochement.locator(".tb-ecart").get_attribute("class") or ""))
     page.reload()
     page.wait_for_selector("#tb-rapprochement [name=solde_releve]")
+    page.wait_for_selector("#tb-volet-a-venir[open] #tb-a-venir li")
     assert page.input_value("#tb-rapprochement [name=solde_releve]") == "10,00"
     assert releve != "10,00"
     # « Valider » : le solde théorique devient, en un clic, celui du relevé

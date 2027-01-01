@@ -26,15 +26,19 @@ def _fiche(conn: sqlite3.Connection, c: dict, attente: list[dict], aujourdhui: D
     nom, carte = c["nom"], c["nature"] == "carte"
     regle = conn.execute("SELECT 1 FROM rapprochements WHERE compte = ?", (nom,)).fetchone() is not None
     lu = not carte and banque_journal.depart(conn, nom) is not None      # le solde vient de la banque
+    lendemain = aujourdhui + timedelta(days=1)
     fiche = {"id": c["id"], "nom": nom, "nature": c["nature"], "decouvert": c["decouvert"], "operations": c["operations"],
              "au": journal.derniere_date_du_compte(conn, nom) if c["operations"] or lu else None,
-             "solde": solde_au(conn, nom, Date.max) if (regle or lu) and not carte else None, "lu": lu, "a_debiter": None, "attendu": 0,
+             "solde": solde_au(conn, nom, lendemain if lu else Date.max) if (regle or lu) and not carte else None, "lu": lu,
+             "a_debiter": None, "attendu": 0, "annonce": 0,
              # le solde de départ du compte suivi se règle avec son rapprochement, au Tableau de bord
              "reglable": not carte and not lu and not (regle and nom == compte_suivi(conn))}
     if carte:
         fiche["a_debiter"] = conn.execute(
             "SELECT coalesce(sum(CASE type WHEN 'Dépense' THEN montant ELSE -montant END), 0) FROM operations"
             " WHERE compte = ? AND date_reglement > ?", (nom, aujourdhui.isoformat())).fetchone()[0]
+    if lu:      # la banque donne parfois déjà une opération datée de demain : son solde ne la compte pas encore
+        fiche["annonce"] = solde_au(conn, nom, Date.max) - fiche["solde"]
     for v in attente:
         for cote in v["cotes"]:
             if cote["compte"] == nom and cote["operation"] is None and cote["banque"] is None:

@@ -9,6 +9,7 @@ import sqlite3
 from datetime import date
 from itertools import dropwhile, islice
 
+from . import banque_journal
 from .a_venir import a_venir_du, mois_plus as _mois_plus
 from .argent import diviser, en_centimes
 from .tableau_de_bord import solde_au
@@ -188,6 +189,18 @@ def _projeter(conn: sqlite3.Connection, compte: str, annee: int, mois: int, sold
             differes[jour.day] = differes.get(jour.day, 0) + montant
             a_venir.append({"date": jour.isoformat(), "libelle": f"Débit différé : {autre}", "montant": montant,
                             "genre": "debit_differe", "origine": "carte", "sans_jour": False})
+
+    # Déjà transmis par la banque, mais daté d'après sa lecture : pas encore dans le solde, et la charge en face n'est plus attendue.
+    # Le débit groupé d'une carte n'y est pas quand ses achats sont déjà comptés ci-dessus.
+    for o in conn.execute("SELECT date, libelle, type, montant, date_reglement FROM operations WHERE compte = ? AND banque IS NOT NULL"
+                          " AND date >= ? AND date <= ? ORDER BY date, id", (compte, debut.isoformat(), fin.isoformat())):
+        jour = date.fromisoformat(o["date"][:10])
+        if not projete(jour) or (o["date_reglement"] and any(abs(n - jour.day) <= banque_journal.AUTOUR for n in differes)):
+            continue
+        genre = "revenu" if o["type"] == "Revenu" else "charge"
+        prevus[jour.day][genre] += o["montant"]
+        a_venir.append({"date": jour.isoformat(), "libelle": o["libelle"], "montant": o["montant"], "genre": genre,
+                        "origine": "banque", "sans_jour": False})
 
     enregistres = dict(conn.execute(
         "SELECT CAST(substr(date, 9, 2) AS INTEGER), sum(CASE type WHEN 'Revenu' THEN montant ELSE -montant END)"

@@ -68,7 +68,7 @@ def test_rapprochement_exemple(conn, qui):
     r = T.rapprochement(conn, "Compte courant")
     assert r == {"compte": "Compte courant", "solde_depart": 100000, "revenus_pointes": 500000,
                  "depenses_pointees": 460000, "solde_theorique": 140000, "solde_releve": 138000, "ecart": 2000,
-                 "non_pointees": 1}
+                 "non_pointees": 1, "banque": None}
     assert T.compte_suivi(conn) == "Compte courant"
     with pytest.raises(ValueError, match="Compte inconnu"):
         T.enregistrer_rapprochement(conn, qui, "Compte fermé", 0, None)
