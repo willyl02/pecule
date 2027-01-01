@@ -161,7 +161,10 @@ def ouvrir(navigateur, demo, tmp_path):
                 largeur = page.evaluate("document.documentElement.scrollWidth")
                 assert largeur <= TELEPHONE["width"], f"{nom} : la page déborde sur téléphone ({largeur} px) : {_debordants(page)}"
                 page.set_viewport_size(PC)
+            # revenir en clair redessine la page : attendre qu'elle le soit, sinon la suite écrit dans celle qui s'en va
+            page.evaluate("document.querySelector('#page > div > *').dataset.capture = '1'")
             page.emulate_media(color_scheme="light")
+            page.wait_for_function("document.documentElement.dataset.theme || (!document.querySelector('[data-capture]') && document.querySelector('#page > div > *'))")
 
         return page, erreurs, capturer
 
