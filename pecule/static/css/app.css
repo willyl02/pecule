@@ -2026,3 +2026,22 @@ i.ba-depenses, .lg-pastille.ba-depenses { background: var(--serie-2); }
 .rc-credits li > a { font-weight: 600; color: var(--ink); }
 .rc-credits li > small { color: var(--muted); font-size: 13px; }
 .rc-retirer { padding: 2px 8px; font-size: 12.5px; }
+
+/* 0.34.0 : les livrets d'après la banque */
+.ep-importer { cursor: pointer; }
+.ep-importer input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.ep-importer:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ep-banque-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 12px; color: var(--muted); font-size: 13px; }
+button.ep-saisie[data-action] { cursor: pointer; }
+.ep-banque svg { width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; color: var(--good); }
+.ep-releves-liste { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ep-releve { overflow-wrap: anywhere; border: 1px solid var(--hair); border-radius: 10px; padding: 10px 12px; }
+.ep-releve > div > small { display: block; color: var(--muted); }
+.ep-releve details { margin: 6px 0; font-size: 13px; }
+.ep-releve-lignes { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
+.ep-releve-lignes li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; }
+.ep-releve-lignes span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-releve-champs { margin-top: 8px; }
+.ep-releve-champs .field { margin: 0; }
+.ep-vu { white-space: normal; max-width: 120px; margin-left: auto; }
+.ep-vu .montant { white-space: nowrap; }

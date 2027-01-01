@@ -5,10 +5,11 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, File, UploadFile
+from pydantic import BaseModel, StrictInt
+from starlette.concurrency import run_in_threadpool
 
-from .. import epargne, patrimoine, projets
+from .. import epargne, patrimoine, projets, releves_livrets
 from ..db import transaction
 from ..personnes import Personne
 from .securite import conn, personne
@@ -78,6 +79,43 @@ class SoldeADate(BaseModel):
 def regler_solde_a_date(id: int, corps: SoldeADate, c: sqlite3.Connection = Depends(conn),
                         qui: Personne = Depends(personne)) -> dict:
     epargne.regler_solde_a_date(c, qui.id, id, date=corps.date, solde=corps.solde)
+    return {"ok": True}
+
+
+TAILLE_MAX = 5 * 1024 * 1024     # octets par relevé de livret
+
+
+@routeur.post("/livrets/releves/apercu")
+async def lire_releves(fichiers: list[UploadFile] = File(...), c: sqlite3.Connection = Depends(conn)) -> dict:
+    """Les relevés de la banque choisis pour les livrets : ce qu'ils contiennent, et leur livret s'il est connu."""
+    lus = []
+    for f in fichiers:
+        contenu = await f.read(TAILLE_MAX + 1)
+        if len(contenu) > TAILLE_MAX:
+            raise ValueError(f"« {f.filename} » est trop gros pour être un relevé.")
+        lus.append((f.filename or "relevé", contenu))
+    return await run_in_threadpool(releves_livrets.preparer, c, lus)
+
+
+class ChoixReleve(BaseModel):
+    livret_id: StrictInt | None = None
+    solde: StrictInt | None = None
+    date: str | None = None
+
+
+class ChoixReleves(BaseModel):
+    choix: list[ChoixReleve]
+
+
+@routeur.post("/livrets/releves/{jeton}")
+def importer_releves(jeton: str, corps: ChoixReleves, c: sqlite3.Connection = Depends(conn),
+                     qui: Personne = Depends(personne)) -> list[dict]:
+    return releves_livrets.executer(c, qui.id, jeton, [x.model_dump() for x in corps.choix], date.today())
+
+
+@routeur.delete("/livrets/{id}/releves")
+def oublier_releves(id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    releves_livrets.oublier(c, qui.id, id)
     return {"ok": True}
 
 

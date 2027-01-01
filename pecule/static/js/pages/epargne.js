@@ -5,6 +5,7 @@ import { dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.
 import { icone } from "../icones.js";
 import { contexte } from "../cartes/index.js";
 import { afficherZone, outilsVue } from "../cartes/vue.js";
+import { boutonImport, brancherImport, saisirSolde } from "../livrets-releves.js";
 import "../cartes/projets.js";
 import "../cartes/epargne.js";
 
@@ -50,12 +51,18 @@ function saisissable(l, champ, libelle) {
   const affiche = v === null || v === undefined ? '<span class="an-zero">à saisir</span>' : `<span class="montant">${euros(v)}</span>`;
   const origine = champ === "solde_debut" && l.origine_debut !== "saisi" && l.origine_debut !== "aucun";
   const reporte = origine ? `<small class="ep-reporte">${echapper(l.origine_debut)}</small>` : "";
-  return `<button type="button" class="ep-saisie" data-champ="${champ}" data-id="${l.id}" title="${libelle} : cliquer pour saisir">${affiche}</button>${reporte}`;
+  return `<button type="button" class="ep-saisie" data-champ="${champ}" data-id="${l.id}" title="${libelle} : cliquer pour saisir">${affiche}</button>${reporte}${champ === "solde_releve" && l.origine_releve && l.origine_releve !== "saisi" ? `<small class="ep-reporte">${echapper(l.origine_releve)}</small>` : ""}`;
 }
 
 /** Sous le nom usuel : le titulaire, le type et le taux propre ; sans nom usuel, le titulaire est déjà le titre. */
 function details(l) {
   return [l.nom ? l.titulaire : "", reglagesLivret(l)].filter(Boolean).join(" · ");
+}
+
+/** Le dernier solde vu à la banque. */
+function vu(l) {
+  const s = l.soldes_vus[0];
+  return s ? `<small class="ep-reporte ep-vu">banque : <span class="montant">${euros(s.solde)}</span> le ${dateCourte(s.date)}</small>` : "";
 }
 
 /** Sous le solde estimé : ce qu'il reste avant le plafond, ou de combien il est dépassé. */
@@ -76,16 +83,16 @@ function ecart(v) {
 
 function tableau(e, annee) {
   const ligne = (l) => `<tr data-id="${l.id}">
-      <th scope="row"><a class="ep-lien" href="#/livret?id=${l.id}" title="Ouvrir le tableau de bord du livret">${echapper(l.nom || l.titulaire)}</a>${details(l) ? `<small class="ep-type">${echapper(details(l))}</small>` : ""}<small>${echapper(couple(l))}</small></th>
+      <th scope="row"><a class="ep-lien" href="#/livret?id=${l.id}" title="Ouvrir le tableau de bord du livret">${echapper(l.nom || l.titulaire)}</a>${details(l) ? `<small class="ep-type">${echapper(details(l))}</small>` : ""}<small>${echapper(couple(l))}</small>${l.releve_jusqu_au ? `<small class="ep-banque">${icone("check")}relevé au ${dateCourte(l.releve_jusqu_au)}</small>` : ""}</th>
       <td class="num">${saisissable(l, "solde_debut", `Solde au 1er janvier ${annee}`)}</td>
       <td class="num montant">${euros(l.versements)}</td>
       <td class="num montant">${euros(l.retraits)}</td>
-      <td class="num"><span class="montant">${euros(l.solde_estime)}</span>${plafond(l)}</td>
-      <td class="num montant">${euros(l.interets)}</td>
+      <td class="num"><button type="button" class="ep-saisie" data-action="solde-a-date" data-id="${l.id}" title="Saisir le solde affiché par la banque, avec sa date"><span class="montant">${euros(l.solde_estime)}</span></button>${vu(l)}${plafond(l)}</td>
+      <td class="num"><span class="montant">${euros(l.interets)}</span>${l.interets_reels ? '<small class="ep-reporte">réels</small>' : ""}</td>
       <td class="num"><b class="montant">${euros(l.solde_fin)}</b></td>
       <td class="num">${saisissable(l, "solde_releve", `Solde relevé ${annee}`)}</td>
       <td class="num">${ecart(l.ecart)}</td>
-      <td class="ep-actions"><button type="button" class="btn btn-ghost btn-icone" data-action="solde-a-date" data-id="${l.id}" title="Solde à une date">${icone("calendar", "Solde à une date")}</button>
+      <td class="ep-actions"><button type="button" class="btn btn-ghost btn-icone" data-action="solde-a-date" data-id="${l.id}" title="Solde à la banque, à une date">${icone("calendar", "Solde à la banque, à une date")}</button>
         <button type="button" class="btn btn-ghost btn-icone" data-action="modifier" data-id="${l.id}" title="Modifier le livret">${icone("pencil", "Modifier")}</button>
         <button type="button" class="btn btn-ghost btn-icone btn-danger" data-action="supprimer" data-id="${l.id}" title="Supprimer le livret">${icone("trash", "Supprimer")}</button></td>
     </tr>`;
@@ -233,9 +240,10 @@ export async function afficher(conteneur, parametres) {
           intérêts supposent les versements nets placés en moyenne à mi-année. Clique un solde pour le saisir (Entrée
           enregistre, Échap annule). Un solde au 1er janvier non saisi reprend le solde projeté de l'année précédente
           (« reporté »). Le solde relevé, celui de ta banque au 31 décembre, donne l'écart avec le calcul.</p>
-          <p>Pour reprendre un livret en cours d'année, donne son <b>solde à une date</b> (icône calendrier) : Pécule en
-          déduit le solde au 1er janvier (« déduit du JJ/MM »), puis le calcul repart tout seul, années suivantes
-          comprises. Un virement va au livret dont il porte la sous-catégorie : classe-le dans le Journal.</p>
+          <p>Pour tomber juste avec ta banque : clique le <b>solde estimé</b> et recopie celui qu'elle affiche, avec sa date ;
+          Pécule en déduit le solde au 1er janvier (« déduit du JJ/MM ») et repart de là. <b>Importe aussi les relevés</b> (CSV)
+          des livrets : sur leur période, les mouvements de la banque remplacent ceux du journal, qui ne voit pas les
+          virements d'un livret à l'autre. Avec les deux, les intérêts affichés sont les vrais (« réels »). Un virement va au livret dont il porte la sous-catégorie : classe-le dans le Journal.</p>
           <p>Chaque livret a un titulaire (une personne du foyer, ou un prénom tapé, celui d'un enfant par exemple), un
           type et, s'il le faut, un <b>taux propre</b> (LEP, livret enfant…) ; sans taux propre, il suit le taux du
           Livret A des Hypothèses. « Par titulaire » additionne les livrets de chacun.</p>
@@ -243,6 +251,8 @@ export async function afficher(conteneur, parametres) {
           corriger pour un livret de banque) fait dire sous le solde estimé ce qu'il reste avant lui, ou de combien il
           est dépassé. Chaque livret a sa propre sous-catégorie : « Nouvelle sous-catégorie » la crée en même temps
           que le livret.</p>`)}
+        ${e.livrets.length ? `<div class="ep-banque-actions">${boutonImport()}<span>Le CSV de chaque livret, plusieurs à la fois. Clique un solde estimé
+          pour saisir celui de ta banque.</span></div>` : ""}
         ${tableau(e, annee)}
         ${parTitulaire(e)}
         ${listeTitulaires(e)}
@@ -262,7 +272,7 @@ export async function afficher(conteneur, parametres) {
     contexte({ annee, page: "epargne", query: parametres.query, recharger: redessiner }));
 
   // soldes saisis sur place
-  conteneur.querySelectorAll(".ep-saisie").forEach((b) => b.addEventListener("click", () => {
+  conteneur.querySelectorAll(".ep-saisie[data-champ]").forEach((b) => b.addEventListener("click", () => {
     const livret = e.livrets.find((l) => String(l.id) === b.dataset.id);
     const champ = b.dataset.champ;
     const champs = document.createElement("input");
@@ -280,7 +290,7 @@ export async function afficher(conteneur, parametres) {
       const valeur = versCentimes(champs.value);
       if (Number.isNaN(valeur)) { api.toast("Montant illisible.", "erreur"); return; }
       fini = true;
-      const saisi = (k) => (k === champ ? valeur : (k === "solde_debut" && livret.origine_debut !== "saisi" ? null : livret[k]));
+      const saisi = (k) => (k === champ ? valeur : (livret[k === "solde_debut" ? "origine_debut" : "origine_releve"] !== "saisi" ? null : livret[k]));
       try {
         await api.put(`/api/livrets/${livret.id}/soldes`, { annee, solde_debut: saisi("solde_debut"), solde_releve: saisi("solde_releve") });
         api.toast("Solde enregistré.", "ok");
@@ -302,42 +312,9 @@ export async function afficher(conteneur, parametres) {
     zone.querySelector("[data-action=annuler]")?.addEventListener("click", () => { zone.innerHTML = ""; });
     zone.querySelector("[name=titulaire]")?.focus();
   }));
-  livrets.querySelectorAll("[data-action=solde-a-date]").forEach((b) => b.addEventListener("click", () => {
-    const livret = e.livrets.find((l) => String(l.id) === b.dataset.id);
-    const zone = conteneur.querySelector("#ep-edition");
-    const j = new Date();
-    const aujourdhui = `${j.getFullYear()}-${String(j.getMonth() + 1).padStart(2, "0")}-${String(j.getDate()).padStart(2, "0")}`;
-    const saisis = livret.soldes_a_date.map((s) => `<li>${dateCourte(s.date)} : <span class="montant">${euros(s.solde)}</span>
-        <button type="button" class="btn btn-ghost btn-icone btn-danger" data-action="retirer-solde" data-date="${s.date}" title="Retirer ce solde">${icone("trash", "Retirer")}</button></li>`).join("");
-    zone.innerHTML = `<h3 class="ep-titre">Solde à une date — ${echapper(livret.titulaire)} (${echapper(livret.sous_categorie)})</h3>
-      <form class="ep-form" id="ep-solde-date">
-        <label class="field"><span>Date</span><input type="date" name="date" value="${aujourdhui}" required></label>
-        <label class="field"><span>Solde ce jour-là</span><input type="text" name="solde" inputmode="decimal" autocomplete="off" required></label>
-        <div class="inline-actions"><button class="btn btn-primary" type="submit">Enregistrer</button>
-          <button class="btn btn-ghost" type="button" data-action="annuler">Annuler</button></div>
-        ${saisis ? `<ul class="ep-soldes-dates">${saisis}</ul>` : ""}
-      </form>`;
-    const f = zone.querySelector("#ep-solde-date");
-    const envoyer = async (date, solde) => {
-      try {
-        await api.put(`/api/livrets/${livret.id}/solde-a-date`, { date, solde });
-        api.toast(solde === null ? "Solde retiré." : "Solde enregistré.", "ok");
-        redessiner();
-      } catch (err) { echec(err); }
-    };
-    f.addEventListener("submit", (ev) => {
-      ev.preventDefault();
-      const solde = versCentimes(f.elements.solde.value);
-      if (solde === null || Number.isNaN(solde)) { api.toast("Montant illisible.", "erreur"); return; }
-      envoyer(f.elements.date.value, solde);
-    });
-    f.addEventListener("click", (ev) => {
-      const retirer = ev.target.closest("[data-action=retirer-solde]");
-      if (retirer) envoyer(retirer.dataset.date, null);
-      if (ev.target.closest("[data-action=annuler]")) zone.innerHTML = "";
-    });
-    f.elements.solde.focus();
-  }));
+  livrets.querySelectorAll("[data-action=solde-a-date]").forEach((b) => b.addEventListener("click", () =>
+    saisirSolde(e.livrets.find((l) => String(l.id) === b.dataset.id), redessiner)));
+  brancherImport(livrets, e.livrets, redessiner);
   livrets.querySelectorAll("[data-action=supprimer]").forEach((b) => b.addEventListener("click", () =>
     supprimerLivret(e.livrets.find((l) => String(l.id) === b.dataset.id), redessiner)));
 }

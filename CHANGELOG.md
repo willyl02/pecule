@@ -1,5 +1,15 @@
 # Historique des versions
 
+## 0.34.0 — Tes livrets, au centime près avec ta banque
+
+- **Importer les relevés des livrets** : dans Épargne, « Importer les relevés de la banque » prend le CSV de chaque livret, plusieurs à la
+  fois. Tu dis une fois à quel livret va chaque numéro, Pécule s'en souvient. Sur leur période, les mouvements de la banque remplacent ceux
+  du journal, qui ne voit pas les virements d'un livret à l'autre. Relire un fichier ne double rien.
+- **Saisir le solde affiché par la banque, avec sa date** : clique le solde estimé d'un livret. Pécule repart de ce solde. Saisi début
+  janvier, il donne aussi le solde au 31 décembre et les intérêts réellement versés.
+- **Le solde relevé au 31 décembre** ouvre maintenant l'année suivante.
+- **Page Importer** : le relevé d'un livret ne peut plus partir dans le journal du compte courant.
+
 ## 0.33.1 — Un crédit remboursé d'avance se solde vraiment
 
 - **Remboursement anticipé sur une réserve** : noté sur un crédit renouvelable payé par des achats en plusieurs fois, il était gardé mais ne

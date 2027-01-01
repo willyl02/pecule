@@ -43,3 +43,16 @@ intérêts 0,03 × 1 000 + 0,03 × 500 / 2 = 37,50 ; fin d'année 1 537,50.
 
 **Cellules** : D11:H15, C5:C7, C18:C20. Le tableau de bord reprend C6 (épargne estimée) et C18 (versé cette
 année).
+
+## Les relevés de la banque (0.34.0)
+
+Un livret peut recevoir les CSV de la banque (`pecule/releves_livrets.py`, tables `livrets_mouvements` et `livrets_releves`). Le
+numéro du nom de fichier désigne le livret ; il est demandé la première fois, puis retenu sur ce PC (`livrets.numero`).
+
+- Un fichier remplace les mouvements du livret sur sa période : le relire ne double rien. Un fichier sans ligne compte aussi.
+- Sur les jours couverts, les versements et retraits viennent de la banque ; ailleurs, du journal et des charges liées. Rien n'est
+  écrit au journal, et le contrôle d'attribution ne regarde que lui.
+- Le premier solde à une date de janvier, moins les mouvements du mois jusque-là, est le solde relevé au 31 décembre (sauf s'il est
+  saisi). Il ouvre l'année suivante.
+- Les intérêts sont réels si la banque les a crédités (libellé « INTERETS », de décembre à la mi-janvier), ou si elle couvre toute l'année
+  et que le solde relevé est connu : relevé − 1er janvier − versements + retraits. Sinon ils restent projetés.

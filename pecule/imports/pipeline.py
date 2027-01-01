@@ -18,7 +18,7 @@ from datetime import date as Date
 from datetime import datetime
 from pathlib import PurePath
 
-from .. import actions, classement, credits, referentiels, sauvegardes, virements
+from .. import actions, classement, credits, referentiels, releves_livrets, sauvegardes, virements
 from ..db import transaction
 from . import cartes, couverture, paypal
 from .dedoublonnage import Deduplicateur
@@ -28,7 +28,7 @@ from .releves import LigneBanque, LigneIllisible, Releve, ReleveInconnu, reconna
 DUREE_APERCU = 30 * 60  # secondes
 _horloge = time.monotonic
 _APERCUS: dict[str, tuple[float, list[tuple[str, bytes]], bool]] = {}  # id → (expire, fichiers, en erreur)
-_RANG = {"compte": 0, "carte": 1, "paypal": 2}
+_RANG = {"compte": 0, "carte": 1, "livret": 2, "paypal": 3}
 
 
 @dataclass
@@ -140,13 +140,28 @@ def _ecrire_banque(conn: sqlite3.Connection, personne_id: int | None, releve: Re
         f.a_classer += classement.non_classee(categorie, sous_categorie)
 
 
+def _numero_jamais_vu(conn: sqlite3.Connection, releve: Releve) -> bool:
+    """Un relevé dont le numéro n'est déclaré nulle part, alors que d'autres relevés de compte sont déjà venus sous un
+    autre numéro : sans doute un livret, pas le compte courant."""
+    voulu = releve.numero.lstrip("0")
+    if any("".join(r[0].split()).lstrip("0") == voulu for r in conn.execute(
+            "SELECT numero_compte FROM comptes WHERE numero_compte IS NOT NULL")):
+        return False
+    vus = {n.lstrip("0") for r in conn.execute("SELECT DISTINCT source FROM imports WHERE lower(source) LIKE 'compte %'")
+           if (n := r[0].split()[-1]).isdigit()}
+    return bool(vus) and not any(v.endswith(voulu) or voulu.endswith(v) for v in vus)
+
+
 def _importer(conn: sqlite3.Connection, personne_id: int | None, fichiers: list[tuple[str, bytes]]) -> _Resultat:
     """Écrit tout le lot dans la transaction ouverte par l'appelant."""
     lus: list[tuple[int, Releve]] = []
     en_erreur: list[ApercuFichier] = []
     for i, (nom, contenu) in enumerate(fichiers):
         try:
-            lus.append((i, reconnaitre(nom, contenu)))
+            releve = reconnaitre(nom, contenu)
+            if releve.genre == "compte" and releves_livrets.livret_du_numero(conn, releve.numero):
+                releve.genre, releve.source = "livret", f"Livret {releve.numero}"
+            lus.append((i, releve))
         except (ReleveInconnu, LigneIllisible) as e:
             en_erreur.append(ApercuFichier(nom=PurePath(nom).name, erreur=str(e)))
     lus.sort(key=lambda x: (_RANG[x[1].genre], x[1].source.lower(), x[1].debut, x[0]))
@@ -157,7 +172,18 @@ def _importer(conn: sqlite3.Connection, personne_id: int | None, fichiers: list[
         f = ApercuFichier(nom=releve.nom_fichier, genre=releve.genre, source=releve.source, debut=releve.debut,
                           fin=releve.fin)
         resultats.append(f)
+        if releve.genre == "livret":       # ses mouvements restent sur le livret : rien au journal
+            livret = releves_livrets.livret_du_numero(conn, releve.numero)
+            f.compte = releves_livrets.nom(livret)
+            r = releves_livrets.ecrire(conn, personne_id, livret["id"], releve, Date.today())
+            f.nouvelles, f.connues, f.montant = r["nouvelles"], r["connues"], sum(l.montant for l in releve.lignes)
+            continue
         if releve.genre == "compte":
+            if _numero_jamais_vu(conn, releve):
+                f.erreur = (f"Le numéro {releve.numero} n'est pas celui de ton compte habituel. Si c'est un livret, importe ce "
+                            "relevé depuis Épargne ; si c'est un autre compte, déclare-le avec son numéro dans Réglages → "
+                            "Comptes.")
+                continue
             compte = referentiels.compte_courant(conn, releve.numero)
             if compte is None:
                 f.erreur = (f"Aucun compte courant ne correspond au numéro {releve.numero} : déclare-le, avec son "

@@ -43,7 +43,8 @@ def test_calcul_exemple(base):
                  "solde_debut": 100000, "origine_debut": "saisi", "versements": 60000, "retraits": 10000,
                  "solde_estime": 150000, "interets": 3750, "solde_fin": 153750, "solde_releve": None, "ecart": None,
                  "soldes_a_date": [], "type": None, "taux_propre": None, "taux": 0.03, "nom": None, "plafond": None,
-                 "reste_plafond": None, "dont_charges": 0}
+                 "reste_plafond": None, "dont_charges": 0, "interets_reels": False, "origine_releve": None,
+                 "releve_jusqu_au": None, "soldes_vus": []}
     assert r["totaux"] == {"solde_debut": 100000, "versements": 60000, "retraits": 10000, "solde_estime": 150000,
                            "interets": 3750, "solde_fin": 153750, "solde_releve": 0}
     assert (r["mouvements"], r["attribue"], r["a_reclasser"]) == (50000, 50000, 0)

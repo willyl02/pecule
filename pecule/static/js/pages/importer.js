@@ -22,6 +22,7 @@ function badgeCouverture(f) {
     return f.statut === "PREMIER" ? `<span class="im-badge">Premier relevé PayPal</span>`
       : `<span class="im-badge bon">${icone("check")}Transactions déjà connues ignorées</span>`;
   }
+  if (f.genre === "livret") return `<span class="im-badge bon">${icone("piggy")}Va sur le livret, pas au journal</span>`;
   switch (f.statut) {
     case "PREMIER": return `<span class="im-badge">Premier relevé de cette source</span>`;
     case "CONTIGU": return `<span class="im-badge bon">${icone("check")}Fait suite au précédent</span>`;
