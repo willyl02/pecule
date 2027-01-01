@@ -41,7 +41,7 @@ const STATUTS = {
   "à importer": ["cr-neutre", "info", () => "Relevé du mois pas encore importé"],
   "pas vu": ["cr-alerte", "warning", (j) => `Pas vue au journal (attendue le ${dateCourte(j.attendu_le)})`],
   "à raccorder": ["cr-alerte", "warning", () => "À raccorder au journal"],
-  soldé: ["cr-ok", "check", () => "Soldé"],
+  soldé: ["cr-ok", "check", (j, c) => (c.calcul.solde_le ? `Soldé le ${dateCourte(c.calcul.solde_le)}` : "Soldé")],
 };
 const taux = (t) => (t === null || t === undefined ? null : POURCENT.format(t).replace(/\s/g, " "));
 const tauxEnTexte = (t) => (t === null || t === undefined ? "" : String(Number((t * 100).toFixed(4))).replace(".", ","));
@@ -56,7 +56,7 @@ function versTaux(texte) {
 
 function statut(c) {
   const s = STATUTS[c.journal.statut];
-  return s ? `<span class="cr-statut ${s[0]}" data-statut="${echapper(c.journal.statut)}">${icone(s[1])}${echapper(s[2](c.journal))}</span>` : "";
+  return s ? `<span class="cr-statut ${s[0]}" data-statut="${echapper(c.journal.statut)}">${icone(s[1])}${echapper(s[2](c.journal, c))}</span>` : "";
 }
 
 function chiffre(titre, valeur, note = "") {
@@ -74,11 +74,14 @@ function chiffres(c) {
     lignes.push(chiffre("Mensualité", `<span class="montant">${euros(mensualite)}</span>`, k.par_utilisations ? "achats en plusieurs fois"
       : allegee ? `après remboursement anticipé (<span class="montant">${euros(c.mensualite)}</span> au contrat)` : c.jour ? `le ${c.jour} du mois` : ""));
   }
-  if (c.prochain_montant && c.prochaine_date) lignes.push(chiffre("Prochain prélèvement", `<span class="montant">${euros(c.prochain_montant)}</span>`, `le ${dateCourte(c.prochaine_date)}`));
+  const dernier = k.dernier_prelevement;
+  if (dernier) {
+    lignes.push(chiffre("Dernier prélèvement", `<span class="montant">${euros(dernier.montant)}</span>`, `le ${dateCourte(dernier.date)}, puis soldé`));
+  } else if (c.prochain_montant && c.prochaine_date >= aujourdhuiIso() && (k.restant_estime || !c.mensualite)) lignes.push(chiffre("Prochain prélèvement", `<span class="montant">${euros(c.prochain_montant)}</span>`, `le ${dateCourte(c.prochaine_date)}`));
   if (c.taux !== null || c.taeg !== null) {
     lignes.push(chiffre(c.taux !== null ? "Taux nominal" : "TAEG", taux(c.taux ?? c.taeg), c.taux !== null && c.taeg !== null ? `TAEG ${taux(c.taeg)}` : ""));
   }
-  if (k.fin_estimee) lignes.push(chiffre("Dernière échéance", echapper(nomMois(k.fin_estimee, { long: true })), c.fin && c.fin.slice(0, 7) !== k.fin_estimee ? `la banque annonce ${dateCourte(c.fin)}` : `${k.mois_restants} échéance${k.mois_restants > 1 ? "s" : ""} restante${k.mois_restants > 1 ? "s" : ""}`));
+  if (k.fin_estimee && !dernier) lignes.push(chiffre("Dernière échéance", echapper(nomMois(k.fin_estimee, { long: true })), c.fin && c.fin.slice(0, 7) !== k.fin_estimee ? `la banque annonce ${dateCourte(c.fin)}` : `${k.mois_restants} échéance${k.mois_restants > 1 ? "s" : ""} restante${k.mois_restants > 1 ? "s" : ""}`));
   if (k.interets_restants) lignes.push(chiffre("Intérêts restants", `<span class="montant">${euros(k.interets_restants)}</span>`, `coût restant <span class="montant">${euros(k.cout_restant)}</span>`));
   if (c.plafond !== null) lignes.push(chiffre("Disponible", `<span class="montant">${euros(k.disponible)}</span>`, `sur <span class="montant">${euros(c.plafond)}</span> de plafond`));
   if (c.capital_emprunte) lignes.push(chiffre("Capital emprunté", `<span class="montant">${euros(c.capital_emprunte)}</span>`, c.debut ? `le ${dateCourte(c.debut)}` : ""));
@@ -184,10 +187,11 @@ function chargesLiees(c) {
 
 function journal(c) {
   const j = c.journal;
-  const lien = c.libelle_bancaire ? `#/journal?${new URLSearchParams({ texte: c.libelle_bancaire, annee: "toutes" })}` : "";
+  const mot = c.libelle_bancaire || (c.utilisations || []).map((u) => u.libelle_bancaire).find(Boolean) || "";   // une réserve se retrouve par ses achats
+  const lien = `#/journal?${new URLSearchParams({ texte: mot, annee: "toutes" })}`;
   let corps = "";
   if (j.nombre) {
-    corps = `<p>${j.nombre} échéance${j.nombre > 1 ? "s" : ""} trouvée${j.nombre > 1 ? "s" : ""} au journal avec « ${echapper(c.libelle_bancaire)} »${
+    corps = `<p>${j.nombre} échéance${j.nombre > 1 ? "s" : ""} trouvée${j.nombre > 1 ? "s" : ""} au journal avec « ${echapper(mot)} »${
       j.echeances_annee ? ` · cette année : <b class="montant">${euros(j.total_annee)}</b> en ${j.echeances_annee} fois` : ""}.
       <a href="${lien}">Voir au journal</a></p>
       <ul class="cr-paiements">${j.paiements.slice(0, 4).map((p) => `<li><span>${dateCourte(p.date)}</span><span class="cr-libelle">${echapper(p.libelle)}</span>
@@ -235,7 +239,16 @@ function actions(c) {
     <button type="button" class="btn btn-ghost btn-icone btn-danger" data-action="supprimer" data-id="${c.id}" title="Supprimer">${icone("trash", "Supprimer")}</button></span>`;
 }
 
-const EFFETS = { duree: "réduit la durée", mensualite: "réduit la mensualité" };
+const EFFETS = { duree: "réduit la durée", mensualite: "réduit la mensualité", solde: "solde le crédit",
+  solde_apres: "solde le crédit après un dernier prélèvement" };
+
+/** Un anticipé qui ne laisse pas plus d'une mensualité : il solde sans doute le crédit, reste à savoir quand. */
+function demanderSolde(a) {
+  if (!a.a_confirmer) return "";
+  return `<div class="cr-solde-question">${icone("info")}<span>Ce versement semble solder le crédit. Un dernier prélèvement passe-t-il encore ?</span>
+    <button type="button" class="btn" data-action="solder" data-id="${a.id}" data-effet="solde_apres">Oui, un dernier</button>
+    <button type="button" class="btn" data-action="solder" data-id="${a.id}" data-effet="solde">Non, c'est fini</button></div>`;
+}
 
 /** Le suivi d'un remboursement anticipé surveillé : retrouvé au journal, encore attendu, ou pas vu deux mois après. */
 function suivi(a) {
@@ -266,7 +279,7 @@ function anticipes(c) {
       <b class="montant">${euros(a.montant)}</b>
       <span class="cr-anticipe-effet">${avant ? `déjà compté dans le restant dû du ${dateCourte(c.restant_au)}` : EFFETS[a.effet]}</span>
       ${suivi(a)}${a.operation ? `<small class="cr-libelle">${echapper(a.operation.libelle)} · <span class="montant">${euros(a.operation.montant)}</span></small>` : ""}
-      <button type="button" class="btn btn-ghost btn-icone btn-danger" data-action="supprimer-anticipe" data-id="${a.id}" title="Supprimer ce remboursement anticipé">${icone("trash", "Supprimer")}</button></li>`;
+      <button type="button" class="btn btn-ghost btn-icone btn-danger" data-action="supprimer-anticipe" data-id="${a.id}" title="Supprimer ce remboursement anticipé">${icone("trash", "Supprimer")}</button>${demanderSolde(a)}</li>`;
   }).join("")}</ul></div>`;
 }
 
@@ -385,6 +398,9 @@ function formulaireAnticipe(c, { montant = "", date = "" } = {}) {
     <fieldset class="cr-effet"><legend>Effet sur le crédit</legend>
       <label><input type="radio" name="effet" value="duree" checked> Réduire la durée <small>(même mensualité, dernière échéance plus tôt)</small></label>
       <label><input type="radio" name="effet" value="mensualite"> Réduire la mensualité <small>(même date de fin)</small></label>
+      <label><input type="radio" name="effet" value="solde"> Solder le crédit <small>(le montant annoncé par l'organisme pour tout rembourser)</small></label>
+      <label class="cr-dernier" hidden><input type="checkbox" name="dernier" checked><span>Un dernier prélèvement passe encore après
+        <small>Souvent le cas quand le courrier dit « après paiement de votre échéance de ce mois ».</small></span></label>
     </fieldset>
     <label class="cr-surveiller"><input type="checkbox" name="surveiller" checked><span>Surveiller l'opération de remboursement anticipé
       <small>À chaque import de relevé, Pécule cherche la sortie d'argent de ce montant (jusqu'à 7 % de plus pour les indemnités),
@@ -572,13 +588,14 @@ function brancher(racine, d, redessiner, rubrique = "") {
   const anticiper = (c, prerempli = {}) => {
     dialogue.innerHTML = formulaireAnticipe(c, prerempli);
     const f = dialogue.querySelector("#cr-form-anticipe");
+    f.addEventListener("change", () => { f.querySelector(".cr-dernier").hidden = f.elements.effet.value !== "solde"; });
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       try {
         const montant = versCentimes(f.elements.montant.value);
         if (!montant || Number.isNaN(montant) || montant <= 0) throw new Error("Montant illisible : écris par exemple 2 000 ou 1 234,56.");
         await api.post(`/api/credits/${c.id}/anticipes`, { date: f.elements.date.value, montant,
-          effet: f.elements.effet.value, surveiller: f.elements.surveiller.checked });
+          effet: f.elements.effet.value === "solde" && f.elements.dernier.checked ? "solde_apres" : f.elements.effet.value, surveiller: f.elements.surveiller.checked });
         dialogue.close();
         api.toast(f.elements.surveiller.checked ? "Remboursement anticipé noté : il sera guetté à tes prochains imports." : "Remboursement anticipé noté.");
         await redessiner();
@@ -643,6 +660,10 @@ function brancher(racine, d, redessiner, rubrique = "") {
     if (b.dataset.action === "annuler-tirage") {
       if (!confirm("Annuler cette utilisation de la réserve ? Le crédit reprend ce qu'il était juste avant.")) return;
       try { await api.del(`/api/credits/tirages/${b.dataset.id}`); await redessiner(); } catch (err) { echec(err); }
+      return;
+    }
+    if (b.dataset.action === "solder") {
+      try { await api.put(`/api/credits/anticipes/${b.dataset.id}`, { effet: b.dataset.effet }); await redessiner(); } catch (err) { echec(err); }
       return;
     }
     if (b.dataset.action === "supprimer-anticipe") {
@@ -725,7 +746,7 @@ function tableau(d) {
       <td class="num montant">${euros(k.mensualite_effective ?? c.mensualite)}</td>
       <td class="num">${taux(c.taux ?? c.taeg) ?? "–"}</td>
       <td>${k.fin_estimee ? echapper(nomMois(k.fin_estimee)) : "–"}</td>
-      <td>${s ? `<span class="cr-statut ${s[0]}">${icone(s[1])}${echapper(s[2](c.journal))}</span>` : ""}</td></tr>`;
+      <td>${s ? `<span class="cr-statut ${s[0]}">${icone(s[1])}${echapper(s[2](c.journal, c))}</span>` : ""}</td></tr>`;
   }).join("");
   return `<div class="cp-defile"><table class="table cr-tableau" id="cr-tableau"><thead><tr><th>Crédit</th><th>Type</th>
     <th>Rubrique</th><th class="num">Restant dû</th><th class="num">Mensualité</th><th class="num">Taux</th>

@@ -291,3 +291,49 @@ def test_endettement_fins_anneau_simulateur_et_frise_des_utilisations(ouvrir):
     assert "500,00" in page.inner_text(f"[data-frise-util='{reserve['id']}']")
     capturer("credits-016")
     assert not erreurs
+
+
+def test_solder_une_reserve_payee_par_ses_achats(ouvrir):
+    """Un anticipé noté sur la réserve baisse l'achat qu'elle paie ; il solde le crédit après un dernier prélèvement :
+    la fiche, la frise et la page Charges le disent."""
+    page, erreurs, capturer = ouvrir("credits-organismes", ".cr-utilisation")
+    aller = lambda route: page.goto(page.url.split("#")[0] + "#/" + route)
+    reserve = _credit(page, "Réserve d'argent")
+    carte = f".cr-credit[data-id='{reserve['id']}']"
+    tete = f"{carte} > .cr-tete"
+    page.click(f"{tete} [data-action=anticiper]")
+    page.fill("#cr-form-anticipe [name=montant]", "350")
+    assert page.locator("#cr-form-anticipe .cr-dernier").is_hidden()
+    page.click("#cr-form-anticipe button[type=submit]")
+    page.wait_for_selector(f"{carte} .cr-solde-question")
+    assert _credit(page, "Réserve d'argent")["calcul"]["restant_estime"] == 5000
+    capturer("credits-solde-question")
+    page.click(f"{carte} [data-effet=solde_apres]")
+    page.wait_for_selector(f"{carte} .cr-solde-question", state="detached")
+    chiffres = page.locator(f"{carte} .cr-chiffres").inner_text()
+    assert "Dernier prélèvement" in chiffres and "05/01/2027, puis soldé" in chiffres
+    aller("charges")
+    ligne = page.locator(f"#rc-credits [data-credit='{reserve['id']}']")
+    ligne.wait_for()
+    assert "Plus qu'un prélèvement" in ligne.inner_text()
+    capturer("charges-credits")
+
+    # une seconde fois, soldé tout de suite : il reste sur la frise et sur la page Charges, sans compter
+    aller("credits-organismes")
+    page.click(f"{carte} [data-action=supprimer-anticipe]")
+    page.wait_for_selector(f"{carte} [data-anticipe]", state="detached")
+    page.click(f"{tete} [data-action=anticiper]")
+    page.fill("#cr-form-anticipe [name=montant]", "405")
+    page.check("#cr-form-anticipe [name=effet][value=solde]")
+    page.uncheck("#cr-form-anticipe [name=dernier]")
+    page.click("#cr-form-anticipe button[type=submit]")
+    page.locator(f"{tete} [data-statut='soldé']").wait_for()
+    aller("credits")
+    attendre(lambda: dessine(page, "#cr-frise"))
+    assert "Réserve d'argent" in page.evaluate(
+        "() => echarts.getInstanceByDom(document.querySelector('#cr-frise')).getOption().yAxis[0].data")
+    assert "Réserve d'argent" in page.inner_text("#cr-frise-note")
+    capturer("credits-frise-solde")
+    aller("charges")
+    page.locator(f"#rc-credits [data-credit='{reserve['id']}'][data-etat='soldé']").wait_for()
+    assert not erreurs

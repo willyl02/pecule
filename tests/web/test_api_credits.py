@@ -31,7 +31,8 @@ def test_api_remboursement_anticipe(client, deux_personnes):
     a = r.json()["id"]
     c = client.get("/api/credits").json()["credits"][0]
     assert c["anticipes"][0] | {"operation": None} == {"id": a, "date": "2027-03-10", "montant": 30000, "effet": "duree",
-                                                       "surveiller": True, "operation": None, "statut": "attendu"}
+                                                       "surveiller": True, "operation": None, "statut": "attendu",
+                                                       "a_confirmer": False}
     assert c["calcul"]["mois_restants"] < 12
     assert client.post(f"/api/credits/{i}/anticipes", json={"date": "2027-03-10", "montant": 0},
                        headers=ECRIRE).status_code == 400

@@ -1,5 +1,18 @@
 # Historique des versions
 
+## 0.33.1 — Un crédit remboursé d'avance se solde vraiment
+
+- **Remboursement anticipé sur une réserve** : noté sur un crédit renouvelable payé par des achats en plusieurs fois, il était gardé mais ne
+  changeait rien au calcul. Il baisse maintenant ces achats, donc le restant dû, la dernière échéance, la charge et la Prévision.
+- **Solder un crédit** : nouveau choix dans « Remboursement anticipé », avec ou sans un dernier prélèvement encore prévu. Pour ceux déjà
+  notés, Pécule pose la question dans la fiche du crédit.
+- **Charges** : une charge dont le crédit se termine dit « plus qu'un prélèvement, puis soldé », avec un bouton pour la retirer ensuite. Un
+  bloc sous le tableau montre les crédits soldés, bientôt soldés, ou sans charge à leur nom.
+- **La frise des crédits** : chaque barre porte sa date de fin, les noms ne sont plus coupés, un crédit soldé reste affiché six mois, et un
+  crédit sans date de début part du premier prélèvement vu au journal.
+- **Une charge retirée à la fin du crédit** revient d'elle-même si le crédit n'est finalement pas soldé.
+- **Comptes et virements** (bêta 0.33.0b1) : la page Comptes, et les virements notés d'avance, guettés au relevé.
+
 ## 0.33.0b1 — Tes comptes dans le menu, et les virements guettés au relevé
 
 - **Comptes** : une nouvelle page liste tes comptes et tes cartes, hors livrets d'épargne, chacun avec sa page (solde, courbe, derniers

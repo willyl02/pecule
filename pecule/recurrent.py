@@ -132,9 +132,15 @@ def suspendre(conn: sqlite3.Connection, personne_id: int | None, id: int, pause:
 def retirer_credits_termines(conn: sqlite3.Connection, liens: dict[int, dict], *,
                              aujourdhui: date | None = None) -> int:
     """Les charges cochées « retirer à la fin du crédit » dont le crédit est soldé passent en pause (motif
-    « credit ») : elles sortent des calculs et restent là, réactivables. Rend leur nombre."""
+    « credit ») : elles sortent des calculs et restent là, réactivables. Celles parties ainsi reviennent si leur crédit
+    n'est plus soldé (remboursement anticipé supprimé ou corrigé), à condition que sa mensualité soit bien la leur (un
+    autre crédit du même organisme ne les réveille pas). Rend le nombre de charges changées."""
     termines = [i for i, l in liens.items() if l.get("termine")]
-    if not termines or en_lecture_seule(conn):
+    parties = conn.execute("SELECT id, libelle, montant FROM charges WHERE suspendue_le IS NOT NULL"
+                           " AND suspendue_motif = 'credit'").fetchall()
+    reviennent = [r for r in parties if (l := liens.get(r["id"])) and not l["termine"] and r["montant"]
+                  and abs(l["mensualite"] - r["montant"]) * 10 <= r["montant"]]
+    if not (termines or reviennent) or en_lecture_seule(conn):
         return 0
     jour = (aujourdhui or date.today()).isoformat()
     n = 0
@@ -143,6 +149,10 @@ def retirer_credits_termines(conn: sqlite3.Connection, liens: dict[int, dict], *
                               f" AND id IN ({', '.join('?' * len(termines))})", termines).fetchall():
             conn.execute("UPDATE charges SET suspendue_le = ?, suspendue_motif = 'credit' WHERE id = ?", (jour, r["id"]))
             actions.noter(conn, None, "charge retirée : crédit terminé", r["libelle"])
+            n += 1
+        for r in reviennent:
+            conn.execute("UPDATE charges SET suspendue_le = NULL, suspendue_motif = '' WHERE id = ?", (r["id"],))
+            actions.noter(conn, None, "charge revenue : crédit pas encore soldé", r["libelle"])
             n += 1
     return n
 

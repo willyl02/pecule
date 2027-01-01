@@ -309,8 +309,9 @@ def echeancier(c, aujourdhui: date, anticipes=()) -> dict:
     """L'échéancier d'un crédit seul, depuis son restant dû : les échéances (date, paiement, capital, intérêts,
     restant après ; `anticipe` vrai pour un remboursement anticipé), le restant estimé aujourd'hui et ce qu'il reste à
     payer à partir d'aujourd'hui. Les remboursements anticipés datés après « restant dû au » s'appliquent à leur date,
-    avant l'échéance qui la suit : ils raccourcissent le crédit, ou baissent la mensualité pour garder le même nombre
-    d'échéances."""
+    avant l'échéance qui la suit : ils raccourcissent le crédit, baissent la mensualité pour garder le même nombre
+    d'échéances, ou soldent le crédit (le montant annoncé par l'organisme fait foi), tout de suite ou après un dernier
+    prélèvement de la mensualité entière."""
     depart = date.fromisoformat(c["restant_au"]) if c["restant_au"] else aujourdhui
     r, sans_taux = _taux_mensuel(c)
     restant = c["restant_du"]
@@ -319,9 +320,19 @@ def echeancier(c, aujourdhui: date, anticipes=()) -> dict:
     premiere = _premiere_echeance(c, depart) if mensualite > 0 else None
     a_faire = sorted((a for a in anticipes if a["date"] > depart.isoformat()), key=lambda a: (a["date"], a["id"]))
     prevues = None                   # le nombre d'échéances du plan sans anticipé (pour garder la même fin)
+    derniere = False                 # soldé après un dernier prélèvement : il n'y a plus d'intérêts à calculer
 
     def anticiper(a, k: int) -> None:
-        nonlocal restant, mensualite, prevues
+        nonlocal restant, mensualite, prevues, derniere
+        if a["effet"] in SOLDENT and restant > 0:
+            derniere = a["effet"] == "solde_apres" and premiere is not None
+            apres = mensualite if derniere else 0
+            capital = max(restant - apres, 0)
+            restant = apres
+            lignes.append({"date": a["date"], "paiement": a["montant"], "capital": capital,
+                           "interets": max(a["montant"] - capital, 0), "restant": restant, "anticipe": True,
+                           "mensualite": mensualite})
+            return
         montant = min(a["montant"], restant)
         if montant <= 0:
             return
@@ -340,7 +351,7 @@ def echeancier(c, aujourdhui: date, anticipes=()) -> dict:
             anticiper(a_faire.pop(0), k)
         if restant <= 0:
             break
-        interets = round(restant * r)
+        interets = 0 if derniere else round(restant * r)
         if mensualite <= interets:
             bloque = True
             break
@@ -357,7 +368,8 @@ def echeancier(c, aujourdhui: date, anticipes=()) -> dict:
     a_venir = lignes[len(passees):]
     estime = passees[-1]["restant"] if passees else c["restant_du"]
     prochaine = next((l for l in a_venir if not l["anticipe"]), None)
-    return {"lignes": a_venir, "restant_estime": estime, "sans_taux": sans_taux and c["mensualite"] > 0,
+    return {"lignes": a_venir, "restant_estime": estime, "solde_le": passees[-1]["date"] if passees and not estime else None,
+            "sans_taux": sans_taux and c["mensualite"] > 0,
             "bloque": bloque, "mois_restants": sum(1 for l in a_venir if not l["anticipe"]),
             "fin_estimee": a_venir[-1]["date"][:7] if a_venir and not bloque else None,
             "interets_restants": sum(l["interets"] for l in a_venir),
@@ -400,13 +412,22 @@ def _cumul(echeanciers: list[dict], aujourdhui: date) -> dict:
                                    "capital": sum(l["capital"] for l in du_mois),
                                    "interets": sum(l["interets"] for l in du_mois), "restant": restant,
                                    "anticipe": anticipe, "mensualite": sum(l["mensualite"] for l in du_mois)})
-    return {"lignes": lignes, "restant_estime": sum(e["restant_estime"] for e in echeanciers),
+    restant = sum(e["restant_estime"] for e in echeanciers)
+    soldes = [e["solde_le"] for e in echeanciers if e["solde_le"]]
+    return {"lignes": lignes, "restant_estime": restant, "solde_le": max(soldes) if soldes and not restant else None,
             "sans_taux": any(e["sans_taux"] for e in echeanciers), "bloque": any(e["bloque"] for e in echeanciers),
             "mois_restants": sum(1 for l in lignes if not l["anticipe"]), "fin_estimee": max(fins) if fins else None,
             "interets_restants": sum(e["interets_restants"] for e in echeanciers),
             "cout_restant": sum(e["cout_restant"] for e in echeanciers),
             "mensualite_actuelle": sum(e["mensualite_actuelle"] for e in echeanciers),
             "deja_ce_mois": [l for e in echeanciers for l in e["deja_ce_mois"]]}
+
+
+def _dernier_prelevement(e: dict) -> dict | None:
+    """L'unique échéance qui reste avant que le crédit soit soldé (date, montant), ou None."""
+    echeances = [l for l in e["lignes"] if not l["anticipe"]]
+    return ({"date": echeances[0]["date"], "montant": echeances[0]["paiement"]}
+            if len(echeances) == 1 and not e["bloque"] else None)
 
 
 def _mensualites_au_mois(d: dict, e: dict, mois: list[str]) -> list[int]:
@@ -488,8 +509,8 @@ def _journal(conn: sqlite3.Connection, c, aujourdhui: date, restant: int, paieme
     jour = c["jour"] or (int(c["prochaine_date"][8:10]) if c["prochaine_date"] else None)
     if jour:
         attendu_le = _le_jour(aujourdhui.year, aujourdhui.month, jour)
-    if restant == 0 and mensualite == 0:
-        statut = "soldé" if c["famille"] not in A_PLAFOND else None
+    if restant == 0:                 # une réserve sans mensualité n'est pas soldée : elle ne sert pas
+        statut = "soldé" if mensualite or c["famille"] not in A_PLAFOND else None
     elif mensualite == 0:
         statut = None
     elif not raccorde:
@@ -524,6 +545,7 @@ def _journal(conn: sqlite3.Connection, c, aujourdhui: date, restant: int, paieme
             "total_annee": sum(p["montant"] for p in paiements if p["date"][:4] == annee),
             "echeances_annee": sum(1 for p in paiements if p["date"][:4] == annee),
             "dernier": paiements[0]["date"] if paiements else None,
+            "premier": paiements[-1]["date"] if paiements else None,
             "statut": statut, "attendu_le": attendu_le.isoformat() if attendu_le else None,
             "suggestions": suggestions}
 
@@ -539,7 +561,8 @@ def _sortie(c, e: dict, journal: dict, aujourdhui: date) -> dict:
     d["calcul"] = {
         "restant_estime": estime, "mois_restants": e["mois_restants"], "fin_estimee": e["fin_estimee"],
         "interets_restants": e["interets_restants"], "cout_restant": e["cout_restant"],
-        "sans_taux": e["sans_taux"], "bloque": e["bloque"],
+        "sans_taux": e["sans_taux"], "bloque": e["bloque"], "solde_le": e["solde_le"],
+        "dernier_prelevement": _dernier_prelevement(e),
         "rembourse": max(c["capital_emprunte"] - estime, 0) if c["capital_emprunte"] else None,
         "progression": round(1 - estime / c["capital_emprunte"], 4) if c["capital_emprunte"] else None,
         "base_remboursement": c["capital_emprunte"], "depuis": None,
@@ -646,14 +669,20 @@ def _raccords(lignes, enfants: dict, cumule: dict) -> dict[int, tuple[str, set[i
     return raccords
 
 
-def _les_paiements(conn: sqlite3.Connection, aujourdhui: date):
-    """Les crédits, leurs achats en plusieurs fois, et les prélèvements que chacun retrouve dans le journal."""
+def _familles(conn: sqlite3.Connection) -> tuple[list, dict[int, list], dict[int, bool]]:
+    """Les crédits, les achats en plusieurs fois de chacun, et ceux qui ne se paient que par ces achats."""
     lignes = conn.execute("SELECT * FROM credits ORDER BY ordre, id").fetchall()
     enfants: dict[int, list] = {}
     for c in lignes:
         if c["parent_id"] is not None:
             enfants.setdefault(c["parent_id"], []).append(c)
     cumule = {c["id"]: bool(enfants.get(c["id"])) and c["mensualite"] == 0 for c in lignes if c["parent_id"] is None}
+    return lignes, enfants, cumule
+
+
+def _les_paiements(conn: sqlite3.Connection, aujourdhui: date):
+    """Les crédits, leurs achats en plusieurs fois, et les prélèvements que chacun retrouve dans le journal."""
+    lignes, enfants, cumule = _familles(conn)
     raccords = _raccords(lignes, enfants, cumule)
     # les opérations des remboursements anticipés retrouvés ne sont pas des échéances
     exclus = frozenset(r[0] for r in conn.execute("SELECT operation_id FROM credits_anticipes"
@@ -719,7 +748,7 @@ def _charges_liees(conn: sqlite3.Connection, aujourdhui: date) -> dict[int, dict
     if not conn.execute("SELECT 1 FROM credits LIMIT 1").fetchone():
         return {}
     lignes, enfants, cumule, raccords, paiements = _les_paiements(conn, aujourdhui)
-    anticipes = les_anticipes(conn)
+    anticipes = _anticipes_repartis(conn, enfants, cumule)
     par_id = {c["id"]: c for c in lignes}
     sortie = {}
     for charge, id in _liens(conn, lignes, raccords, paiements, aujourdhui).items():
@@ -729,7 +758,7 @@ def _charges_liees(conn: sqlite3.Connection, aujourdhui: date) -> dict[int, dict
              if cumule.get(c["id"]) else echeancier(c, aujourdhui, anticipes.get(c["id"], [])))
         mensualite = c["mensualite"] or cumule.get(c["id"])
         prevues = bool(e["lignes"]) and not e["bloque"]
-        sortie[charge] = {"id": c["id"], "nom": c["nom"], "credit_id": fiche["id"], "rubrique": fiche["rubrique"],
+        sortie[charge] = {"id": c["id"], "nom": c["nom"], "mensualite": e["mensualite_actuelle"], "credit_id": fiche["id"], "rubrique": fiche["rubrique"],
                           "echeances": e["mois_restants"] if prevues else None,
                           "derniere": e["lignes"][-1]["date"] if prevues else None,
                           # soldé : plus rien à rembourser. Une réserve remboursée reste ouverte (le crédit ne part
@@ -757,7 +786,7 @@ def sans_charge(conn: sqlite3.Connection, aujourdhui: date) -> list[dict]:
 def _sans_charge(conn: sqlite3.Connection, aujourdhui: date) -> list[dict]:
     lignes, enfants, cumule, raccords, paiements = _les_paiements(conn, aujourdhui)
     payes = set(_liens(conn, lignes, raccords, paiements, aujourdhui).values())
-    anticipes = les_anticipes(conn)
+    anticipes = _anticipes_repartis(conn, enfants, cumule)
     sortie = []
     for c in lignes:
         fils = enfants.get(c["id"], [])
@@ -791,7 +820,8 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
     rapprocher_anticipes(conn)
     lignes, enfants, cumule, raccords, paiements = _les_paiements(conn, aujourdhui)
     charges = _charges_par_credit(conn, lignes, raccords, paiements, aujourdhui)
-    anticipes = les_anticipes(conn)
+    notes = les_anticipes(conn)                                  # tels que saisis, pour les montrer
+    anticipes = _anticipes_repartis(conn, enfants, cumule)       # tels que comptés
     tirages = les_tirages(conn)
     fin_journal = _fin_du_journal(conn)
 
@@ -808,7 +838,8 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
                                                          paiements.get(u["id"], []), raccorde=u["id"] in raccords,
                                                          mensualite=u["mensualite"]), aujourdhui))
             utilisations[-1]["charges"] = charges.get(u["id"], [])
-            utilisations[-1]["anticipes"] = _anticipes_sortie(conn, anticipes.get(u["id"], []), fin_journal)
+            utilisations[-1]["anticipes"] = _anticipes_sortie(
+                conn, notes.get(u["id"], []), fin_journal, _solde_a_confirmer([u], notes.get(u["id"]), anticipes, aujourdhui))
         par_utilisations = cumule[c["id"]]
         e = (_cumul(ech_enfants, aujourdhui) if par_utilisations
              else echeancier(c, aujourdhui, anticipes.get(c["id"], [])))
@@ -826,7 +857,9 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
         d["calcul"]["par_utilisations"] = par_utilisations
         d["utilisations"] = utilisations
         d["charges"] = charges.get(c["id"], [])
-        d["anticipes"] = _anticipes_sortie(conn, anticipes.get(c["id"], []), fin_journal)
+        d["anticipes"] = _anticipes_sortie(
+            conn, notes.get(c["id"], []), fin_journal,
+            _solde_a_confirmer(fils if par_utilisations else [c], notes.get(c["id"]), anticipes, aujourdhui))
         siens_tirages = tirages.get(c["id"], [])
         d["tirages"] = [{**t, "dernier": t is siens_tirages[-1] and t["date"] == c["restant_au"]} for t in siens_tirages]
         if c["famille"] in A_PLAFOND:
@@ -867,9 +900,37 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date) -> dict:
             "comptes": [r[0] for r in conn.execute("SELECT nom FROM comptes ORDER BY ordre, id")]}
 
 
+SUIVI_SOLDE = 183                    # jours : un crédit soldé reste montré six mois
+
+
+def a_suivre(conn: sqlite3.Connection, aujourdhui: date) -> list[dict]:
+    """Pour la page Charges, les crédits qu'on n'y verrait pas ou qui s'arrêtent : soldé depuis moins de six mois, plus
+    qu'un prélèvement (« dernier »), ou en cours sans charge qui le paie. Chacun avec ses charges, en pause ou non."""
+    en_pause = {r[0]: bool(r[1]) for r in conn.execute("SELECT id, suspendue_le IS NOT NULL FROM charges")}
+    limite = (aujourdhui - timedelta(days=SUIVI_SOLDE)).isoformat()
+    sortie = []
+    for d in calculer(conn, aujourdhui)["credits"]:
+        k = d["calcul"]
+        charges = [{**ch, "en_pause": en_pause[ch["id"]]} for x in (d, *d["utilisations"]) for ch in x["charges"]]
+        if k["restant_estime"] > 0:
+            etat = "dernier" if k["dernier_prelevement"] else "en cours"
+            if not k["mensualite_effective"] or (etat == "en cours" and charges):
+                continue
+        elif k["solde_le"] and k["solde_le"] >= limite:
+            etat = "soldé"
+        else:
+            continue
+        sortie.append({"id": d["id"], "nom": d["nom"], "rubrique": d["rubrique"], "etat": etat,
+                       "mensualite": k["mensualite_effective"], "dernier": k["dernier_prelevement"],
+                       "solde_le": k["solde_le"], "charges": charges})
+    return sortie
+
+
 # ---------------------------------------------------------------------------------------------------- anticipés
 
 EFFETS = ("duree", "mensualite")
+SOLDENT = ("solde", "solde_apres")   # le crédit s'arrête : tout de suite, ou après un dernier prélèvement déjà prévu
+CONFIRMER = 45                       # jours : après, le dernier prélèvement est passé, la question ne se pose plus
 ANTICIPE_AVANT = 10                  # jours : l'opération peut précéder un peu la date saisie
 ANTICIPE_APRES = 60                  # jours : au-delà, « pas retrouvé »
 INDEMNITES = 0.07                    # l'opération peut dépasser le montant (indemnités de remboursement anticipé)
@@ -883,6 +944,42 @@ def les_anticipes(conn: sqlite3.Connection) -> dict[int, list[dict]]:
     return sortie
 
 
+def _anticipes_repartis(conn: sqlite3.Connection, enfants: dict, cumule: dict) -> dict[int, list[dict]]:
+    """Comme `les_anticipes`, mais ceux notés sur une réserve payée par ses achats en plusieurs fois vont à ces achats :
+    au premier jusqu'à ce qu'il soit remboursé, puis au suivant. Un achat dont le restant dû est plus récent que
+    l'anticipé l'a déjà compté."""
+    sortie = les_anticipes(conn)
+    for reserve, par_achats in cumule.items():
+        if not par_achats:
+            continue
+        for a in sortie.pop(reserve, []):
+            veille = date.fromisoformat(a["date"]) - timedelta(days=1)
+            dus = [(u, echeancier(u, veille, sortie.get(u["id"], []))["restant_estime"]) for u in enfants[reserve]
+                   if not u["restant_au"] or u["restant_au"] < a["date"]]
+            dus = [(u, du_alors) for u, du_alors in dus if du_alors > 0]
+            reste = a["montant"]
+            for n, (u, du_alors) in enumerate(dus, start=1):
+                part = reste if n == len(dus) else min(reste, du_alors)
+                reste -= part
+                if part or a["effet"] in SOLDENT:
+                    sortie.setdefault(u["id"], []).append({**a, "montant": part})
+    return sortie
+
+
+def _solde_a_confirmer(membres: list, notes: list[dict] | None, anticipes: dict, aujourdhui: date) -> int | None:
+    """Le dernier anticipé noté, s'il ne laisse pas plus d'une mensualité : il solde sans doute le crédit, et seule la
+    personne sait si un dernier prélèvement passe encore. None sinon, ou si c'est déjà dit."""
+    a = notes[-1] if notes else None
+    if a is None or a["effet"] in SOLDENT:
+        return None
+    jour = date.fromisoformat(a["date"])
+    mensualite = sum(m["mensualite"] for m in membres)
+    if not mensualite or aujourdhui > jour + timedelta(days=CONFIRMER) or any((m["restant_au"] or "") >= a["date"] for m in membres):
+        return None
+    restant = sum(echeancier(m, jour, anticipes.get(m["id"], []))["restant_estime"] for m in membres)
+    return a["id"] if restant <= mensualite else None
+
+
 def _anticipe_valide(champs: dict) -> tuple:
     jour = _date(champs.get("date"), "date du remboursement")
     if not jour:
@@ -891,8 +988,7 @@ def _anticipe_valide(champs: dict) -> tuple:
     if isinstance(montant, bool) or not isinstance(montant, int) or montant <= 0:
         raise ValueError("Le montant du remboursement anticipé est un nombre de centimes positif.")
     effet = champs.get("effet") or "duree"
-    if effet not in EFFETS:
-        raise ValueError("L'effet d'un remboursement anticipé : réduire la durée ou réduire la mensualité.")
+    _effet_valide(effet)
     return jour, montant, effet, int(bool(champs.get("surveiller", True)))
 
 
@@ -907,6 +1003,23 @@ def ajouter_anticipe(conn: sqlite3.Connection, personne_id: int | None, credit_i
                           " VALUES (?, ?, ?, ?, ?, ?)", (credit_id, jour, montant, effet, surveiller, personne_id)).lastrowid
         actions.noter(conn, personne_id, "remboursement anticipé", f"{nom[0]} : {montant / 100:.2f} € le {jour}")
     return id
+
+
+def _effet_valide(effet) -> None:
+    if effet not in (*EFFETS, *SOLDENT):
+        raise ValueError("L'effet d'un remboursement anticipé : réduire la durée, réduire la mensualité ou solder le crédit.")
+
+
+def regler_effet_anticipe(conn: sqlite3.Connection, personne_id: int | None, id: int, effet: str) -> None:
+    """Change ce que fait un remboursement anticipé déjà noté (par exemple : il solde le crédit)."""
+    _effet_valide(effet)
+    with transaction(conn):
+        r = conn.execute("SELECT a.date, c.nom FROM credits_anticipes a JOIN credits c ON c.id = a.credit_id"
+                         " WHERE a.id = ?", (id,)).fetchone()
+        if r is None:
+            raise ValueError("Ce remboursement anticipé n'existe plus.")
+        conn.execute("UPDATE credits_anticipes SET effet = ? WHERE id = ?", (effet, id))
+        actions.noter(conn, personne_id, "remboursement anticipé modifié", f"{r['nom']} ({r['date']})")
 
 
 def supprimer_anticipe(conn: sqlite3.Connection, personne_id: int | None, id: int) -> None:
@@ -955,8 +1068,10 @@ def rapprocher_anticipes(conn: sqlite3.Connection) -> list[dict]:
     return trouves
 
 
-def _anticipes_sortie(conn: sqlite3.Connection, liste: list[dict], fin_journal: str | None) -> list[dict]:
-    """Pour la page : chaque anticipé avec son opération retrouvée et son statut (retrouvé ; attendu, tant que le
+def _anticipes_sortie(conn: sqlite3.Connection, liste: list[dict], fin_journal: str | None,
+                      a_confirmer: int | None = None) -> list[dict]:
+    """Pour la page : chaque anticipé avec son opération retrouvée, s'il faut demander s'il solde le crédit
+    (`a_confirmer`) et son statut (retrouvé ; attendu, tant que le
     journal ne va pas deux mois au-delà de sa date ; pas retrouvé ; None s'il n'est pas surveillé)."""
     sortie = []
     for a in liste:
@@ -973,7 +1088,8 @@ def _anticipes_sortie(conn: sqlite3.Connection, liste: list[dict], fin_journal: 
             limite = (date.fromisoformat(a["date"]) + timedelta(days=ANTICIPE_APRES)).isoformat()
             statut = "pas retrouvé" if fin_journal and fin_journal > limite else "attendu"
         sortie.append({"id": a["id"], "date": a["date"], "montant": a["montant"], "effet": a["effet"],
-                       "surveiller": bool(a["surveiller"]), "operation": operation, "statut": statut})
+                       "surveiller": bool(a["surveiller"]), "operation": operation, "statut": statut,
+                       "a_confirmer": a["id"] == a_confirmer})
     return sortie
 
 
@@ -994,7 +1110,8 @@ def simuler_anticipe(conn: sqlite3.Connection, credit_id: int, *, aujourdhui: da
         raise ValueError("La date d'une simulation ne peut pas être dans le passé.")
     if not c["mensualite"]:
         raise ValueError("Ce crédit n'a pas de mensualité : simule sur un de ses achats en plusieurs fois.")
-    existants = les_anticipes(conn).get(credit_id, [])
+    _, enfants, cumule = _familles(conn)
+    existants = _anticipes_repartis(conn, enfants, cumule).get(credit_id, [])
     avant = echeancier(c, aujourdhui, existants)
 
     def resume(e: dict) -> dict:

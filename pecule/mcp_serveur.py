@@ -385,7 +385,7 @@ def creer(chemin: Path) -> MCPServer:
         (restant_du à la date restant_au), le calcul (restant estimé aujourd'hui, mensualité, fin estimée AAAA-MM,
         intérêts restants, disponible sur le plafond, projection mois par mois), les achats en plusieurs fois d'un
         crédit renouvelable (utilisations) et le journal (échéances retrouvées avec le libellé bancaire, statut du
-        mois), et ses remboursements anticipés (anticipes : date, montant, effet duree ou mensualite, statut du suivi
+        mois), et ses remboursements anticipés (anticipes : date, montant, effet duree, mensualite, solde ou solde_apres, statut du suivi
         au journal) ; pour une réserve, ses utilisations (tirages) et la base de la barre « remboursé »
         (calcul.base_remboursement, depuis). Puis les totaux, ceux de chaque rubrique, la répartition par type et la projection (restant dû et
         mensualités de chaque crédit, mois par mois)."""

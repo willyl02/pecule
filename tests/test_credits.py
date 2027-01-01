@@ -161,21 +161,21 @@ def test_import_tout_ou_rien(conn):
 def test_meme_libelle_chaque_prelevement_au_credit_du_montant_le_plus_proche(conn):
     """Deux crédits du même organisme (même libellé) : un prélèvement ne va qu'au crédit dont l'échéance attendue est
     la plus proche de son montant ; un renouvelable payé par ses achats en plusieurs fois reprend les leurs."""
-    _credit(conn, "Réserve A", famille="renouvelable", plafond=100000, restant_du=50000, mensualite=2100,
+    _credit(conn, "Réserve A", famille="renouvelable", plafond=100000, restant_du=50000, mensualite=2200,
             libelle_bancaire="ORGANISME EXEMPLE", prochaine_date=None, jour=5)
     parent = _credit(conn, "Réserve B", famille="renouvelable", plafond=300000, restant_du=90000, mensualite=0,
                      prochaine_date=None, jour=5)
-    _credit(conn, "Achat B en 12 fois", famille="renouvelable", parent_id=parent, restant_du=90000, mensualite=15259,
+    _credit(conn, "Achat B en 12 fois", famille="renouvelable", parent_id=parent, restant_du=90000, mensualite=16100,
             libelle_bancaire="ORGANISME EXEMPLE", prochaine_date=None, jour=5)
-    for jour, montant in (("2026-12-07", 2100), ("2026-12-07", 15259), ("2026-11-06", 15259), ("2026-11-06", 2000)):
+    for jour, montant in (("2026-12-07", 2200), ("2026-12-07", 16100), ("2026-11-06", 16100), ("2026-11-06", 2000)):
         _operation(conn, jour, "PRLV ORGANISME EXEMPLE", montant)
     a, b = _un(conn, "Réserve A"), _un(conn, "Réserve B")
-    assert [p["montant"] for p in a["journal"]["paiements"]] == [2100, 2000]
+    assert [p["montant"] for p in a["journal"]["paiements"]] == [2200, 2000]
     achat = b["utilisations"][0]
-    assert [p["montant"] for p in achat["journal"]["paiements"]] == [15259, 15259]
-    assert [p["montant"] for p in b["journal"]["paiements"]] == [15259, 15259]
+    assert [p["montant"] for p in achat["journal"]["paiements"]] == [16100, 16100]
+    assert [p["montant"] for p in b["journal"]["paiements"]] == [16100, 16100]
     assert (a["journal"]["statut"], achat["journal"]["statut"], b["journal"]["statut"]) == ("prélevé",) * 3
-    assert b["journal"]["total_annee"] == 30518
+    assert b["journal"]["total_annee"] == 32200
 
 
 def test_rubriques_et_repartition(conn):
@@ -214,24 +214,24 @@ def test_charges_reliees_a_leur_credit(conn):
         return conn.execute("INSERT INTO charges (libelle, libelle_bancaire, montant) VALUES (?, ?, ?)",
                             (libelle, libelle_bancaire, montant)).lastrowid
     immo = _credit(conn, "Maison", libelle_bancaire="PRET MAISON", mensualite=80000)
-    a = _credit(conn, "Réserve A", famille="renouvelable", mensualite=2100, libelle_bancaire="ORGANISME EXEMPLE")
+    a = _credit(conn, "Réserve A", famille="renouvelable", mensualite=2200, libelle_bancaire="ORGANISME EXEMPLE")
     b = _credit(conn, "Réserve B", famille="renouvelable", mensualite=0, prochaine_date=None)
-    achat = _credit(conn, "Achat B", famille="renouvelable", parent_id=b, mensualite=15259,
+    achat = _credit(conn, "Achat B", famille="renouvelable", parent_id=b, mensualite=16100,
                     libelle_bancaire="ORGANISME EXEMPLE")
     sans = _credit(conn, "Prêt sans libellé", famille="auto", reference="REF-7788", mensualite=9000)
-    for jour, libelle, montant in (("2026-12-05", "ECH PRET MAISON", 80000), ("2026-12-07", "PRLV ORGANISME EXEMPLE", 2100),
-                                   ("2026-12-07", "PRLV ORGANISME EXEMPLE", 15259),
-                                   ("2026-11-07", "PRLV ORGANISME EXEMPLE", 15259)):
+    for jour, libelle, montant in (("2026-12-05", "ECH PRET MAISON", 80000), ("2026-12-07", "PRLV ORGANISME EXEMPLE", 2200),
+                                   ("2026-12-07", "PRLV ORGANISME EXEMPLE", 16100),
+                                   ("2026-11-07", "PRLV ORGANISME EXEMPLE", 16100)):
         _operation(conn, jour, libelle, montant)
     c_immo = charge("Crédit maison", "ECH PRET", 80000)
-    c_a = charge("Réserve A", "ORGANISME", 2100)
-    c_b = charge("Achat B", "ORGANISME", 15259)
+    c_a = charge("Réserve A", "ORGANISME", 2200)
+    c_b = charge("Achat B", "ORGANISME", 16100)
     c_ref = charge("Prêt auto", "PRLV REF-7788", 9000)
     c_rien = charge("Électricité", "FOURNISSEUR", 9000)
     liens = credits.charges_liees(conn, AUJOURDHUI)
     assert {k: v["id"] for k, v in liens.items()} == {c_immo: immo, c_a: a, c_b: achat, c_ref: sans}
     assert liens[c_b] == {"id": achat, "nom": "Achat B", "credit_id": b, "rubrique": "organisme", "echeances": 8,
-                          "derniere": "2027-08-05", "termine": False} and c_rien not in liens
+                          "derniere": "2027-08-05", "termine": False, "mensualite": 16100} and c_rien not in liens
     assert (liens[c_immo]["echeances"], liens[c_immo]["termine"]) == (2, False)
     assert _un(conn, "Maison")["charges"] == [{"id": c_immo, "libelle": "Crédit maison"}]
     assert _un(conn, "Réserve B")["utilisations"][0]["charges"] == [{"id": c_b, "libelle": "Achat B"}]
@@ -447,3 +447,122 @@ def test_reserve_disponible_faible(conn):
             prochaine_date=None)
     c = _un(conn, "Réserve Exemple")["calcul"]
     assert (c["disponible"], c["part_disponible"], c["alerte_disponible"]) == (30000, 0.1, True)
+
+
+# ---------------------------------------------------------------------------------- un crédit soldé par anticipation
+
+def _reserve_et_achat(conn):
+    """Une réserve payée seulement par un achat en plusieurs fois (le cas où l'anticipé était oublié)."""
+    r = _credit(conn, "Réserve Exemple", famille="renouvelable", plafond=300000, restant_du=90000, mensualite=0,
+                prochaine_date=None, taux=None, taeg=0.2)
+    u = _credit(conn, "Achat Exemple", famille="renouvelable", parent_id=r, restant_du=90000, mensualite=15000)
+    return r, u
+
+
+def test_anticipe_note_sur_une_reserve_va_a_ses_achats(conn):
+    r, _ = _reserve_et_achat(conn)
+    _anticipe(conn, r, "2026-12-15", 76000)
+    c = _un(conn, "Réserve Exemple")
+    assert c["calcul"]["restant_estime"] == c["utilisations"][0]["calcul"]["restant_estime"] == 14000
+    assert c["calcul"]["mois_restants"] == 1 and c["calcul"]["fin_estimee"] == "2027-01"
+    assert len(c["anticipes"]) == 1 and c["utilisations"][0]["anticipes"] == []          # noté une fois, montré une fois
+
+
+def test_anticipe_d_une_reserve_partage_entre_plusieurs_achats(conn):
+    r, _ = _reserve_et_achat(conn)
+    _credit(conn, "Achat Exemple 2", famille="renouvelable", parent_id=r, restant_du=50000, mensualite=5000)
+    _anticipe(conn, r, "2026-12-15", 100000)
+    c = _un(conn, "Réserve Exemple")
+    assert [u["calcul"]["restant_estime"] for u in c["utilisations"]] == [0, 40000]
+    _anticipe(conn, r, "2026-12-16", 41000, effet="solde")
+    assert _un(conn, "Réserve Exemple")["calcul"]["restant_estime"] == 0
+
+
+def test_anticipe_d_une_reserve_compte_pour_sa_charge_et_la_simulation(conn):
+    r, u = _reserve_et_achat(conn)
+    conn.execute("UPDATE credits SET libelle_bancaire = 'ORGANISME EXEMPLE' WHERE id = ?", (u,))
+    ch = conn.execute("INSERT INTO charges (libelle, libelle_bancaire, montant) VALUES"
+                      " ('Organisme Exemple', 'ORGANISME EXEMPLE', 15000)").lastrowid
+    _anticipe(conn, r, "2026-12-15", 76000)
+    lien = credits.charges_liees(conn, AUJOURDHUI)[ch]
+    assert (lien["echeances"], lien["derniere"], lien["termine"]) == (1, "2027-01-05", False)
+    assert credits.simuler_anticipe(conn, u, montant=1000, date="2026-12-20",
+                                    aujourdhui=AUJOURDHUI)["avant"]["mois_restants"] == 1
+
+
+def test_solder_avec_ou_sans_dernier_prelevement(conn):
+    i = _credit(conn, "Réserve Exemple", famille="renouvelable", plafond=100000, restant_du=48000, mensualite=2000,
+                taux=None, taeg=0.2)
+    a = _anticipe(conn, i, "2026-12-15", 48300)
+    c = _un(conn, "Réserve Exemple")
+    assert c["calcul"]["restant_estime"] == 0 and c["calcul"]["solde_le"] == "2026-12-15"
+    assert c["journal"]["statut"] == "soldé" and c["anticipes"][0]["a_confirmer"]
+    credits.regler_effet_anticipe(conn, None, a, "solde_apres")
+    c = _un(conn, "Réserve Exemple")
+    assert c["calcul"]["restant_estime"] == 2000 and c["calcul"]["solde_le"] is None
+    assert c["calcul"]["dernier_prelevement"] == {"date": "2027-01-05", "montant": 2000}
+    assert not c["anticipes"][0]["a_confirmer"]
+    apres = credits.calculer(conn, date(2027, 1, 6))["credits"][0]
+    assert apres["calcul"]["restant_estime"] == 0 and apres["calcul"]["solde_le"] == "2027-01-05"
+    credits.regler_effet_anticipe(conn, None, a, "solde")
+    assert _un(conn, "Réserve Exemple")["calcul"]["restant_estime"] == 0
+    with pytest.raises(ValueError, match="effet"):
+        credits.regler_effet_anticipe(conn, None, a, "autre")
+    with pytest.raises(ValueError, match="n'existe plus"):
+        credits.regler_effet_anticipe(conn, None, 999, "solde")
+
+
+def test_solde_annonce_par_l_organisme_fait_foi(conn):
+    """Le montant annoncé solde le crédit même s'il est un peu sous le restant calculé."""
+    i = _credit(conn)
+    _anticipe(conn, i, "2026-12-15", 108000, effet="solde_apres")
+    c = _un(conn)["calcul"]
+    assert (c["restant_estime"], c["mois_restants"]) == (10000, 1)
+
+
+def test_un_petit_anticipe_ne_demande_rien(conn):
+    i = _credit(conn)
+    _anticipe(conn, i, "2026-12-15", 30000)
+    assert not _un(conn)["anticipes"][0]["a_confirmer"]
+
+
+def test_premier_prelevement_vu_au_journal(conn):
+    _credit(conn, libelle_bancaire="PRET EXEMPLE")
+    for jour in ("2026-08-05", "2026-09-05", "2026-10-05"):
+        _operation(conn, jour, "PRLV PRET EXEMPLE", 10000)
+    assert _un(conn)["journal"]["premier"] == "2026-08-05"
+
+
+def test_credits_a_suivre_sur_la_page_charges(conn):
+    """Un crédit soldé, presque soldé ou sans charge se voit sur la page Charges ; un crédit en cours avec sa charge, non."""
+    _credit(conn, "Prêt suivi", libelle_bancaire="PRET SUIVI")
+    conn.execute("INSERT INTO charges (libelle, libelle_bancaire, montant) VALUES ('Prêt suivi', 'PRET SUIVI', 10000)")
+    _credit(conn, "Prêt sans charge")
+    solde, dernier = _credit(conn, "Prêt soldé"), _credit(conn, "Prêt presque soldé", libelle_bancaire="PRESQUE")
+    ch = conn.execute("INSERT INTO charges (libelle, libelle_bancaire, montant, suspendue_le) VALUES"
+                      " ('Presque', 'PRESQUE', 10000, '2026-12-16')").lastrowid
+    _credit(conn, "Carte jamais utilisée", famille="carte", restant_du=0, mensualite=0, plafond=100000)
+    _anticipe(conn, solde, "2026-12-15", 120000, effet="solde")
+    _anticipe(conn, dernier, "2026-12-15", 110000, effet="solde_apres")
+    suivi = {x["nom"]: x for x in credits.a_suivre(conn, AUJOURDHUI)}
+    assert {n: x["etat"] for n, x in suivi.items()} == {"Prêt sans charge": "en cours", "Prêt soldé": "soldé",
+                                                        "Prêt presque soldé": "dernier"}
+    assert suivi["Prêt presque soldé"]["charges"] == [{"id": ch, "libelle": "Presque", "en_pause": True}]
+    assert suivi["Prêt soldé"]["solde_le"] == "2026-12-15" and suivi["Prêt soldé"]["charges"] == []
+    assert "Prêt soldé" not in {x["nom"] for x in credits.a_suivre(conn, date(2027, 9, 1))}      # six mois, pas plus
+
+
+def test_charge_partie_avec_le_credit_revient_si_le_credit_repart(conn):
+    """Un anticipé supprimé ou corrigé : le crédit n'est plus soldé, la charge que Pécule avait retirée revient."""
+    from pecule import recurrent
+    i = _credit(conn, restant_au="2026-12-01", libelle_bancaire="PRET EXEMPLE")
+    ch = conn.execute("INSERT INTO charges (libelle, libelle_bancaire, montant, fin_avec_credit) VALUES"
+                      " ('Prêt', 'PRET EXEMPLE', 10000, 1)").lastrowid
+    etat = lambda: tuple(conn.execute("SELECT suspendue_le, suspendue_motif FROM charges WHERE id = ?", (ch,)).fetchone())
+    passer = lambda: recurrent.retirer_credits_termines(conn, credits.charges_liees(conn, AUJOURDHUI), aujourdhui=AUJOURDHUI)
+    a = _anticipe(conn, i, "2026-12-15", 120000, effet="solde")
+    assert passer() == 1 and etat() == ("2026-12-18", "credit")
+    credits.regler_effet_anticipe(conn, None, a, "solde_apres")
+    assert passer() == 1 and etat() == (None, "")
+    conn.execute("UPDATE charges SET suspendue_le = '2026-12-18' WHERE id = ?", (ch,))       # en pause à la main
+    assert passer() == 0 and etat()[0] == "2026-12-18"

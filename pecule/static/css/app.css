@@ -2011,3 +2011,18 @@ i.ba-depenses, .lg-pastille.ba-depenses { background: var(--serie-2); }
 .vi-faits { margin-top: 10px; }
 .vi-faits > summary { cursor: pointer; color: var(--ink-2); font-weight: 500; }
 .vi-faits > :not(summary) { margin-top: 10px; }
+
+/* 0.33.1 : un crédit soldé par anticipation, et les crédits à suivre sur la page Charges */
+.cr-anticipes li .cr-solde-question { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; order: 10; }
+.cr-solde-question > svg { width: 16px; height: 16px; flex: none; color: var(--warn); }
+.cr-solde-question > span { flex: 0 1 auto; min-width: 0; }
+.cr-effet .cr-dernier[hidden] { display: none; }
+.cr-effet .cr-dernier { margin-left: 24px; }
+.rc-credits { margin-top: var(--gap); }
+.rc-credits h2 { margin: 0 0 8px; }
+.rc-credits ul { list-style: none; margin: 0; padding: 0; }
+.rc-credits li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--hair); }
+.rc-credits li:last-child { border-bottom: 0; }
+.rc-credits li > a { font-weight: 600; color: var(--ink); }
+.rc-credits li > small { color: var(--muted); font-size: 13px; }
+.rc-retirer { padding: 2px 8px; font-size: 12.5px; }

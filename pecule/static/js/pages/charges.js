@@ -1,7 +1,7 @@
 // Charges récurrentes : le tableau (contrôle doublon compris), l'assistant des récurrences détectées dans le journal,
 // et la synthèse de l'année (total, répartition par catégorie, les douze plus lourdes). docs/reference/recurrent.md.
 import * as api from "../api.js";
-import { echapper, euros } from "../format.js";
+import { dateCourte, echapper, euros } from "../format.js";
 import { icone } from "../icones.js";
 import { afficherTable } from "./recurrent-table.js";
 import { contexte } from "../cartes/index.js";
@@ -18,6 +18,24 @@ function synthese(s) {
       <div class="tb-tuile" data-indicateur="total_mensuel"><span class="tb-titre">Par mois</span>
         <b class="tb-valeur montant">${euros(s.total_mensuel)}</b><small>le socle des charges fixes</small></div>
     </section>`;
+}
+
+// ------------------------------------------------------------------ crédits à suivre
+const PAGES_CREDITS = { immobilier: "credits-immobilier", banque: "credits-banque", organisme: "credits-organismes" };
+
+/** Les crédits qu'on ne verrait pas dans le tableau (aucune charge ne les paie) ou qui s'arrêtent. */
+function creditsASuivre(liste) {
+  if (!liste.length) return "";
+  const etat = (c) => (c.etat === "soldé" ? ["cr-ok", "check", `Soldé le ${dateCourte(c.solde_le)}`]
+    : c.etat === "dernier" ? ["cr-neutre", "clock", `Plus qu'un prélèvement : ${euros(c.dernier.montant)} le ${dateCourte(c.dernier.date)}, puis soldé`]
+      : ["cr-neutre", "repeat", `${euros(c.mensualite)} par mois`]);
+  const charges = (c) => (c.charges.length ? `Charge : ${c.charges.map((x) => `${echapper(x.libelle)}${x.en_pause ? " (en pause)" : ""}`).join(", ")}`
+    : c.etat === "soldé" ? "Sans charge à son nom : il ne compte plus." : "Sans charge à son nom : Pécule le compte tout seul jusqu'à sa fin.");
+  return `<section class="card tb-carte rc-credits" id="rc-credits"><h2>Crédits soldés, bientôt soldés ou sans charge</h2><ul>${liste.map((c) => {
+    const [classe, ic, texte] = etat(c);
+    return `<li data-credit="${c.id}" data-etat="${c.etat}"><a href="#/${PAGES_CREDITS[c.rubrique] || "credits"}?credit=${c.id}">${echapper(c.nom)}</a>
+      <span class="cr-statut ${classe}">${icone(ic)}${echapper(texte)}</span><small>${charges(c)}</small></li>`;
+  }).join("")}</ul></section>`;
 }
 
 // ------------------------------------------------------------------ récurrences détectées
@@ -66,6 +84,7 @@ export async function afficher(conteneur, parametres) {
     <div id="rc-synthese-haut"></div>
     <div class="carte-grille" id="rc-cartes-haut"></div>
     <div id="rc-tableau"></div>
+    <div id="rc-suivi"></div>
     ${lire(`<p>Le <b>coût annuel</b> d'une charge est son montant multiplié par le nombre d'échéances de sa périodicité ; le
       mensualisé le divise par douze. Une charge sans jour reste hors de la projection du mois. Le <b>contrôle
       doublon</b> compare chaque paire de charges (libellés identiques ou presque, mots en commun, même montant et même
@@ -77,7 +96,9 @@ export async function afficher(conteneur, parametres) {
 
   async function majSynthese() {
     const ctx = contexte({ annee, page: "charges" });
-    haut.innerHTML = synthese(await ctx.charger(`/api/charges/synthese?annee=${annee}`));
+    const [s, suivi] = await Promise.all([ctx.charger(`/api/charges/synthese?annee=${annee}`), api.get("/api/credits/suivi")]);
+    haut.innerHTML = synthese(s);
+    conteneur.querySelector("#rc-suivi").innerHTML = creditsASuivre(suivi);
     afficherZone(conteneur.querySelector("#rc-synthese-bas"), "charges-lourdes", ctx);   // sans l'attendre
   }
 

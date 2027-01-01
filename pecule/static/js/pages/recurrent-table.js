@@ -109,11 +109,14 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       title="Ouvrir la fiche de ce crédit">${icone("bank")}crédit : ${echapper(c.nom)}</a>`;
     let reste = "";
     if (c.termine) reste = "crédit soldé";
+    else if (c.echeances === 1 && c.derniere) reste = `plus qu'un prélèvement, le ${dateCourte(c.derniere)}, puis soldé`;
     else if (c.echeances) reste = `${c.echeances} échéance${c.echeances > 1 ? "s" : ""} restante${c.echeances > 1 ? "s" : ""}`;
     const titre = c.derniere ? `Dernière échéance le ${dateCourte(c.derniere)}` : "";
     const auto = l.fin_avec_credit && !l.suspendue_le ? " · retirée à la fin" : "";
     return `${lien}${reste ? `<span class="tag rc-echeances${c.termine ? " rc-solde" : ""}" title="${titre}">${icone("clock")}${reste}${
-      c.derniere && !c.termine ? ` · dernière ${dateCourte(c.derniere)}` : ""}${auto}</span>` : ""}`;
+      c.derniere && !c.termine && c.echeances > 1 ? ` · dernière ${dateCourte(c.derniere)}` : ""}${auto}</span>` : ""}${(c.termine || c.echeances === 1) && !l.fin_avec_credit && !l.suspendue_le
+      ? `<button class="btn btn-ghost rc-retirer" type="button" data-retirer="${l.id}" title="La charge passe en pause quand le crédit est soldé">${
+        icone("pause")}${c.termine ? "Mettre en pause" : "Retirer après"}</button>` : ""}`;
   }
 
   /** L'échéancier lu sur la facture de la charge : jusqu'à quand, et chaque prélèvement au survol. */
@@ -356,6 +359,14 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
       etat.sens = etat.tri === tri.dataset.tri ? -etat.sens : 1;
       etat.tri = tri.dataset.tri;
       dessiner();
+      return;
+    }
+    const retirer = e.target.closest("[data-retirer]");
+    if (retirer) {
+      try {
+        await api.put(`/api/charges/${retirer.dataset.retirer}`, { fin_avec_credit: true });
+        await apresEcriture("C'est noté : la charge passe en pause dès que son crédit est soldé.");
+      } catch (err) { api.toast(err.message, "erreur"); }
       return;
     }
     const voulu = e.target.closest("[data-voulu]");

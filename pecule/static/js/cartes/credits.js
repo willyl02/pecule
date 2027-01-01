@@ -213,13 +213,19 @@ export function monterRepartition(corps, d) {
 const enMs = (iso) => new Date(`${iso}T12:00:00`).getTime();
 const finDuMois = (m) => { const [a, mm] = m.split("-").map(Number); return new Date(a, mm, 0, 12).getTime(); };
 
-/** Les crédits de la frise : de leur début (ou de la date du restant dû) à leur dernière échéance estimée. */
+const SOLDE_MONTRE = 183 * 24 * 3600 * 1000;      // un crédit soldé reste sur la frise six mois
+
+/** Les crédits de la frise : de leur début (à défaut, du premier prélèvement vu au journal) à leur dernière échéance
+ * estimée ; ceux soldés depuis moins de six mois s'arrêtent au jour où ils l'ont été. */
 export function lignesFrise(credits, aujourdhui = new Date()) {
   const maintenant = aujourdhui.getTime();
   return credits.map((c) => {
-    const fin = c.calcul.fin_estimee ? finDuMois(c.calcul.fin_estimee) : null;
-    const debut = c.debut ? enMs(c.debut) : c.restant_au ? enMs(c.restant_au) : maintenant;
-    return fin && fin >= maintenant ? { c, debut: Math.min(debut, maintenant), fin } : null;
+    const k = c.calcul;
+    const vus = [c.journal?.premier?.slice(0, 10), c.restant_au].filter(Boolean).sort();
+    const debut = Math.min(c.debut ? enMs(c.debut) : vus.length ? enMs(vus[0]) : maintenant, maintenant);
+    if (k.solde_le) return maintenant - enMs(k.solde_le) <= SOLDE_MONTRE ? { c, debut, fin: enMs(k.solde_le), solde: true } : null;
+    const fin = k.fin_estimee ? finDuMois(k.fin_estimee) : null;
+    return fin && fin >= maintenant ? { c, debut, fin } : null;
   }).filter(Boolean).sort((a, b) => a.fin - b.fin);
 }
 
@@ -227,14 +233,17 @@ export function frise(d) {
   const lignes = lignesFrise(d.credits);
   if (!lignes.length) return '<p class="tb-vide" id="cr-frise-vide">Aucun crédit en cours.</p>';
   const types = [...new Set(lignes.map((x) => x.c.famille))];
+  const sansDebut = lignes.filter((x) => !x.c.debut).map((x) => `« ${echapper(x.c.nom)} »`);
   return `<details class="tb-lire"><summary>${icone("info")}Comment lire</summary>
       <p>Une barre par crédit, de sa souscription à sa dernière échéance estimée (au rythme des mensualités). La partie
       pâle est déjà derrière, le trait vertical marque aujourd'hui. Les crédits qui finissent le plus tôt sont en haut :
-      chaque fin de barre est une mensualité qui disparaît du budget.</p></details>
+      chaque fin de barre est une mensualité qui disparaît du budget. Un crédit soldé reste affiché six mois, tout pâle.</p></details>
     <p class="cr-legende">${types.map((f) => `<span><span class="cr-pastille" style="--c:${couleurType(f)}"></span>${
   echapper(TYPES[f] || f)}</span>`).join("")}</p>
     <div class="cr-frise" id="cr-frise" role="img" aria-label="Frise des crédits, de leur début à leur dernière échéance"
-      style="height:${70 + lignes.length * 38}px"></div>`;
+      style="height:${70 + lignes.length * 38}px"></div>
+    ${sansDebut.length ? `<p class="an-note" id="cr-frise-note">Date de début inconnue pour ${sansDebut.join(", ")} : la barre part du premier
+      prélèvement vu au journal ou, à défaut, de la date du restant dû. Remplis « Souscrit le » dans sa fiche pour la corriger.</p>` : ""}`;
 }
 
 export function monterFrise(el, credits) {
@@ -245,23 +254,23 @@ export function monterFrise(el, credits) {
   G.monter(el, {
     ...G.base(p),
     legend: { show: false },
-    grid: { left: 6, right: 18, top: 24, bottom: 4, containLabel: true },
+    grid: { left: 6, right: 84, top: 24, bottom: 4, containLabel: true },
     tooltip: { trigger: "item", confine: true, backgroundColor: p.surface, borderColor: p.hair, borderWidth: 1,
       padding: [8, 10], textStyle: { color: p.ink, fontFamily: p.police, fontSize: 13 },
       extraCssText: "border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);",
       formatter: (x) => {
-        const { c, debut, fin } = lignes[x.dataIndex];
+        const { c, debut, fin, solde } = lignes[x.dataIndex];
         const k = c.calcul;
         return `<div style="font-size:12.5px;opacity:.75;margin-bottom:4px">${echapper(TYPES[c.famille] || c.famille)}</div>
-          <b>${echapper(c.nom)}</b><br>du ${echapper(c.debut ? dateCourte(c.debut) : mois(debut))} à ${echapper(mois(fin))}
-          (${k.mois_restants} échéance${k.mois_restants > 1 ? "s" : ""})<br>reste <b>${echapper(euros(k.restant_estime))}</b>,
-          ${echapper(euros(k.mensualite_effective ?? c.mensualite))} par mois`;
+          <b>${echapper(c.nom)}</b><br>${c.debut ? `du ${echapper(dateCourte(c.debut))}` : `vu depuis ${echapper(mois(debut))}`} ${solde ? `· soldé le ${echapper(dateCourte(c.calcul.solde_le))}` : `à ${echapper(mois(fin))}
+          (${k.mois_restants} échéance${k.mois_restants > 1 ? "s" : ""})`}<br>reste <b>${echapper(euros(k.restant_estime))}</b>,
+          ${solde ? "c'est fini" : `${echapper(euros(k.mensualite_effective ?? c.mensualite))} par mois`}`;
       } },
     xAxis: { type: "time", min: Math.min(...lignes.map((x) => x.debut)), max: Math.max(...lignes.map((x) => x.fin)),
       axisLine: { lineStyle: { color: p.base } }, splitLine: { lineStyle: { color: p.hair } },
       axisLabel: { color: p.muted, fontSize: 12, hideOverlap: true, formatter: "{yyyy}" } },
     yAxis: { type: "category", inverse: true, data: lignes.map((x) => x.c.nom), axisTick: { show: false },
-      axisLine: { show: false }, axisLabel: { color: p.ink2, fontSize: 12.5, width: 150, overflow: "truncate" } },
+      axisLine: { show: false }, axisLabel: { color: p.ink2, fontSize: 12.5, lineHeight: 15, width: el.clientWidth < 500 ? 105 : 170, overflow: "break" } },
     series: [{
       type: "custom", encode: { x: [1, 2], y: 0 },
       data: lignes.map((x, i) => [i, x.debut, x.fin]),
@@ -271,13 +280,16 @@ export function monterFrise(el, credits) {
         const b = api.coord([api.value(2), y]);
         const n = api.coord([maintenant, y]);
         const h = Math.min(18, api.size([0, 1])[1] * 0.55);
-        const couleur = couleurType(lignes[params.dataIndex].c.famille, p);
+        const x = lignes[params.dataIndex];
+        const couleur = couleurType(x.c.famille, p);
         const milieu = Math.max(a[0], Math.min(n[0], b[0]));
         return { type: "group", children: [
-          { type: "rect", shape: { x: a[0], y: a[1] - h / 2, width: Math.max(0, milieu - a[0]), height: h, r: [4, 0, 0, 4] },
+          { type: "rect", shape: { x: a[0], y: a[1] - h / 2, width: Math.max(x.solde ? 4 : 0, milieu - a[0]), height: h, r: [4, 0, 0, 4] },
             style: { fill: couleur, opacity: 0.28 } },
-          { type: "rect", shape: { x: milieu, y: a[1] - h / 2, width: Math.max(2, b[0] - milieu), height: h, r: [0, 4, 4, 0] },
+          { type: "rect", shape: { x: milieu, y: a[1] - h / 2, width: x.solde ? 0 : Math.max(4, b[0] - milieu), height: h, r: [0, 4, 4, 0] },
             style: { fill: couleur } },
+          { type: "text", style: { text: x.solde ? "soldé" : new Date(x.fin).toLocaleDateString("fr-FR", { month: "short", year: "numeric" }),
+            x: Math.max(b[0], milieu + 4) + 6, y: a[1], textVerticalAlign: "middle", fill: p.ink2, font: `500 12px ${p.police}` } },
         ] };
       },
       markLine: { symbol: "none", silent: true, animation: false, data: [{ xAxis: maintenant }],

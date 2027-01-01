@@ -59,6 +59,12 @@ def lire_credits(c: sqlite3.Connection = Depends(conn)) -> dict:
     return credits.calculer(c, date.today())
 
 
+@routeur.get("/credits/suivi")
+def credits_a_suivre(c: sqlite3.Connection = Depends(conn)) -> list[dict]:
+    """Pour la page Charges : les crédits soldés, presque soldés, ou sans charge qui les paie."""
+    return credits.a_suivre(c, date.today())
+
+
 @routeur.post("/credits")
 def creer_credit(corps: Credit, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
     return {"id": credits.enregistrer(c, qui.id, id=None, **corps.model_dump())}
@@ -114,8 +120,21 @@ def simuler_anticipe(id: int, montant: int, date_: str | None = Query(None, alia
 @routeur.post("/credits/{id}/anticipes")
 def ajouter_anticipe(id: int, corps: Anticipe, c: sqlite3.Connection = Depends(conn),
                      qui: Personne = Depends(personne)) -> dict:
-    """Un remboursement anticipé : date, montant (centimes), effet (duree ou mensualite), surveiller au journal."""
+    """Un remboursement anticipé : date, montant (centimes), effet (duree, mensualite, solde ou solde_apres), surveiller
+    au journal."""
     return {"id": credits.ajouter_anticipe(c, qui.id, id, **corps.model_dump())}
+
+
+class Effet(BaseModel):
+    effet: str
+
+
+@routeur.put("/credits/anticipes/{id}")
+def regler_effet_anticipe(id: int, corps: Effet, c: sqlite3.Connection = Depends(conn),
+                          qui: Personne = Depends(personne)) -> dict:
+    """Ce que fait un anticipé déjà noté : duree, mensualite, solde, solde_apres (après un dernier prélèvement)."""
+    credits.regler_effet_anticipe(c, qui.id, id, corps.effet)
+    return {"ok": True}
 
 
 @routeur.delete("/credits/anticipes/{id}")
