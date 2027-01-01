@@ -6,7 +6,7 @@ reste connu de la recherche. `complet` : son titre là où son thème n'est pas 
 pas encore livré est au menu, grisée, avec « bientôt »."""
 from __future__ import annotations
 
-LOT_LIVRE = 6
+LOT_LIVRE = 7
 
 
 def _p(id: str, titre: str, lot: int, icone: str, *, complet: str = "", avant: str = "") -> dict:

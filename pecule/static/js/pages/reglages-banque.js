@@ -10,6 +10,7 @@ export const SECTION_BANQUE = {
 };
 
 const SITE = "https://enablebanking.com/cp/applications";
+let courante = null;                          // la page affichée : redessinée (clair, sombre) pendant que la banque répond, elle change
 const TOUTES_LES = 3000;                     // ms : Pécule regarde si la banque a répondu
 let attendue = null;                         // l'accord demandé : {url, automatique, connexion}
 
@@ -100,6 +101,7 @@ function carteConnexion(c, etat) {
 }
 
 async function banque(boite, parametres) {
+  courante = boite;
   dessiner(boite, await api.get("/api/banque"), parametres);
 }
 
@@ -117,7 +119,7 @@ function dessiner(boite, etat, parametres) {
 }
 
 function brancher(boite, etat, parametres) {
-  const redessiner = (nouvel) => (boite.isConnected ? dessiner(boite, nouvel, parametres) : undefined);
+  const redessiner = (nouvel) => (courante.isConnected ? dessiner(courante, nouvel, parametres) : undefined);
   const essayer = async (faire) => {
     try { return await faire(); } catch (e) { api.toast(e.message, "erreur"); return undefined; }
   };
@@ -161,7 +163,7 @@ function brancher(boite, etat, parametres) {
     redessiner(nouvel);
     if (!nouvel.connexions.some((c) => !c.lue_le && c.comptes.some((x) => x.ref))) return;
     await essayer(async () => { await api.post("/api/banque/lire"); api.toast("Ta banque est reliée et lue.", "ok"); });
-    if (boite.isConnected) redessiner(await api.get("/api/banque"));
+    if (courante.isConnected) redessiner(await api.get("/api/banque"));
   };
   const menu = boite.querySelector("#bq-choisir select");
   if (menu && etat.cle.active) {

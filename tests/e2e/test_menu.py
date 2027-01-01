@@ -122,16 +122,15 @@ def test_la_recherche_par_theme_et_la_page_d_ouverture(ouvrir):
     page, erreurs, _ = ouvrir("reglages?section=affichage", "#page-ouverture")
     assert page.eval_on_selector_all("#page-ouverture optgroup", "l => l.map((g) => g.label)") == THEMES
     assert "Vue d'ensemble des crédits" in page.locator("#page-ouverture option").all_text_contents()
-    assert page.locator("#page-ouverture option[value='fiches-de-paie']").count() == 0        # pas encore là
+    assert page.locator("#page-ouverture option[value='fiches-de-paie']").count() == 1
     page.keyboard.press("Control+k")
     page.fill("#palette-input", "crédits")
     assert page.locator("#palette-list li[data-i]").count() >= 5
     page.fill("#palette-input", "fiches")
-    assert page.inner_text("#palette-list li[data-i] >> nth=0") .split("\n") == ["Fiches de paie", "bientôt"]
+    assert page.inner_text("#palette-list li[data-i] >> nth=0").split("\n") == ["Fiches de paie", "Mon budget"]
     page.keyboard.press("Enter")
-    page.wait_for_selector(".a-venir")
-    assert "arrive bientôt" in page.inner_text(".a-venir") and "jamais les fichiers" in page.inner_text(".a-venir")
-    assert page.locator("#nav a[aria-current=page] .nav-bientot").is_visible()
+    page.wait_for_selector("#fp-depot")
+    assert page.locator("#nav .nav-bientot").count() == 0
     assert erreurs == []
 
 

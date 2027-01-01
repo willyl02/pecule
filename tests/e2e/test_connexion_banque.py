@@ -94,3 +94,28 @@ def test_la_suite_arrive_toute_seule_et_l_acces_se_renouvelle(ouvrir, service, d
     page.click("[data-action=deconnecter]")
     page.wait_for_selector("h3:has-text('Relier ma banque')")
     assert not erreurs
+
+
+def test_la_page_redessinee_pendant_la_reponse_montre_quand_meme_la_banque(ouvrir, service):
+    """Windows passe du clair au sombre pendant que la banque répond : la réponse s'affiche dans la page redessinée."""
+    page, erreurs, _ = ouvrir("reglages?section=banque", "#bq-guide")
+    _sans_fenetre(page)
+    _cle(page)
+    service.active = True
+    page.click("[data-action=verifier]")
+    page.wait_for_selector(f"#bq-choisir option:has-text('{BANQUE}')", state="attached")
+    page.select_option("#bq-choisir select", BANQUE)
+    page.click("#bq-choisir button")
+    page.wait_for_selector("#bq-accord")
+    page.evaluate("""() => { const vrai = window.fetch;
+        window.fetch = async (url, o) => { const r = await vrai(url, o);
+          if (String(url).includes('/banque/retour')) await new Promise((ok) => { window.repondre = ok; }); return r; }; }""")
+    page.fill("#bq-retour input", f"{RETOUR}?code=abc&state={service.dernier['state']}")
+    page.evaluate("document.querySelector('#bq-accord').dataset.ancien = '1'")
+    page.click("#bq-retour button")
+    page.wait_for_function("() => Boolean(window.repondre)")
+    page.emulate_media(color_scheme="dark")
+    page.wait_for_function("!document.querySelector('[data-ancien]') && document.querySelector('.st-intro')")
+    page.evaluate("window.repondre()")
+    page.wait_for_selector("[data-connexion] >> text=Lue le", timeout=6000)
+    assert erreurs == []

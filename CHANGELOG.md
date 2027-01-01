@@ -1,5 +1,17 @@
 # Historique des versions
 
+## 0.38.0 — Tes fiches de paie
+
+- **Fiches de paie** (Mon budget) : dépose tes PDF, ou toute l'archive .zip de ton coffre-fort d'un coup. Pécule reconnaît la personne et le
+  mois, garde les chiffres et oublie les fichiers. Une page par personne et par année.
+- **Où part ton salaire** : chaque mois, ce qui arrive sur le compte, les cotisations et l'impôt prélevé.
+- **Pourquoi ce mois est différent** : un clic sur un mois montre le détail de la fiche et ce qui explique l'écart avec la précédente.
+- **D'où vient l'argent** : salaire de base, heures sup, primes, participation, absences, paniers, face à l'année d'avant.
+- **Les primes de l'année**, leur mois et leur montant, et ton salaire de base **d'une année à l'autre**.
+- **Reçu au journal** : Pécule retrouve dans tes relevés le virement de chaque fiche.
+- **Une addition qui ne tombe pas juste** est signalée « à vérifier ».
+- **Corrigé** : pendant que tu relies ta banque, un passage du clair au sombre pouvait cacher sa réponse jusqu'au prochain chargement de la page.
+
 ## 0.37.0 — Ta banque, lue chaque jour
 
 - **Relier ta banque** (Réglages → Connexion à la banque) : un guide en cinq étapes, une seule fois. Pécule lit ensuite le solde et les

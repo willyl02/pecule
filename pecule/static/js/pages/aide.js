@@ -284,6 +284,15 @@ const GUIDE = [
     clic n'enregistre quoi que ce soit ni ne déplace d'argent.</p>
     <p>Pour un crédit immobilier, l'indemnité affichée est le maximum que la loi autorise : ton contrat peut prévoir moins.
     Vérifie-le avant de rembourser.</p>`],
+  ["receipt", "Les fiches de paie",
+   `<p>Dans <a href="#/fiches-de-paie">Fiches de paie</a> (thème Mon budget) : dépose tes PDF, ou l'archive .zip de ton coffre-fort
+    de paie en une seule fois. Pécule range chaque fiche à son mois et à la bonne personne (il cherche son prénom sur la fiche ; s'il
+    n'en trouve aucun, il demande). Il garde les chiffres, jamais les fichiers, ni le nom de l'employeur.</p>
+    <p>Tu y vois, par personne et par année : ce qui est versé, le brut, les primes, les cotisations, l'impôt prélevé et le net
+    imposable. Un clic sur un mois ouvre le détail et dit <b>ce qui explique l'écart</b> avec la fiche d'avant. « Reçu au journal »
+    retrouve le virement du même montant dans tes relevés.</p>
+    <p><b>À vérifier</b> : l'addition des lignes ne retombe pas sur les totaux de la fiche. Avec le modèle d'un autre employeur,
+    Pécule peut ne lire que les totaux, sans le détail des lignes. Ces fiches n'alimentent ni les revenus ni la prévision.</p>`],
   ["income", "Les revenus",
    `<p>Les rentrées qui reviennent (salaires, allocations…), dans le même tableau que les charges. Elles alimentent la
     projection du mois et la prévision ; leur jour d'encaissement les place dans le mois.</p>

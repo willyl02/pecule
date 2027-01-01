@@ -79,14 +79,14 @@ def test_api_moi_en_installation(client):
 
 
 def test_api_navigation(client, deux_personnes):
-    attendu = [{**g, "pages": [{**p, "pret": p["lot"] <= 6} for p in g["pages"]]} for g in MENU]
+    attendu = [{**g, "pages": [{**p, "pret": p["lot"] <= 7} for p in g["pages"]]} for g in MENU]
     assert client.get("/api/navigation").json() == attendu
 
 
 def test_menu_complet(client, deux_personnes):
-    """Toutes les pages du menu sont prêtes, sauf les fiches de paie, marquées « bientôt »."""
+    """Toutes les pages du menu sont prêtes."""
     pages = {p["id"]: p for g in client.get("/api/navigation").json() for p in g["pages"]}
-    assert [i for i, p in pages.items() if not p["pret"]] == ["fiches-de-paie"]
+    assert [i for i, p in pages.items() if not p["pret"]] == []
     assert {"eau", "electricite", "fiscalite"} <= set(pages)
 
 

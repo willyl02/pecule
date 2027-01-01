@@ -27,6 +27,7 @@ from . import (
     api_logos,
     api_maison,
     api_mises_a_jour,
+    api_paie,
     api_personnes,
     api_prevision,
     api_rappels,
@@ -69,6 +70,7 @@ def create_app(chemin_base: Path | None = None) -> FastAPI:
         if "cache-control" not in reponse.headers:
             reponse.headers["Cache-Control"] = "no-store" if request.url.path.startswith("/api/") else "no-cache"
         return reponse
+    app.include_router(api_paie.routeur, prefix="/api")
     app.include_router(api_personnes.routeur, prefix="/api")
     api_referentiels.installer(app)
     app.include_router(api_classement.routeur, prefix="/api")
