@@ -68,7 +68,8 @@ def test_barre_d_imports(ouvrir, tmp_path):
     page, erreurs, capturer = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
     barre = ".tb-page > .tb-imports"
     assert page.eval_on_selector_all(f"{barre} [data-import]", "l => l.map((b) => b.textContent.trim())") == [
-        "Relevés CSV", "PayPal", "Facture d'eau", "Facture d'électricité", "Impôts et taxes"]
+        "Relevés CSV", "PayPal", "Facture d'eau", "Facture d'électricité", "Impôts et taxes",
+        "Bulletins de paie"]
     # tout en haut de la page, avant le titre
     assert page.evaluate("() => document.querySelector('.tb-page').firstElementChild.classList.contains('tb-imports')")
     capturer("tableau-de-bord-imports")
