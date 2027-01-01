@@ -23,7 +23,7 @@ function fiche(c, banque) {
   return `<a class="tb-tuile co-fiche" href="#/compte?id=${c.id}" data-compte="${c.id}">
     <span class="tb-titre">${icone(c.nature === "carte" ? "card" : "wallet")}${echapper(c.nom)}</span>
     <b class="tb-valeur">${x.valeur}</b>
-    <small>${c.nature === "carte" ? "achats pas encore débités" : c.au ? `au ${dateCourte(c.au)}` : "aucune opération"}</small>
+    <small>${c.nature === "carte" ? "achats pas encore débités" : c.lu ? "solde de la banque" : c.au ? `au ${dateCourte(c.au)}` : "aucune opération"}</small>
     ${B.solde(banque, c.id)}${c.attendu ? `<small>${attendu(c)}</small>` : ""}</a>`;
 }
 
@@ -47,7 +47,7 @@ export async function afficher(conteneur, parametres) {
         <details class="tb-lire"><summary>${icone("info")}Comment lire</summary><p>Note ici un virement entre deux comptes, ou entre un compte et un
           livret. À chaque import, Pécule cherche la ligne du même montant, de 5 jours avant à 30 jours après la date. Si elle ressemble à un
           virement, il la valide et la classe : dans le livret, ou hors budget entre deux comptes. En cas de doute, il te la propose.
-          Si ta banque est reliée, « Vu à la banque » dit qu'elle l'a déjà passé, avant même le relevé.</p></details>
+          Si ta banque est reliée, il est retrouvé dès qu'elle le montre, sans attendre le relevé.</p></details>
         <div id="co-liste">${V.liste(d.virements)}</div></section>
     </div>
     <p class="an-note">${icone("info")}<span>Ajouter, renommer ou supprimer un compte : <a href="#/reglages?section=comptes">Réglages → Comptes</a>.</span></p>`;

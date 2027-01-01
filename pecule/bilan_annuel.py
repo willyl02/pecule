@@ -10,7 +10,7 @@ from datetime import date
 from . import credits, patrimoine, surveillance, tendances
 from .argent import diviser
 from .db import sans_accents
-from .journal import derniere_date
+from .journal import date_complete
 from .resume_import import ECART_MIN, ECART_PART
 from .tableau_de_bord import categories_d_epargne, taux_epargne
 
@@ -134,7 +134,7 @@ def _credits(conn: sqlite3.Connection, debut: str, fin: str, aujourdhui: date) -
 def calculer(conn: sqlite3.Connection, annee: int, aujourdhui: date) -> dict:
     """Le bilan d'une année (centimes) ; `mois` vide si elle n'a aucune opération."""
     toutes = [int(r[0]) for r in conn.execute("SELECT DISTINCT substr(date, 1, 4) FROM operations ORDER BY 1")]
-    frontiere = (derniere_date(conn) or "")[:10]
+    frontiere = (date_complete(conn) or "")[:10]
     premiere = (conn.execute("SELECT min(date) FROM operations").fetchone()[0] or "")[:10]
     debut, fin = f"{annee}-01-01", min(f"{annee}-12-31", frontiere)
     base = {"annee": annee, "annees": toutes, "au": fin, "complet": fin == f"{annee}-12-31"}

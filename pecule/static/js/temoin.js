@@ -1,5 +1,5 @@
 // Le témoin de la banque, à droite de son logo : une pastille (verte, orange ou rouge) et le bouton qui lit la banque, avec
-// le nombre de lectures qui restent.
+// le nombre de lectures qui restent. En haut à droite, la date et l'heure de la dernière lecture.
 import * as api from "./api.js";
 import { dateCourte, echapper, pluriel } from "./format.js";
 import { icone } from "./icones.js";
@@ -23,7 +23,17 @@ function heure(iso) {
 /** Ce qu'il reste de lectures : « encore 3 lectures sur 4 », ou l'heure de la prochaine. */
 export const reste = (l) => (l.restantes ? `encore ${pluriel(l.restantes, "lecture")} sur ${l.sur}` : `prochaine lecture possible ${/^\d/.test(heure(l.prochaine)) ? "à " : ""}${heure(l.prochaine)}`);
 
+function peindreBadge() {
+  const badge = document.getElementById("badge-banque");
+  badge.hidden = !vu;
+  if (!vu) return;
+  badge.classList.toggle("en-retard", vu.etat !== "ok");
+  badge.title = `${vu.banque} : ${vu.raison}`;
+  badge.innerHTML = `${icone("bank")}${occupee ? "Lecture de la banque…" : vu.lue_le ? `Banque lue le ${dateCourte(vu.lue_le).slice(0, 5)} à ${vu.lue_le.slice(11, 16)}` : "Banque pas encore lue"}`;
+}
+
 function peindre() {
+  peindreBadge();
   document.querySelectorAll("[data-temoin]").forEach((el) => {
     el.hidden = !vu;
     if (!vu) { el.innerHTML = ""; return; }

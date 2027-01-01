@@ -142,7 +142,7 @@ export async function afficher(conteneur, parametres) {
       <td class="j-date">${dateCourte(op.date)}<small class="j-mobile"> · ${echapper(op.compte)}</small></td>
       <td class="j-lib"><span>${echapper(op.libelle)}</span>
         ${op.commentaire ? `<small>${echapper(op.commentaire)}</small>` : ""}
-        <span class="j-tags">${op.recurrente ? '<span class="tag">récurrente</span>' : ""}${op.budget ? "" : '<span class="tag">hors budget</span>'}${op.saisie ? '<span class="tag">saisie</span>' : ""}${op.partage ? `<span class="tag">part de ${euros(op.montant_releve)}</span>` : ""}</span></td>
+        <span class="j-tags">${op.recurrente ? '<span class="tag">récurrente</span>' : ""}${op.budget ? "" : '<span class="tag">hors budget</span>'}${op.saisie ? '<span class="tag">saisie</span>' : ""}${op.banque ? '<span class="tag" title="Lue à la banque : son relevé la complétera">banque</span>' : ""}${op.partage ? `<span class="tag">part de ${euros(op.montant_releve)}</span>` : ""}</span></td>
       <td class="j-cls">${aClasser ? '<span class="tag hors">à classer</span>' : `<span>${echapper(op.categorie)}</span><small>${echapper(op.sous_categorie)}</small>`}</td>
       <td class="j-compte">${echapper(op.compte)}</td>
       <td class="num montant${op.type === "Revenu" ? " revenu" : ""}">${euros(signe(op), { signe: true })}</td>
@@ -154,7 +154,7 @@ export async function afficher(conteneur, parametres) {
   };
 
   const histoire = (op) => {
-    const morceaux = [op.saisie ? `Saisie${op.cree_par ? ` par ${op.cree_par}` : ""} le ${dateCourte(op.cree_le)}` : `Importée le ${dateCourte(op.cree_le)}`];
+    const morceaux = [op.saisie ? `Saisie${op.cree_par ? ` par ${op.cree_par}` : ""} le ${dateCourte(op.cree_le)}` : `${op.banque ? "Lue à la banque" : "Importée"} le ${dateCourte(op.cree_le)}`];
     if (op.modifie_le) morceaux.push(`modifiée${op.modifie_par ? ` par ${op.modifie_par}` : ""} le ${dateCourte(op.modifie_le)} à ${op.modifie_le.slice(11, 16)}`);
     if (op.classee_main) morceaux.push("classée à la main");
     return morceaux.join(" · ");
@@ -174,7 +174,7 @@ export async function afficher(conteneur, parametres) {
         <label class="check"><input type="checkbox" name="budget" ${op.budget ? "checked" : ""}> Compte dans le budget</label>
         <label class="check"><input type="checkbox" name="recurrente" ${op.recurrente ? "checked" : ""}> Récurrente</label>
       </div>
-      <p class="j-histoire">${op.type === "Dépense" && enTravail(op.montant) ? `Soit <b>${enTravail(op.montant)}</b> de ton travail. ` : ""}${echapper(histoire(op))}${op.partage ? `. Une part d'une opération de ${euros(op.montant_releve)}.` : op.saisie ? "" : ". Date, libellé, montant et compte viennent du relevé."}</p>
+      <p class="j-histoire">${op.type === "Dépense" && enTravail(op.montant) ? `Soit <b>${enTravail(op.montant)}</b> de ton travail. ` : ""}${echapper(histoire(op))}${op.partage ? `. Une part d'une opération de ${euros(op.montant_releve)}.` : op.saisie ? "" : op.banque ? ". Son relevé la complétera ; ton classement restera." : ". Date, libellé, montant et compte viennent du relevé."}</p>
       <div class="inline-actions">
         <button class="btn btn-primary" type="submit">Enregistrer</button>
         <button class="btn btn-ghost" type="button" data-fermer>Annuler</button>

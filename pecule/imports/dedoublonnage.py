@@ -5,6 +5,8 @@
 2. Décompte, pour les lignes datées au plus tard de la fin du dernier import : le journal fournit, entre le début
    du fichier et cette fin, le nombre de lignes de chaque clé (date, libellé, montant signé) ; chaque ligne lue
    reconnue consomme une unité. Quatre cafés identiques au journal, cinq dans le fichier : un seul est ajouté.
+
+Les lignes provisoires de la banque ne sont pas des doublons : le relevé les complète juste après (`banque_journal`).
 """
 from __future__ import annotations
 
@@ -27,11 +29,11 @@ class Deduplicateur:
     def __init__(self, conn: sqlite3.Connection, compte: str, debut: Date, fin_precedente: Date | None):
         self.fin_precedente = fin_precedente
         self.references = {_reference(r[0]) for r in conn.execute(
-            "SELECT reference FROM releve WHERE compte = ? AND reference <> ''", (compte,))} - {""}
+            "SELECT reference FROM releve WHERE compte = ? AND reference <> '' AND banque IS NULL", (compte,))} - {""}
         self.decompte: Counter = Counter()
         if fin_precedente is not None and fin_precedente >= debut:
             for jour, libelle, type_, montant in conn.execute(
-                    "SELECT date, libelle, type, montant FROM releve WHERE compte = ? AND date BETWEEN ? AND ?",
+                    "SELECT date, libelle, type, montant FROM releve WHERE compte = ? AND banque IS NULL AND date BETWEEN ? AND ?",
                     (compte, debut.isoformat(), fin_precedente.isoformat())):
                 self.decompte[_cle(jour, libelle, -montant if type_ == "Dépense" else montant)] += 1
 
@@ -65,7 +67,7 @@ class DeduplicateurSouple:
             return
         du_fichier = {(_reference(l.reference), l.date.isoformat(), l.montant) for l in lignes if _reference(l.reference)}
         for jour, type_, montant, reference in conn.execute(
-                "SELECT date, type, montant, reference FROM releve WHERE compte = ? AND date BETWEEN ? AND ?",
+                "SELECT date, type, montant, reference FROM releve WHERE compte = ? AND banque IS NULL AND date BETWEEN ? AND ?",
                 (compte, min(l.date for l in lignes).isoformat(), max(l.date for l in lignes).isoformat())):
             cle = (_reference(reference), jour, -montant if type_ == "Dépense" else montant)
             if cle in du_fichier:

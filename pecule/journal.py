@@ -11,7 +11,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date as Date
 
-from . import actions, classement, referentiels
+from . import actions, banque_journal, classement, referentiels
 from .argent import en_centimes, en_euros
 from .db import transaction
 
@@ -96,7 +96,8 @@ def _ligne(r: sqlite3.Row) -> dict:
         "sous_categorie": r["sous_categorie"], "libelle": r["libelle"], "montant": r["montant"], "compte": r["compte"],
         "pointee": bool(r["pointee"]), "recurrente": bool(r["recurrente"]), "commentaire": r["commentaire"],
         "budget": bool(r["budget"]), "date_reglement": r["date_reglement"], "reference": r["reference"],
-        "classee_main": bool(r["classee_main"]), "saisie": r["import_id"] is None,
+        "classee_main": bool(r["classee_main"]), "saisie": r["import_id"] is None and r["banque"] is None,
+        "banque": r["banque"] is not None,       # lue à la banque, en attendant son relevé
         "cree_par": r["cree_par_nom"], "cree_le": r["cree_le"], "modifie_par": r["modifie_par_nom"],
         "modifie_le": r["modifie_le"],
         # partagée entre plusieurs catégories : l'opération du relevé, et son montant entier
@@ -174,7 +175,7 @@ def modifier(conn: sqlite3.Connection, personne_id: int | None, op_id: int, cham
         if avant is None:
             raise ValueError("Cette opération n'existe plus.")
         if not avant["saisie"] and any(c in CHAMPS_RELEVE for c in champs):
-            raise ValueError("Une opération importée garde la date, le type, le libellé, le montant et le compte du relevé.")
+            raise ValueError("Une opération lue à la banque ou importée garde la date, le type, le libellé, le montant et le compte du relevé.")
         if avant["partage"] and any(c in CHAMPS_RELEVE for c in champs):
             raise ValueError(f"{PARTAGEE} : annule d'abord le partage pour changer son montant ou sa date.")
         valeurs = {c: _valider(c, v) for c, v in champs.items()}
@@ -236,6 +237,8 @@ def supprimer(conn: sqlite3.Connection, personne_id: int | None, op_id: int) -> 
             return
         if avant["partage"]:
             raise ValueError(f"{PARTAGEE} : annule d'abord le partage pour la supprimer.")
+        if avant["banque"]:
+            banque_journal.ecarter(conn, op_id)
         conn.execute("DELETE FROM operations WHERE id = ?", (op_id,))
         actions.noter(conn, personne_id, "opération supprimée", _resume(avant))
 
@@ -294,9 +297,9 @@ def partager(conn: sqlite3.Connection, personne_id: int | None, op_id: int, morc
                      (montant, categorie, sous_categorie, personne_id, origine))
         conn.executemany(
             "INSERT INTO operations (date, type, categorie, sous_categorie, libelle, montant, compte, pointee, recurrente,"
-            " commentaire, budget, date_reglement, import_id, classee_main, cree_par, partage)"
+            " commentaire, budget, date_reglement, import_id, banque, banque_carte, classee_main, cree_par, partage)"
             " SELECT date, type, ?, ?, libelle, ?, compte, pointee, recurrente, commentaire, budget, date_reglement,"
-            " import_id, 1, ?, id FROM operations WHERE id = ?",
+            " import_id, banque, banque_carte, 1, ?, id FROM operations WHERE id = ?",
             [(c, s, m, personne_id, origine) for c, s, m in autres])
         actions.noter(conn, personne_id, "opération partagée",
                       f"{op['date']} · {op['libelle']} · {en_euros(total)} : " + ", ".join(
@@ -319,14 +322,34 @@ def annuler_partage(conn: sqlite3.Connection, personne_id: int | None, op_id: in
 
 
 # ===================================================================== état
+def _plus_recente(*dates: str | None) -> str | None:
+    return max((d for d in dates if d), key=lambda d: d[:10], default=None)
+
+
 def derniere_date(conn: sqlite3.Connection) -> str | None:
-    """Le journal est « à jour au » : la fin du dernier relevé bancaire importé (PayPal à part), à défaut la date
-    de la dernière opération."""
-    fin = conn.execute("SELECT max(fin) FROM imports WHERE lower(source) <> 'paypal'").fetchone()[0]
-    return fin or conn.execute("SELECT max(date) FROM operations").fetchone()[0]
+    """Le journal est « à jour au » : la fin du dernier relevé ou, si elle est plus récente, la dernière lecture de la banque."""
+    return _plus_recente(fin_des_releves(conn), banque_journal.jour_lu(conn))
 
 
 def derniere_date_du_compte(conn: sqlite3.Connection, compte: str) -> str | None:
+    """La même chose pour un compte ; sans relevé ni lecture à lui, la date du journal."""
+    return _plus_recente(fin_des_releves_du_compte(conn, compte), banque_journal.jour_lu(conn, compte))
+
+
+def date_complete(conn: sqlite3.Connection) -> str | None:
+    """Jusqu'où les dépenses sont toutes connues : avec des cartes à débit différé, la banque ne suffit pas, il faut leurs
+    relevés."""
+    cartes = conn.execute("SELECT 1 FROM comptes c JOIN operations o ON o.compte = c.nom WHERE c.nature = 'carte' LIMIT 1").fetchone()
+    return fin_des_releves(conn) if cartes else derniere_date(conn)
+
+
+def fin_des_releves(conn: sqlite3.Connection) -> str | None:
+    """La fin du dernier relevé bancaire importé (PayPal à part), à défaut la date de la dernière opération."""
+    fin = conn.execute("SELECT max(fin) FROM imports WHERE lower(source) <> 'paypal'").fetchone()[0]
+    return fin or conn.execute("SELECT max(date) FROM operations WHERE banque IS NULL").fetchone()[0]
+
+
+def fin_des_releves_du_compte(conn: sqlite3.Connection, compte: str) -> str | None:
     """Jusqu'où va le relevé de ce compte. Ses relevés se reconnaissent à son numéro ; un compte courant sans numéro
     prend le dernier relevé de compte (jamais celui d'une carte). Sans relevé, la date du journal."""
     ligne = conn.execute("SELECT id, nature, numero_compte, numero_carte FROM comptes WHERE nom = ?", (compte,)).fetchone()
@@ -343,7 +366,7 @@ def derniere_date_du_compte(conn: sqlite3.Connection, compte: str) -> str | None
             " OR lower(source) LIKE 'compte %')").fetchone()[0]
         if fin:
             return fin
-    return derniere_date(conn)
+    return fin_des_releves(conn)
 
 
 def annees(conn: sqlite3.Connection) -> list[int]:

@@ -44,7 +44,7 @@ Repères :
 - Une opération a une catégorie et une sous-catégorie ; « À classer » veut dire pas encore classée. categories
   donne la liste, avec la nature de chaque catégorie (Besoin, Envie, Épargne).
 - statut donne les années présentes et la date de la dernière opération : les chiffres ne vont pas plus loin que
-  le dernier import de relevés.
+  le dernier import de relevés ou la dernière lecture de la banque.
 - La surveillance (page « À vérifier » de Pécule) est calculée à la date de la dernière opération du journal (son
   champ au), pas à celle du jour : une charge « pas encore prélevée » peut simplement attendre le prochain import.
 - eau et electricite : les factures du compteur, les reçues (statut « réel ») puis celles que Pécule projette
@@ -71,6 +71,8 @@ Repères :
   foyer prévoit lui-même (vacances, travaux…) et combien garder par mois ou sur chaque prime pour les payer. qui_achete_quoi : les dépenses de chaque personne
   d'après ses cartes ; « Commun » est ce qui n'est à personne en particulier. bilan_de_l_annee : une année en cours se
   compare à la même période de l'année d'avant (comparaison), jamais à l'année entière.
+- Si la banque est reliée, les soldes sont les siens et ses opérations (banque : true) comptent déjà, en attendant le relevé qui
+  les complétera ; un achat par carte n'a son acheteur qu'une fois le relevé de la carte importé.
 - Une opération partagée entre plusieurs catégories apparaît en plusieurs lignes ; montant_releve est alors son montant
   entier sur le relevé.
 - comparer : deux périodes face à face, par catégorie et par commerce ; préfère-le à deux resume_periode quand on te
@@ -128,7 +130,7 @@ def _ou_erreur(calcul: Callable[..., dict], *arguments, **options) -> dict:
 
 
 _CHAMPS_OPERATION = ("date", "type", "categorie", "sous_categorie", "libelle", "montant", "compte", "commentaire",
-                     "budget", "pointee", "montant_releve")
+                     "budget", "pointee", "montant_releve", "banque")
 
 
 def creer(chemin: Path) -> MCPServer:

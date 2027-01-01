@@ -9,7 +9,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, timedelta
 
-from . import actions, epargne, recurrent
+from . import actions, banque_journal, epargne, recurrent
 from .argent import diviser
 from .db import transaction
 from .referentiels import compte_courant
@@ -25,16 +25,18 @@ def compte_suivi(conn: sqlite3.Connection) -> str | None:
     return compte_courant(conn)
 
 
-def _depart(conn: sqlite3.Connection, compte: str) -> int:
+def depart_des_releves(conn: sqlite3.Connection, compte: str) -> int:
     ligne = conn.execute("SELECT solde_depart FROM rapprochements WHERE compte = ?", (compte,)).fetchone()
     return ligne[0] if ligne else 0
 
 
 def solde_au(conn: sqlite3.Connection, compte: str, jour: date) -> int:
-    """Solde du compte au matin de `jour` : solde de départ + mouvements datés avant ce jour."""
+    """Solde du compte au matin de `jour` : solde de départ + mouvements datés avant ce jour. Si la banque est lue, le solde de
+    départ est celui qui amène au sien."""
     mouvements = conn.execute("SELECT coalesce(sum(CASE type WHEN 'Revenu' THEN montant ELSE -montant END), 0)"
                               " FROM operations WHERE compte = ? AND date < ?", (compte, jour.isoformat())).fetchone()[0]
-    return _depart(conn, compte) + mouvements
+    lu = banque_journal.depart(conn, compte)
+    return (depart_des_releves(conn, compte) if lu is None else lu) + mouvements
 
 
 def soldes_du_jour(conn: sqlite3.Connection, compte: str | None, annee: int) -> list[dict]:

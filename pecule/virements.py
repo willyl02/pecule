@@ -6,8 +6,9 @@ arrive, Pécule la relie et la classe : au livret, dont le solde suit, ou hors b
 ni un revenu). Une ligne du bon montant qui ne ressemble pas à un virement est proposée, jamais prise d'office ; refusée, elle ne
 revient plus pour ce virement. Un paiement PayPal n'est proposé que si PayPal est un des deux bouts.
 
-Entre-temps, la banque reliée peut déjà l'annoncer : le virement est dit « à la banque ». Rien n'est écrit pour autant,
-c'est toujours le relevé qui le classe et fait suivre les soldes.
+Entre-temps, la banque reliée peut déjà l'avoir. Si elle compte au journal (`banque_journal`), sa ligne provisoire est
+reliée comme celle d'un relevé, qui la complétera. Sinon, ou tant qu'elle ne fait que l'annoncer, le virement est dit « à la
+banque » et rien n'est écrit.
 """
 from __future__ import annotations
 
@@ -171,6 +172,11 @@ def _a_la_banque(conn: sqlite3.Connection, virements: list[dict]) -> dict[tuple[
     from .banque import en_attente
     cherches = [(v, c) for v in virements for c in v["cotes"] if c["_operation_id"] is None]
     lues = en_attente(conn) if cherches else []
+    for r in conn.execute("SELECT compte, substr(date, 1, 10) AS date, CASE type WHEN 'Revenu' THEN montant ELSE -montant END AS montant"
+                          " FROM releve WHERE banque IS NOT NULL AND id IN (SELECT operation_id FROM virements_operations)"):
+        deja = next((o for o in lues if all(o[k] == r[k] for k in ("compte", "date", "montant"))), None)
+        if deja:                            # sa ligne provisoire est déjà celle d'un virement
+            lues.remove(deja)
     paires = []
     for v, c in cherches:
         signe = -1 if c["cote"] == "depart" else 1
@@ -200,7 +206,7 @@ def lister(conn: sqlite3.Connection) -> list[dict]:
         limite = (date.fromisoformat(v["date"]) + timedelta(days=APRES)).isoformat()
         for c in v["cotes"]:
             op_id = c.pop("_operation_id")
-            o = op_id and conn.execute("SELECT id, date, libelle, montant FROM releve WHERE id = ?", (op_id,)).fetchone()
+            o = op_id and conn.execute("SELECT id, date, libelle, montant, banque IS NOT NULL AS banque FROM releve WHERE id = ?", (op_id,)).fetchone()
             c["operation"] = dict(o) if o else None
             c["banque"] = annonces.get((v["id"], c["cote"]))
             c["propositions"] = [] if op_id else [{k: o[k] for k in ("id", "date", "libelle", "montant")}

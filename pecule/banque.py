@@ -1,8 +1,8 @@
-"""La connexion à la banque, en complément des relevés : le solde et les opérations de chaque jour.
+"""La connexion à la banque : le solde et les opérations de chaque jour.
 
-Ce que la banque annonce reste à part du journal et de tous les calculs. Une lecture remplace la précédente (un achat
-annoncé puis débité ne compte donc pas deux fois) et une opération « attend son relevé » tant qu'aucune ligne du journal
-n'a son montant à trois jours près. La banque ne dit pas quelle carte a payé : c'est le relevé de la carte qui le dit.
+Une lecture remplace la précédente (un achat annoncé puis débité ne compte donc pas deux fois) et une opération « attend son
+relevé » tant qu'aucune ligne d'un relevé n'a son montant à trois jours près. La banque ne dit pas quelle carte a payé :
+c'est le relevé de la carte qui le dit. Ce que les comptes et le journal en font est dans `banque_journal`.
 
 Une lecture sans personne devant l'écran est limitée à quatre en vingt-quatre heures par la loi. Pécule compte toutes les
 siennes comme ça (il ne dit pas à la banque qui regarde) : trois au plus toutes seules, et il en reste toujours une à la main.
@@ -19,23 +19,22 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from . import actions, banque_api, classement, db, epargne, journal, referentiels
+from . import actions, banque_api, banque_journal, classement, db, epargne, journal, referentiels
 from .argent import arrondir
 from .banque_api import ErreurBanque
+from .banque_journal import ANCIENNE, ECART
 from .db import transaction
 
 log = logging.getLogger(__name__)
 
 PAYS = "FR"
 JOURS_LUS, JOURS_MAX = 35, 85             # jours demandés à la banque : au moins, et au plus si le relevé est ancien
-ECART = 3                                 # jours entre la banque et la ligne du relevé
-TOUTES_LES = timedelta(hours=8)
+TOUTES_LES, UNE_FOIS = timedelta(hours=8), timedelta(hours=20)      # trois fois, ou une fois par jour
 PAR_JOUR, JOURNEE = 4, timedelta(hours=24)   # lectures permises par la loi
 PERIMEE = timedelta(hours=36)             # au-delà, le témoin signale une lecture ancienne
 APRES_ECHEC = timedelta(hours=6)
 DUREE = timedelta(days=180)               # ce que la loi permet au plus ; certaines banques donnent moins
 BIENTOT = 14                              # jours avant la fin où Pécule propose de renouveler
-ANCIENNE = 7                              # jours avant la fin du relevé : là, une ligne devrait déjà être en face
 ATTENTE = 30 * 60                         # secondes pour donner son accord à la banque
 SOLDES = ("CLBD", "ITBD", "OPBD", "CLAV", "ITAV", "XPCD")      # du plus comparable au moins sûr
 COMPTABLES = {"CLBD", "ITBD"}
@@ -258,7 +257,8 @@ def rattacher(conn: sqlite3.Connection, personne_id: int | None, id: int, ref: s
         raise ValueError("Ce compte de Pécule est déjà relié à un autre compte de la banque.")
     genre, _, quoi = ref.partition(":")
     with transaction(conn):
-        conn.execute("UPDATE banque_comptes SET compte_id = ?, livret_id = ?, solde = NULL, solde_au = NULL WHERE id = ?",
+        conn.execute("DELETE FROM operations WHERE banque = ?", (id,))
+        conn.execute("UPDATE banque_comptes SET compte_id = ?, livret_id = ?, solde = NULL, solde_au = NULL, lu_le = NULL WHERE id = ?",
                      (quoi if genre == "compte" else None, quoi if genre == "livret" else None, id))
         conn.execute("DELETE FROM banque_operations WHERE banque_compte_id = ?", (id,))
         conn.execute("UPDATE banque_connexions SET lue_le = NULL WHERE id = ?", (compte["connexion_id"],))
@@ -266,7 +266,7 @@ def rattacher(conn: sqlite3.Connection, personne_id: int | None, id: int, ref: s
 
 
 def deconnecter(conn: sqlite3.Connection, personne_id: int | None, id: int) -> None:
-    """Oublie la connexion et ce qu'elle a lu ; la banque en est prévenue si c'est possible."""
+    """Oublie la connexion et ce qu'elle a lu, lignes provisoires comprises ; la banque en est prévenue si c'est possible."""
     ligne = conn.execute("SELECT banque, session FROM banque_connexions WHERE id = ?", (id,)).fetchone()
     if ligne is None:
         return
@@ -275,6 +275,7 @@ def deconnecter(conn: sqlite3.Connection, personne_id: int | None, id: int) -> N
     except ErreurBanque:
         pass                               # déjà finie, ou pas de réseau : elle s'éteindra à sa date
     with transaction(conn):
+        conn.execute("DELETE FROM operations WHERE banque IN (SELECT id FROM banque_comptes WHERE connexion_id = ?)", (id,))
         conn.execute("DELETE FROM banque_connexions WHERE id = ?", (id,))
         actions.noter(conn, personne_id, "banque déconnectée", ligne["banque"])
 
@@ -289,7 +290,7 @@ def oublier_cle(conn: sqlite3.Connection, personne_id: int | None) -> None:
 def _depuis(conn: sqlite3.Connection, compte_id: int, aujourdhui: date) -> date:
     """Assez loin pour rejoindre le dernier relevé importé."""
     nom = conn.execute("SELECT nom FROM comptes WHERE id = ?", (compte_id,)).fetchone()["nom"]
-    au = _jour(journal.derniere_date_du_compte(conn, nom))
+    au = _jour(journal.fin_des_releves_du_compte(conn, nom))
     voulu = min(aujourdhui - timedelta(days=JOURS_LUS), au - timedelta(days=ECART) if au else aujourdhui)
     return max(voulu, aujourdhui - timedelta(days=JOURS_MAX))
 
@@ -323,8 +324,8 @@ def lire(conn: sqlite3.Connection, id: int) -> None:
             client, lus = banque_api.api(), []
             for c in comptes:
                 solde = _solde(client.appel("GET", f"/accounts/{c['uid']}/balances"))
-                lus.append((c["id"], solde, _operations(client, c["uid"], _depuis(conn, c["compte_id"], aujourdhui))
-                            if c["compte_id"] else []))
+                depuis = _depuis(conn, c["compte_id"], aujourdhui) if c["compte_id"] else None
+                lus.append((c["id"], solde, depuis, _operations(client, c["uid"], depuis) if depuis else []))
         except ErreurBanque as e:
             conn.execute("UPDATE banque_connexions SET essai_le = ?, erreur = ?, finie = ? WHERE id = ?",
                          (quand.isoformat(), str(e), int(e.genre == "fin"), id))
@@ -332,9 +333,11 @@ def lire(conn: sqlite3.Connection, id: int) -> None:
                 conn.execute("INSERT INTO banque_lectures (connexion_id, le, refusee) VALUES (?, ?, 1)", (id, quand.isoformat()))
             raise
         with transaction(conn):
-            for compte_id, solde, operations in lus:
+            for compte_id, solde, depuis, operations in lus:
                 if solde:
                     conn.execute("UPDATE banque_comptes SET solde = ?, solde_au = ?, solde_sur = ? WHERE id = ?", (*solde, compte_id))
+                conn.execute("UPDATE banque_comptes SET lu_le = ?, lues_depuis = ? WHERE id = ?",
+                             (quand.isoformat(), depuis and depuis.isoformat(), compte_id))
                 conn.execute("DELETE FROM banque_operations WHERE banque_compte_id = ?", (compte_id,))
                 conn.executemany("INSERT INTO banque_operations (banque_compte_id, date, libelle, montant, carte, passee)"
                                  f" VALUES ({compte_id}, :date, :libelle, :montant, :carte, :passee)", operations)
@@ -343,6 +346,7 @@ def lire(conn: sqlite3.Connection, id: int) -> None:
             conn.execute("DELETE FROM banque_lectures WHERE le <= ? OR (connexion_id = ? AND refusee = 1)",
                          ((quand - JOURNEE).isoformat(), id))
             conn.execute("INSERT INTO banque_lectures (connexion_id, le) VALUES (?, ?)", (id, quand.isoformat()))
+        banque_journal.suivre(conn)
 
 
 def lectures(conn: sqlite3.Connection, id: int) -> dict:
@@ -365,10 +369,13 @@ def lire_si_besoin(conn: sqlite3.Connection) -> int:
     """Les lectures faites toutes seules. Rend combien ont eu lieu."""
     if not banque_api.etat()["configuree"]:
         return 0
-    quand, faites = _maintenant(), 0
+    rythme = banque_journal.reglages(conn)["rythme"]
+    if not rythme:
+        return 0
+    quand, faites, intervalle = _maintenant(), 0, TOUTES_LES if rythme == 3 else UNE_FOIS
     for c in conn.execute("SELECT * FROM banque_connexions WHERE finie = 0 AND id IN (SELECT connexion_id FROM banque_comptes"
                           " WHERE compte_id IS NOT NULL OR livret_id IS NOT NULL)").fetchall():
-        if c["lue_le"] and quand - datetime.fromisoformat(c["lue_le"]) < TOUTES_LES:
+        if c["lue_le"] and quand - datetime.fromisoformat(c["lue_le"]) < intervalle:
             continue
         if c["essai_le"] and quand - datetime.fromisoformat(c["essai_le"]) < APRES_ECHEC:
             continue
@@ -384,34 +391,17 @@ def lire_si_besoin(conn: sqlite3.Connection) -> int:
 
 # ------------------------------------------------------------------- rapprocher
 def en_attente(conn: sqlite3.Connection, compte_id: int | None = None) -> list[dict]:
-    """Les opérations lues à la banque qu'aucune ligne du journal n'a encore : même montant, à trois jours près, les plus
+    """Les opérations lues à la banque qu'aucune ligne d'un relevé n'a encore : même montant, à trois jours près, les plus
     proches d'abord. Un achat par carte se cherche aussi sur les comptes de carte."""
-    lues = [dict(r) for r in conn.execute(
-        "SELECT o.*, c.nom AS compte, c.id AS compte_id FROM banque_operations o JOIN banque_comptes b ON b.id = o.banque_compte_id"
-        " JOIN comptes c ON c.id = b.compte_id ORDER BY o.date DESC, o.id")]
+    lues = banque_journal.lues(conn)
     if not lues:
         return []
-    cartes = {r[0] for r in conn.execute("SELECT nom FROM comptes WHERE nature = 'carte'")}
-    marge = timedelta(days=ECART)
-    par_montant: dict[int, list] = {}
-    for r in conn.execute("SELECT id, substr(date, 1, 10) AS jour, compte, CASE type WHEN 'Revenu' THEN montant ELSE -montant END AS montant"
-                          " FROM releve WHERE date >= ?", ((_jour(lues[-1]["date"]) - marge).isoformat(),)):
-        par_montant.setdefault(r["montant"], []).append(r)
-    paires = []
-    for o in lues:
-        for r in par_montant.get(o["montant"], []):
-            ecart = abs((_jour(r["jour"]) - _jour(o["date"])).days)
-            if ecart <= ECART and (r["compte"] == o["compte"] or (o["carte"] and r["compte"] in cartes)):
-                paires.append((ecart, o["id"], r["id"]))
-    vues, servies = set(), set()
-    for _, operation_, ligne in sorted(paires):
-        if operation_ not in vues and ligne not in servies:
-            vues.add(operation_)
-            servies.add(ligne)
+    cartes = banque_journal.cartes(conn)
+    vues, _ = banque_journal.apparier(lues, banque_journal.lignes_des_releves(conn, lues), cartes)
     classeur = classement.charger_classeur(conn)
     fins: dict[str, str] = {}              # jusqu'où vont les relevés : du compte, et du plus en retard des comptes de carte
     for nom in {o["compte"] for o in lues} | cartes:
-        fins[nom] = journal.derniere_date_du_compte(conn, nom) or ""
+        fins[nom] = journal.fin_des_releves_du_compte(conn, nom) or ""
     fin_cartes = min((fins[c] for c in cartes), default="9999")
     attente = []
     for o in lues:
@@ -426,9 +416,9 @@ def en_attente(conn: sqlite3.Connection, compte_id: int | None = None) -> list[d
 
 
 def _ecart(conn: sqlite3.Connection, b: sqlite3.Row, attente: list[dict]) -> int | None:
-    """Solde de la banque − (solde de Pécule + ce qui attend son relevé) ; None quand la comparaison n'aurait pas de sens :
+    """Solde de la banque − (solde d'après les relevés + ce qui attend le sien) ; None quand la comparaison n'aurait pas de sens :
     solde de départ inconnu, solde non comptable, ou achats d'une carte à débit différé dont le débit groupé manque."""
-    from .tableau_de_bord import solde_au
+    from .tableau_de_bord import depart_des_releves
     nom = conn.execute("SELECT nom FROM comptes WHERE id = ?", (b["compte_id"],)).fetchone()["nom"]
     if b["solde"] is None or not b["solde_sur"] or not conn.execute(
             "SELECT 1 FROM rapprochements WHERE compte = ?", (nom,)).fetchone():
@@ -437,20 +427,22 @@ def _ecart(conn: sqlite3.Connection, b: sqlite3.Row, attente: list[dict]) -> int
     differe = conn.execute("SELECT 1 FROM comptes WHERE nature = 'carte'").fetchone()
     if differe and any(o["carte"] for o in siennes):
         return None
-    return b["solde"] - solde_au(conn, nom, date.max) - sum(o["montant"] for o in siennes)
+    lignes = conn.execute("SELECT coalesce(sum(CASE type WHEN 'Revenu' THEN montant ELSE -montant END), 0) FROM operations"
+                          " WHERE compte = ? AND banque IS NULL", (nom,)).fetchone()[0]
+    return b["solde"] - depart_des_releves(conn, nom) - lignes - sum(o["montant"] for o in siennes)
 
 
 def apercu(conn: sqlite3.Connection, compte_id: int | None = None) -> dict:
     """Pour les pages des comptes : le solde lu à la banque et ce qui attend son relevé. `connectee` : il y a une banque."""
-    lignes = conn.execute("SELECT * FROM banque_connexions").fetchall()
+    lignes, principale = conn.execute("SELECT * FROM banque_connexions").fetchall(), banque_journal.principale(conn)
     if not lignes:
-        return {"connectee": False, "soldes": {}, "attente": [], "lue_le": None, "souci": None, "temoin": None}
+        return {"connectee": False, "principale": principale, "soldes": {}, "attente": [], "lue_le": None, "souci": None, "temoin": None}
     attente = en_attente(conn, compte_id)
-    soldes = {r["compte_id"]: {"solde": r["solde"], "au": r["solde_au"], "ecart": _ecart(conn, r, attente)} for r in conn.execute(
+    soldes = {r["compte_id"]: {"solde": r["solde"], "au": r["solde_au"], "lu_le": r["lu_le"], "ecart": _ecart(conn, r, attente)} for r in conn.execute(
         "SELECT * FROM banque_comptes WHERE compte_id IS NOT NULL AND solde IS NOT NULL")
         if compte_id in (None, r["compte_id"])}
     lues = [c["lue_le"] for c in lignes if c["lue_le"]]
-    return {"connectee": True, "soldes": soldes, "attente": attente, "lue_le": min(lues) if lues else None,
+    return {"connectee": True, "principale": principale, "soldes": soldes, "attente": attente, "lue_le": min(lues) if lues else None,
             "souci": next((c["erreur"] for c in lignes if c["erreur"]), None), "temoin": temoin(conn, date.today())}
 
 
@@ -505,7 +497,7 @@ def etat(conn: sqlite3.Connection, aujourdhui: date, nom_reseau: str | None) -> 
     maintenant = time.monotonic()
     return {"cle": {k: cle[k] for k in ("configuree", "nom", "active")}, "retour": {"adresse": adresse, "automatique": automatique},
             "attente": any(a["expire"] > maintenant for a in _ATTENTES.values()),
-            "connexions": connexions(conn, aujourdhui), "cibles": cibles(conn)}
+            "connexions": connexions(conn, aujourdhui), "cibles": cibles(conn), "reglages": banque_journal.reglages(conn)}
 
 
 class Lecteur:
@@ -523,7 +515,7 @@ class Lecteur:
             self._fil.start()
 
     def _tourner(self) -> None:
-        pause = self.PREMIER
+        pause, premier = self.PREMIER, True
         while True:
             time.sleep(pause)
             pause = self.ATTENTE
@@ -532,6 +524,9 @@ class Lecteur:
             try:
                 conn = db.connecter(self._chemin)
                 try:
+                    if premier:             # ce que la dernière lecture a laissé, avant même d'en faire une autre
+                        premier = False
+                        banque_journal.suivre(conn)
                     lire_si_besoin(conn)
                 finally:
                     conn.close()

@@ -48,8 +48,8 @@ const GUIDE = [
     (que des paiements par carte, sous un numéro à quatre chiffres : une carte). Pour un compte dans une autre banque, vois
     « Les fichiers d'une autre banque ».</p>
     <p>Un aperçu montre d'abord, fichier par fichier, les lignes nouvelles et celles déjà présentes (ignorées) ; rien n'est
-    écrit avant « Importer ». Une sauvegarde est faite juste avant. Le badge « Journal à jour au » dit jusqu'où vont les
-    relevés chargés.</p>
+    écrit avant « Importer ». Une sauvegarde est faite juste avant. Le badge « Journal à jour au » (« Relevés au » si ta
+    banque est reliée) dit jusqu'où vont les relevés chargés.</p>
     <p>Plus court : la barre tout en haut du <a href="#/tableau-de-bord">Tableau de bord</a> (« Relevés CSV », « PayPal »,
     « Facture d'eau », « Facture d'électricité », « Impôts et taxes ») ouvre le choix des fichiers, puis Importer en montre
     l'aperçu. Tu peux aussi y déposer tes fichiers. Si un autre programme (un antivirus,
@@ -60,7 +60,8 @@ const GUIDE = [
     reste à classer. Il reste en tête de la page Importer.</p>
     <p><b>Le rappel</b> : quand un relevé a plus de 10 jours de retard, un bandeau le dit en haut du Tableau de bord et le
     badge « Journal à jour au » change de couleur. « Plus tard » le repousse de trois jours, pour toi seulement. Le délai
-    se règle dans Importer, au-dessus du journal des imports (« jamais » l'arrête).</p>`],
+    se règle dans Importer, au-dessus du journal des imports (« jamais » l'arrête). Un compte lu à la banque n'est jamais en
+    retard ; les relevés des cartes, si.</p>`],
   ["bank", "Les fichiers d'une autre banque",
    `<p>Un compte ailleurs ? Dépose son fichier dans <a href="#/importer">Importer</a>, comme les autres. Pécule lit les formats
     d'échange des banques, <b>OFX</b>, <b>QIF</b> et <b>CAMT.053</b> (.xml), et les tableaux <b>CSV</b> ou <b>.xlsx</b>, dont il
@@ -204,20 +205,27 @@ const GUIDE = [
     appareils.</p>`],
   ["bank", "Lire ta banque chaque jour",
    `<p>Dans ${reglage("banque", "Connexion à la banque")}, un guide en cinq étapes relie Pécule à ta banque (un quart d'heure, une seule
-    fois). Ensuite, trois fois par jour tant qu'il est ouvert, Pécule lit le <b>solde</b> et les <b>dernières opérations</b>.</p>
-    <p>Tu les vois dans <a href="#/comptes">Comptes</a> : le solde de la banque à côté de celui de Pécule, et « <b>Pas encore sur tes
-    relevés</b> », les opérations que tes CSV n'ont pas encore apportées. Elles ne comptent dans aucun calcul : continue d'importer tes
-    relevés, eux seuls disent quelle carte a payé, donc <b>qui a acheté quoi</b>. À l'import, chaque ligne quitte la liste.</p>
+    fois). Ensuite, trois fois par jour tant qu'il est ouvert, Pécule lit le <b>solde</b> et les <b>dernières opérations</b>. En haut à
+    droite, « Banque lue le… à… » donne la date et l'heure de la dernière lecture.</p>
+    <p><b>La banque d'abord</b> : le solde de tes comptes (et des livrets reliés) est celui de la banque, partout dans Pécule. Ses opérations
+    débitées entrent tout de suite au Journal, avec l'étiquette « banque », et comptent dans les dépenses, les budgets et la projection. Un
+    achat seulement annoncé attend d'être débité.</p>
+    <p><b>Tes relevés complètent</b> : à l'import, la ligne du relevé prend la place de celle de la banque, avec son libellé et la carte qui a
+    payé, donc <b>qui a acheté quoi</b>. Rien ne compte deux fois, et ce que tu avais classé ou partagé à la main reste. Les jours d'avant se
+    recalent pour arriver au solde de la banque. Tant que les relevés des cartes manquent, le bilan d'un mois les attend.</p>
+    <p>Pour changer : ${reglage("banque", "Connexion à la banque")} → « Ce que Pécule en fait ». « <b>Les relevés d'abord</b> » montre la banque à
+    côté, sans la compter ; le rythme de lecture se règle au même endroit.</p>
+    <p>Dans <a href="#/comptes">Comptes</a>, « <b>Pas encore sur tes relevés</b> » liste ce que tes CSV n'ont pas encore apporté.</p>
     <p>En haut à gauche, la <b>pastille</b> à droite du logo de ta banque dit où en est la connexion : <b>verte</b>, tout va bien ; <b>orange</b>,
     à regarder (l'accès finit bientôt, la dernière lecture a échoué ou date) ; <b>rouge</b>, l'accès est fini. Passe la souris dessus pour
     la raison, clique pour ouvrir les Réglages.</p>
     <p>Le bouton aux <b>deux flèches</b>, juste à côté, lit la banque tout de suite. Son petit chiffre est le nombre de lectures qui restent :
     la loi en permet <b>quatre par 24 heures</b>. Pécule en fait trois au plus tout seul et t'en garde toujours une. À zéro, le bouton dit
     l'heure de la prochaine.</p>
-    <p>Un <b>virement noté</b> dans Comptes passe à « <b>Vu à la banque</b> » dès qu'elle l'annonce : il n'est plus à surveiller. Il passe à
-    « Retrouvé », et les soldes de Pécule suivent, quand tu importes le relevé.</p>
-    <p>« Tout concorde » veut dire que le solde de la banque est exactement celui de Pécule plus ce qui attend. Avec des cartes à débit
-    différé, Pécule ne le dit que quand aucun achat n'attend, car la banque ne montre pas le débit groupé.</p>
+    <p>Un <b>virement noté</b> dans Comptes est « Retrouvé » dès que la banque l'a passé, et le solde du livret suit. « Vu à la banque » : elle
+    l'annonce seulement, ou Pécule hésite et te demande si c'est le bon.</p>
+    <p>« Tes relevés disent pareil » : les relevés et ce qui les attend donnent exactement le solde de la banque. Sinon, Pécule écrit ce
+    qu'ils donnent : un relevé manque peut-être, ou le solde de départ n'est pas le bon.</p>
     <p>Pécule passe par Enable Banking, un service agréé, en <b>lecture seule</b> : rien ne peut être payé ni déplacé. Ton code de banque se tape
     sur le site de la banque, jamais dans Pécule. L'accord se redonne tous les trois à six mois : « À traiter » te prévient.</p>`],
   ["bank", "Le logo et le site de ta banque",

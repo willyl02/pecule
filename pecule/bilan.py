@@ -12,7 +12,7 @@ from datetime import datetime
 from . import actions, patrimoine, tendances
 from .argent import diviser
 from .db import transaction
-from .journal import derniere_date
+from .journal import date_complete
 from .tableau_de_bord import taux_epargne
 
 LONGUEUR_MAX = 4000
@@ -41,7 +41,7 @@ def _fin_du_mois(mois: str) -> str:
 def mois_par_defaut(conn: sqlite3.Connection) -> str | None:
     """Le dernier mois complet : celui du dernier relevé s'il s'arrête au dernier jour du mois, sinon le mois d'avant ;
     si ce mois n'a pas d'opération, le dernier mois qui en a (en cours, donc)."""
-    frontiere = derniere_date(conn)
+    frontiere = date_complete(conn)
     if not frontiere:
         return None
     mois = frontiere[:7]
@@ -142,7 +142,7 @@ def calculer(conn: sqlite3.Connection, mois: str) -> dict:
     disponibles = _verifier(conn, mois)
     i = disponibles.index(mois)
     avant = disponibles[max(0, i - 12):i]
-    frontiere = derniere_date(conn)
+    frontiere = date_complete(conn)
     plus = [dict(r) for r in conn.execute(
         "SELECT date, libelle, categorie, sous_categorie, montant FROM operations WHERE budget = 1"
         " AND type = 'Dépense' AND substr(date, 1, 7) = ? ORDER BY montant DESC, date, id LIMIT 5", (mois,))]

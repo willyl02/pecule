@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, StrictInt
 
-from .. import banque, banque_api, config, virements
+from .. import banque, banque_api, banque_journal, config, virements
 from ..personnes import Personne
 from .securite import conn, nom_tailscale, personne
 
@@ -50,6 +50,17 @@ class Cible(BaseModel):
 
 @routeur.get("/banque")
 def lire_etat(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
+    return _etat(c, request)
+
+
+class Reglages(BaseModel):
+    mode: str | None = None
+    rythme: StrictInt | None = None
+
+
+@routeur.put("/banque/reglages")
+def regler(corps: Reglages, request: Request, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    banque_journal.regler(c, qui.id, mode=corps.mode, rythme=corps.rythme)
     return _etat(c, request)
 
 
@@ -111,7 +122,7 @@ def rattacher(id: int, corps: Cible, request: Request, c: sqlite3.Connection = D
 
 
 def _virements_vus(c: sqlite3.Connection) -> set[int]:
-    return {v["id"] for v in virements.lister(c) if v["statut"] == "à la banque"}
+    return {v["id"] for v in virements.lister(c) if v["statut"] in ("à la banque", "retrouvé")}
 
 
 @routeur.post("/banque/lire")

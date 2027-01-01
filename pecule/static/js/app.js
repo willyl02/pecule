@@ -140,7 +140,7 @@ function installerChrome() {
   $("#barre-bas").addEventListener("click", (e) => { if (e.target.closest("[data-menu]")) basculerMenu(); });
   peindreNav();
   peindreBarre();
-  temoin.demarrer(() => { if (MONTRENT_LA_BANQUE.includes(pageCourante()) && !document.querySelector("dialog[open]")) router(); });
+  temoin.demarrer(() => { rafraichirMoi().catch(() => {}); if (MONTRENT_LA_BANQUE.includes(pageCourante()) && !document.querySelector("dialog[open]")) router(); });
   demarrerAlerte($("#mj-alerte"));   // « Une nouvelle version est disponible ! »
 }
 
@@ -159,7 +159,7 @@ function peindreBarre() {
   badge.hidden = !moi.journal_a_jour;
   badge.classList.toggle("en-retard", Boolean(moi.journal_en_retard));
   badge.title = moi.journal_en_retard ? `${moi.journal_en_retard} jours de retard : importe le relevé` : "Importer un relevé";
-  badge.innerHTML = moi.journal_a_jour ? `${icone("calendar")}Journal à jour au ${dateCourte(moi.journal_a_jour)}` : "";
+  badge.innerHTML = moi.journal_a_jour ? `${icone("calendar")}${moi.banque_principale ? "Relevés" : "Journal à jour"} au ${dateCourte(moi.journal_a_jour)}` : "";
   const ou = moi.login ? `par Tailscale (${moi.login})` : "sur ce PC";
   $("#who").innerHTML = `${icone("user")}<span>${echapper(moi.nom)}</span>`;
   $("#who").title = `Connecté ${ou}`;

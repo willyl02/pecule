@@ -9,7 +9,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, timedelta
 
-from . import actions, journal, personnes, referentiels
+from . import actions, banque_journal, journal, personnes, referentiels
 from .db import transaction
 from .tableau_de_bord import compte_suivi
 
@@ -45,20 +45,20 @@ def _releves(conn: sqlite3.Connection) -> dict[str, str]:
     if suivi:
         au = journal.derniere_date_du_compte(conn, suivi)
         if au:
-            dates[suivi] = au
+            dates[suivi] = au                # la banque lue chaque jour vaut un relevé du compte
     for source, fin in conn.execute("SELECT source, max(fin) FROM imports WHERE lower(source) LIKE 'carte %'"
                                     " AND fin IS NOT NULL GROUP BY lower(source)"):
         nom = referentiels.compte_pour_carte(conn, source.split()[-1]) or source
         dates[nom] = max(fin, dates.get(nom, ""))
     for nom, fin in conn.execute("SELECT c.nom, max(i.fin) FROM imports i JOIN comptes c ON c.id = i.compte_id"     # les autres banques
                                  " WHERE c.nature <> 'carte' AND i.fin IS NOT NULL GROUP BY c.id"):
-        dates.setdefault(nom, fin)
+        dates.setdefault(nom, max(fin, banque_journal.jour_lu(conn, nom) or ""))
     return dates
 
 
 def etat(conn: sqlite3.Connection, aujourdhui: date, personne_id: int | None = None) -> dict:
     limite, dates = seuil(conn), _releves(conn)
-    recent = max(dates.values(), default=None)
+    recent = min(max(dates.values()), journal.fin_des_releves(conn) or "9999") if dates else None    # les relevés, pas la banque
     retards = []
     for nom, au in dates.items():
         jour = date.fromisoformat(au[:10])

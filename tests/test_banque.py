@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 import pytest
 
 from fausse_banque import APPLICATION, BANQUE, RETOUR, il_y_a, installer, op, pem
-from pecule import a_traiter, banque, banque_api, config, epargne, mes_comptes, personnes, referentiels, surveillance, virements
+from pecule import a_traiter, banque, banque_api, banque_journal, config, epargne, mes_comptes, personnes, referentiels, surveillance, virements
 
 COURANT = "Compte courant"
 
@@ -37,6 +37,11 @@ def reliee(conn, service):
 def _ligne(conn, jour, montant, compte=COURANT):
     conn.execute("INSERT INTO operations (date, type, libelle, montant, compte) VALUES (?, ?, 'LIGNE EXEMPLE', ?, ?)",
                  (jour.isoformat(), "Dépense" if montant < 0 else "Revenu", abs(montant), compte))
+
+
+def _releves_d_abord(conn):
+    """La banque est seulement montrée à côté."""
+    banque_journal.regler(conn, None, mode="releves")
 
 
 def _carte(conn, n=0):
@@ -198,6 +203,7 @@ def test_une_operation_de_la_banque():
 
 
 def test_une_lecture_remplace_la_precedente(conn, service, reliee):
+    _releves_d_abord(conn)
     achat = op(il_y_a(3), -1250, "BOULANGERIE EXEMPLE", statut="OTHR")
     service.operations["courant"] = [achat, op(il_y_a(2), -900, "PRLV ASSURANCE EXEMPLE"), op(il_y_a(1), 5000, "VIR EXEMPLE")]
     banque.lire(conn, reliee)
@@ -321,6 +327,7 @@ def _livret(conn):
 
 
 def test_un_virement_attendu_est_vu_a_la_banque_puis_au_releve(conn, service, reliee):
+    _releves_d_abord(conn)
     _virement(conn, f"livret:{_livret(conn)}", _compte_courant(conn), 20000, il_y_a(1))
     un = lambda: virements.lister(conn)[0]
     fiche = lambda: mes_comptes.vue(conn, date.today())["comptes"][0]
@@ -343,6 +350,7 @@ def test_un_virement_attendu_est_vu_a_la_banque_puis_au_releve(conn, service, re
     ("PRLV ABONNEMENT EXEMPLE", -5000, 0, False), ("CB MAGASIN EXEMPLE", -5000, 0, False), ("PAYPAL EXEMPLE", -5000, 0, False),
     ("VIR EXEMPLE", 5000, 0, False), ("VIR EXEMPLE", -5001, 0, False)])
 def test_quelle_operation_de_la_banque_est_le_virement(conn, service, reliee, libelle, montant, jours, vu):
+    _releves_d_abord(conn)
     _virement(conn, _compte_courant(conn), f"livret:{_livret(conn)}", 5000, il_y_a(10))
     service.operations["courant"] = [op(il_y_a(10 + jours), montant, libelle)]
     banque.lire(conn, reliee)
@@ -350,6 +358,7 @@ def test_quelle_operation_de_la_banque_est_le_virement(conn, service, reliee, li
 
 
 def test_une_operation_ne_sert_qu_a_un_virement(conn, service, reliee):
+    _releves_d_abord(conn)
     l = _livret(conn)
     for jours in (4, 2):
         _virement(conn, _compte_courant(conn), f"livret:{l}", 5000, il_y_a(jours))

@@ -19,7 +19,7 @@ from datetime import date as Date
 from datetime import datetime
 from pathlib import PurePath
 
-from .. import actions, classement, credits, referentiels, releves_livrets, sauvegardes, virements
+from .. import actions, banque_journal, classement, credits, referentiels, releves_livrets, sauvegardes, virements
 from ..db import transaction
 from . import cartes, couverture, paypal
 from .dedoublonnage import Deduplicateur, DeduplicateurSouple
@@ -314,6 +314,7 @@ def _importer(conn: sqlite3.Connection, personne_id: int | None, fichiers: list[
             remarque = _remarque(f.connues, f.connues_par_reference, releve.ignorees)
         conn.execute("UPDATE imports SET lignes = ?, montant = ?, remarque = ? WHERE id = ?",
                      (f.nouvelles, f.montant, remarque, import_id))
+    banque_journal.reporter(conn)             # les lignes lues à la banque laissent la place à celles du relevé
     neutralises, ecarts = cartes.neutraliser(conn)
     rapprochement = paypal.rapprocher(conn)
     return _Resultat(resultats + en_erreur, neutralises, ecarts, rapprochement)

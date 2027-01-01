@@ -1,5 +1,20 @@
 # Historique des versions
 
+## 0.40.0 — La banque d'abord
+
+- **Tes soldes sont ceux de la banque**, partout : Comptes, Tableau de bord, projection, patrimoine, livrets reliés. Plus besoin
+  d'attendre un relevé.
+- **Ses opérations comptent tout de suite** dans le Journal (étiquette « banque »), les dépenses, les budgets et les virements notés. Un achat
+  seulement annoncé attend d'être débité.
+- **Tes relevés complètent** : à l'import, leur ligne prend la place de celle de la banque et dit quelle carte a payé, donc qui a acheté quoi.
+  Rien ne compte deux fois, et ton classement fait à la main reste.
+- **La date et l'heure de la dernière lecture**, en haut à droite, à côté de celle des relevés.
+- **Deux réglages** dans Connexion à la banque : « La banque d'abord » ou « Les relevés d'abord » (comme avant), et le rythme de
+  lecture (trois fois par jour, une fois, ou seulement à la main).
+- **Pécule apprend les libellés** : quand la banque et le relevé n'écrivent pas une opération pareil, il retient la correspondance, pour
+  reconnaître tes charges dès la lecture suivante.
+- **Le rappel d'import** ne réclame plus les relevés d'un compte lu à la banque, seulement ceux des cartes.
+
 ## 0.39.0 — Ta banque d'un coup d'œil
 
 - **Un témoin à droite du logo de ta banque** : vert, tout va bien ; orange, à regarder ; rouge, l'accès est fini. La souris dit pourquoi,

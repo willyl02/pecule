@@ -16,7 +16,7 @@ from .argent import diviser
 from .bilan import MOIS, mois_par_defaut
 from .classement import _normaliser
 from .echeancier import plus_mois
-from .journal import derniere_date
+from .journal import date_complete
 from .recurrences import GENERIQUES
 
 MOYENNES = {"moyenne-3": 3, "moyenne-6": 6, "moyenne-12": 12}
@@ -154,7 +154,7 @@ def calculer(conn: sqlite3.Connection, aujourdhui: date, *, du: str | None = Non
         debut = date.fromisoformat(f"{mois}-01")
         fin = debut.replace(day=calendar.monthrange(debut.year, debut.month)[1])
     autres = _references(conn, debut, fin, avec, _bornes(avec_du, avec_au) if avec == "dates" else None)
-    derniere = derniere_date(conn)
+    derniere = date_complete(conn)
     releve = date.fromisoformat(derniere[:10]) if derniere else None
     en_cours = releve is not None and debut <= releve < fin
     arret = releve if en_cours and not entier else None
@@ -200,7 +200,7 @@ def cumul(conn: sqlite3.Connection, aujourdhui: date, *, mois: str | None = None
     """Les dépenses du mois additionnées jour après jour (le dernier du journal par défaut), face au mois d'avant et à la
     moyenne des trois mois d'avant. `courantes` : sans les charges, seulement les catégories à budget variable.
     `fin_estimee` : si la suite du mois ressemble à ces trois mois."""
-    derniere = derniere_date(conn)
+    derniere = date_complete(conn)
     releve = date.fromisoformat(derniere[:10]) if derniere else None
     if mois is None:
         mois = f"{releve or aujourdhui:%Y-%m}"

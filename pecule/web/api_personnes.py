@@ -13,6 +13,7 @@ from .. import (
     a_classer,
     actions,
     apparence,
+    banque_journal,
     claude_desktop,
     config,
     journal,
@@ -62,7 +63,7 @@ class PreferenceEnvoyee(BaseModel):
 def moi(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
     qui = request.state.personne
     commun = {"version": __version__, "annee": date.today().year, "annees": journal.annees(c),
-              "journal_a_jour": journal.derniere_date(c),
+              "journal_a_jour": journal.fin_des_releves(c), "banque_principale": banque_journal.jour_lu(c) is not None,
               "journal_en_retard": rappel_import.etat(c, date.today())["jours"], "local": request.state.local, "login": request.state.login,
               "demo": config.est_demo(),
               "claude_desktop": bool(request.state.local) and claude_desktop.est_installe(),

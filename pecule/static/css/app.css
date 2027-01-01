@@ -2355,6 +2355,16 @@ body.installation .barre-bas { display: none; }
 .bq-comptes small { display: block; color: var(--muted); font-size: 13px; }
 .bq-plus > summary { cursor: pointer; color: var(--ink-2); font-weight: 500; }
 .bq-plus[open] > summary { margin-bottom: 14px; }
+.bq-reglage { border: 0; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; min-width: 0; }
+.bq-reglage legend { padding: 0; margin-bottom: 8px; color: var(--ink-2); font-size: 14px; font-weight: 600; }
+.bq-rythme { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.bq-rythme legend { grid-column: 1 / -1; }
+.bq-choix { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 10px; cursor: pointer; font-size: 14.5px; }
+.bq-choix.choisi { border-color: var(--accent); background: var(--surface-2); }
+.bq-choix input { margin: 3px 0 0; accent-color: var(--accent); flex: none; }
+.bq-choix small { display: block; margin-top: 2px; color: var(--ink-2); font-size: 13.5px; line-height: 1.45; }
+.tb-tuile small small { display: block; }
+.bq-solde > svg { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
 .bq-ok, .bq-ecart { white-space: nowrap; }
 .bq-ok { color: var(--good); }
 .bq-ok svg { width: 12px; height: 12px; margin-right: 3px; vertical-align: -1px; }

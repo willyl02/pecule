@@ -7,7 +7,7 @@ import { icone } from "../icones.js";
 import { lireLaBanque, rafraichir as rafraichirTemoin, reste } from "../temoin.js";
 
 export const SECTION_BANQUE = {
-  id: "banque", titre: "Connexion à la banque", resume: "Lire le solde et les achats chaque jour", icone: "bank", afficher: banque,
+  id: "banque", titre: "Connexion à la banque", resume: "Soldes et achats lus chaque jour, et ce qu'ils changent", icone: "bank", afficher: banque,
 };
 
 const SITE = "https://enablebanking.com/cp/applications";
@@ -88,7 +88,7 @@ function carteConnexion(c, etat) {
   const choix = (x) => `<option value="">Ne pas suivre</option>${[...groupes].map(([genre, l]) => `<optgroup label="${echapper(genre)}">${l.map((y) =>
     `<option value="${y.ref}"${y.ref === x.ref ? " selected" : ""}>${echapper(y.nom)}</option>`).join("")}</optgroup>`).join("")}`;
   return `<section class="card tel-carte" data-connexion="${c.id}"><h3>${icone("bank")}${echapper(c.banque)}</h3>
-    <ul class="tel-etapes">${puce(acces)}${puce(c.lue_le ? [true, `Lue le ${quand(c.lue_le)}`, `Trois fois par jour, toute seule, quand Pécule est ouvert. À la main : ${reste(c.lectures)} (la loi en permet ${c.lectures.sur} par 24 heures).`]
+    <ul class="tel-etapes">${puce(acces)}${puce(c.lue_le ? [true, `Lue le ${quand(c.lue_le)}`, `${etat.reglages.rythme ? `${etat.reglages.rythme > 1 ? "Trois fois" : "Une fois"} par jour, toute seule, quand Pécule est ouvert.` : ""} À la main : ${reste(c.lectures)} (la loi en permet ${c.lectures.sur} par 24 heures).`]
     : [false, "Pas encore lue", suivis ? "Clique sur « Lire maintenant »." : "Dis d'abord quels comptes suivre."])}</ul>
     ${c.erreur ? `<p class="im-erreur" role="alert">${icone("warning")}<span>${echapper(c.erreur)}</span></p>` : ""}
     <div class="bq-comptes">${c.comptes.map((x) => `<label><span><b>${echapper(x.nom || "Compte")}</b><small>${x.fin_iban ? `numéro finissant par ${echapper(x.fin_iban)}` : ""}${
@@ -101,6 +101,20 @@ function carteConnexion(c, etat) {
   </section>`;
 }
 
+const MODES = [
+  ["banque", "La banque d'abord", "Tes soldes sont ceux de la banque, et ses opérations comptent dès qu'elle les a passées. Tes relevés les complètent ensuite : ils disent qui a acheté quoi."],
+  ["releves", "Les relevés d'abord", "Tes soldes et tes dépenses viennent des relevés importés. La banque est seulement montrée à côté, dans Comptes."]];
+const RYTHMES = [[3, "3 fois par jour"], [1, "1 fois par jour"], [0, "Seulement à la main"]];
+
+function comportement(r) {
+  const rangee = (nom, valeur, choisi, contenu) => `<label class="bq-choix${valeur === choisi ? " choisi" : ""}"><input type="radio" name="${nom}" value="${valeur}"${valeur === choisi ? " checked" : ""}>
+    <span>${contenu}</span></label>`;
+  return `<form class="card tel-carte" id="bq-comportement"><h3>${icone("settings")}Ce que Pécule en fait</h3>
+    <fieldset class="bq-reglage"><legend>Soldes et dépenses</legend>${MODES.map(([v, t, d]) => rangee("mode", v, r.mode, `<b>${t}</b><small>${d}</small>`)).join("")}</fieldset>
+    <fieldset class="bq-reglage bq-rythme"><legend>Lecture toute seule, quand Pécule est ouvert</legend>${RYTHMES.map(([v, t]) => rangee("rythme", v, r.rythme, t)).join("")}</fieldset>
+    <p class="tel-note">Vaut pour tout le foyer. Tu peux changer d'avis : tes relevés ne bougent pas. Seul le classement fait à la main sur une ligne « banque » serait à refaire.</p></form>`;
+}
+
 async function banque(boite, parametres) {
   courante = boite;
   dessiner(boite, await api.get("/api/banque"), parametres);
@@ -109,15 +123,17 @@ async function banque(boite, parametres) {
 function dessiner(boite, etat, parametres) {
   if (!etat.attente) attendue = null;
   const reliee = etat.connexions.length > 0;
-  boite.innerHTML = `<p class="st-intro">Ta banque donne chaque jour son <b>solde</b> et les <b>derniers achats</b>, à voir dans <a href="#/comptes">Comptes</a>. Tes relevés
-      restent la référence : continue de les importer, eux seuls disent qui a acheté quoi.</p>
+  boite.innerHTML = `<p class="st-intro">Ta banque donne chaque jour son <b>solde</b> et les <b>dernières opérations</b>, à voir dans <a href="#/comptes">Comptes</a>.
+      Tes relevés les complètent : eux seuls disent quelle carte a payé, donc qui a acheté quoi.</p>
     ${etat.demo ? `<p class="tel-ailleurs">${icone("info")}<span>En démonstration, Pécule ne se connecte à aucune banque.</span></p>` : ""}
     ${etat.connexions.map((c) => carteConnexion(c, etat)).join("")}
+    ${reliee ? comportement(etat.reglages) : ""}
     ${reliee ? `<details class="card tel-carte bq-plus"${attendue && !attendue.connexion ? " open" : ""}><summary>Relier une autre banque, ou changer de clé</summary>${guide(etat)}</details>`
     : `<section class="card tel-carte"><h3>${icone("bank")}Relier ma banque</h3><p class="tel-note">Environ un quart d'heure, une seule fois. Ensuite, un simple
         accord à redonner tous les trois à six mois.</p>${guide(etat)}</section>`}`;
   brancher(boite, etat, parametres);
   rafraichirTemoin(true);
+  parametres?.app?.rafraichirMoi().catch(() => {});
 }
 
 function brancher(boite, etat, parametres) {
@@ -198,6 +214,13 @@ function brancher(boite, etat, parametres) {
   }
 
   // ------------------------------------------------------------ une banque reliée
+  boite.querySelector("#bq-comportement")?.addEventListener("change", async (ev) => {
+    const { name, value } = ev.target;
+    const nouvel = await essayer(() => api.put("/api/banque/reglages", { [name]: name === "rythme" ? Number(value) : value }));
+    if (nouvel) api.toast(name === "rythme" ? "Rythme enregistré." : value === "banque" ? "Les soldes suivent maintenant la banque." : "Les soldes suivent maintenant tes relevés.", "ok");
+    redessiner(nouvel || etat);
+    boite.querySelector(`#bq-comportement input[name="${name}"]:checked`)?.focus();
+  });
   boite.querySelectorAll("select[data-compte]").forEach((s) => s.addEventListener("change", async () => {
     const nouvel = await essayer(() => api.put(`/api/banque/comptes/${s.dataset.compte}`, { ref: s.value }));
     redessiner(nouvel || etat);
@@ -207,7 +230,7 @@ function brancher(boite, etat, parametres) {
     redessiner(await api.get("/api/banque"));
   });
   agir("[data-action=deconnecter]", async (b) => {
-    if (!window.confirm("Déconnecter cette banque ? Ce qu'elle a lu s'efface ; tes relevés importés ne bougent pas.")) return;
+    if (!window.confirm("Déconnecter cette banque ? Ce qu'elle a lu s'efface, et tes soldes repartent des relevés. Tes relevés importés ne bougent pas.")) return;
     redessiner(await api.del(`/api/banque/${connexion(b)}`));
   });
 }

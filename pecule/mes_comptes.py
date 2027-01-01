@@ -1,7 +1,7 @@
 """Les comptes du foyer, hors livrets d'épargne : leur solde, ce qui est encore attendu et leurs mouvements.
 
-Le solde se compte comme au Tableau de bord : un solde de départ, plus toutes les lignes du compte. Tant que ce départ
-n'est pas connu, le solde ne s'invente pas : il se demande (un solde lu à une date suffit). Une carte à débit différé n'a
+Le solde se compte comme au Tableau de bord : celui de la banque si elle est lue, sinon un solde de départ, plus toutes les
+lignes du compte. Tant qu'aucun des deux n'est connu, le solde ne s'invente pas : il se demande (un solde lu à une date suffit). Une carte à débit différé n'a
 pas de solde, mais des achats pas encore débités.
 """
 from __future__ import annotations
@@ -10,7 +10,7 @@ import sqlite3
 from datetime import date as Date
 from datetime import timedelta
 
-from . import actions, journal, referentiels, virements
+from . import actions, banque_journal, journal, referentiels, virements
 from .db import transaction
 from .tableau_de_bord import MAINTENANT, compte_suivi, solde_au
 
@@ -25,11 +25,12 @@ def lister(conn: sqlite3.Connection) -> list[dict]:
 def _fiche(conn: sqlite3.Connection, c: dict, attente: list[dict], aujourdhui: Date) -> dict:
     nom, carte = c["nom"], c["nature"] == "carte"
     regle = conn.execute("SELECT 1 FROM rapprochements WHERE compte = ?", (nom,)).fetchone() is not None
+    lu = not carte and banque_journal.depart(conn, nom) is not None      # le solde vient de la banque
     fiche = {"id": c["id"], "nom": nom, "nature": c["nature"], "decouvert": c["decouvert"], "operations": c["operations"],
-             "au": journal.derniere_date_du_compte(conn, nom) if c["operations"] else None,
-             "solde": solde_au(conn, nom, Date.max) if regle and not carte else None, "a_debiter": None, "attendu": 0,
+             "au": journal.derniere_date_du_compte(conn, nom) if c["operations"] or lu else None,
+             "solde": solde_au(conn, nom, Date.max) if (regle or lu) and not carte else None, "lu": lu, "a_debiter": None, "attendu": 0,
              # le solde de départ du compte suivi se règle avec son rapprochement, au Tableau de bord
-             "reglable": not carte and not (regle and nom == compte_suivi(conn))}
+             "reglable": not carte and not lu and not (regle and nom == compte_suivi(conn))}
     if carte:
         fiche["a_debiter"] = conn.execute(
             "SELECT coalesce(sum(CASE type WHEN 'Dépense' THEN montant ELSE -montant END), 0) FROM operations"
@@ -88,7 +89,7 @@ def tableau(conn: sqlite3.Connection, id: int, aujourdhui: Date) -> dict:
     siens = [v for v in virements.lister(conn) if f"compte:{id}" in (v["de_ref"], v["vers_ref"])]
     fiche = _fiche(conn, compte, _attente(siens), aujourdhui)
     mouvements = [dict(r) for r in conn.execute(
-        "SELECT id, date, type, libelle, montant, categorie, sous_categorie FROM releve WHERE compte = ?"
+        "SELECT id, date, type, libelle, montant, categorie, sous_categorie, banque IS NOT NULL AS banque FROM releve WHERE compte = ?"
         " ORDER BY date DESC, id DESC LIMIT ?", (compte["nom"], DERNIERS))]
     return {"compte": fiche, "courbe": _courbe(conn, compte["nom"]) if fiche["solde"] is not None else [],
             "mouvements": mouvements, "virements": siens}

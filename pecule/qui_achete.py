@@ -30,7 +30,7 @@ def attribuer(conn: sqlite3.Connection, personne_id: int | None, compte_id: int,
 def calculer(conn: sqlite3.Connection, aujourdhui: date, *, annee: int | None = None, mois: str | None = None) -> dict:
     """Un mois (« AAAA-MM ») ou une année entière ; ni l'un ni l'autre : le dernier mois du journal."""
     if annee is None and mois is None:
-        mois = (journal.derniere_date(conn) or aujourdhui.isoformat())[:7]
+        mois = (journal.date_complete(conn) or aujourdhui.isoformat())[:7]
     periode = mois or f"{annee:04d}"
     personnes = [dict(r) for r in conn.execute("SELECT id, nom FROM personnes ORDER BY id")]
     comptes = [dict(r) for r in conn.execute("SELECT id, nom, nature, numero_carte, titulaire_id FROM comptes"

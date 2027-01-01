@@ -54,11 +54,15 @@ def test_relier_sa_banque_puis_la_lire(ouvrir, service):
     page.wait_for_selector("#bq-attente")
     texte = page.inner_text("#bq-attente")
     assert "MAGASIN EXEMPLE" in texte and "annoncée" in texte and "2 opérations" in texte
-    assert "1 opération plus ancienne" in texte
+    assert "1 opération plus ancienne" in texte and "comptent déjà" in page.text_content("#bq-attente")
     assert page.locator(".bq-solde").count() == 1
+    fiche = page.inner_text("#co-comptes [data-compte]:has(.bq-solde)")
+    assert "solde de la banque" in fiche and "lu le" in fiche
+    assert "Banque lue le" in page.inner_text("#badge-banque") and " à " in page.inner_text("#badge-banque")
+    assert "Relevés au" in page.inner_text("#badge-journal")
     capturer("banque-comptes")
     page.click("#co-comptes [data-compte]:has(.bq-solde)")
-    page.wait_for_selector("#bq-tuile")
+    page.wait_for_selector("#co-mouvements .bq-notes")
     service.operations["courant"].pop(0)
     page.click("[data-action=lire-banque]")
     page.wait_for_selector("#bq-attente >> text=1 opération,")
@@ -158,7 +162,7 @@ def test_le_temoin_lit_la_banque_et_reconnait_un_virement(ouvrir, service):
     page.evaluate("location.hash = '#/comptes'")
     page.wait_for_selector("#co-liste [data-statut='attendu']")
 
-    service.operations["courant"].append(op(il_y_a(0), 54321, "VIR INTERNE EXEMPLE"))
+    service.operations["courant"].append(op(il_y_a(0), 54321, "VIR INTERNE EXEMPLE", statut="OTHR"))     # seulement annoncé
     page.click("#rail .tm-lire")                                     # le bouton à côté du témoin : la page suit toute seule
     page.wait_for_selector(".toast >> text=Un virement attendu y est")
     page.wait_for_selector("#co-liste [data-statut='à la banque']")
@@ -170,6 +174,11 @@ def test_le_temoin_lit_la_banque_et_reconnait_un_virement(ouvrir, service):
     assert "-543,21" in page.inner_text("#lv-apres").replace("\u2212", "-")
     capturer("banque-livret")
 
+    service.operations["courant"][-1]["status"] = "BOOK"             # débité : la banque compte, sans attendre le relevé
+    page.click("#rail .tm-lire")
+    page.wait_for_selector("#lv-virements", state="detached")        # retrouvé : plus rien en cours, le solde du livret l'a compté
+    assert page.inner_text("#rail .tm-lire i") == "1"
+
     service.erreur = banque_api.ErreurBanque("La banque ne permet que quelques lectures par jour.", "limite")
     page.click("#rail .tm-lire")
     page.wait_for_selector("#rail .tm-attention")
@@ -177,3 +186,37 @@ def test_le_temoin_lit_la_banque_et_reconnait_un_virement(ouvrir, service):
     page.click("#rail .tm-point")
     page.wait_for_selector("[data-connexion] [data-action=lire][disabled]")
     assert [e for e in erreurs if "400" not in e] == []
+
+
+def test_les_reglages_et_le_journal(ouvrir, service):
+    """La banque d'abord, puis les relevés d'abord : les lignes de la banque vont et viennent du Journal."""
+    service.active = True
+    page, erreurs, capturer = ouvrir("reglages?section=banque", "#bq-guide")
+    _sans_fenetre(page)
+    _cle(page)
+    page.wait_for_selector(f"#bq-choisir option:has-text('{BANQUE}')", state="attached")
+    page.select_option("#bq-choisir select", BANQUE)
+    page.click("#bq-choisir button")
+    page.wait_for_selector("#bq-accord")
+    page.fill("#bq-retour input", f"{RETOUR}?code=abc&state={service.dernier['state']}")
+    page.click("#bq-retour button")
+    page.wait_for_selector("#bq-comportement")
+    assert page.is_checked("input[name=mode][value=banque]") and page.is_checked("input[name=rythme][value='3']")
+    capturer("banque-reglages")
+    page.evaluate("location.hash = '#/journal'")
+    page.wait_for_selector("#j-table .tag:text-is('banque')")
+    capturer("banque-journal")
+    page.evaluate("location.hash = '#/reglages?section=banque'")
+    page.click("#bq-comportement label:has-text('1 fois par jour')")
+    page.wait_for_selector(".toast >> text=Rythme enregistré")
+    page.wait_for_selector("[data-connexion] >> text=Une fois par jour")
+    page.click("#bq-comportement label:has-text(\"Les relevés d'abord\")")
+    page.wait_for_selector(".toast >> text=Les soldes suivent maintenant tes relevés")
+    assert page.locator("#bq-comportement input[name=mode]:checked").input_value() == "releves"
+    page.wait_for_selector("#badge-journal >> text=Journal à jour au")
+    page.evaluate("location.hash = '#/journal'")
+    page.wait_for_selector("#j-table tr[data-id]")
+    assert page.locator("#j-table .tag:text-is('banque')").count() == 0
+    page.evaluate("location.hash = '#/comptes'")
+    page.wait_for_selector("#bq-attente >> text=Elles ne comptent dans aucun calcul", state="attached")
+    assert not erreurs

@@ -347,7 +347,7 @@ function carteProjection(pr) {
   const intro = passe ? "Mois passé : tout vient du journal."
     : prevu ? `Mois à venir, tout projeté : il part du solde prévu fin ${MOIS[(Number(debut.slice(5, 7)) + 10) % 12]}, avec les
       revenus récurrents, les charges et les budgets de la Prévision.`
-      : pr.frontiere ? `Réel jusqu'au ${dateCourte(pr.frontiere)} (le dernier relevé de ce compte), projeté ensuite.`
+      : pr.frontiere ? `Réel jusqu'au ${dateCourte(pr.frontiere)} (dernier relevé de ce compte, ou dernière lecture de la banque), projeté ensuite.`
         : "Le journal est vide : tout le mois est projeté.";
   return `<p class="tb-intro">${intro} Compte suivi : <b>${echapper(pr.compte)}</b>.</p>
     <div class="tb-proj">

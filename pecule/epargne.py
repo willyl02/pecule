@@ -145,7 +145,7 @@ def regler_solde_a_date(conn: sqlite3.Connection, personne_id: int | None, livre
         else:
             conn.execute(f"INSERT INTO livrets_soldes_dates (livret_id, date, solde, modifie_par, modifie_le)"
                          f" VALUES (?, ?, ?, ?, {MAINTENANT}) ON CONFLICT (livret_id, date) DO UPDATE"
-                         " SET solde = excluded.solde, modifie_par = excluded.modifie_par,"
+                         " SET solde = excluded.solde, banque = 0, modifie_par = excluded.modifie_par,"
                          " modifie_le = excluded.modifie_le", (livret_id, jour.isoformat(), solde, personne_id))
         actions.noter(conn, personne_id, "solde d'un livret à une date",
                       f"{livret['titulaire']} au {jour:%d/%m/%Y}")

@@ -15,7 +15,7 @@ function tuiles(c, banque) {
     <b class="tb-valeur">${valeur}</b>${note ? `<small>${note}</small>` : ""}</div>`;
   const x = chiffre(c);
   return `<div class="tb-tuiles" id="co-tuiles">
-    ${tuile(x.titre, x.valeur, c.nature === "carte" ? "achats pas encore débités" : c.au ? `au ${dateCourte(c.au)}, toutes les lignes comprises` : "aucune opération")}
+    ${tuile(x.titre, x.valeur, c.nature === "carte" ? "achats pas encore débités" : c.lu ? B.solde(banque, c.id) : c.au ? `au ${dateCourte(c.au)}, toutes les lignes comprises` : "aucune opération")}
     ${B.tuile(banque, c.id)}
     ${c.attendu ? tuile("Virements attendus", `<span class="montant">${euros(c.attendu, { signe: true })}</span>`,
     c.solde === null ? "" : `<span class="montant">${euros(c.solde + c.attendu)}</span> après`) : ""}
@@ -24,7 +24,7 @@ function tuiles(c, banque) {
 }
 
 function formulaireSolde(c) {
-  if (c.nature === "carte") return "";
+  if (c.nature === "carte" || c.lu) return "";          // lu à la banque : rien à corriger
   if (!c.reglable) {
     return `<p class="an-note">${icone("info")}<span>Le solde de départ de ce compte se règle avec son rapprochement, au
       <a href="#/tableau-de-bord">Tableau de bord</a>.</span></p>`;
@@ -43,7 +43,7 @@ function mouvements(d) {
   const journal = `#/journal?${new URLSearchParams({ compte: d.compte.nom, annee: "toutes" })}`;
   if (!d.mouvements.length) return `<p class="an-note">${icone("info")}<span>Aucune opération sur ce compte pour l'instant.</span></p>`;
   return `<ul class="lv-mouvements" id="co-mouvements">${d.mouvements.map((m) => `<li><span class="lv-date">${dateCourte(m.date)}</span>
-      <span class="lv-libelle" title="${echapper(m.libelle)}">${echapper(m.libelle)}</span>
+      <span class="lv-libelle" title="${echapper(m.libelle)}">${echapper(m.libelle)}${m.banque ? '<small class="bq-notes">lu à la banque</small>' : ""}</span>
       <span class="montant ${m.type === "Revenu" ? "revenu" : ""}">${euros(m.type === "Revenu" ? m.montant : -m.montant, { signe: true })}</span></li>`).join("")}</ul>
     <p class="an-note"><a href="${journal}">Tout voir dans le Journal</a></p>`;
 }

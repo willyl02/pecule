@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal
 from itertools import pairwise
 
-from . import actions, credits, epargne
+from . import actions, banque_journal, credits, epargne
 from .argent import arrondir
 from .db import transaction
 from .echeancier import plus_mois
@@ -166,7 +166,7 @@ def calculer(conn: sqlite3.Connection) -> dict:
     au = derniere_date(conn)
     premiere = conn.execute("SELECT min(date) FROM operations").fetchone()[0]
     resultat = {"mois": [], "actuel": None, "evolution": None, "elements": saisis,
-                "comptes_sans_depart": [c for c in courants if c not in avec_depart], "au": au,
+                "comptes_sans_depart": [c for c in courants if c not in avec_depart and banque_journal.depart(conn, c) is None], "au": au,
                 "credits": {"comptes": questions == [], "a_dire": questions or [], "lignes": []}}
     if not au or not premiere:
         return resultat

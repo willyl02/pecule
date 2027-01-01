@@ -21,11 +21,11 @@ const SENS = { depart: "Sortie de", arrivee: "Arrivée sur" };
 function cote(v, c) {
   const o = c.operation;
   if (o) {
-    return `<p class="vi-cote">${icone("check")}<span>${SENS[c.cote]} ${echapper(c.compte)} : <b>${echapper(o.libelle)}</b>, le ${dateCourte(o.date)}</span>
+    return `<p class="vi-cote">${icone("check")}<span>${SENS[c.cote]} ${echapper(c.compte)} : <b>${echapper(o.libelle)}</b>, le ${dateCourte(o.date)}${o.banque ? ", lu à la banque" : ""}</span>
       <button type="button" class="btn btn-ghost ma-petit" data-vi="detacher" data-cote="${c.cote}" title="Ce n'est pas la bonne ligne">Pas celle-ci</button></p>`;
   }
   const annonce = c.banque ? `<p class="vi-cote" data-banque="${c.cote}">${icone("bank")}<span>${SENS[c.cote]} ${echapper(c.compte)}, lu à la banque :
-      <b>${echapper(c.banque.libelle)}</b>, le ${dateCourte(c.banque.date)}${c.banque.passee ? "" : " (annoncé)"}. Ton prochain relevé le classera.</span></p>` : "";
+      <b>${echapper(c.banque.libelle)}</b>, le ${dateCourte(c.banque.date)}${c.banque.passee ? "" : " (annoncé)"}.</span></p>` : "";
   return annonce + c.propositions.map((p) => `<p class="vi-cote vi-doute">${icone("help")}<span>${SENS[c.cote]} ${echapper(c.compte)}, même montant :
       <b>${echapper(p.libelle)}</b>, le ${dateCourte(p.date)}</span>
       <button type="button" class="btn ma-petit" data-vi="relier" data-cote="${c.cote}" data-operation="${p.id}">C'est celle-ci</button>
