@@ -58,16 +58,16 @@ def test_la_banque_remplace_le_journal_et_le_solde_vu_donne_les_interets(base):
     _journal(base, "2026-12-18", 1500)
     epargne.regler_solde_a_date(base, None, l, date="2026-12-11", solde=5100)
     assert _un(base)["solde_debut"] == 3600            # il manque 60 € reçus et 200 € partis : 1er janvier faux
-    assert _importer(base, l, solde=6640, date="2027-01-01") == [{"livret_id": l, "nouvelles": 4, "connues": 0}]
+    assert _importer(base, l, solde=6740, date="2027-01-01") == [{"livret_id": l, "nouvelles": 4, "connues": 0}]
     x = _un(base)
-    assert (x["solde_debut"], x["versements"], x["retraits"], x["solde_estime"]) == (17500, 9000, 20000, 6500)
-    assert (x["interets"], x["interets_reels"], x["solde_fin"]) == (140, True, 6640)
-    assert (x["solde_releve"], x["origine_releve"], x["ecart"]) == (6640, "vu le 01/01", 0)
+    assert (x["solde_debut"], x["versements"], x["retraits"], x["solde_estime"]) == (17600, 9000, 20000, 6600)
+    assert (x["interets"], x["interets_reels"], x["solde_fin"]) == (140, True, 6740)
+    assert (x["solde_releve"], x["origine_releve"], x["ecart"]) == (6740, "vu le 01/01", 0)
     assert x["releve_jusqu_au"] == "2027-01-01"
     y = _un(base, 2027)
-    assert (y["solde_debut"], y["solde_estime"], y["origine_debut"]) == (6640, 6640, "déduit du 01/01")
+    assert (y["solde_debut"], y["solde_estime"], y["origine_debut"]) == (6740, 6740, "déduit du 01/01")
     livret = epargne.livrets_avec_flux(base)[0]
-    assert epargne.solde_livret_au(base, livret, date(2026, 12, 31), 0.02) == 6640
+    assert epargne.solde_livret_au(base, livret, date(2026, 12, 31), 0.02) == 6740
     t = epargne.tableau_livret(base, l, 2026, aujourdhui=JOUR)
     assert [(m["date"], m["type"], m["montant"]) for m in t["mouvements"]] == [
         ("2026-12-18", "Dépense", 1500), ("2026-09-09", "Revenu", 20000), ("2026-04-13", "Dépense", 6000),
