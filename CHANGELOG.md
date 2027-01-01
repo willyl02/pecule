@@ -7,7 +7,7 @@
 - **Comptes** : une opération déjà transmise par la banque mais datée de demain n'est plus retirée du solde. Elle est montrée à part.
 - **Projection du mois** : cette opération de demain y compte désormais. Avant, elle en était absente.
 - **Projection du mois** : « À venir » se replie avec un chevron. Replié d'origine, il retient ton choix.
-- **Excédent ou déficit** : la légende se lit aussi en mode sombre.
+- **Excédent ou déficit** : la légende se lit aussi en mode sombre, comme les flèches des légendes trop longues.
 
 ## 0.42.0 — Des alertes à ta mesure
 

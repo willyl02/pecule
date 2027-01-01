@@ -240,6 +240,7 @@ def test_echelonnes_ajout_et_apercu(ouvrir, demo):
 
     # Il entre dans la projection du mois en cours, à sa date
     page.goto(f"{demo}/#/tableau-de-bord")
+    page.click("#tb-volet-a-venir summary")
     page.wait_for_selector("#tb-a-venir")
     assert "Magasin Test Exemple" in page.inner_text("#tb-projection")
     assert erreurs == []

@@ -74,6 +74,7 @@ def test_relier_sa_banque_puis_la_lire(ouvrir, service):
     page.click("#tb-rapprochement [data-caler]")
     page.wait_for_selector("#tb-rapprochement .tb-ecart-nul")
     assert "rien à valider" in page.inner_text("#tb-rapprochement")
+    page.wait_for_function("() => window.echarts?.getInstanceByDom(document.querySelector('#tb-g-solde'))?.getOption()?.legend?.length")
     couleurs = page.evaluate("""() => { const g = window.echarts.getInstanceByDom(document.querySelector('#tb-g-solde'));
       return [g.getOption().legend[0].textStyle.color, getComputedStyle(document.body).getPropertyValue('--ink-2').trim()]; }""")
     assert couleurs[0] == couleurs[1]

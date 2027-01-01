@@ -30,7 +30,8 @@ export function base(p = palette()) {
     textStyle: { fontFamily: p.police, color: p.ink2, fontSize: 12 },
     tooltip: bulleEuros(p),
     grid: { left: 6, right: 14, top: 30, bottom: 4, containLabel: true },
-    legend: { type: "scroll", top: 0, left: 0, icon: "roundRect", itemWidth: 12, itemHeight: 8, textStyle: { color: p.ink2, fontSize: 12.5 } },
+    legend: { type: "scroll", top: 0, left: 0, icon: "roundRect", itemWidth: 12, itemHeight: 8, textStyle: { color: p.ink2, fontSize: 12.5 },
+      pageTextStyle: { color: p.ink2 }, pageIconColor: p.ink2, pageIconInactiveColor: p.base },
   };
 }
 
