@@ -18,6 +18,7 @@ from .. import (
     journal,
     logos,
     palettes,
+    patrimoine,
     personnes,
     rappel_import,
     tuiles,
@@ -138,6 +139,13 @@ def definir_preference(corps: PreferenceEnvoyee, c: sqlite3.Connection = Depends
             c.execute("DELETE FROM preferences WHERE personne_id = ? AND cle = ?", (qui.id, corps.cle))
         else:
             personnes.definir_preference(c, qui.id, corps.cle, personnes.temps_travail(corps.valeur))
+        return {"ok": True}
+    if corps.cle == "projection_patrimoine":   # l'horizon et les montants des trois scénarios, ou rien
+        if corps.valeur is None:
+            c.execute("DELETE FROM preferences WHERE personne_id = ? AND cle = ?", (qui.id, corps.cle))
+        else:
+            personnes.definir_preference(c, qui.id, corps.cle, json.dumps(patrimoine.reglages(corps.valeur),
+                                                                          separators=(",", ":")))
         return {"ok": True}
     permises = PREFERENCES.get(corps.cle)
     if permises is None:

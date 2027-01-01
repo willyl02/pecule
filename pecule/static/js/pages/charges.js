@@ -128,6 +128,7 @@ export async function afficher(conteneur, parametres) {
     }
     panneau.scrollIntoView({ block: "start", behavior: "smooth" });
   });
+  if (parametres.query.get("recurrences")) conteneur.querySelector("#rc-recurrences").click();   // depuis « À traiter »
 
   panneau.addEventListener("click", async (e) => {
     if (e.target.closest("#rc-fermer")) { panneau.hidden = true; panneau.innerHTML = ""; return; }

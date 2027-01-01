@@ -100,3 +100,28 @@ def test_ecriture_depuis_le_telephone(client, deux_personnes, base):
     assert client.post("/api/patrimoine/elements", json={"nom": "Maison Exemple", "genre": "bien"},
                        headers=telephone).status_code == 200
     assert base.execute("SELECT cree_par FROM patrimoine_elements").fetchone()[0] == deux_personnes["b"]
+
+
+def test_projection_du_patrimoine(client, deux_personnes, journal):
+    r = client.get("/api/patrimoine/projection").json()
+    assert (r["reglages"]["annees"], len(r["points"]), r["rythme"]) == (5, 60, None)     # deux mois de journal : trop court
+    envoi = {"cle": "projection_patrimoine", "valeur": '{"annees": 1, "mensuel": 10000, "ecart": 2000}'}
+    assert client.post("/api/preferences", json=envoi, headers=ECRIRE).status_code == 200
+    r = client.get("/api/patrimoine/projection").json()
+    assert (len(r["points"]), r["points"][-1]["milieu"] - r["depart"]["net"], r["points"][-1]["haut"] - r["points"][-1]["milieu"]) == (
+        12, 120000, 24000)
+    assert client.post("/api/preferences", json={**envoi, "valeur": '{"annees": 4}'}, headers=ECRIRE).status_code == 400
+    assert client.post("/api/preferences", json={**envoi, "valeur": None}, headers=ECRIRE).status_code == 200
+    assert client.get("/api/patrimoine/projection").json()["reglages"]["annees"] == 5
+
+
+def test_dire_qu_une_dette_est_un_credit(client, deux_personnes, journal):
+    i = client.post("/api/patrimoine/elements", json={"nom": "Mon prêt", "genre": "dette", "date": "2026-01-01",
+                                                      "valeur": 50000}, headers=ECRIRE).json()["id"]
+    assert client.post("/api/credits", json={"nom": "Prêt Exemple", "famille": "consommation", "restant_du": 40000,
+                                             "restant_au": "2026-02-15"}, headers=ECRIRE).status_code == 200
+    r = client.get("/api/patrimoine").json()
+    assert (r["credits"]["a_dire"], r["actuel"]["dettes"]) == ([{"id": i, "nom": "Mon prêt"}], 50000)
+    assert client.put(f"/api/patrimoine/elements/{i}/credit", json={"dans_credits": True}, headers=ECRIRE).json() == {"ok": True}
+    assert client.get("/api/patrimoine").json()["actuel"]["dettes"] == 40000
+    assert client.put(f"/api/patrimoine/elements/{i}/credit", json={"dans_credits": True}).status_code == 403

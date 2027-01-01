@@ -28,7 +28,7 @@ def _operation(conn, montant):
 
 def test_migrer_cree_les_tables(conn):
     assert _tables(conn) == TABLES
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 32
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 33
 
 
 def test_migration_0003_cree_les_blocs_du_budget(conn):
@@ -54,7 +54,7 @@ def test_migration_0002_cree_les_tables(conn):
 
 def test_migrer_est_idempotent(conn):
     _operation(conn, 100)
-    assert db.migrer(conn) == 32
+    assert db.migrer(conn) == 33
     assert _tables(conn) == TABLES
     assert conn.execute("SELECT count(*) FROM operations").fetchone()[0] == 1
 
@@ -204,7 +204,7 @@ def test_migration_0013_met_claude_en_tete_des_vues_enregistrees(tmp_path):
     for qui, valeur in vues.items():
         conn.execute("INSERT INTO preferences (personne_id, cle, valeur) VALUES (?, 'tableau_de_bord', ?)", (qui, valeur))
     conn.execute("INSERT INTO preferences (personne_id, cle, valeur) VALUES (1, 'theme', 'sombre')")
-    assert db.migrer(conn) == 32
+    assert db.migrer(conn) == 33
     lu = {r[0]: r[1] for r in conn.execute("SELECT personne_id, valeur FROM preferences WHERE cle = 'tableau_de_bord'")}
     premiere = json.loads(lu[1])
     assert [t["type"] for t in premiere["tuiles"]] == ["assistant", "indicateurs", "projection"]
@@ -259,7 +259,7 @@ def test_migration_0017_range_les_credits_par_rubrique(tmp_path):
         conn.execute("INSERT INTO credits (nom, famille, parent_id, preteur, restant_du) VALUES (?, ?, ?, ?, 100)",
                      (nom, famille, parent, preteur))
     conn.commit()
-    assert db.migrer(conn) == 32
+    assert db.migrer(conn) == 33
     assert {r[0]: r[1] for r in conn.execute("SELECT nom, rubrique FROM credits")} == {
         "Maison": "immobilier", "Prêt perso": "banque", "Réserve banque": "banque", "Réserve A": "organisme",
         "Achat A": "organisme", "Carte": "organisme", "Prêt ailleurs": "banque"}
@@ -275,7 +275,7 @@ def test_migration_0018_met_les_charges_en_pause(tmp_path):
     _jusqua(conn, 17)
     conn.execute("INSERT INTO charges (libelle, montant) VALUES ('Abonnement exemple', 1000)")
     conn.commit()
-    assert db.migrer(conn) == 32
+    assert db.migrer(conn) == 33
     assert conn.execute("SELECT suspendue_le FROM charges").fetchone()[0] is None
 
 
@@ -303,7 +303,7 @@ def test_migration_0025_garde_les_charges_et_les_depenses(tmp_path):
     conn.execute("INSERT INTO charges (libelle, montant, hors_cagnotte) VALUES ('Taxe Exemple', 1000, 1)")
     conn.execute("INSERT INTO cagnotte_depenses (libelle, montant, mois) VALUES ('Cadeaux', 5000, 12)")
     conn.commit()
-    assert db.migrer(conn) == 32
+    assert db.migrer(conn) == 33
     assert conn.execute("SELECT libelle, montant FROM charges").fetchone()[:] == ("Taxe Exemple", 1000)
     assert conn.execute("SELECT libelle, payee FROM cagnotte_depenses").fetchone()[:] == ("Cadeaux", None)
     conn.close()

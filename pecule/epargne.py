@@ -503,6 +503,12 @@ def _versements_prevus(conn: sqlite3.Connection, livret_id: int, aujourdhui: dat
     return prevus
 
 
+def mouvements_entre(conn: sqlite3.Connection, livret: dict, du: str, avant: str) -> int:
+    """Versements moins retraits du livret, du jour `du` inclus au jour `avant` exclu (hors intérêts)."""
+    versements, retraits = _flux_entre(conn, livret, du, avant)
+    return versements - retraits
+
+
 def livrets_avec_flux(conn: sqlite3.Connection) -> list[dict]:
     """Les livrets prêts pour `solde_livret_au` : avec les prélèvements des charges qui les alimentent."""
     return _avec_charges(conn)

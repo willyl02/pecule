@@ -29,7 +29,7 @@ def test_reglages_et_taille_d_une_tuile_de_section(ouvrir):
     assert [t[0] for t in _tuiles(page, "graphiques")] == ["rythme", "depenses-cumulees", "frise-mois", "revenus-au-solde", "postes-lourds", "socle-categorie",
                                                           "fixe-variable", "depenses-identifiees"]
     assert [t[1] for t in _tuiles(page, "graphiques")] == [12, 12, 12, 12, 6, 6, 6, 6]
-    assert page.locator("[data-zone='graphiques'] > .tuile > .tuile-roue").count() == 6
+    assert page.locator("[data-zone='graphiques'] > .tuile > .tuile-roue").count() == 8
     page.click("[data-zone='graphiques'] > [data-carte='rythme'] > .tuile-roue")
     page.wait_for_selector("#vue-reglage[open]")
     assert page.input_value("#vue-reglage [name=negatif]") == "couleur"   # les réglages propres de la tuile

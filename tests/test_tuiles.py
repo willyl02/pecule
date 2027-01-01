@@ -171,7 +171,7 @@ def test_zones_des_pages():
         ("postes-lourds", 6, 0), ("socle-categorie", 6, 0),
         ("fixe-variable", 6, 0), ("depenses-identifiees", 6, 0)]
     assert o["tuiles"][0]["reglages"] == {"a_venir": "montrer", "negatif": "couleur", "decouvert": "montrer"}
-    assert [t["type"] for t in tuiles.origine("epargne")["tuiles"]] == ["projets", "prime", "patrimoine"]
+    assert [t["type"] for t in tuiles.origine("epargne")["tuiles"]] == ["projets", "prime", "patrimoine", "projection-patrimoine"]
     assert tuiles.origine() == tuiles.origine("tableau-de-bord")
     with pytest.raises(ValueError, match="Zone inconnue : nulle part."):
         tuiles.origine("nulle part")

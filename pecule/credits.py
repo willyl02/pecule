@@ -28,6 +28,7 @@ import json
 import math
 import re
 import sqlite3
+from bisect import bisect_right
 from datetime import date, timedelta
 
 from . import actions
@@ -963,6 +964,82 @@ def _anticipes_repartis(conn: sqlite3.Connection, enfants: dict, cumule: dict) -
                 reste -= part
                 if part or a["effet"] in SOLDENT:
                     sortie.setdefault(u["id"], []).append({**a, "montant": part})
+    return sortie
+
+
+# --------------------------------------------------------------- le restant dû à une date, passée ou à venir (patrimoine)
+
+def _frise_du_restant(c: dict, notes: list[dict], repere: date, premier: date) -> list[tuple[str, int]]:
+    """[(jour, restant dû à partir de ce jour)] d'un crédit seul, dans l'ordre des dates ; rien avant la première. Après
+    le chiffre donné par la banque : l'échéancier. Avant : les échéances remontées une à une, jusqu'au début du crédit, à
+    son capital emprunté ou à `premier`. `repere` date un restant dû qui ne l'est pas."""
+    depart = date.fromisoformat(c["restant_au"]) if c["restant_au"] else repere
+    fin = date.fromisoformat(c["fin"]) if c["fin"] else None
+    if c["restant_du"] == 0 and fin and fin < depart:        # soldé à sa fin prévue, même si on l'a noté plus tard
+        depart = fin
+    c = {**c, "restant_au": depart.isoformat()}
+    suite = [(max(l["date"], c["restant_au"]), l["restant"]) for l in echeancier(c, date.min, notes)["lignes"]]
+
+    debut = date.fromisoformat(c["debut"]) if c["debut"] else plus_mois(fin, -c["duree_mois"]) if fin and c["duree_mois"] else None
+    arret = min(max(premier, debut) if debut else premier, depart)
+    passe = [(a["date"], a["montant"]) for a in notes if arret.isoformat() < a["date"] <= c["restant_au"]]
+    premiere = _premiere_echeance(c, depart) if c["mensualite"] > 0 else None
+    k = 1
+    while premiere is not None and (jour := plus_mois(premiere, -k)) > arret:
+        if jour <= depart:
+            passe.append((jour.isoformat(), None))           # une échéance ; un montant : un remboursement anticipé
+        k += 1
+    r, _ = _taux_mensuel(c)
+    plafond = c["capital_emprunte"] or (c["plafond"] if c["famille"] in A_PLAFOND else None)
+    points, restant, naissance = [], c["restant_du"], arret.isoformat()
+    for jour, anticipe in sorted(passe, key=lambda e: e[0], reverse=True):
+        points.append((jour, restant))
+        restant = round((restant + c["mensualite"]) / (1 + r)) if anticipe is None else restant + anticipe
+        if plafond and restant >= plafond:
+            restant = plafond
+            if c["capital_emprunte"] and not debut:          # c'était la première échéance : le crédit commence là
+                naissance = max(plus_mois(date.fromisoformat(jour), -1), arret).isoformat()
+                break
+    return [(naissance, restant), *reversed(points), (c["restant_au"], c["restant_du"]), *suite]
+
+
+def _a_la_date(points: list[tuple[str, int]], jour: str) -> int:
+    i = bisect_right(points, jour, key=lambda p: p[0])
+    return points[i - 1][1] if i else 0
+
+
+def _restant_aux(c: dict, notes: list[dict], tirages: list[tuple[str, dict]], jours: list[str], repere: date) -> list[int]:
+    """Le restant dû d'un crédit seul à chacun des `jours` (dans l'ordre). Une réserve utilisée plusieurs fois a eu
+    plusieurs échéanciers : `tirages` porte la date de chaque utilisation et l'état de la réserve juste avant."""
+    etats = [({**c, **avant}, jour) for jour, avant in tirages] + [(c, None)]
+    valeurs, du = [], jours[0]
+    for etat, jusqua in etats:
+        siens = [j for j in jours if j >= du and (jusqua is None or j < jusqua)]
+        if siens:
+            points = _frise_du_restant(etat, notes, date.fromisoformat(jusqua) if jusqua else repere, date.fromisoformat(du))
+            valeurs += [_a_la_date(points, j) for j in siens]
+        du = max(du, jusqua or du)
+    return valeurs
+
+
+def restants(conn: sqlite3.Connection, jours: list[date], repere: date) -> list[dict]:
+    """Ce qui reste dû sur chaque crédit à chacun des `jours` (dans l'ordre, passés ou à venir) : {id, nom, famille,
+    rubrique, valeurs}. Une réserve payée par ses achats en plusieurs fois vaut la somme de ses achats, comme sur la page
+    Crédits. `repere` : la date d'un restant dû saisi sans la sienne."""
+    lignes, enfants, cumule = _familles(conn)
+    anticipes = _anticipes_repartis(conn, enfants, cumule)
+    tirages: dict[int, list[tuple[str, dict]]] = {}
+    for t in conn.execute("SELECT credit_id, date, avant FROM credits_tirages ORDER BY date, id"):
+        tirages.setdefault(t["credit_id"], []).append((t["date"], json.loads(t["avant"])))
+    textes = [j.isoformat() for j in jours]
+    sortie = []
+    for c in lignes:
+        if c["parent_id"] is not None:
+            continue
+        membres = enfants[c["id"]] if cumule[c["id"]] else [c]
+        series = [_restant_aux(dict(m), anticipes.get(m["id"], []), tirages.get(m["id"], []), textes, repere) for m in membres]
+        sortie.append({"id": c["id"], "nom": c["nom"], "famille": c["famille"], "rubrique": c["rubrique"],
+                       "valeurs": [sum(v) for v in zip(*series, strict=True)]})
     return sortie
 
 

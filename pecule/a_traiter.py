@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from datetime import date, timedelta
+from urllib.parse import quote
 
 from . import (
     a_classer,
@@ -103,7 +104,7 @@ def _tout(conn: sqlite3.Connection, aujourdhui: date, personne_id: int | None) -
             lignes.append(_ligne(f"ecart:{e['charge_id']}:{e['dernier_montant']}", "repeat",
                                  f"{e['libelle']} a {'augmenté' if e['ecart'] > 0 else 'baissé'}",
                                  f"{en_euros(e['dernier_montant'])} prélevés le {_jour(e['dernier'])}, pour"
-                                 f" {en_euros(e['montant'])} notés.", f"#/charges?texte={e['libelle']}", "Mettre à jour"))
+                                 f" {en_euros(e['montant'])} notés.", f"#/charges?texte={quote(e['libelle'])}", "Mettre à jour"))
     for g in _abonnements(conn):
         lignes.append(_ligne(f"abonnement:{g['libelle']}"[:300], "repeat", f"Un abonnement ? {g['libelle'].title()}",
                              f"{en_euros(g['montant'])}, {g['periodicite'].lower()}, {g['nombre']} fois déjà : pas encore"
@@ -118,8 +119,13 @@ def _tout(conn: sqlite3.Connection, aujourdhui: date, personne_id: int | None) -
             lignes.append(_ligne(f"solde:{c['id']}", "bank", f"{c['nom']} est soldé",
                                  f"Sa charge compte encore : {_noms(actives)}.", "#/charges", "La mettre en pause"))
     limite = "%04d-%02d" % mois_plus(aujourdhui.year, aujourdhui.month, -VALEUR_ANCIENNE)
-    for e in patrimoine.elements(conn):
-        if e["derniere"] and e["derniere"]["date"][:7] < limite:
+    saisis = patrimoine.elements(conn)
+    for d in patrimoine.a_dire(conn, saisis) or []:
+        lignes.append(_ligne(f"dette:{d['id']}", "bank", f"{d['nom']} : est-ce un de tes crédits ?",
+                             "Les crédits peuvent entrer tout seuls dans le patrimoine, sans compter cette dette deux fois.",
+                             "#/epargne", "Répondre"))
+    for e in saisis:
+        if e["derniere"] and not e["dans_credits"] and e["derniere"]["date"][:7] < limite:
             lignes.append(_ligne(f"valeur:{e['id']}:{e['derniere']['date']}", "home", f"{e['nom']} : sa valeur a plus d'un an",
                                  f"{en_euros(e['derniere']['valeur'])} au {_jour(e['derniere']['date'])}.",
                                  "#/epargne", "La mettre à jour"))

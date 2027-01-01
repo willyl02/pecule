@@ -70,3 +70,11 @@ def test_le_raccourci_et_la_tuile(ouvrir):
     page.wait_for_selector("#ra-attente .at-ligne")
     assert page.inner_text("h1") == "Rappels"
     assert erreurs == []
+
+
+def test_les_liens_vers_les_charges(ouvrir):
+    page, erreurs, _ = ouvrir("charges?recurrences=1", "#rc-plan:not([hidden])")
+    attendre(lambda: page.locator("#rc-plan .msg").count() == 0)
+    page.goto(f"{page.url.split('#')[0]}#/charges?texte=Loyer")
+    attendre(lambda: page.locator("#rc-tableau input").first.input_value() == "Loyer")
+    assert not erreurs

@@ -154,8 +154,11 @@ def test_ajouter_un_bien_et_une_dette(ouvrir):
     page.fill("#pa-form [name=date]", "2026-11-30")
     page.fill("#pa-form [name=valeur]", "115 000")
     page.click("#pa-form button[type=submit]")
-    attendre(lambda: re.search(r"85\s000,00", page.inner_text("#pa-tuiles")) is not None)
-    assert page.locator("#pa-elements tbody tr").count() == 2
+    attendre(lambda: re.search(r"115\s000,00", page.inner_text("#pa-elements")) is not None)
+    r = _api(page, "/api/patrimoine")           # la démo a des crédits : ils s'ajoutent à la dette saisie ici
+    assert (r["actuel"]["biens"], r["actuel"]["dettes"] - r["actuel"]["dont_credits"]) == (20000000, 11500000)
+    assert r["actuel"]["dont_credits"] > 0 and "crédits compris" in page.inner_text("#pa-tuiles")
+    assert page.locator("#pa-elements tbody tr[data-id]").count() == 2
     assert re.search(r"115\s000,00", page.locator("#pa-elements tbody tr", has_text="Prêt Exemple").inner_text())
     assert not erreurs
 

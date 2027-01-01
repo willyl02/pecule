@@ -2204,3 +2204,26 @@ body.installation .barre-bas { display: none; }
   .co-table .co-sous th { padding-left: 20px; }
   .co-table th, .co-table td { padding-left: 4px; padding-right: 4px; font-size: 14px; }
 }
+
+/* Le patrimoine : les crédits repris tout seuls, et la projection */
+.ma-note { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+.pa-question { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: start; margin: 0 0 12px; padding: 12px 14px;
+  border: 1px solid var(--accent); border-radius: 10px; font-size: 14px; }
+.pa-question > svg { width: 18px; height: 18px; margin-top: 1px; color: var(--accent); }
+.pa-question p { margin: 0; }
+.pa-question .inline-actions { grid-column: 2; margin: 0; }
+.pa-note { display: flex; gap: 8px; margin: 0 0 10px; font-size: 14px; color: var(--ink-2); }
+.pa-note svg { width: 17px; height: 17px; flex: none; margin-top: 1px; color: var(--accent); }
+.pa-ailleurs td, .pa-ailleurs th { color: var(--muted) !important; }
+#pa-elements tbody th { white-space: normal; }
+.pp-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; }
+.pp-form .field { flex: 0 1 190px; margin: 0; }
+.pp-form .field:first-child { flex-basis: 110px; }
+.pp-case { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; font-size: 14px; }
+.pp-resume { margin: 14px 0 8px; font: 600 17px/1.25 var(--font-figures); }
+.pp-legende { margin-top: 12px; }
+.pp-bande { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.pp-phrases { margin: 8px 0 0; font-size: 14.5px; color: var(--ink-2); }
+.pp-annees { margin-top: 10px; }
+.pp-annees summary { cursor: pointer; font-size: 14px; color: var(--ink-2); }
+@media (max-width: 720px) { .pp-form .field { flex: 1 1 45%; } .pp-form .field:first-child { flex-basis: 100%; } }

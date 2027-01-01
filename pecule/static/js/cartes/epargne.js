@@ -35,12 +35,25 @@ function cartePatrimoine(pa, p) {
       ${tuile("Patrimoine net", `<span class="montant">${euros(a.net)}</span>`, `au relevé du ${dateCourte(pa.au)}`)}
       ${evolution}
       ${tuile("Comptes et livrets", `<span class="montant">${euros(a.comptes + a.livrets)}</span>`, `dont ${euros(a.livrets)} en livrets`)}
-      ${tuile("Biens moins dettes", `<span class="montant">${euros(a.biens - a.dettes)}</span>`, `${euros(a.biens)} de biens, ${euros(a.dettes)} de dettes`)}
+      ${tuile("Biens moins dettes", `<span class="montant">${euros(a.biens - a.dettes)}</span>`,
+    `${euros(a.biens)} de biens, ${euros(a.dettes)} de dettes${a.dont_credits ? ", crédits compris" : ""}`)}
     </div>` : '<p class="tb-vide">Le journal est vide : le patrimoine se calcule à partir des opérations importées.</p>';
   const sansDepart = pa.comptes_sans_depart.length ? `<p class="tb-attention">${icone("warning")}<span>${pa.comptes_sans_depart.map(echapper).join(", ")} :
       pas de solde de départ, la courbe des comptes part de 0. Renseigne-le dans le
       <a href="#/tableau-de-bord">rapprochement du Tableau de bord</a>.</span></p>` : "";
-  const lignes = pa.elements.map((x) => `<tr data-id="${x.id}"><th scope="row">${echapper(x.nom)}</th>
+  const credits = pa.credits.lignes;
+  const ligneCredits = credits.length ? `<tr id="pa-credits"><th scope="row" colspan="2"><a href="#/credits">${credits.length > 1 ? `${credits.length} crédits en cours` : echapper(credits[0].nom)}</a>
+      ${credits.length > 1 ? `<small>${credits.map((c) => `${echapper(c.nom)} <span class="montant">${euros(c.restant)}</span>`).join(" · ")}</small>` : ""}</th>
+      <td class="num"><span class="montant">${euros(a.dont_credits)}</span><small class="ep-reporte">repris de Crédits</small></td><td></td></tr>` : "";
+  const questions = pa.credits.a_dire.map((d) => `<div class="pa-question" data-dette="${d.id}">${icone("info")}<p><b>${echapper(d.nom)}</b>,
+      saisie ici à la main, est-ce un crédit de ta page <a href="#/credits">Crédits</a> ? Leur restant dû peut maintenant entrer tout
+      seul dans le patrimoine ; en attendant ta réponse, rien n'est compté deux fois.</p>
+      <div class="inline-actions"><button type="button" class="btn" data-est-credit="oui">Oui, c'est l'un d'eux</button>
+        <button type="button" class="btn btn-ghost" data-est-credit="non">Non, c'est une autre dette</button></div></div>`).join("");
+  const sansBien = a?.dont_credits && !pa.elements.some((x) => x.genre === "bien") ? `<p class="pa-note">${icone("info")}<span>Tes crédits sont comptés,
+      mais pas ce qu'ils ont payé : ajoute la maison ou la voiture, sinon le patrimoine paraît plus bas qu'il n'est.</span></p>` : "";
+  const lignes = pa.elements.map((x) => `<tr data-id="${x.id}"${x.dans_credits ? ' class="pa-ailleurs"' : ""}><th scope="row">${echapper(x.nom)}
+      ${x.dans_credits ? `<small>comptée par la page Crédits · <button type="button" class="btn-lien" data-action="a-part" data-id="${x.id}">la compter à part</button></small>` : ""}</th>
       <td>${x.genre === "bien" ? "Bien" : "Dette"}</td>
       <td class="num">${x.derniere ? `<span class="montant">${euros(x.derniere.valeur)}</span><small class="ep-reporte">au ${dateCourte(x.derniere.date)}</small>`
     : '<span class="an-zero">aucune valeur</span>'}</td>
@@ -51,16 +64,18 @@ function cartePatrimoine(pa, p) {
       ${lire(`<p>Tout ce que le foyer possède, moins ce qu'il doit, à chaque fin de mois depuis le début du journal (le
         dernier point est daté du dernier relevé). <b>Comptes</b> : le solde des comptes courants (solde de départ du
         rapprochement et opérations). <b>Livrets</b> : ceux de cette page. <b>Biens</b> et <b>dettes</b> : ce que tu
-        saisis ci-dessous (la maison estimée, le capital restant dû d'un prêt…) ; entre deux valeurs, Pécule trace une
-        ligne droite, après la dernière la valeur reste. Les cartes à débit différé ne comptent pas : leurs achats sont
+        saisis ci-dessous (la maison estimée, une dette familiale…) ; entre deux valeurs, Pécule trace une ligne droite, après
+        la dernière la valeur reste. Le restant dû de tes <a href="#/credits">crédits</a> s'ajoute tout seul aux dettes : pour
+        les mois passés, Pécule remonte les échéances depuis le dernier chiffre de la banque. Les cartes à débit différé ne comptent pas : leurs achats sont
         réglés le mois suivant.</p>`)}
       ${tuiles}
       ${a ? `${legendePatrimoine(p)}<div class="td-graphique" id="pa-graphique" role="img" aria-label="Patrimoine mois par mois"></div>` : ""}
       ${sansDepart}
       <h3 class="ep-titre">Biens et dettes</h3>
-      ${pa.elements.length ? `<div class="cp-defile"><table class="table ep-table" id="pa-elements">
+      ${questions}${sansBien}
+      ${pa.elements.length || ligneCredits ? `<div class="cp-defile"><table class="table ep-table" id="pa-elements">
         <thead><tr><th scope="col">Nom</th><th scope="col">Bien ou dette</th><th scope="col" class="num">Dernière valeur</th><th scope="col"></th></tr></thead>
-        <tbody>${lignes}</tbody></table></div>`
+        <tbody>${lignes}${ligneCredits}</tbody></table></div>`
     : '<p class="tb-vide" id="pa-elements">Aucun bien ni dette : la maison, une voiture, un prêt… se saisissent ici.</p>'}
       <div class="inline-actions"><button type="button" class="btn" id="pa-ajouter">${icone("plus")}Ajouter un bien ou une dette</button></div>
       <dialog class="ma-dialogue" id="pa-dialogue"></dialog>
@@ -79,7 +94,7 @@ function graphiquePatrimoine(pa, p) {
     yAxis: G.axeEuros(p), series });
 }
 
-function formulairePatrimoine(mode, x) {
+function formulairePatrimoine(mode, x, avecCredits) {
   const aujourdhui = new Date();
   const jour = `${aujourdhui.getFullYear()}-${String(aujourdhui.getMonth() + 1).padStart(2, "0")}-${String(aujourdhui.getDate()).padStart(2, "0")}`;
   const titre = { ajouter: "Ajouter un bien ou une dette", modifier: `Modifier « ${echapper(x?.nom || "")} »`,
@@ -93,6 +108,7 @@ function formulairePatrimoine(mode, x) {
       autocomplete="off"${mode === "valeur" ? " required" : ""} placeholder="une dette en positif"></label>`;
   return `<form class="ma-form" id="pa-form" data-mode="${mode}"${x ? ` data-id="${x.id}"` : ""}><h2>${titre}</h2>
       <div class="ma-champs">${mode !== "valeur" ? identite : ""}${mode !== "modifier" ? valeur : ""}</div>
+      ${mode === "ajouter" && avecCredits ? `<p class="ma-note">Tes crédits sont déjà comptés par la page Crédits : n'ajoute ici que les autres dettes.</p>` : ""}
       <p class="ma-erreur" role="alert"></p>
       <div class="inline-actions"><button class="btn btn-primary" type="submit">Enregistrer</button>
         <button class="btn btn-ghost" type="button" data-action="fermer">Annuler</button></div></form>`;
@@ -120,7 +136,7 @@ async function envoyerPatrimoine(f) {
 function brancherPatrimoine(carte, pa, redessiner) {
   const dialogue = carte.querySelector("#pa-dialogue");
   const ouvrir = (mode, x) => {
-    dialogue.innerHTML = formulairePatrimoine(mode, x);
+    dialogue.innerHTML = formulairePatrimoine(mode, x, pa.credits.comptes);
     const f = dialogue.querySelector("#pa-form");
     f.querySelector("[data-action=fermer]").addEventListener("click", () => dialogue.close());
     f.addEventListener("submit", async (ev) => {
@@ -137,6 +153,17 @@ function brancherPatrimoine(carte, pa, redessiner) {
   };
   carte.addEventListener("click", async (ev) => {
     if (ev.target.closest("#pa-ajouter")) { ouvrir("ajouter"); return; }
+    const reponse = ev.target.closest("[data-est-credit]"), aPart = ev.target.closest("[data-action=a-part]");
+    if (reponse || aPart) {
+      const dette = reponse ? reponse.closest("[data-dette]").dataset.dette : aPart.dataset.id;
+      const oui = reponse?.dataset.estCredit === "oui";
+      try {
+        await api.put(`/api/patrimoine/elements/${dette}/credit`, { dans_credits: oui });
+        api.toast(oui ? "Noté : c'est la page Crédits qui la compte." : "Noté : elle est comptée en plus des crédits.", "ok");
+        redessiner();
+      } catch (err) { echec(err); }
+      return;
+    }
     const b = ev.target.closest("[data-action][data-id]");
     if (!b) return;
     const x = pa.elements.find((y) => String(y.id) === b.dataset.id);

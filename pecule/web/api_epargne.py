@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, UploadFile
 from pydantic import BaseModel, StrictInt
 from starlette.concurrency import run_in_threadpool
 
-from .. import epargne, patrimoine, projets, releves_livrets
+from .. import epargne, patrimoine, personnes, projets, releves_livrets
 from ..db import transaction
 from ..personnes import Personne
 from .securite import conn, personne
@@ -163,6 +163,22 @@ def creer_element(corps: Element, c: sqlite3.Connection = Depends(conn), qui: Pe
 def modifier_element(id: int, corps: Element, c: sqlite3.Connection = Depends(conn),
                      qui: Personne = Depends(personne)) -> dict:
     return {"id": patrimoine.enregistrer_element(c, qui.id, id=id, nom=corps.nom, genre=corps.genre)}
+
+
+class EstUnCredit(BaseModel):
+    dans_credits: bool
+
+
+@routeur.put("/patrimoine/elements/{id}/credit")
+def dire_si_credit(id: int, corps: EstUnCredit, c: sqlite3.Connection = Depends(conn),
+                   qui: Personne = Depends(personne)) -> dict:
+    patrimoine.dire_si_credit(c, qui.id, id, corps.dans_credits)
+    return {"ok": True}
+
+
+@routeur.get("/patrimoine/projection")
+def projection_patrimoine(c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    return patrimoine.projeter(c, patrimoine.reglages(personnes.preference(c, qui.id, "projection_patrimoine")))
 
 
 @routeur.delete("/patrimoine/elements/{id}")

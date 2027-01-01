@@ -87,7 +87,7 @@ def test_cartes_des_autres_pages_enregistrees(ouvrir):
     base = page.url.split("#")[0]
     attendus = {
         "tendances": [("regle-5030", "#td-g-5030"), ("regle-5030", "#td-g-5030-mois"), ("moyenne-mobile", "#td-g-mobile")],
-        "epargne": [("patrimoine", "#pa-graphique")],
+        "epargne": [("patrimoine", "#pa-graphique"), ("projection-patrimoine", ".pp-graphique")],
         "prevision": [("solde-cumule", None)],
     }
     for chemin, cartes in attendus.items():
@@ -179,7 +179,7 @@ def test_catalogue_une_carte_deja_posee_reste_proposee(ouvrir):
     page.click("#tb-modifier")
     page.click("#tb-ajouter")
     page.wait_for_selector("#tb-catalogue[open]")
-    assert page.locator("#tb-catalogue section:not(.tb-libres) [data-ajouter]").count() == 38
+    assert page.locator("#tb-catalogue section:not(.tb-libres) [data-ajouter]").count() == 39
     assert not page.is_disabled("#tb-catalogue [data-ajouter='projection']")
     assert "déjà sur le Tableau de bord" in page.inner_text("#tb-catalogue [data-ajouter='projection']")
     assert "déjà" not in page.inner_text("#tb-catalogue [data-ajouter='rythme']")

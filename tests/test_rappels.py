@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from pecule import a_traiter, cagnotte, patrimoine, personnes, rappels
+from pecule import a_traiter, cagnotte, credits, patrimoine, personnes, rappels
 from test_a_venir import COMPTE, _loyer, _op, _releve, qui  # noqa: F401
 
 LE = date(2026, 12, 15)
@@ -177,3 +177,25 @@ def test_un_decouvert_prevu(conn, qui):
     assert l["presse"] and l["titre"] == "Découvert prévu le 20/12/2026" and l["lien"] == "#/prevision"
     [l] = [l for l in a_traiter.lister(conn, date(2026, 12, 21), qui)["lignes"] if l["cle"].startswith("decouvert")]
     assert l["titre"] == "Le compte serait déjà à découvert"
+
+
+def test_une_dette_saisie_a_la_main_et_des_credits(conn, qui):
+    _op(conn, "2026-12-12", "ACHAT EXEMPLE", 500)
+    _releve(conn, "2026-12-12")
+    dette = patrimoine.enregistrer_element(conn, qui, id=None, nom="Mon prêt", genre="dette")
+    patrimoine.enregistrer_valeur(conn, qui, dette, date="2025-06-01", valeur=500000)
+    assert _titres(conn, qui) == ["Mon prêt : sa valeur a plus d'un an"]
+    credits.enregistrer(conn, qui, nom="Prêt Exemple", famille="immobilier", restant_du=450000)
+    assert "Mon prêt : est-ce un de tes crédits ?" in _titres(conn, qui)
+    patrimoine.dire_si_credit(conn, qui, dette, True)               # la page Crédits la suit : plus rien à tenir ici
+    assert _titres(conn, qui) == []
+
+
+def test_les_liens_portent_un_libelle_avec_des_signes(conn, qui):
+    for mois in ("09", "10", "11"):
+        _op(conn, f"2026-{mois}-09", "EAU & GAZ EXEMPLE", 3000 if mois != "11" else 3100)
+    _releve(conn, "2026-12-12")
+    conn.execute("INSERT INTO charges (libelle, montant, periodicite, jour, categorie, libelle_bancaire)"
+                 " VALUES ('Eau & gaz Exemple', 2000, 'Mensuel', 9, 'Logement', 'EAU & GAZ EXEMPLE')")
+    [l] = [l for l in a_traiter.lister(conn, LE, qui)["lignes"] if l["titre"].endswith("augmenté")]
+    assert l["lien"] == "#/charges?texte=Eau%20%26%20gaz%20Exemple"

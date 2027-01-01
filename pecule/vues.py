@@ -24,7 +24,7 @@ CARTES: dict[str, str] = {
     "cagnotte": "charges", "charges-repartition": "charges",
     "regle-5030": "tendances", "moyenne-mobile": "tendances", "pareto": "tendances",
     "analyse-claude": "bilan", "ce-qui-a-bouge": "bilan",
-    "patrimoine": "epargne", "projets": "epargne", "prime": "epargne",
+    "patrimoine": "epargne", "projection-patrimoine": "epargne", "projets": "epargne", "prime": "epargne",
     "solde-cumule": "prevision",
     "credits": "credits", "credits-repartition": "credits", "credits-frise": "credits",
     "credits-fins": "credits",

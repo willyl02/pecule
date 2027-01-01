@@ -15,6 +15,7 @@ import "./charges.js";
 import "./tendances.js";
 import "./bilan.js";
 import "./epargne.js";
+import "./projection-patrimoine.js";
 import "./projets.js";
 import "./budgets-mois.js";
 import "./qui-achete.js";
