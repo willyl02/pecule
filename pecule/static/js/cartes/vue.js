@@ -24,6 +24,8 @@ import "./prevision.js";
 import "./credits.js";
 import "./libres.js";
 import "./assistant.js";
+import "./mois.js";
+import "./a-traiter.js";
 
 export const LARGEURS = [3, 4, 6, 8, 9, 12];
 export const HAUTEUR_MIN = 0.5, HAUTEUR_MAX = 8;
@@ -31,7 +33,7 @@ const RANGEE = 120;   // px, comme .tuile-fixe dans app.css
 const POURCENTS = { 3: "25 %", 4: "33 %", 6: "50 %", 8: "66 %", 9: "75 %", 12: "100 %" };
 const TITRES_PAGES = {
   "tableau-de-bord": "Tableau de bord", graphiques: "Graphiques", budget: "Budget", charges: "Charges",
-  tendances: "Tendances", bilan: "Bilan", epargne: "Épargne", prevision: "Prévision", credits: "Crédits",
+  tendances: "Tendances", bilan: "Bilan", epargne: "Épargne", prevision: "Prévision", credits: "Crédits", rappels: "Rappels",
 };
 /** Les zones de tuiles de chaque section (pecule/tuiles.py, ZONES). */
 export const ZONES_DES_PAGES = {

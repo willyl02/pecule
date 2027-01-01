@@ -2154,3 +2154,40 @@ body.installation .barre-bas { display: none; }
   .at-ligne .at-texte { flex-basis: calc(100% - 32px); }
   .at-ligne .at-gestes { margin-left: 32px; }
 }
+
+/* Comparer deux périodes ; la frise du mois */
+.co-choix { display: grid; gap: 12px; padding: 14px 16px; margin-bottom: var(--gap); }
+.co-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.co-type { margin-left: auto; }
+.co-avec, .co-dates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--ink-2); font-size: 14px; }
+.co-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.co-tete h2 { margin: 0; }
+.co-resume { margin: 8px 0 0; color: var(--ink-2); font-size: 14.5px; }
+.co-table { margin-top: 12px; }
+.co-table th[scope="row"] { font-weight: 500; text-align: left; overflow-wrap: anywhere; }
+.co-table th small, .co-table td small { color: var(--muted); font-size: 12.5px; font-weight: 400; }
+.co-table td small { display: block; }
+.co-table .co-etroit { display: none; }
+.co-table td a { color: inherit; text-decoration-color: var(--hair); text-underline-offset: 3px; }
+.co-table td a:hover { color: var(--accent); }
+.co-table .co-sous th { padding-left: 34px; font-weight: 400; color: var(--ink-2); }
+.co-plier { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.co-plier svg { width: 14px; height: 14px; flex: none; color: var(--muted); transition: transform .12s; }
+.co-plier[aria-expanded="true"] svg { transform: rotate(90deg); }
+.co-dessin { width: 30%; }
+.co-barre { position: relative; display: block; height: 12px; }
+.co-barre::before { content: ""; position: absolute; left: 50%; top: -6px; bottom: -6px; width: 1px; background: var(--base); }
+.co-barre i { position: absolute; top: 0; bottom: 0; min-width: 2px; }
+.co-plus { left: calc(50% + 1px); border-radius: 0 4px 4px 0; background: var(--serie-2); }
+.co-moins { right: 50%; border-radius: 4px 0 0 4px; background: var(--serie-1); }
+.fr-graphique { height: 310px; min-width: 0; }
+.fr-attendu { background: transparent !important; border: 2px solid var(--muted); border-radius: 50%; }
+.j-date { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 14px; }
+@media (max-width: 720px) {
+  .co-type { margin-left: 0; }
+  .co-table .co-dessin, .co-table .co-autre { display: none; }
+  .co-table .co-etroit { display: block; }
+  .co-table th[scope="row"] { white-space: normal; }
+  .co-table .co-sous th { padding-left: 20px; }
+  .co-table th, .co-table td { padding-left: 4px; padding-right: 4px; font-size: 14px; }
+}

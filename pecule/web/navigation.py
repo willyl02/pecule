@@ -20,6 +20,7 @@ MENU: list[dict] = [
                                        _p("revenus", "Revenus", 2, "income")]},
     {"groupe": "Comprendre", "pages": [_p("bilan", "Bilan", 6, "calendar"),
                                         _p("analyse", "Analyse", 3, "chart"),
+                                        _p("comparer", "Comparer", 1, "compare"),
                                         _p("tendances", "Tendances", 3, "wave"),
                                         _p("explorateur", "Explorateur", 3, "search"),
                                         _p("budget", "Budget", 3, "pie"),

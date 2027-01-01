@@ -65,3 +65,20 @@ def test_api_graphiques(client, deux_personnes, base):
     r = client.get("/api/graphiques", params={"annee": 2026}).json()
     assert set(r) == {"rythme", "cascade", "postes", "socle", "fixe_variable", "part_identifiee", "solde_jour", "decouvert"}
     assert r["cascade"][-1] == {"nom": "Solde de l'année", "montant": 160000, "debut": 0, "fin": 160000}
+
+
+def test_api_comparer_cumul_et_frise(client, deux_personnes, base):
+    base.executemany("INSERT INTO operations (date, type, libelle, montant, compte) VALUES (?, 'Dépense', ?, ?, 'Compte Exemple')",
+                     [("2026-10-03", "MARCHE EXEMPLE", 1000), ("2026-11-04", "MARCHE EXEMPLE", 1500),
+                      ("2026-11-30", "LIBRAIRIE EXEMPLE", 700)])
+    c = client.get("/api/comparer").json()
+    assert (c["nom"], c["total"]["ici"], c["total"]["autre"]) == ("novembre 2026", 2200, 1000)
+    c = client.get("/api/comparer", params={"du": "2026-11-01", "au": "2026-11-10", "avec": "dates",
+                                            "avec_du": "2026-10-01", "avec_au": "2026-10-10"}).json()
+    assert c["total"]["ecart"] == 500 and c["commerces"][0]["nom"] == "MARCHE EXEMPLE"
+    assert client.get("/api/comparer", params={"du": "2026-11-01"}).status_code == 400
+    assert client.get("/api/depenses-cumulees", params={"mois": "2026-11"}).json()["ici"][-1] == 2200
+    assert client.get("/api/depenses-cumulees", params={"mois": "novembre"}).status_code == 400
+    assert client.get("/api/frise").json() is None                  # pas encore de compte suivi
+    journal = client.get("/api/operations", params={"du": "2026-11-01", "au": "2026-11-10"}).json()
+    assert journal["total"] == 1 and journal["depenses"] == 1500

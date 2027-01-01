@@ -11,7 +11,7 @@ def test_menu_conforme_a_la_spec():
         ("Aujourd'hui", ["Tableau de bord", "Prévision", "Rappels"]),
         ("Opérations", ["Journal", "À classer", "Importer", "Cartes & PayPal"]),
         ("Récurrent", ["Charges", "Revenus"]),
-        ("Comprendre", ["Bilan", "Analyse", "Tendances", "Explorateur", "Budget", "Graphiques"]),
+        ("Comprendre", ["Bilan", "Analyse", "Comparer", "Tendances", "Explorateur", "Budget", "Graphiques"]),
         ("Maison", ["Eau", "Électricité", "Fiscalité"]),
         ("Crédits", ["Synthèse", "Immobilier", "Conso banque", "Organismes et cartes", "En plusieurs fois"]),
         ("", ["Comptes", "Épargne", "Surveillance"]),
@@ -22,7 +22,7 @@ def test_chaque_page_a_un_identifiant_unique_et_un_lot():
     pages = [p for g in MENU for p in g["pages"]]
     assert len({p["id"] for p in pages}) == len(pages)
     assert {p["lot"] for p in pages} == {1, 2, 3, 4, 5, 6}
-    assert {p["id"] for p in pages if p["lot"] == 1} == {"journal", "classer", "importer", "rappels", "reglages", "aide"}
+    assert {p["id"] for p in pages if p["lot"] == 1} == {"journal", "classer", "importer", "rappels", "comparer", "reglages", "aide"}
 
 
 def test_page_servie(client):

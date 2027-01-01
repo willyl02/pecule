@@ -23,10 +23,11 @@ class Pointage(BaseModel):
 def operations(annee: int | None = None, mois: int | None = Query(None, ge=1, le=12), texte: str | None = None,
                type: str | None = None, categorie: str | None = None, sous_categorie: str | None = None,
                compte: str | None = None, pointee: bool | None = None, budget: bool | None = None,
-               a_classer: bool | None = None, page: int = Query(1, ge=1), par_page: int = Query(50, ge=1, le=500),
+               a_classer: bool | None = None, du: str | None = None, au: str | None = None, page: int = Query(1, ge=1), par_page: int = Query(50, ge=1, le=500),
                tri: str = "date_desc", c: sqlite3.Connection = Depends(conn)) -> dict:
     filtre = J.Filtre(annee=annee, mois=mois, texte=texte, type=type, categorie=categorie,
-                      sous_categorie=sous_categorie, compte=compte, pointee=pointee, budget=budget, a_classer=a_classer)
+                      sous_categorie=sous_categorie, compte=compte, pointee=pointee, budget=budget, a_classer=a_classer,
+                      du=du, au=au)
     return J.lister(c, filtre, page=page, par_page=par_page, tri=tri)
 
 

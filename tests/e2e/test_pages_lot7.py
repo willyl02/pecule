@@ -68,7 +68,7 @@ def test_cartes_graphiques_et_budget_enregistrees(ouvrir):
     from outils import dessine
     page, erreurs, _ = ouvrir("graphiques", "section[data-carte='rythme'] #gr-rythme canvas")
     ids = page.eval_on_selector_all("#gr-cartes > [data-carte]", "l => l.map((x) => x.dataset.carte)")
-    assert ids == ["rythme", "revenus-au-solde", "postes-lourds", "socle-categorie", "fixe-variable", "depenses-identifiees"]
+    assert ids == ["rythme", "depenses-cumulees", "frise-mois", "revenus-au-solde", "postes-lourds", "socle-categorie", "fixe-variable", "depenses-identifiees"]
     for el in ("#gr-rythme", "#gr-solde", "#gr-cascade", "#gr-postes", "#gr-socle", "#gr-fixe", "#gr-identifiees"):
         attendre(lambda el=el: dessine(page, el))
     assert page.locator(".carte-origine").count() == 0
@@ -179,7 +179,7 @@ def test_catalogue_une_carte_deja_posee_reste_proposee(ouvrir):
     page.click("#tb-modifier")
     page.click("#tb-ajouter")
     page.wait_for_selector("#tb-catalogue[open]")
-    assert page.locator("#tb-catalogue section:not(.tb-libres) [data-ajouter]").count() == 36
+    assert page.locator("#tb-catalogue section:not(.tb-libres) [data-ajouter]").count() == 38
     assert not page.is_disabled("#tb-catalogue [data-ajouter='projection']")
     assert "déjà sur le Tableau de bord" in page.inner_text("#tb-catalogue [data-ajouter='projection']")
     assert "déjà" not in page.inner_text("#tb-catalogue [data-ajouter='rythme']")

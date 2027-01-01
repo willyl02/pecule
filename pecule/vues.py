@@ -18,6 +18,7 @@ CARTES: dict[str, str] = {
     "socle-charges": "tableau-de-bord", "projection": "tableau-de-bord",
     "rythme": "graphiques", "postes-lourds": "graphiques", "revenus-au-solde": "graphiques",
     "fixe-variable": "graphiques", "socle-categorie": "graphiques", "depenses-identifiees": "graphiques",
+    "depenses-cumulees": "graphiques", "frise-mois": "graphiques",
     "schema-flux": "budget", "budgets-mois": "budget", "qui-achete": "budget",
     "calendrier": "charges", "charges-lourdes": "charges", "taux-charges": "charges",
     "cagnotte": "charges", "charges-repartition": "charges",

@@ -32,7 +32,7 @@ LARGEUR_CARTE: dict[str, int] = {
     **{carte: 12 for carte in vues.CARTES},
     "douze-mois": 8,
     "rapprochement": 4, "flux-compte": 4, "excedent": 4, "socle-charges": 4, "credits-fins": 6, "taux-charges": 6,
-    "budgets-mois": 6, "qui-achete": 6, "a-traiter": 6,
+    "budgets-mois": 6, "qui-achete": 6, "a-traiter": 6, "depenses-cumulees": 6,
     "postes-lourds": 6, "fixe-variable": 6, "socle-categorie": 6, "depenses-identifiees": 6,
 }
 
@@ -40,7 +40,7 @@ LARGEUR_CARTE: dict[str, int] = {
 # d'origine est celle de la page. La composition d'une zone est la préférence `vue_<zone>` de la personne, de la même
 # forme que celle du Tableau de bord.
 ZONES: dict[str, tuple[tuple[str, int], ...]] = {
-    "graphiques": (("rythme", 12), ("revenus-au-solde", 12), ("postes-lourds", 6), ("socle-categorie", 6),
+    "graphiques": (("rythme", 12), ("depenses-cumulees", 12), ("frise-mois", 12), ("revenus-au-solde", 12), ("postes-lourds", 6), ("socle-categorie", 6),
                    ("fixe-variable", 6), ("depenses-identifiees", 6)),
     "budget": (("budgets-mois", 12), ("qui-achete", 12), ("schema-flux", 12)),
     "charges-haut": (("taux-charges", 12), ("cagnotte", 12), ("calendrier", 12)),
@@ -88,6 +88,10 @@ TYPES["indicateurs"]["reglages"] = [
 TYPES["qui-achete"]["reglages"] = [
     _choix("periode", "Période", [("mois", "Le dernier mois du journal"), ("annee", "L'année affichée")], "mois")]
 
+TYPES["depenses-cumulees"]["reglages"] = [
+    _choix("quoi", "Dépenses", [("toutes", "Toutes, sauf l'épargne"),
+                                ("courantes", "Les courantes (catégories à budget variable)")], "toutes")]
+
 # Les graphiques du mois montrent, d'une couleur à part, les revenus récurrents encore attendus (projection.py).
 for _carte in ("flux-compte", "excedent", "douze-mois", "rythme"):
     TYPES[_carte]["reglages"] = [_choix("a_venir", "Revenus à venir", [("montrer", "Les montrer, d'une couleur à part"),
@@ -110,7 +114,7 @@ TYPES["taux-charges"]["reglages"] = [
                                                 ("moyenne", "La moyenne de l'année (total ÷ 12)")], "mediane")]
 
 _ID = re.compile(r"^[0-9a-f]{8}$")
-_NOMS_CHOIX = {"style": "Style", "regroupement": "Regroupement", "periode": "Période", "a_venir": "Revenus à venir",
+_NOMS_CHOIX = {"quoi": "Choix des dépenses", "style": "Style", "regroupement": "Regroupement", "periode": "Période", "a_venir": "Revenus à venir",
                "negatif": "Solde négatif", "decouvert": "Découvert autorisé", "an_dernier": "Il y a un an", "revenus": "Revenus"}
 
 

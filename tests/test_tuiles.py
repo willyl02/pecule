@@ -167,7 +167,8 @@ def test_zones_des_pages():
                                  "bilan-ecarts", "epargne", "prevision", "credits"}
     o = tuiles.origine("graphiques")
     assert [(t["type"], t["w"], t["h"]) for t in o["tuiles"]] == [
-        ("rythme", 12, 0), ("revenus-au-solde", 12, 0), ("postes-lourds", 6, 0), ("socle-categorie", 6, 0),
+        ("rythme", 12, 0), ("depenses-cumulees", 12, 0), ("frise-mois", 12, 0), ("revenus-au-solde", 12, 0),
+        ("postes-lourds", 6, 0), ("socle-categorie", 6, 0),
         ("fixe-variable", 6, 0), ("depenses-identifiees", 6, 0)]
     assert o["tuiles"][0]["reglages"] == {"a_venir": "montrer", "negatif": "couleur", "decouvert": "montrer"}
     assert [t["type"] for t in tuiles.origine("epargne")["tuiles"]] == ["projets", "prime", "patrimoine"]

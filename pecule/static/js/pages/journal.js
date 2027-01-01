@@ -5,7 +5,7 @@ import { dateCourte, echapper, enTravail, euros, MOIS, pourChamp, versCentimes }
 import { icone } from "../icones.js";
 import { monterPartage } from "../partage.js";
 
-const FILTRES = ["texte", "mois", "type", "categorie", "sous_categorie", "compte", "pointee", "budget", "a_classer"];
+const FILTRES = ["texte", "mois", "type", "categorie", "sous_categorie", "compte", "pointee", "budget", "a_classer", "du", "au"];
 const PAR_PAGE = [50, 100, 200];
 const echec = (err) => api.toast(err.message, "erreur");
 const pluriel = (n, mot) => `${n.toLocaleString("fr-FR")} ${mot}${n > 1 ? "s" : ""}`;
@@ -54,6 +54,8 @@ export async function afficher(conteneur, parametres) {
         `<option>${echapper(c.nom)}</option>`).join("")}</select>
       <select name="pointee" aria-label="Pointage"><option value="">Pointées ou non</option><option value="true">Pointées</option><option value="false">Non pointées</option></select>
       <select name="budget" aria-label="Budget"><option value="">Dans le budget ou non</option><option value="true">Dans le budget</option><option value="false">Hors budget</option></select>
+      <label class="j-date">Du <input type="date" name="du" value="${echapper(etat.filtre.du)}"></label>
+      <label class="j-date">au <input type="date" name="au" value="${echapper(etat.filtre.au)}"></label>
       <label class="check"><input type="checkbox" name="a_classer" ${etat.filtre.a_classer === "true" ? "checked" : ""}> À classer</label>
       <button class="btn btn-ghost" type="button" id="j-effacer">Effacer les filtres</button>
       </div>
@@ -269,8 +271,7 @@ export async function afficher(conteneur, parametres) {
   });
   $("#j-effacer").addEventListener("click", () => {
     filtres.reset();
-    filtres.elements.texte.value = "";
-    filtres.elements.annee.value = "";
+    for (const f of ["texte", "annee", "du", "au"]) filtres.elements[f].value = "";   // vidés, pas remis à ceux du lien
     remplirSousCategories(filtres.elements.sous_categorie, categories, "", "", "Toutes les sous-catégories");
     lireFiltres();
     relire();

@@ -8,7 +8,7 @@ from datetime import date
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from .. import analyse, budget, explorateur, graphiques, tendances
+from .. import analyse, budget, comparer, explorateur, frise, graphiques, tendances
 from ..personnes import Personne
 from .securite import conn, personne
 
@@ -24,6 +24,25 @@ def lire_analyse(annee: int, type: str = "Dépense", c: sqlite3.Connection = Dep
 @routeur.get("/analyse/categorie")
 def lire_detail(annee: int, categorie: str, type: str = "Dépense", c: sqlite3.Connection = Depends(conn)) -> dict:
     return analyse.detail_categorie(c, annee, type, categorie)
+
+
+@routeur.get("/comparer")
+def lire_comparaison(du: str | None = None, au: str | None = None, avec: str = "avant", avec_du: str | None = None,
+                     avec_au: str | None = None, type: str = "Dépense", entier: bool = False,
+                     c: sqlite3.Connection = Depends(conn)) -> dict:
+    """Deux périodes (AAAA-MM-JJ, bornes comprises) ; `avec` : avant, an-dernier, moyenne-3, moyenne-6, moyenne-12, dates."""
+    return comparer.calculer(c, date.today(), du=du, au=au, avec=avec, avec_du=avec_du, avec_au=avec_au, genre=type,
+                             entier=entier)
+
+
+@routeur.get("/depenses-cumulees")
+def lire_cumul(mois: str | None = None, courantes: bool = False, c: sqlite3.Connection = Depends(conn)) -> dict:
+    return comparer.cumul(c, date.today(), mois=mois, courantes=courantes)
+
+
+@routeur.get("/frise")
+def lire_frise(mois: str | None = None, c: sqlite3.Connection = Depends(conn)) -> dict | None:
+    return frise.calculer(c, date.today(), mois=mois)
 
 
 @routeur.get("/tendances")
