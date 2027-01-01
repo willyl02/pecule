@@ -74,5 +74,7 @@ export function pourChamp(centimes) {
   return (centimes / 100).toFixed(2).replace(".", ",");
 }
 
+export const pluriel = (n, mot, pl = `${mot}s`) => `${n.toLocaleString("fr-FR")} ${n > 1 ? pl : mot}`;
+
 export const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
   "novembre", "décembre"];

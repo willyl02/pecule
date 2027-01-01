@@ -2276,3 +2276,33 @@ body.installation .barre-bas { display: none; }
 .pp-annees { margin-top: 10px; }
 .pp-annees summary { cursor: pointer; font-size: 14px; color: var(--ink-2); }
 @media (max-width: 720px) { .pp-form .field { flex: 1 1 45%; } .pp-form .field:first-child { flex-basis: 100%; } }
+
+/* 0.37.0 : la connexion à la banque */
+.bq-etape > details { min-width: 0; }
+.bq-etape summary { cursor: pointer; min-height: 24px; }
+.bq-etape .tel-puce { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.bq-corps { padding: 8px 0 6px; min-width: 0; }
+.bq-corps > p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.5; }
+.bq-corps > .tel-liste, .bq-corps > .inline-actions { margin-bottom: 10px; }
+.bq-copie { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0; }
+.bq-copie > span { color: var(--muted); font-size: 13px; flex: 1 1 100%; }
+.bq-copie code { min-width: 0; overflow-wrap: anywhere; }
+.bq-copie .btn { min-height: 28px; padding: 2px 10px; font-size: 13px; }
+.bq-accord { border: 1px solid var(--hair); border-radius: 10px; background: var(--surface-2); padding: 10px 12px; }
+.bq-accord > p:first-child { display: flex; gap: 8px; margin: 0 0 10px; font-size: 14.5px; line-height: 1.5; }
+.bq-accord > p:first-child svg { width: 17px; height: 17px; flex: none; margin-top: 2px; }
+.bq-accord > .tel-note { margin: 10px 0 0; }
+.bq-comptes { display: grid; gap: 8px; margin: 0 0 14px; }
+.bq-comptes label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 240px); gap: 10px; align-items: center; }
+.bq-comptes small { display: block; color: var(--muted); font-size: 13px; }
+.bq-plus > summary { cursor: pointer; color: var(--ink-2); font-weight: 500; }
+.bq-plus[open] > summary { margin-bottom: 14px; }
+.bq-ok, .bq-ecart { white-space: nowrap; }
+.bq-ok { color: var(--good); }
+.bq-ok svg { width: 12px; height: 12px; margin-right: 3px; vertical-align: -1px; }
+.bq-ecart { color: var(--warn); }
+.bq-total { margin: 0 0 6px; color: var(--ink-2); }
+.bq-notes { display: block; color: var(--muted); font-size: 12.5px; }
+.tb-lu-banque { display: flex; gap: 6px; margin: 0 0 10px; font-size: 13.5px; color: var(--ink-2); }
+.tb-lu-banque svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+@media (max-width: 600px) { .bq-comptes label { grid-template-columns: minmax(0, 1fr); gap: 4px; } }

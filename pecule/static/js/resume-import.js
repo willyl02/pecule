@@ -1,10 +1,9 @@
 // Le résumé du dernier import : ce que les relevés ont apporté, les prélèvements qui ont bougé, ce qui manque, ce qui
 // reste à classer. Affiché par la page Importer.
 import * as api from "./api.js";
-import { MOIS, dateCourte, echapper, euros } from "./format.js";
+import { MOIS, dateCourte, echapper, euros, pluriel } from "./format.js";
 import { icone } from "./icones.js";
 
-const pluriel = (n, mot, pl = `${mot}s`) => `${n.toLocaleString("fr-FR")} ${n > 1 ? pl : mot}`;
 const montant = (c, options) => `<span class="montant">${euros(c, options)}</span>`;
 const lien = (o) => `#/journal?annee=toutes&texte=${encodeURIComponent(o.libelle)}`;
 

@@ -1,6 +1,7 @@
 // La page d'un compte (ouverte depuis Comptes ou le menu) : son solde, sa courbe sur douze mois, ses virements et ses
 // derniers mouvements.
 import * as api from "../api.js";
+import * as B from "../banque.js";
 import * as G from "../graphiques.js";
 import { dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
@@ -9,12 +10,13 @@ import { attendu, chiffre } from "./comptes.js";
 
 const NATURES = { courant: "Compte courant", carte: "Carte à débit différé", epargne: "Épargne", autre: "Autre compte" };
 
-function tuiles(c) {
+function tuiles(c, banque) {
   const tuile = (titre, valeur, note) => `<div class="tb-tuile"><span class="tb-titre">${titre}</span>
     <b class="tb-valeur">${valeur}</b>${note ? `<small>${note}</small>` : ""}</div>`;
   const x = chiffre(c);
   return `<div class="tb-tuiles" id="co-tuiles">
     ${tuile(x.titre, x.valeur, c.nature === "carte" ? "achats pas encore débités" : c.au ? `au ${dateCourte(c.au)}, toutes les lignes comprises` : "aucune opération")}
+    ${B.tuile(banque, c.id)}
     ${c.attendu ? tuile("Virements attendus", `<span class="montant">${euros(c.attendu, { signe: true })}</span>`,
     c.solde === null ? "" : `<span class="montant">${euros(c.solde + c.attendu)}</span> après`) : ""}
     ${c.decouvert ? tuile("Découvert autorisé", `<span class="montant">${euros(c.decouvert)}</span>`, "se règle dans Réglages → Comptes") : ""}
@@ -76,15 +78,17 @@ export async function afficher(conteneur, parametres) {
     <div class="head"><div><a class="lv-retour" href="#/comptes">${icone("left")}Comptes</a><h1>${echapper(c.nom)}</h1>
       <div class="head-sub">${NATURES[c.nature] === c.nom ? "" : NATURES[c.nature]}${carte ? ` · <a href="#/cartes-paypal">détail des cartes</a>` : ""}</div></div>
       ${carte ? "" : `<button class="btn btn-primary" type="button" id="co-virement">${icone("plus")}Nouveau virement</button>`}</div>
-    ${tuiles(c)}
+    ${tuiles(c, d.banque)}
     <div class="an-pile">
       ${d.courbe.length > 1 ? `<section class="card tb-carte"><h2>Solde sur douze mois</h2>
         <div class="lv-graphique" id="co-graphique" role="img" aria-label="Solde du compte à la fin de chaque journée"></div></section>` : ""}
       ${formulaireSolde(c)}
+      ${d.banque.soldes[c.id] ? B.carte(d.banque) : ""}
       ${carte ? "" : `<section class="card tb-carte" id="co-virements"><h2>Virements</h2><div id="co-liste">${V.liste(d.virements)}</div></section>`}
       <section class="card tb-carte"><h2>Derniers mouvements</h2>${mouvements(d)}</section>
     </div>`;
   graphique(d.courbe);
+  B.brancher(conteneur, redessiner);
   if (!carte) {
     V.brancher(conteneur.querySelector("#co-liste"), redessiner);
     conteneur.querySelector("#co-virement").addEventListener("click", () => V.ouvrir(redessiner, { de: `compte:${c.id}` }));

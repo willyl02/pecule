@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, StrictInt
 
-from .. import mes_comptes, virements
+from .. import banque, mes_comptes, virements
 from ..personnes import Personne
 from .securite import conn, personne
 
@@ -16,7 +16,7 @@ routeur = APIRouter(dependencies=[Depends(personne)])
 
 @routeur.get("/mes-comptes")
 def vue(c: sqlite3.Connection = Depends(conn)) -> dict:
-    return mes_comptes.vue(c, date.today())
+    return {**mes_comptes.vue(c, date.today()), "banque": banque.apercu(c)}
 
 
 @routeur.get("/mes-comptes/liste")
@@ -27,7 +27,7 @@ def liste(c: sqlite3.Connection = Depends(conn)) -> list[dict]:
 
 @routeur.get("/mes-comptes/{id}")
 def tableau(id: int, c: sqlite3.Connection = Depends(conn)) -> dict:
-    return mes_comptes.tableau(c, id, date.today())
+    return {**mes_comptes.tableau(c, id, date.today()), "banque": banque.apercu(c, id)}
 
 
 class Solde(BaseModel):

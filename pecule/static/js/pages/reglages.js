@@ -4,6 +4,7 @@ import * as api from "../api.js";
 import { echapper, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
 import { apparence } from "./reglages-apparence.js";
+import { SECTION_BANQUE } from "./reglages-banque.js";
 import { SECTION_CLASSEMENT } from "./reglages-classement.js";
 import { SECTION_CLAUDE } from "./reglages-claude.js";
 import { SECTION_LOGO } from "./reglages-logo.js";
@@ -15,6 +16,7 @@ import { SECTION_TELEPHONE } from "./reglages-telephone.js";
 
 export const SECTIONS = [
   ...SECTIONS_REFERENTIELS,
+  SECTION_BANQUE,
   SECTION_CLASSEMENT,
   { id: "personnes", titre: "Personnes et accès", resume: "Qui est qui sur Tailscale, qui est « ce PC »", icone: "users", afficher: personnes },
   SECTION_TELEPHONE,

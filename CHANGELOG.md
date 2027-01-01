@@ -1,5 +1,17 @@
 # Historique des versions
 
+## 0.37.0 — Ta banque, lue chaque jour
+
+- **Relier ta banque** (Réglages → Connexion à la banque) : un guide en cinq étapes, une seule fois. Pécule lit ensuite le solde et les
+  dernières opérations trois fois par jour, ou quand tu cliques « Lire maintenant ». Lecture seule : rien ne peut être payé ni déplacé.
+- **Pas encore sur tes relevés** (Comptes) : les achats que la banque connaît déjà et que tes CSV n'ont pas encore apportés. Ils ne
+  comptent dans aucun calcul, et chaque ligne s'en va quand tu importes le relevé.
+- **Qui achète quoi ne change pas** : ce sont toujours les relevés de carte qui le disent, continue de les importer.
+- **Le solde de la banque** s'affiche à côté de celui de Pécule, dans Comptes et dans le Rapprochement bancaire, avec « tout concorde » ou
+  l'écart quand la comparaison est sûre.
+- **Un accès qui finit** : « À traiter » prévient deux semaines avant, et un clic le renouvelle sans rien refaire.
+- **Ta clé reste sur ton PC**, protégée par ta session Windows, hors de la base et des sauvegardes.
+
 ## 0.36.0 — Un menu rangé par thèmes
 
 - **Six thèmes, chacun sa couleur** : Au quotidien, Mes comptes, Mon budget, Crédits, Comprendre, Maison et impôts. Un clic ouvre ou ferme

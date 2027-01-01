@@ -2,13 +2,12 @@
 // le journal des imports dessous. Les PDF (factures, avis) déposés ici sont lus à part (lot 8).
 import * as api from "../api.js";
 import * as documents from "../documents.js";
-import { dateCourte, echapper, euros } from "../format.js";
+import { dateCourte, echapper, euros, pluriel } from "../format.js";
 import { icone } from "../icones.js";
 import { montrerResume } from "../resume-import.js";
 
 /** Les fichiers de relevé que Pécule sait lire (pecule/imports/formats.py). */
 export const FICHIERS_LUS = ".csv,.tsv,.txt,.ofx,.qfx,.qif,.xml,.xlsx,text/csv";
-const pluriel = (n, mot, pl = `${mot}s`) => `${n.toLocaleString("fr-FR")} ${n > 1 ? pl : mot}`;
 const echec = (err) => api.toast(err.message, "erreur");
 
 /** « 2026-04-05 » moins n jours, en « 2026-04-01 ». */

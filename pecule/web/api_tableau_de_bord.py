@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from .. import personnes, tuiles, vues
+from .. import banque, personnes, tuiles, vues
 from .. import tableau_de_bord as T
 from ..personnes import Personne
 from ..projection import alerte_decouvert, projeter
@@ -29,7 +29,7 @@ def tableau_de_bord(annee: int, c: sqlite3.Connection = Depends(conn), qui: Pers
             "indicateurs": T.indicateurs(c, annee), "douze_mois": T.douze_mois(c, annee, compte),
             "rapprochement": T.rapprochement(c, compte), "projection": projeter(c, compte, date.today()),
             "alerte": alerte_decouvert(c, compte, date.today()),
-            "adresse_banque": personnes.preference(c, qui.id, "adresse_banque")}
+            "adresse_banque": personnes.preference(c, qui.id, "adresse_banque"), "soldes_banque": banque.soldes(c)}
 
 
 def _mois(texte: str) -> tuple[int, int]:

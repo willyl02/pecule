@@ -862,7 +862,7 @@ wheels = [
 
 [[package]]
 name = "pecule"
-version = "0.36.0"
+version = "0.37.0"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
@@ -870,6 +870,7 @@ dependencies = [
     { name = "mcp" },
     { name = "openpyxl" },
     { name = "pillow" },
+    { name = "pyjwt", extra = ["crypto"] },
     { name = "pypdf" },
     { name = "pystray", marker = "sys_platform == 'win32'" },
     { name = "python-multipart" },
@@ -896,6 +897,7 @@ requires-dist = [
     { name = "mcp", specifier = ">=2.3" },
     { name = "openpyxl", specifier = ">=3.1" },
     { name = "pillow", specifier = ">=11" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.8" },
     { name = "pypdf", specifier = ">=5" },
     { name = "pystray", marker = "sys_platform == 'win32'", specifier = ">=0.19.5" },
     { name = "python-multipart", specifier = ">=0.0.9" },

@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from .. import config, db
 from . import (
     api_anticiper,
+    api_banque,
     api_bilan,
     api_cartes,
     api_classement,
@@ -84,6 +85,8 @@ def create_app(chemin_base: Path | None = None) -> FastAPI:
     app.include_router(api_credits.routeur, prefix="/api")
     app.include_router(api_anticiper.routeur, prefix="/api")
     app.include_router(api_comptes.routeur, prefix="/api")
+    app.include_router(api_banque.routeur, prefix="/api")
+    app.include_router(api_banque.retour)
     app.include_router(api_bilan.routeur, prefix="/api")
     app.include_router(api_maison.routeur, prefix="/api")
     app.include_router(api_fiscalite.routeur, prefix="/api")

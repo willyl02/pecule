@@ -11,6 +11,7 @@ from urllib.parse import quote
 
 from . import (
     a_classer,
+    banque,
     cagnotte,
     credits,
     journal,
@@ -81,6 +82,14 @@ def _tout(conn: sqlite3.Connection, aujourdhui: date, personne_id: int | None) -
             lignes.append(_ligne(d["cle"], "shield", d["titre"],
                                  f"Elle finit le {_jour(d['date'])} : un défaut à signaler, c'est maintenant.",
                                  "#/rappels", "Voir la garantie"))
+    for b in banque.connexions(conn, aujourdhui):
+        if b["etat"] != "ouverte":
+            finie = b["etat"] == "finie"
+            lignes.append(_ligne(f"banque:{b['id']}:{b['valide_jusqu_au']}:{b['etat']}", "bank",
+                                 "L'accès à ta banque est fini" if finie else "L'accès à ta banque finit bientôt",
+                                 f"{b['banque']} : " + ("Pécule ne lit plus ni le solde ni les achats." if finie else
+                                                        f"jusqu'au {_jour(b['valide_jusqu_au'])}."),
+                                 "#/reglages?section=banque", "Renouveler", presse=finie))
     retards = rappel_import.etat(conn, aujourdhui, personne_id)["en_retard"]
     if retards:
         lignes.append(_ligne(f"import:{retards[0]['au']}", "upload",
