@@ -1,5 +1,11 @@
 # Historique des versions
 
+## 0.34.1 — Virements : « Pas celle-ci »
+
+- **Écarter une proposition** : à côté de « C'est celle-ci », « Pas celle-ci » retire la ligne proposée pour ce virement. Elle ne revient
+  plus, le virement attend toujours la bonne, et « Annuler » rattrape un mauvais clic.
+- **Un paiement PayPal** n'est plus proposé pour un virement entre tes comptes et tes livrets.
+
 ## 0.34.0 — Tes livrets, au centime près avec ta banque
 
 - **Importer les relevés des livrets** : dans Épargne, « Importer les relevés de la banque » prend le CSV de chaque livret, plusieurs à la

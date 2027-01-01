@@ -77,6 +77,18 @@ def relier(id: int, corps: Ligne, c: sqlite3.Connection = Depends(conn), qui: Pe
     return {"ok": True}
 
 
+@routeur.put("/virements/{id}/ecarts/{operation_id}")
+def ecarter(id: int, operation_id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    virements.ecarter(c, qui.id, id, operation_id)
+    return {"ok": True}
+
+
+@routeur.delete("/virements/{id}/ecarts/{operation_id}")
+def reproposer(id: int, operation_id: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
+    virements.reproposer(c, qui.id, id, operation_id)
+    return {"ok": True}
+
+
 @routeur.delete("/virements/{id}/operation/{cote}")
 def detacher(id: int, cote: str, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
     virements.detacher(c, qui.id, id, cote)

@@ -25,7 +25,8 @@ function cote(v, c) {
   }
   return c.propositions.map((p) => `<p class="vi-cote vi-doute">${icone("help")}<span>${SENS[c.cote]} ${echapper(c.compte)}, même montant :
       <b>${echapper(p.libelle)}</b>, le ${dateCourte(p.date)}</span>
-      <button type="button" class="btn ma-petit" data-vi="relier" data-cote="${c.cote}" data-operation="${p.id}">C'est celle-ci</button></p>`).join("");
+      <button type="button" class="btn ma-petit" data-vi="relier" data-cote="${c.cote}" data-operation="${p.id}">C'est celle-ci</button>
+      <button type="button" class="btn btn-ghost ma-petit" data-vi="ecarter" data-operation="${p.id}" title="Ne plus proposer cette ligne pour ce virement">Pas celle-ci</button></p>`).join("");
 }
 
 function ligne(v) {
@@ -60,6 +61,13 @@ export function brancher(zone, redessiner) {
       if (b.dataset.vi === "supprimer") await api.del(url);
       if (b.dataset.vi === "detacher") await api.del(`${url}/operation/${b.dataset.cote}`);
       if (b.dataset.vi === "relier") await api.post(`${url}/operation`, { cote: b.dataset.cote, operation_id: Number(b.dataset.operation) });
+      if (b.dataset.vi === "ecarter") {
+        const ecart = `${url}/ecarts/${b.dataset.operation}`;
+        await api.put(ecart);
+        api.toast("Ligne écartée : le virement attend toujours la bonne.", "info", { texte: "Annuler", faire: async () => {
+          try { await api.del(ecart); await redessiner(); } catch (err) { echec(err); }
+        } });
+      }
       await redessiner();
     } catch (err) { echec(err); }
   });

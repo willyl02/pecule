@@ -3,7 +3,8 @@
 Un virement n'écrit rien au journal. Chaque côté qui passe par un compte attend sa ligne : la sortie du compte de départ,
 l'entrée du compte d'arrivée (un livret n'a pas de relevé, son mouvement se lit sur le compte en face). Quand la ligne
 arrive, Pécule la relie et la classe : au livret, dont le solde suit, ou hors budget entre deux comptes (ni une dépense
-ni un revenu). Une ligne du bon montant qui ne ressemble pas à un virement est proposée, jamais prise d'office.
+ni un revenu). Une ligne du bon montant qui ne ressemble pas à un virement est proposée, jamais prise d'office ; refusée, elle ne
+revient plus pour ce virement. Un paiement PayPal n'est proposé que si PayPal est un des deux bouts.
 """
 from __future__ import annotations
 
@@ -95,12 +96,13 @@ def _lire(conn: sqlite3.Connection) -> list[dict]:
 
 def _candidates(conn: sqlite3.Connection, v: dict, cote: dict, pris: set[int]) -> list[dict]:
     jour = date.fromisoformat(v["date"])
-    return [dict(r) for r in conn.execute(
+    lignes = [dict(r) for r in conn.execute(
         "SELECT id, date, libelle, montant, categorie, sous_categorie, classee_main FROM releve WHERE compte = ? AND type = ?"
         " AND montant = ? AND substr(date, 1, 10) BETWEEN ? AND ?"
         " AND id NOT IN (SELECT operation_id FROM virements_ecartes WHERE virement_id = ?) ORDER BY date, id",
         (cote["compte"], cote["_type"], v["montant"], (jour - timedelta(days=AVANT)).isoformat(),
          (jour + timedelta(days=APRES)).isoformat(), v["id"])) if r["id"] not in pris]
+    return [o for o in lignes if "PAYPAL" not in _normaliser(o["libelle"]).split() or _sure(v, o)]
 
 
 def _pris(conn: sqlite3.Connection) -> set[int]:
@@ -193,6 +195,24 @@ def relier(conn: sqlite3.Connection, personne_id: int | None, id: int, cote: str
             raise ValueError("Cette ligne ne correspond pas au virement.")
         _relier(conn, v, cote, operation_id)
         actions.noter(conn, personne_id, "virement confirmé", f"{v['de']} → {v['vers']}")
+
+
+def ecarter(conn: sqlite3.Connection, personne_id: int | None, id: int, operation_id: int) -> None:
+    """« Pas celle-ci » sur une ligne proposée : elle ne l'est plus pour ce virement. La ligne ne change pas."""
+    with transaction(conn):
+        v, pris = next((x for x in _lire(conn) if x["id"] == id), None), _pris(conn)
+        if v is None or not any(o["id"] == operation_id for c in v["cotes"] if c["_operation_id"] is None
+                                for o in _candidates(conn, v, c, pris)):
+            raise ValueError("Cette ligne n'est plus proposée pour ce virement.")
+        conn.execute("INSERT OR IGNORE INTO virements_ecartes (virement_id, operation_id) VALUES (?, ?)", (id, operation_id))
+        actions.noter(conn, personne_id, "ligne écartée d'un virement", f"{v['de']} → {v['vers']}")
+
+
+def reproposer(conn: sqlite3.Connection, personne_id: int | None, id: int, operation_id: int) -> None:
+    """« Annuler » après « Pas celle-ci »."""
+    with transaction(conn):
+        if conn.execute("DELETE FROM virements_ecartes WHERE virement_id = ? AND operation_id = ?", (id, operation_id)).rowcount:
+            actions.noter(conn, personne_id, "ligne proposée de nouveau pour un virement", str(id))
 
 
 def detacher(conn: sqlite3.Connection, personne_id: int | None, id: int, cote: str) -> None:

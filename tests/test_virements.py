@@ -99,6 +99,32 @@ def test_pas_celle_ci_rend_le_classement_et_n_y_revient_plus(conn, banque_):
     assert _un(conn)["cotes"][0]["operation"]["id"] == bonne
 
 
+def test_une_proposition_s_ecarte_et_se_reprend(conn, banque_):
+    id = _noter(conn, banque_["c"], banque_["l"])
+    op = _op(conn, "2026-03-10", -20000, "CB MAGASIN EXEMPLE", categorie="Sorties")
+    autre = _op(conn, "2026-03-11", -20000, "CB BOUTIQUE EXEMPLE", categorie="Sorties")
+    proposees = lambda: [p["id"] for p in _un(conn)["cotes"][0]["propositions"]]
+    virements.ecarter(conn, None, id, op)
+    assert proposees() == [autre] and _un(conn)["statut"] == "attendu" and _classe(conn, op)[0] == "Sorties"
+    with pytest.raises(ValueError, match="plus proposée"):
+        virements.ecarter(conn, None, id, op)
+    virements.reproposer(conn, None, id, op)
+    assert proposees() == [op, autre]
+    with pytest.raises(ValueError, match="plus proposée"):
+        virements.ecarter(conn, None, id + 1, op)
+
+
+def test_un_achat_paypal_n_est_pas_un_virement(conn, banque_):
+    _noter(conn, banque_["c"], banque_["l"])
+    _op(conn, "2026-03-10", -20000, "PayPal")
+    assert virements.rapprocher(conn) == [] and _un(conn)["cotes"][0]["propositions"] == []
+    paypal = referentiels.enregistrer_compte(conn, None, id=None, nom="Mon PayPal", nature="courant", numero_compte="3",
+                                             numero_carte=None, decouvert=0)
+    virements.supprimer(conn, None, _un(conn)["id"])
+    _noter(conn, banque_["c"], f"compte:{paypal}")      # là, c'est bien lui
+    assert len(virements.rapprocher(conn)) == 1
+
+
 def test_deux_virements_du_meme_montant_prennent_chacun_le_plus_proche(conn, banque_):
     _noter(conn, banque_["c"], banque_["l"], jour=date(2026, 3, 5))
     _noter(conn, banque_["c"], banque_["l"], jour=date(2026, 4, 2))

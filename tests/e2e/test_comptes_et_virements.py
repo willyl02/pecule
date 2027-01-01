@@ -38,6 +38,10 @@ def test_comptes_et_virements(ouvrir):
     aller("surveillance")
     page.locator("#sv-virements [data-vi=relier]").wait_for()
     capturer("surveillance-virements")
+    page.click("#sv-virements [data-vi=ecarter]")
+    attendre(lambda: page.locator("[data-vi=relier]").count() == 0)
+    page.click("#toasts .toast-action")
+    page.locator("#sv-virements [data-vi=relier]").wait_for()
     page.click("#sv-virements [data-vi=relier]")
     attendre(lambda: page.locator("#sv-virements").count() == 0)
 

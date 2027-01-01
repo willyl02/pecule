@@ -2045,3 +2045,7 @@ button.ep-saisie[data-action] { cursor: pointer; }
 .ep-releve-champs .field { margin: 0; }
 .ep-vu { white-space: normal; max-width: 120px; margin-left: auto; }
 .ep-vu .montant { white-space: nowrap; }
+
+/* 0.34.1 : un geste à rattraper depuis le message */
+.toast-action { margin-left: 8px; padding: 2px 4px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600;
+  text-decoration: underline; cursor: pointer; pointer-events: auto; }

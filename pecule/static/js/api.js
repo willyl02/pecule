@@ -91,11 +91,20 @@ export async function faireLire(url, choisis) {
 }
 
 /** Petit message en bas à droite ; genre : "info", "ok" ou "erreur". */
-export function toast(texte, genre = "info") {
+/** `action`, facultative : un bouton dans le message, `{ texte, faire }`. */
+export function toast(texte, genre = "info", action = null) {
   const boite = document.createElement("div");
   boite.className = `toast${genre === "info" ? "" : ` ${genre}`}`;
   boite.setAttribute("role", genre === "erreur" ? "alert" : "status");
   boite.textContent = texte;
+  if (action) {
+    const bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.className = "toast-action";
+    bouton.textContent = action.texte;
+    bouton.addEventListener("click", () => { boite.remove(); action.faire(); });
+    boite.append(" ", bouton);
+  }
   document.getElementById("toasts").appendChild(boite);
-  setTimeout(() => boite.remove(), genre === "erreur" ? 7000 : 4500);
+  setTimeout(() => boite.remove(), genre === "erreur" || action ? 7000 : 4500);
 }
