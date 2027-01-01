@@ -45,6 +45,8 @@ def reafficher(c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(pe
 
 class Choix(BaseModel):
     libelles: list[str]
+    ignorer: list[str] = []
+    reproposer: list[str] = []
 
 
 @routeur.get("/charges/recurrences")
@@ -55,7 +57,7 @@ def plan_des_recurrences(c: sqlite3.Connection = Depends(conn)) -> dict:
 @routeur.post("/charges/recurrences")
 def appliquer_les_recurrences(corps: Choix, c: sqlite3.Connection = Depends(conn),
                               qui: Personne = Depends(personne)) -> dict:
-    return recurrences.appliquer(c, qui.id, corps.libelles)
+    return recurrences.appliquer(c, qui.id, corps.libelles, corps.ignorer, corps.reproposer)
 
 
 @routeur.post("/charges/{id}/voulu")

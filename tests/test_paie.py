@@ -4,7 +4,7 @@ import zipfile
 
 import pytest
 
-from fausse_paie import fiche, pdf, texte
+from fausse_paie import fiche, pdf, texte, rubriques
 from pecule import paie, personnes
 from pecule.pdf import paie as lecture
 
@@ -143,3 +143,36 @@ def test_supprimer(conn, deux):
     assert paie.vue(conn, deux[0], None)["annees"] == [] and conn.execute("SELECT count(*) FROM fiches_paie_lignes").fetchone()[0] == 0
     with pytest.raises(ValueError, match="n'existe plus"):
         paie.supprimer(conn, deux[0], 1)
+
+
+# ------------------------------------------------------- l'autre présentation
+def test_lire_une_fiche_en_rubriques():
+    f = lecture.lire(rubriques())
+    assert (f["debut"], f["fin"], f["verse_le"]) == ("2026-05-01", "2026-05-31", "2026-05-31")
+    assert (f["brut"], f["cotisations"], f["employeur"], f["net_avant_impot"], f["impot"], f["net_paye"]) == (230000, 50000, 120000, 178000, 2000, 176000)
+    assert (f["net_imposable"], f["net_social"], f["cout_total"], f["base"]) == (190000, 190000, 350000, 200000)
+    assert [(l["libelle"], l["quantite"], l["montant"], l["partie"]) for l in f["lignes"]] == [
+        ("Salaire base mensuel", 15167, 200000, "brut"), ("Prime 2,0%", None, 10000, "brut"), ("Prime dimanche", 1000, 7000, "brut"),
+        ("Absence congés payés", 200, -30000, "brut"), ("Indemnité congés payés", 200, 33000, "brut"), ("Acpt. prime annuelle", 10000, 10000, "brut"),
+        ("Retenue Chèques vacances", None, -2000, "divers")]
+    assert lecture.controler(f) == 0
+
+
+def test_deux_fiches_dans_un_mois(conn, foyer, deux):
+    """Le salaire et un intéressement versé à part : un seul mois à l'écran, deux virements au journal."""
+    pdfs = [b"%PDF" + rubriques(a_part=x).encode() for x in (True, False)]
+    for _ in range(2):
+        r = paie.deposer(conn, deux[0], [("coffre.zip", _archive(*pdfs))])
+    assert (r["lues"], r["remplacees"], r["personnes"], r["sans_nom"], r["erreurs"]) == (2, 2, [deux[1]], [], [])
+    for montant in (176000, 44500):
+        conn.execute("INSERT INTO operations (date, type, libelle, montant, compte) VALUES ('2026-06-01', 'Revenu', 'VIR', ?, 'Compte courant')", (montant,))
+    v = paie.vue(conn, deux[1], 2026)
+    [f] = v["fiches"]
+    assert (f["net_paye"], f["impot"], f["brut"], f["ecart"], f["virement"]) == (220500, 2500, 230000, 0, "2026-06-01")
+    assert next(x["montant"] for x in v["familles"] if x["id"] == "participation") == 50000
+    assert [p["fiches"] for p in v["personnes"]] == [0, 1]
+    conn.execute("DELETE FROM operations WHERE montant = 44500")
+    conn.execute("INSERT INTO operations (date, type, libelle, montant) VALUES ('2026-05-01', 'Revenu', 'X', 1), ('2026-06-20', 'Revenu', 'X', 1)")
+    assert paie.vue(conn, deux[1], 2026)["fiches"][0]["virement"] is False
+    paie.supprimer(conn, None, f["id"])
+    assert conn.execute("SELECT count(*) FROM fiches_paie").fetchone()[0] == 0

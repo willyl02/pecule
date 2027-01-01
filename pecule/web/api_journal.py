@@ -19,16 +19,18 @@ class Pointage(BaseModel):
     pointee: bool
 
 
-@routeur.get("/operations")
-def operations(annee: int | None = None, mois: int | None = Query(None, ge=1, le=12), texte: str | None = None,
+def _filtre(annee: int | None = None, mois: int | None = Query(None, ge=1, le=12), texte: str | None = None,
                type: str | None = None, categorie: str | None = None, sous_categorie: str | None = None,
                compte: str | None = None, pointee: bool | None = None, budget: bool | None = None,
-               a_classer: bool | None = None, du: str | None = None, au: str | None = None,
-               page: int = Query(1, ge=1), par_page: int = Query(50, ge=1, le=500),
+               a_classer: bool | None = None, du: str | None = None, au: str | None = None) -> J.Filtre:
+    return J.Filtre(annee=annee, mois=mois, texte=texte, type=type, categorie=categorie,
+                    sous_categorie=sous_categorie, compte=compte, pointee=pointee, budget=budget, a_classer=a_classer,
+                    du=du, au=au)
+
+
+@routeur.get("/operations")
+def operations(filtre: J.Filtre = Depends(_filtre), page: int = Query(1, ge=1), par_page: int = Query(50, ge=1, le=500),
                tri: str = "date_desc", c: sqlite3.Connection = Depends(conn)) -> dict:
-    filtre = J.Filtre(annee=annee, mois=mois, texte=texte, type=type, categorie=categorie,
-                      sous_categorie=sous_categorie, compte=compte, pointee=pointee, budget=budget, a_classer=a_classer,
-                      du=du, au=au)
     return J.lister(c, filtre, page=page, par_page=par_page, tri=tri)
 
 
@@ -40,6 +42,11 @@ def ajouter(corps: dict[str, Any] = Body(...), c: sqlite3.Connection = Depends(c
 @routeur.post("/operations/pointer")
 def pointer(corps: Pointage, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)):
     return {"lignes": J.pointer(c, qui.id, corps.ids, corps.pointee)}
+
+
+@routeur.post("/operations/tout-pointer")
+def tout_pointer(filtre: J.Filtre = Depends(_filtre), c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)):
+    return {"lignes": J.tout_pointer(c, qui.id, filtre)}
 
 
 @routeur.patch("/operations/{op_id}")

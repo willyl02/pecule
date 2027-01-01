@@ -2,14 +2,14 @@
 
 Les mentions obligatoires (net à payer avant impôt, net imposable, impôt prélevé…) se cherchent dans tous les modèles. Les
 lignes (salaire de base, primes, paniers, retenues) se lisent dans les tableaux dont les montants n'ont pas de virgule
-(« 200050 » pour 2 000,50). Une fiche se vérifie elle-même : ses lignes doivent redonner son brut, et le brut son net.
+(« 200050 » pour 2 000,50), et dans ceux à colonnes « À déduire » et « À payer ». Une fiche se vérifie elle-même : ses lignes doivent redonner son brut, et le brut son net.
 """
 from __future__ import annotations
 
 import re
 import unicodedata
 
-_NOMBRE = r"-?(?:\d{1,3}(?:[  \u202f.]\d{3})+|\d+),\d{2}-?"
+_NOMBRE = r"-?(?:\d{1,3}(?:[ \xa0\u202f.]\d{3})+|\d+),\d{2}-?"
 _ENTIER = re.compile(r"(?<![\w,./-])-?\d{2,9}(?![\w,./])")
 _JOUR = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
 _POINTAGES = re.compile(r"\d{2}/\d{2}/\d{4}\s*\d{2}/\d{2}/\d{4}.*$")      # le relevé des présences, à droite du tableau
@@ -112,6 +112,53 @@ def _net_paye(lignes: list[tuple[str, str]], fiche: dict, saisies: int) -> int |
     return fiche["net_avant_impot"]
 
 
+# ------------------------------------------ les fiches en rubriques (« À déduire », « À payer »)
+_COLLE = re.compile(r"-?\d{1,3}(?:[ \xa0\u202f]\d{3})*,\d{2}")          # « 245,264,580 » : 245,26 puis le taux, 4,580
+_RUBRIQUE = re.compile(r"\s*(\w{4})\s+(?!-->)(\S.*?)\s{3,}(\S.*)$")
+_PRECISIONS = re.compile(r"\s+(?:conv|Non[A-Z][a-zé]{1,3}|NM)\b\.?")      # « Prime annuelle NonCad. conv. »
+_POUR_MEMOIRE = re.compile(r"NETSOCIAL|NONIMPOSABLE")
+
+
+def _colles(ligne: str) -> list[int]:
+    return [_centimes(n) for n in _COLLE.findall(ligne)]
+
+
+def _en_rubriques(lignes: list[tuple[str, str]], fiche: dict) -> bool:
+    """Complète la fiche si elle a cette présentation : les montants y sont collés à leur taux, et ce qui se déduit n'a pas de
+    signe, seulement une autre colonne."""
+    payer, partie = None, "brut"
+    for serree, ligne in lignes:
+        if "RUBRIQUES" in serree and (trouve := re.search(r"A\s+DEDUIRE.*?A\s+PAYER", ligne)):
+            payer = trouve.end()
+            continue
+        if payer is None:
+            continue
+        if serree.startswith("NETAPAYERAVANT"):
+            fiche["net_avant_impot"] = _colles(ligne)[-1] if _colles(ligne) else None
+            payer = None                                 # le tableau reprend, avec son en-tête, page suivante
+        elif serree.startswith("TOTALBRUT"):
+            fiche["brut"], partie = (_colles(ligne) or [None])[0], "divers"
+        elif serree.startswith("TOTALDESCOTISATIONS"):
+            fiche["employeur"], fiche["cotisations"] = (*_colles(ligne), None, None)[:2]
+            partie = "divers"
+        elif (r := _RUBRIQUE.match(ligne)) and any(c.isdigit() for c in r[1]) and not _POUR_MEMOIRE.search(serrer(r[2])):
+            colonnes = [n for bloc in re.split(r"\s{3,}", r[3]) if (n := _colles(bloc))]
+            if colonnes:
+                signe = 1 if len(ligne.rstrip()) > payer - 5 else -1
+                fiche["lignes"].append({"libelle": _PRECISIONS.sub("", " ".join(r[2].split())), "prix": None, "partie": partie,
+                                        "quantite": colonnes[0][0] if len(colonnes) > 1 else None, "montant": signe * colonnes[-1][0]})
+    if not fiche["lignes"]:
+        return False
+    fiche["base"] = next((l["montant"] for l in fiche["lignes"] if re.match(r"SALAIRE(DE)?BASE", serrer(l["libelle"]))), None)
+    fiche["impot"] = next((abs(n[2]) for s, l in lignes if s.startswith("IMPOTSURLEREVENUPRELEVE") and len(n := _colles(l)) > 2), None)
+    fiche["taux_horaire"] = _montant(lignes, "TAUXHORAIRE")
+    pied = next((n for i, (s, _) in enumerate(lignes) if "NETAPAYERAUSALARIE" in s for _, l in lignes[i + 1:i + 4]
+                 if len(n := _nombres(l)) == 2), None)
+    if pied:
+        fiche["net_paye"], fiche["cout_total"] = pied
+    return True
+
+
 def controler(fiche: dict) -> int:
     """Ce qui manque ou dépasse, en centimes, quand on refait l'addition de la fiche ; 0 : elle tombe juste (ou n'a pas de
     détail à vérifier)."""
@@ -134,9 +181,12 @@ def lire(texte: str) -> dict:
         raise PasUneFiche
     periode = next(((a, b) for s, _ in lignes if (a := re.search(r"(?:PERIODE|DU)\D*(\d{2})/(\d{2})/(\d{4})", s))
                     and "PERIODE" in s for b in [_JOUR.findall(s)[-1]]), None)
+    if periode is None:                              # « PAIE DU jj/mm/aaaa AU jj/mm/aaaa »
+        periode = next(((p, p.groups()[3:]) for s, _ in lignes
+                        if (p := re.match(r"PAIEDU(\d{2})/(\d{2})/(\d{4})AU(\d{2})/(\d{2})/(\d{4})", s))), None)
     if periode is None:
         raise ValueError("La période de cette fiche n'est pas lisible.")
-    j, m, a = periode[0].groups()
+    j, m, a = periode[0].groups()[:3]
     fiche = {"debut": f"{a}-{m}-{j}", "fin": "-".join(reversed(periode[1]))}
     verse = next((x for s, _ in lignes if (x := re.search(r"(?:PAIEMENTEFFECTUELE|DATEDEPAIEMENT:?|PAYELE:?)(\d{2})/(\d{2})/(\d{4})", s))), None)
     fiche["verse_le"] = "-".join(reversed(verse.groups())) if verse else None
@@ -163,7 +213,9 @@ def lire(texte: str) -> dict:
     fiche["lignes"] = [{**l, "partie": "brut"} for l in brut] + [
         {**l, "partie": "saisie" if _SAISIE.search(serrer(l["libelle"])) else "divers"} for l in divers]
     saisies = sum(l["montant"] for l in fiche["lignes"] if l["partie"] == "saisie")
-    fiche["net_paye"] = _net_paye(lignes, fiche, saisies)
+    fiche["net_paye"] = None
+    if fiche["lignes"] or not _en_rubriques(lignes, fiche):
+        fiche["net_paye"] = _net_paye(lignes, fiche, saisies)
     if fiche["net_paye"] is None:
         raise ValueError("Le net versé n'a pas été trouvé sur cette fiche.")
     if fiche["impot"] is None and fiche["net_avant_impot"] is not None:

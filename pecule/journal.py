@@ -120,6 +120,7 @@ def lister(conn: sqlite3.Connection, filtre: Filtre, *, page: int = 1, par_page:
     lignes = conn.execute(f"{_SELECT}{ou} ORDER BY {TRIS[tri]} LIMIT ? OFFSET ?",
                           (*args, par_page, (page - 1) * par_page)).fetchall()
     return {"lignes": [_ligne(r) for r in lignes], "total": total, "revenus": revenus, "depenses": depenses,
+            "a_pointer": conn.execute(f"SELECT count(*) FROM operations o{ou}{' AND' if ou else ' WHERE'} o.pointee = 0", args).fetchone()[0],
             "page": page, "par_page": par_page}
 
 
@@ -188,6 +189,13 @@ def modifier(conn: sqlite3.Connection, personne_id: int | None, op_id: int, cham
                      (*valeurs.values(), personne_id, op_id))
         actions.noter(conn, personne_id, "opération modifiée", f"{_resume(avant)} : {', '.join(champs)}")
         return lire(conn, op_id)
+
+
+def tout_pointer(conn: sqlite3.Connection, personne_id: int | None, filtre: Filtre) -> int:
+    """Pointe les opérations de cette sélection, toutes pages comprises, et elles seules."""
+    conn.create_function("non_classee", 2, classement.non_classee, deterministic=True)
+    ou, args = _conditions(filtre)
+    return pointer(conn, personne_id, [r[0] for r in conn.execute(f"SELECT o.id FROM operations o{ou}", args)], True)
 
 
 def pointer(conn: sqlite3.Connection, personne_id: int | None, ids: list[int], pointee: bool) -> int:

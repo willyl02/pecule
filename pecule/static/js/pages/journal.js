@@ -35,7 +35,7 @@ export async function afficher(conteneur, parametres) {
 
   conteneur.innerHTML = `<div class="head">
       <div><h1>Journal</h1><div class="head-sub" id="j-resume" aria-live="polite"></div></div>
-      <div class="head-tools"><button class="btn btn-accent" type="button" id="j-ajouter">${icone("plus")}Ajouter une opération</button></div>
+      <div class="head-tools"><button class="btn" type="button" id="j-tout-pointer" hidden></button><button class="btn btn-accent" type="button" id="j-ajouter">${icone("plus")}Ajouter une opération</button></div>
     </div>
     <form class="card j-saisie" id="j-saisie" hidden></form>
     <form class="j-filtres" id="j-filtres" role="search">
@@ -91,12 +91,16 @@ export async function afficher(conteneur, parametres) {
     const ouvert = filtres.classList.toggle("ouvert");
     $("#j-plus-btn").setAttribute("aria-expanded", String(ouvert));
   });
-  const charger = async () => {
-    compterFiltres();
-    history.replaceState(null, "", `#/journal${adresse().toString() ? `?${adresse()}` : ""}`);
+  const selection = () => {
     const p = new URLSearchParams();
     for (const f of FILTRES) if (etat.filtre[f]) p.set(f, etat.filtre[f]);
     if (!etat.toutes) p.set("annee", annee);
+    return p;
+  };
+  const charger = async () => {
+    compterFiltres();
+    history.replaceState(null, "", `#/journal${adresse().toString() ? `?${adresse()}` : ""}`);
+    const p = selection();
     p.set("page", etat.page); p.set("par_page", etat.par_page); p.set("tri", etat.tri);
     try {
       etat.resultat = await api.get(`/api/operations?${p}`);
@@ -114,6 +118,10 @@ export async function afficher(conteneur, parametres) {
       ? `${pluriel(r.total, "opération")} · revenus <b class="montant revenu">${euros(r.revenus, { signe: true })}</b>
          · dépenses <b class="montant">${euros(-r.depenses)}</b> · solde <b class="montant${solde > 0 ? " revenu" : ""}">${euros(solde, { signe: true })}</b>`
       : "Aucune opération ne correspond.";
+    const tout = $("#j-tout-pointer");
+    tout.hidden = !r.a_pointer;
+    tout.title = "Pointe les opérations de cette sélection, toutes pages comprises. Celles que les filtres cachent ne changent pas.";
+    tout.innerHTML = `${icone("check")}Tout pointer (${r.a_pointer})`;
     const fleche = (cle) => (etat.tri.startsWith(cle) ? (etat.tri.endsWith("desc") ? " ↓" : " ↑") : "");
     const toutes = r.lignes.length > 0 && r.lignes.every((l) => etat.selection.has(l.id));
     $("#j-table").innerHTML = `<thead><tr>
@@ -251,6 +259,17 @@ export async function afficher(conteneur, parametres) {
       await charger();
     } catch (err) { echec(err); }
   };
+
+  $("#j-tout-pointer").addEventListener("click", async () => {
+    const n = etat.resultat.a_pointer;
+    if (!window.confirm(`Pointer ${n > 1 ? `les ${n} opérations affichées` : "l'opération affichée"} par ces filtres, toutes pages comprises ?`)) return;
+    try {
+      const r = await api.post(`/api/operations/tout-pointer?${selection()}`);
+      api.toast(`${pluriel(r.lignes, "ligne")} pointée${r.lignes > 1 ? "s" : ""}.`, "ok");
+      etat.selection.clear();
+      await charger();
+    } catch (err) { echec(err); }
+  });
 
   // ----------------------------------------------------------- événements
   const relire = () => { etat.page = 1; etat.selection.clear(); etat.ouverte = null; charger(); };

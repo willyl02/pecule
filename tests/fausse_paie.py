@@ -53,3 +53,28 @@ def pdf(**options) -> bytes:
 
 def texte(contenu: bytes) -> str:
     return contenu.removeprefix(b"%PDF").decode("utf-8")
+
+
+def rubriques(mois="2026-05", prenom="Personne B", a_part=False) -> str:
+    """L'autre présentation : des colonnes « À déduire » et « À payer », les montants collés à leur taux. Chiffres inventés."""
+    a, m = mois.split("-")
+    fin = "01" if a_part else str(monthrange(int(a), int(m))[1])
+    def r(libelle, quantite="", deduire="", payer=""):          # la colonne se reconnaît à la fin de la ligne
+        return f" {libelle}".ljust(70) + f"{quantite:>12}".ljust(50) + (f"{deduire:>15}" if deduire else f"{payer:>50}")
+    entete = f" {'RUBRIQUES':<69}QUANTITE{'TAUX':>30}{'A DEDUIRE':>25}{'A PAYER':>37}{'CHARGES PATRONALES':>30}"
+    if a_part:
+        corps, total, net, imposable, impot, paye = [r("4A10 Intéressement versé", payer="500,00")], "100,0050,00", "-9,00450,00", "470,00", "5,00", "445,00"
+    else:
+        corps = [r("1A10 -->Coefficient", "400,00"), r("1B20 Salaire base mensuel", "151,67", payer="2\xa0000,00"), r("1C30 Prime 2,0%", payer="100,00"),
+                 r("1D40 Prime dimanche conv", "10,00", payer="70,007,000"), r("2A10 Absence congés payés", "2,00", "300,00"),
+                 r("2B20 Indemnité congés payés", "2,00", payer="330,00"), r("2C30 Acpt. prime annuelle NonCad.", "100,00", payer="100,000,025"),
+                 r("TOTAL BRUT", deduire="2\xa0300,00"), r("Complémentaire Tranche 1", "2\xa0300,00", "118,133,1500"),
+                 r("3A10 Heures suppl non imposables", deduire="50,00"), r("3B20 Retenue Chèques vacances", deduire="20,00")]
+        total, net, imposable, impot, paye = "1\xa0200,00500,00", "54,991\xa0780,00", "1\xa0900,00", "20,00", "1\xa0760,00"
+    return "\n".join([
+        f"{'BULLETIN DE PAIE':>30}", f"   PAIE DU   01/{m}/{a}     AU   {fin}/{m}/{a}", f"{'':60}MME {prenom.upper()}Heures payées :151,67", entete, *corps,
+        f" TOTAL DES COTISATIONS ET CONTRIBUTIONS{total:>100}", r("NET IMPOSABLE", payer=imposable), r("5A10 Montant net social", payer=imposable),
+        f" NET A PAYER AVANT IMPOT SUR LE REVENUDont évolution de la rémunération{net:>90}",
+        f" Impôt sur le revenu prélevé à la source{imposable:>60}{'1,00':>20}{impot:>20}{'99,00':>20}",
+        f"{'NET A PAYER AU SALARIE':>120}{'Total versé par lemployeur':>40}", " Mode de Règlement :   Virement",
+        f" Payé Le :  {monthrange(int(a), int(m))[1]}/{m}/{a}{paye:>90}{'3 500,00' if not a_part else '600,00':>50}"])

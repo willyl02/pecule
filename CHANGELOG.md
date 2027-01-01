@@ -1,5 +1,13 @@
 # Historique des versions
 
+## 0.41.0 — Choisir ligne par ligne
+
+- **Récurrences détectées** : un choix par ligne, « Appliquer », « Pas maintenant » ou « Ne plus proposer ». Ce que tu refuses reste
+  listé en bas, pour changer d'avis.
+- **Journal : « Tout pointer »** pointe les opérations que tes filtres montrent, toutes pages comprises. Les autres ne bougent pas.
+- **Fiches de paie** : une deuxième présentation est lue, celle à colonnes « À déduire » et « À payer ». Un versement à part dans le mois
+  (un intéressement) s'ajoute à la fiche du mois.
+
 ## 0.40.0 — La banque d'abord
 
 - **Tes soldes sont ceux de la banque**, partout : Comptes, Tableau de bord, projection, patrimoine, livrets reliés. Plus besoin

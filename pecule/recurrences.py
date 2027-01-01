@@ -5,7 +5,8 @@ trois fois à intervalle régulier (ou dont des lignes sont marquées récurrent
 annuelles et semestrielles se cherchent sur trois ans : deux passages suffisent, à la bonne date et presque au même
 montant ; les références qui changent d'une fois à l'autre dans le libellé ne comptent pas. Le plan reconnaît
 d'abord la charge par son libellé bancaire, puis par son nom ou son commentaire ; il ne touche jamais aux charges qui
-partagent un libellé bancaire. Rien n'est écrit sans accord.
+partagent un libellé bancaire. Rien n'est écrit sans accord, et un libellé refusé (`recurrences_ignorees`) n'est plus
+proposé.
 """
 from __future__ import annotations
 
@@ -189,9 +190,13 @@ def plan(conn: sqlite3.Connection) -> dict:
     charges = [dict(r) for r in conn.execute("SELECT * FROM charges ORDER BY ordre, id")]
     connues, fixees = periodicites(conn), echeances_fixees(conn)
     marchands = [(normaliser(r["marchand"]), r["marchand"]) for r in conn.execute("SELECT marchand FROM echelonnes")]
-    resultat = {"a_mettre_a_jour": [], "a_jour": [], "a_creer": [], "laisses": []}
+    resultat = {"a_mettre_a_jour": [], "a_jour": [], "a_creer": [], "laisses": [], "ignores": []}
+    ignorees = {r[0] for r in conn.execute("SELECT libelle FROM recurrences_ignorees")}
     for g in detecter(conn):
         groupe = asdict(g)
+        if g.libelle in ignorees:
+            resultat["ignores"].append({"groupe": groupe})
+            continue
         plie = normaliser(g.libelle)
         echelonne = next((nom for m, nom in marchands if m and m in plie), None)
         if echelonne:
@@ -233,12 +238,19 @@ def _periodicite_standard(conn: sqlite3.Connection, personne_id: int | None, nom
                                 mois_consecutifs=consecutifs)
 
 
-def appliquer(conn: sqlite3.Connection, personne_id: int | None, libelles: list[str]) -> dict:
-    """Écrit le plan, seulement pour les libellés choisis ; leurs lignes passent « récurrentes »."""
-    choisis = {(x or "").strip().upper() for x in libelles}
+def appliquer(conn: sqlite3.Connection, personne_id: int | None, libelles: list[str], ignorer: list[str] = (),
+              reproposer: list[str] = ()) -> dict:
+    """Écrit le plan, seulement pour les libellés choisis ; leurs lignes passent « récurrentes ». `ignorer` : à ne plus
+    proposer ; `reproposer` : l'inverse."""
+    choisis, refusees, reprises = ({(x or "").strip().upper() for x in l} - {""} for l in (libelles, ignorer, reproposer))
     p = plan(conn)
     mis_a_jour = crees = 0
     with transaction(conn):
+        conn.executemany("INSERT OR IGNORE INTO recurrences_ignorees (libelle, cree_par) VALUES (?, ?)", [(l, personne_id) for l in sorted(refusees)])
+        conn.executemany("DELETE FROM recurrences_ignorees WHERE libelle = ?", [(l,) for l in sorted(reprises)])
+        for cle, lot in (("récurrences à ne plus proposer", refusees), ("récurrences de nouveau proposées", reprises)):
+            if lot:
+                actions.noter(conn, personne_id, cle, ", ".join(sorted(lot)))
         for item in p["a_mettre_a_jour"]:
             g = item["groupe"]
             if g["libelle"] in choisis:
@@ -257,4 +269,4 @@ def appliquer(conn: sqlite3.Connection, personne_id: int | None, libelles: list[
         if mis_a_jour or crees:
             actions.noter(conn, personne_id, "récurrences reportées",
                           f"{mis_a_jour} charge(s) mise(s) à jour, {crees} créée(s)")
-    return {"mis_a_jour": mis_a_jour, "crees": crees}
+    return {"mis_a_jour": mis_a_jour, "crees": crees, "ignorees": len(refusees)}

@@ -135,12 +135,12 @@ def test_appliquer_seulement_les_choisis(conn, qui):
     _abonnement(conn)
     for jour in ("2026-01-08", "2026-02-08", "2026-03-08", "2026-04-08"):
         _op(conn, jour, "BOX EXEMPLE", 2999)
-    assert recurrences.appliquer(conn, qui, ["BOX EXEMPLE"]) == {"mis_a_jour": 0, "crees": 1}
+    assert recurrences.appliquer(conn, qui, ["BOX EXEMPLE"]) == {"mis_a_jour": 0, "crees": 1, "ignorees": 0}
     assert [c["libelle"] for c in recurrent.lister(conn, "charges")] == ["Box Exemple"]
     marquees = conn.execute("SELECT libelle, recurrente FROM operations GROUP BY libelle, recurrente").fetchall()
     assert sorted(tuple(r) for r in marquees) == [("ABONNEMENT EXEMPLE", 0), ("BOX EXEMPLE", 1)]
     _charge(conn, qui, "Abonnement", "ABONNEMENT EXEMPLE", montant=100)
-    assert recurrences.appliquer(conn, qui, ["ABONNEMENT EXEMPLE"]) == {"mis_a_jour": 1, "crees": 0}
+    assert recurrences.appliquer(conn, qui, ["ABONNEMENT EXEMPLE"]) == {"mis_a_jour": 1, "crees": 0, "ignorees": 0}
     assert next(c for c in recurrent.lister(conn, "charges") if c["libelle"] == "Abonnement")["montant"] == 999
 
 
@@ -236,3 +236,14 @@ def test_charge_mensuelle_dont_la_reference_change(conn, qui):
         _op(conn, f"2026-{m:02d}-{m * 4:02d}", f"CB MARCHE EXEMPLE {m * 7919}", 1000 * m)      # montants et dates au hasard
     [g] = recurrences.detecter(conn)
     assert (g.libelle, g.nombre, g.periodicite, g.montant, g.jour) == ("BOX EXEMPLE", 6, "Mensuel", 3000, 8)
+
+
+def test_ne_plus_proposer(conn, qui):
+    _abonnement(conn)
+    assert recurrences.appliquer(conn, qui, [], ignorer=["Abonnement Exemple"]) == {"mis_a_jour": 0, "crees": 0, "ignorees": 1}
+    p = recurrences.plan(conn)
+    assert p["a_creer"] == [] and [x["groupe"]["libelle"] for x in p["ignores"]] == ["ABONNEMENT EXEMPLE"]
+    assert recurrences.appliquer(conn, qui, ["ABONNEMENT EXEMPLE"])["crees"] == 0
+    recurrences.appliquer(conn, qui, [], reproposer=["ABONNEMENT EXEMPLE"])
+    p = recurrences.plan(conn)
+    assert p["ignores"] == [] and len(p["a_creer"]) == 1

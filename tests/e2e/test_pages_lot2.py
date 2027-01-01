@@ -146,22 +146,31 @@ def test_charges_edition_doublon_et_recurrences(ouvrir):
     page.click("#rc-reafficher")
     _attendre(lambda: page.locator("#rc-table .rc-alerte").count() >= 2)
 
-    # Récurrences détectées : le plan, cases cochées sauf les laissées, puis « Appliquer »
+    # Récurrences détectées : le plan, un choix par ligne, puis « Valider mes choix »
     plan = _api(page, "/api/charges/recurrences")
     page.click("#rc-recurrences")
-    page.wait_for_selector("#rc-plan input[data-libelle]")
+    page.wait_for_selector("#rc-plan [data-choix]")
     a_creer = [i for i in plan["a_creer"] if not i["groupe"]["hors_budget"]]
-    assert len(a_creer) < len(plan["a_creer"])          # les règlements de carte de la démo : proposés, pas cochés
+    assert len(a_creer) < len(plan["a_creer"])          # les règlements de carte de la démo : proposés, sur « Pas maintenant »
     cochees = len(plan["a_mettre_a_jour"]) + len(a_creer) + len(plan["a_jour"])
-    assert page.locator("#rc-plan input[data-libelle]:checked").count() == cochees
+    assert page.locator("#rc-plan [data-choix=appliquer][aria-pressed=true]").count() == cochees
     assert page.locator("#rc-plan .rc-hors-budget").count() == len(plan["a_creer"]) - len(a_creer)
     assert page.locator("#rc-plan .rc-laisse").count() == len(plan["laisses"])
     assert "→" in page.inner_text("#rc-plan .rc-maj")
+    capturer("recurrences")                             # le thème change : la page se redessine, le plan se referme
+    page.click("#rc-recurrences")
+    refusee, a_creer = a_creer[0]["groupe"]["libelle"], a_creer[1:]
+    page.click(f"#rc-plan [data-libelle='{refusee}'] [data-choix=ignorer]")
     page.click("#rc-appliquer")
     _attendre(lambda: len(_api(page, "/api/charges")) == len(charges) + len(a_creer))
     eau = next(c for c in _api(page, "/api/charges") if c["libelle"] == "Eau")
     assert eau["montant"] == next(i for i in plan["a_mettre_a_jour"] if i["charge_libelle"] == "Eau")["changements"]["montant"][1]
     page.wait_for_selector("#rc-plan", state="hidden")
+    page.click("#rc-recurrences")
+    page.click("#rc-plan .rc-ignores summary")
+    page.click(f"#rc-plan [data-reproposer='{refusee}']")
+    page.wait_for_selector(f"#rc-plan [data-libelle='{refusee}'] [data-choix=appliquer][aria-pressed=true]")
+    page.click("#rc-fermer")
     _attendre(lambda: page.locator("#rc-table tbody tr[data-id]").count() == len(charges) + len(a_creer))
 
     capturer("charges")

@@ -61,7 +61,7 @@ def test_api_plan_puis_appliquer(client, deux_personnes, periodicites, base):
     plan = client.get("/api/charges/recurrences").json()
     assert [x["groupe"]["libelle"] for x in plan["a_creer"]] == ["BOX EXEMPLE"]
     r = client.post("/api/charges/recurrences", json={"libelles": ["BOX EXEMPLE"]}, headers=ECRIRE).json()
-    assert r == {"mis_a_jour": 0, "crees": 1}
+    assert r == {"mis_a_jour": 0, "crees": 1, "ignorees": 0}
     assert client.get("/api/charges").json()[0]["libelle"] == "Box Exemple"
 
 

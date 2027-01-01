@@ -101,7 +101,8 @@ const GUIDE = [
     <p>Ensuite, « Comparer avec le classeur » met côte à côte les chiffres du classeur et ceux de Pécule : nombre d'opérations,
     totaux, revenus et dépenses de l'année, mois par mois. Tout doit être identique.</p>`],
   ["check", "Pointer, corriger, reclasser",
-   `<p>Dans le <a href="#/journal">Journal</a>, coche des lignes puis « Pointer » ; un clic sur une ligne la modifie (catégorie,
+   `<p>Dans le <a href="#/journal">Journal</a>, coche des lignes puis « Pointer », ou « <b>Tout pointer</b> » : il pointe
+    ce que les filtres montrent, toutes pages comprises, et rien d'autre ; un clic sur une ligne la modifie (catégorie,
     commentaire, budget). Pour corriger beaucoup de lignes d'un coup : ${reglage("classement", "Classement")} → « Reclasser en
     masse » : saisis une partie du libellé, l'aperçu dit combien de lignes seront touchées, et la règle est enregistrée pour
     les prochains imports.</p>`],

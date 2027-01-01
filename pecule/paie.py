@@ -27,7 +27,7 @@ _REGLES = [(f, re.compile(m)) for f, m in (
     ("participation", r"INTERESSEMENT|PARTICIPATION|PART\.?VALEUR|PARTAGEDELAVALEUR|POUVOIRACHAT|ABONDEMENT"),
     ("frais", r"PANIER|TRANSPORT|CARBURANT|REPAS|TICKET|NAVIGO|TELETRAVAIL|FRAISPROF"),
     ("base", r"^SALAIRE(DEBASE|MENSUEL|BASE)|^APPOINTEMENT|^TRAITEMENT"),
-    ("heures", r"HEURES?(SUP|COMP)|^MAJO|SUPPLEMENTHORAIRE|PAIEMENTHEURES|ASTREINTE|DIMANCHE|NUIT"),
+    ("heures", r"HEURES?(SUP|COMP)|^PRIMEFERIE|FORFAITAIREJOURSFERIES|^PAIEMENT1ERMAI|^MAJO|SUPPLEMENTHORAIRE|PAIEMENTHEURES|ASTREINTE|DIMANCHE|NUIT"),
     ("absences", r"ABS|INDEMN|^IND\.?(CONGE|CP|FORMATION)|IJSS|MALADIE|MATERNITE|PATERNITE|CONGE|GARANTIEDUNET"),
     ("retenues", r"PRET|ACOMPTE|RETENUE|MUTUELLE"))]
 
@@ -35,6 +35,7 @@ _REGLES = [(f, re.compile(m)) for f, m in (
 def _cle(libelle: str) -> str:
     """Un libellé sans espaces ni accents ; un rappel (« RAP ») compte avec la ligne qu'il corrige, et une avance avec sa reprise."""
     cle = re.sub(r"^RAP(?:PEL)?(?:\d{6})?(?=[A-Z])", "", lecture.serrer(libelle))
+    cle = re.sub(r"^(?:REP\.)?ACPT\.|^RELIQ\.", "", cle)
     return re.sub(r"^REPRISEAVANCEPR(?:\.|IME)", "AVANCEPRIME", cle)
 
 
@@ -73,8 +74,8 @@ def _pdfs(nom: str, contenu: bytes):
 
 
 def _a_qui(texte: str, foyer: list[dict]) -> int | None:
-    """La personne dont le prénom est écrit sur la fiche, s'il n'y en a qu'une."""
-    plat = db.sans_accents(texte)
+    """La personne dont le prénom est écrit sur la fiche, s'il n'y en a qu'une ; « PRENOMHeures » : le PDF colle parfois la suite."""
+    plat = db.sans_accents(re.sub(r"(?<=[A-ZÀ-Ý])(?=[A-ZÀ-Ý][a-zà-ÿ])", " ", texte))
     trouvees = [p["id"] for p in foyer if re.search(rf"(?<!\w){re.escape(db.sans_accents(p['nom']))}(?!\w)", plat)]
     return trouvees[0] if len(trouvees) == 1 else None
 
@@ -95,32 +96,34 @@ def deposer(conn: sqlite3.Connection, auteur: int | None, fichiers: list[tuple[s
                     if qui is None:
                         sans_nom.append(nom)
                     else:
-                        lues[qui, fiche["debut"][:7]] = fiche
+                        lues[qui, fiche["debut"][:7], int(fiche["debut"] == fiche["fin"])] = fiche     # un seul jour : versé à part
                 except ValueError as e:
                     erreurs.append({"fichier": nom, "message": str(e)})
         except ValueError as e:
             erreurs.append({"fichier": nom_depose, "message": str(e)})
     remplacees = 0
     with transaction(conn):
-        for (qui, mois), f in sorted(lues.items()):
-            remplacees += conn.execute("DELETE FROM fiches_paie WHERE personne_id = ? AND mois = ?", (qui, mois)).rowcount
-            id = conn.execute(f"INSERT INTO fiches_paie (personne_id, mois, ecart, {', '.join(COLONNES)}) VALUES (?, ?, ?{', ?' * len(COLONNES)})",
-                              (qui, mois, lecture.controler(f), *(f[c] for c in COLONNES))).lastrowid
+        for (qui, mois, a_part), f in sorted(lues.items()):
+            remplacees += conn.execute("DELETE FROM fiches_paie WHERE personne_id = ? AND mois = ? AND a_part = ?",
+                                       (qui, mois, a_part)).rowcount
+            id = conn.execute(f"INSERT INTO fiches_paie (personne_id, mois, a_part, ecart, {', '.join(COLONNES)}) VALUES (?, ?, ?, ?{', ?' * len(COLONNES)})",
+                              (qui, mois, a_part, lecture.controler(f), *(f[c] for c in COLONNES))).lastrowid
             conn.executemany("INSERT INTO fiches_paie_lignes (fiche_id, rang, partie, libelle, quantite, montant) VALUES (?, ?, ?, ?, ?, ?)",
                              [(id, i, l["partie"], l["libelle"][:80], l["quantite"], l["montant"]) for i, l in enumerate(f["lignes"])])
         if lues:
             actions.noter(conn, auteur, "fiches de paie déposées", f"{len(lues)} fiche(s)")
-    mois = sorted(m for _, m in lues)
+    mois = sorted(m for _, m, _ in lues)
     return {"lues": len(lues), "remplacees": remplacees, "du": mois[0] if mois else None, "au": mois[-1] if mois else None,
-            "personnes": sorted({q for q, _ in lues}), "erreurs": erreurs, "sans_nom": sans_nom}
+            "personnes": sorted({q for q, *_ in lues}), "erreurs": erreurs, "sans_nom": sans_nom}
 
 
 def supprimer(conn: sqlite3.Connection, auteur: int | None, id: int) -> None:
-    fiche = conn.execute("SELECT mois FROM fiches_paie WHERE id = ?", (id,)).fetchone()
+    """Le mois entier, versement à part compris : la page les montre ensemble."""
+    fiche = conn.execute("SELECT personne_id, mois FROM fiches_paie WHERE id = ?", (id,)).fetchone()
     if fiche is None:
         raise ValueError("Cette fiche n'existe plus.")
     with transaction(conn):
-        conn.execute("DELETE FROM fiches_paie WHERE id = ?", (id,))
+        conn.execute("DELETE FROM fiches_paie WHERE personne_id = ? AND mois = ?", tuple(fiche))
         actions.noter(conn, auteur, "fiche de paie supprimée", fiche["mois"])
 
 
@@ -144,6 +147,22 @@ def _au_journal(conn: sqlite3.Connection, fiches: list[dict]) -> None:
             f["virement"] = trouve["jour"]
         elif bornes["du"] <= du and au <= bornes["au"]:
             f["virement"] = False
+
+
+def _par_mois(fiches: list[dict]) -> list[dict]:
+    """Une seule fiche par mois : un versement à part s'ajoute à celle du mois."""
+    sortie: dict[str, dict] = {}
+    for f in fiches:
+        m = sortie.get(f["mois"])
+        if m is None:
+            sortie[f["mois"]] = f
+            continue
+        for c in (*TOTAUX, "employeur", "net_social", "ecart"):
+            m[c] = None if m[c] is None and f[c] is None else (m[c] or 0) + (f[c] or 0)
+        m["lignes"] = m["lignes"] + f["lignes"]
+        if "virement" in m:
+            m["virement"] = m["virement"] and f["virement"] and max(m["virement"], f["virement"])
+    return list(sortie.values())
 
 
 def _somme(fiches: list[dict]) -> dict:
@@ -171,8 +190,8 @@ def _changements(fiche: dict, avant: dict | None, familles: dict[str, str], noms
 def vue(conn: sqlite3.Connection, personne_id: int, annee: int | None) -> dict:
     """La page d'une personne : ses années, ses mois, d'où vient l'argent, ce qui change."""
     foyer = personnes.lister(conn)
-    fiches = [dict(r) for r in conn.execute("SELECT * FROM fiches_paie WHERE personne_id = ? ORDER BY mois", (personne_id,))]
-    combien = dict(conn.execute("SELECT personne_id, count(*) FROM fiches_paie GROUP BY personne_id").fetchall())
+    fiches = [dict(r) for r in conn.execute("SELECT * FROM fiches_paie WHERE personne_id = ? ORDER BY mois, a_part", (personne_id,))]
+    combien = dict(conn.execute("SELECT personne_id, count(DISTINCT mois) FROM fiches_paie GROUP BY personne_id").fetchall())
     sortie = {"personne": personne_id, "personnes": [{"id": p["id"], "nom": p["nom"], "fiches": combien.get(p["id"], 0)} for p in foyer],
               "annees": [], "annee": None, "fiches": []}
     if not fiches:
@@ -185,13 +204,15 @@ def vue(conn: sqlite3.Connection, personne_id: int, annee: int | None) -> dict:
         if cle not in noms or lecture.serrer(l["libelle"]) == cle:      # le nom de la ligne, pas celui de son rappel
             noms[cle] = l["libelle"]
         par_fiche[l["fiche_id"]].append(dict(l))
-    for precedente, f in zip([None, *fiches], fiches):
+    for f in fiches:
         f["lignes"] = par_fiche[f["id"]]
-        f["changements"] = _changements(f, precedente, familles, noms)
     annees = sorted({int(f["mois"][:4]) for f in fiches})
     annee = annee if annee in annees else annees[-1]
+    _au_journal(conn, [f for f in fiches if f["mois"].startswith(str(annee))])     # un virement par fiche
+    fiches = _par_mois(fiches)
+    for precedente, f in zip([None, *fiches], fiches):
+        f["changements"] = _changements(f, precedente, familles, noms)
     siennes = [f for f in fiches if f["mois"].startswith(str(annee))]
-    _au_journal(conn, siennes)
     mois = {f["mois"][5:] for f in siennes}
     avant = [f for f in fiches if f["mois"][:4] == str(annee - 1) and f["mois"][5:] in mois]      # les mêmes mois, pour comparer
 
@@ -211,7 +232,7 @@ def vue(conn: sqlite3.Connection, personne_id: int, annee: int | None) -> dict:
         seuil = max(abs(x) for _, x in l) / 10
         return list(dict.fromkeys(m for m, x in l if abs(x) >= seuil))
     return {**sortie, "annees": annees, "annee": annee,
-            "fiches": [{**{k: v for k, v in f.items() if k != "personne_id"},
+            "fiches": [{**{k: v for k, v in f.items() if k not in ("personne_id", "a_part")},
                         "lignes": [{"libelle": l["libelle"], "partie": l["partie"], "quantite": l["quantite"], "montant": l["montant"]}
                                    for l in f["lignes"]]} for f in siennes],
             "total": _somme(siennes), "avant": _somme(avant) if len(avant) == len(siennes) else None,

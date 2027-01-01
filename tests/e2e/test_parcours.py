@@ -141,6 +141,14 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     page.click("[data-pointer-selection=true]")
     page.wait_for_selector("#j-selection", state="hidden")
     _attendre(lambda: total("&pointee=false") == a_pointer - 2)
+    restent, du_mois = total("&pointee=false"), total("&pointee=false&mois=11&annee=2026")
+    page.select_option("#j-filtres [name=mois]", "11")
+    page.wait_for_selector(f"#j-tout-pointer >> text=Tout pointer ({du_mois})")
+    page.once("dialog", lambda d: d.accept())
+    page.click("#j-tout-pointer")                       # seulement ce que le filtre montre
+    page.wait_for_selector("#j-tout-pointer", state="hidden")
+    _attendre(lambda: total("&pointee=false") == restent - du_mois)
+    page.select_option("#j-filtres [name=mois]", "")
     capturer("journal")
 
     # 5. Reclasser un libellé, avec l'aperçu de ce qui sera touché
@@ -175,7 +183,7 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     page.wait_for_selector(".sv-ligne")
     assert total() == len(foyer.operations) + 5
     assert total("&texte=MARCHE DU SAMEDI") == 0
-    assert total("&pointee=false") == a_pointer - 2
+    assert total("&pointee=false") == restent - du_mois
     assert total("&categorie=Shopping&sous_categorie=Livres&texte=librairie%20des%20quais") == 2
     assert len(api("/api/personnes")) == 2
     capturer("apres-restauration")

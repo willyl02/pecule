@@ -36,3 +36,15 @@ def test_api_ajouter_modifier_supprimer_et_etat(client, deux_personnes):
     assert client.get("/api/moi").json()["journal_a_jour"] == "2026-02-03"
     assert client.delete(f"/api/operations/{op}", headers=ECRIRE).status_code == 200
     assert client.get("/api/operations").json()["total"] == 0
+
+
+def test_tout_pointer_ne_touche_que_la_selection(client, deux_personnes, base):
+    base.execute("DELETE FROM operations")
+    base.executemany("INSERT INTO operations (date, type, libelle, montant, compte, pointee) VALUES (?, 'Dépense', ?, 100, 'Compte courant', ?)",
+                     [("2026-01-01", "MARCHE A", 0), ("2026-02-01", "MARCHE B", 0), ("2026-02-02", "MARCHE C", 1), ("2026-02-03", "AUTRE", 0), ("2025-02-01", "MARCHE D", 0)])
+    filtre = {"annee": 2026, "texte": "marche"}
+    assert client.get("/api/operations", params={**filtre, "par_page": 1}).json()["a_pointer"] == 2
+    assert client.post("/api/operations/tout-pointer", params=filtre).status_code == 403            # sans X-Pecule
+    assert client.post("/api/operations/tout-pointer", params=filtre, headers=ECRIRE).json() == {"lignes": 2}
+    assert [r[0] for r in base.execute("SELECT libelle FROM operations WHERE pointee = 0 ORDER BY id")] == ["AUTRE", "MARCHE D"]
+    assert client.get("/api/operations").json()["a_pointer"] == 2

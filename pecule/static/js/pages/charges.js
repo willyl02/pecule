@@ -43,8 +43,10 @@ function plan(pl) {
   const groupe = (g) => `<small>${echapper(g.libelle)} · ${g.nombre} fois · ${echapper(g.periodicite)}, le ${g.jour}</small>`;
   const valeur = (champ, v) => (champ === "montant" ? euros(v) : champ === "jour" ? `le ${v ?? "–"}` : echapper(v || "–"));
   const NOMS_CHAMPS = { montant: "montant", periodicite: "périodicité", jour: "jour" };
-  // un groupe hors budget (règlement de carte, virement) n'est pas coché : ses achats sont déjà comptés un par un
-  const case_ = (g) => `<input type="checkbox" data-libelle="${echapper(g.libelle)}" ${g.hors_budget ? "" : "checked"}>`;
+  // un groupe hors budget (règlement de carte, virement) n'est pas à appliquer : ses achats sont déjà comptés un par un
+  const choix = (g, oui = "Appliquer") => `<span class="segmented rc-choix" role="group" aria-label="Que faire de ${echapper(g.libelle)}" data-libelle="${echapper(g.libelle)}">${
+    [["appliquer", oui, ""], ["rien", "Pas maintenant", "Ne change rien ; reviendra la prochaine fois"], ["ignorer", "Ne plus proposer", "Ne change rien, et ne reviendra plus"]].map(([v, t, aide]) =>
+      `<button type="button" data-choix="${v}" title="${aide}" aria-pressed="${v === (g.hors_budget ? "rien" : "appliquer")}">${t}</button>`).join("")}</span>`;
   const horsBudget = (g) => (g.hors_budget
     ? ' <span class="tag rc-hors-budget" title="Ses lignes sont hors budget : les achats sont déjà comptés un par un">hors budget</span>' : "");
   const section = (titre, liste, rendu, aide = "") => (liste.length ? `<h3 class="tb-h3">${titre} <span class="tag">${liste.length}</span></h3>
@@ -53,20 +55,22 @@ function plan(pl) {
   return `<h2>Récurrences détectées</h2>
     <p class="rc-aide">Les dépenses revenues au moins trois fois à intervalle régulier sur les douze derniers mois du journal,
       et celles qui reviennent chaque année ou tous les six mois, à peu près au même montant (deux fois suffisent).
-      Une charge existante est reconnue d'abord par son libellé bancaire. Rien n'est écrit avant « Appliquer ».</p>
-    ${section("À mettre à jour", pl.a_mettre_a_jour, (x) => `<li class="rc-maj"><label class="check">${case_(x.groupe)}<span>
+      Une charge existante est reconnue d'abord par son libellé bancaire. Choisis pour chaque ligne ; rien n'est écrit avant « Valider mes choix ».</p>
+    ${section("À mettre à jour", pl.a_mettre_a_jour, (x) => `<li class="rc-maj"><span>
         <b>${echapper(x.charge_libelle)}</b> ${Object.entries(x.changements).map(([c, [avant, apres]]) => `<span class="rc-changement">${
-  NOMS_CHAMPS[c]} : ${valeur(c, avant)} → <b>${valeur(c, apres)}</b></span>`).join("")}${groupe(x.groupe)}</span></label></li>`)}
-    ${section("À créer", pl.a_creer, (x) => `<li class="rc-cree"><label class="check">${case_(x.groupe)}<span>
+  NOMS_CHAMPS[c]} : ${valeur(c, avant)} → <b>${valeur(c, apres)}</b></span>`).join("")}${groupe(x.groupe)}</span>${choix(x.groupe)}</li>`)}
+    ${section("À créer", pl.a_creer, (x) => `<li class="rc-cree"><span>
         <b>${echapper(x.charge.libelle)}</b>${horsBudget(x.groupe)} <span class="rc-changement">${euros(x.charge.montant)}, ${echapper(x.charge.periodicite)}${
-  x.charge.categorie ? `, ${echapper(x.charge.categorie)}` : ""}</span>${groupe(x.groupe)}</span></label></li>`)}
-    ${section("Déjà à jour", pl.a_jour, (x) => `<li class="rc-ajour"><label class="check">${case_(x.groupe)}<span>
-        <b>${echapper(x.charge_libelle)}</b>${groupe(x.groupe)}</span></label></li>`, "Cochées, leurs lignes du journal sont seulement marquées « récurrentes ».")}
+  x.charge.categorie ? `, ${echapper(x.charge.categorie)}` : ""}</span>${groupe(x.groupe)}</span>${choix(x.groupe, "Créer")}</li>`)}
+    ${section("Déjà à jour", pl.a_jour, (x) => `<li class="rc-ajour"><span>
+        <b>${echapper(x.charge_libelle)}</b>${groupe(x.groupe)}</span>${choix(x.groupe, "Marquer")}</li>`, "« Marquer » : leurs lignes du journal sont seulement marquées « récurrentes ».")}
     ${section("Laissées de côté", pl.laisses, (x) => `<li class="rc-laisse">${icone("info")}<span><b>${echapper(x.groupe.libelle)}</b>
         <small>${echapper(x.raison)}</small></span></li>`)}
+    ${pl.ignores.length ? `<details class="rc-ignores"><summary>${pl.ignores.length} à ne plus proposer</summary><ul class="rc-plan-liste">${pl.ignores.map((x) => `<li>
+        <span><b>${echapper(x.groupe.libelle)}</b>${groupe(x.groupe)}</span><button class="btn ma-petit" type="button" data-reproposer="${echapper(x.groupe.libelle)}">Proposer de nouveau</button></li>`).join("")}</ul></details>` : ""}
     ${vide ? '<p class="tb-vide">Rien à proposer : aucune dépense ne revient assez régulièrement.</p>' : ""}
     <div class="inline-actions rc-plan-actions">
-      ${vide ? "" : '<button class="btn btn-primary" type="button" id="rc-appliquer">Appliquer</button>'}
+      ${vide ? "" : '<button class="btn btn-primary" type="button" id="rc-appliquer">Valider mes choix</button>'}
       <button class="btn" type="button" id="rc-fermer">Fermer</button>
     </div>`;
 }
@@ -132,13 +136,24 @@ export async function afficher(conteneur, parametres) {
 
   panneau.addEventListener("click", async (e) => {
     if (e.target.closest("#rc-fermer")) { panneau.hidden = true; panneau.innerHTML = ""; return; }
+    const bouton = e.target.closest("[data-choix]");
+    if (bouton) { bouton.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === bouton))); return; }
+    const revenir = e.target.closest("[data-reproposer]");
+    if (revenir) {
+      try {
+        await api.post("/api/charges/recurrences", { libelles: [], reproposer: [revenir.dataset.reproposer] });
+        panneau.innerHTML = plan(await api.get("/api/charges/recurrences"));
+      } catch (err) { api.toast(err.message, "erreur"); }
+      return;
+    }
     if (!e.target.closest("#rc-appliquer")) return;
-    const libelles = [...panneau.querySelectorAll("input[data-libelle]:checked")].map((x) => x.dataset.libelle);
-    if (!libelles.length) { api.toast("Coche au moins une ligne.", "erreur"); return; }
+    const choisis = (v) => [...panneau.querySelectorAll(`[data-choix="${v}"][aria-pressed="true"]`)].map((b) => b.parentElement.dataset.libelle);
+    const libelles = choisis("appliquer"), ignorer = choisis("ignorer");
+    if (!libelles.length && !ignorer.length) { api.toast("Rien à valider : tout est sur « Pas maintenant ».", "erreur"); return; }
     try {
-      const r = await api.post("/api/charges/recurrences", { libelles });
+      const r = await api.post("/api/charges/recurrences", { libelles, ignorer });
       api.toast(`${r.mis_a_jour} charge${r.mis_a_jour > 1 ? "s" : ""} mise${r.mis_a_jour > 1 ? "s" : ""} à jour, ${r.crees} créée${
-        r.crees > 1 ? "s" : ""}.`, "ok");
+        r.crees > 1 ? "s" : ""}${r.ignorees ? `, ${r.ignorees} à ne plus proposer` : ""}.`, "ok");
       panneau.hidden = true;
       panneau.innerHTML = "";
       await table.recharger();
