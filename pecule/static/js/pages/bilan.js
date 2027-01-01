@@ -79,7 +79,7 @@ function cartePatrimoine(b) {
   const pa = b.patrimoine;
   return `<section class="card tb-carte" id="bi-patrimoine"><h2>Le patrimoine</h2>${pa
     ? `<p class="bi-patrimoine">Fin ${nomMois(b.mois)} : <b class="montant">${euros(pa.net)}</b>${pa.variation === null
-      ? "" : `, soit <b class="montant">${euros(pa.variation, { signe: true })}</b> sur le mois`}.
+      ? "" : `, soit <b class="montant">${euros(pa.variation, { signe: true })}</b> sur le mois`}.${pa.dont_credits ? ` Ce qui reste dû sur les crédits y est compté : <span class="montant">${euros(pa.dont_credits)}</span>.` : ""}
       <a href="#/epargne">Le détail dans Épargne</a></p>`
     : '<p class="tb-vide">Pas de patrimoine calculé pour ce mois.</p>'}</section>`;
 }

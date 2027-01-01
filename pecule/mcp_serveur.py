@@ -8,6 +8,7 @@ centimes. Deux écritures : `enregistrer_analyse` (le texte de l'analyse du bila
 """
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 from collections.abc import Callable
@@ -18,9 +19,9 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from . import (__version__, analyse, bilan, bilan_annuel, budget, budgets_en_direct, cagnotte, cartes, compteurs, db,
-               echelonnes, epargne, explorateur, fiscalite, impot, journal, patrimoine, paypal, prevision, projets,
-               qui_achete, recurrent, referentiels, surveillance, tableau_de_bord, tendances)
+from . import (__version__, a_traiter, analyse, bilan, bilan_annuel, budget, budgets_en_direct, cagnotte, cartes, comparer,
+               compteurs, db, echelonnes, epargne, explorateur, fiscalite, impot, journal, patrimoine, paypal, prevision,
+               projets, qui_achete, rappels, recurrent, referentiels, surveillance, tableau_de_bord, tendances)
 from . import credits as les_credits
 from .projection import projeter
 
@@ -55,7 +56,9 @@ Repères :
 - bilan_du_mois : le bilan d'un mois (par défaut le dernier mois complet) — revenus, dépenses, solde et taux
   d'épargne face à « d'habitude » (moyenne des douze mois d'avant), ce qui a bougé par sous-catégorie, besoin / envie /
   épargne, les plus grosses dépenses, le patrimoine et l'analyse déjà rangée. patrimoine : comptes, livrets, biens et
-  dettes, un point par fin de mois. projets_epargne : les projets d'épargne du foyer (montant à réunir, échéance,
+  dettes, un point par fin de mois ; les dettes comprennent le restant dû des crédits (dont_credits), sauf tant que le
+  foyer n'a pas dit si une dette saisie à la main est l'un d'eux (credits → a_dire). projection_patrimoine : les années
+  qui viennent en trois scénarios ; c'est une simulation, dis-le. projets_epargne : les projets d'épargne du foyer (montant à réunir, échéance,
   déjà mis de côté, à mettre de côté par mois, date estimée au rythme du livret). La prevision donne aussi les
   hypothèses « Et si… » du foyer (et_si) et la prévision qu'elles donneraient, à côté de la prévision elle-même. Le reste à vivre du mois est dans tableau_de_bord (projection → reste_a_vivre) :
   ce qu'on peut encore dépenser d'ici la fin du mois en gardant le solde voulu, daté du dernier relevé.
@@ -70,6 +73,10 @@ Repères :
   compare à la même période de l'année d'avant (comparaison), jamais à l'année entière.
 - Une opération partagée entre plusieurs catégories apparaît en plusieurs lignes ; montant_releve est alors son montant
   entier sur le relevé.
+- comparer : deux périodes face à face, par catégorie et par commerce ; préfère-le à deux resume_periode quand on te
+  demande ce qui a changé. a_traiter : ce qui attend un geste dans Pécule (relevé en retard, opérations à classer, charge
+  pas passée ou qui a augmenté, abonnement pas noté, découvert prévu…). rappels : les dates de l'année à venir et les
+  garanties.
 - credits : les crédits du foyer par rubrique (immobilier, banque, organisme), chacun avec son restant dû estimé
   aujourd'hui, sa mensualité, sa fin estimée, ses intérêts restants et ses échéances retrouvées dans le journal.
 """
@@ -110,6 +117,14 @@ def _resume(conn: sqlite3.Connection, du: str, au: str) -> dict:
     depenses = sum(l["montant"] for l in par if l["type"] == "Dépense")
     return {"du": du, "au": au, "revenus": revenus, "depenses": depenses, "solde": revenus - depenses,
             "par_categorie": par}
+
+
+def _ou_erreur(calcul: Callable[..., dict], *arguments, **options) -> dict:
+    """Le résultat, ou l'explication quand ce qui est demandé ne va pas."""
+    try:
+        return calcul(*arguments, **options)
+    except ValueError as e:
+        return {"erreur": str(e)}
 
 
 _CHAMPS_OPERATION = ("date", "type", "categorie", "sous_categorie", "libelle", "montant", "compte", "commentaire",
@@ -363,11 +378,53 @@ def creer(chemin: Path) -> MCPServer:
             return MOIS_INVALIDE
         return lire(lambda c: qui_achete.calculer(c, date.today(), annee=annee, mois=mois))
 
+    @serveur.tool(name="comparer", annotations=LECTURE)
+    def lire_comparaison(du: str | None = None, au: str | None = None, avec: str = "avant", avec_du: str | None = None,
+                         avec_au: str | None = None, type: str = "Dépense") -> dict[str, Any]:
+        """Deux périodes face à face. La première : du et au, ou sans dates le dernier mois complet. L'autre (avec) :
+        avant (la même durée juste avant), an-dernier, moyenne-3, moyenne-6 ou moyenne-12 (les mois d'avant), ou dates
+        (avec_du et avec_au). type : Dépense ou Revenu. Par catégorie (et sous), puis par commerce : ici, autre, ecart et
+        part. Une période pas encore toute relevée se compare au même jour de l'autre (arret). L'épargne est à part.
+        Vision budget."""
+        return lire(lambda c: _ou_erreur(comparer.calculer, c, date.today(), du=du, au=au, avec=avec, avec_du=avec_du,
+                                         avec_au=avec_au, genre=type))
+
+    @serveur.tool(name="a_traiter", annotations=LECTURE)
+    def lire_a_traiter() -> dict[str, Any]:
+        """Ce qui attend un geste dans Pécule, le plus pressé d'abord : découvert prévu, rappels, garanties qui finissent,
+        relevés en retard, opérations à classer, charges pas passées ou qui ont changé de montant, abonnements qui ne
+        sont pas dans les charges, dépenses prévues passées, crédits soldés, valeurs à mettre à jour."""
+        return lire(lambda c: {"lignes": [{k: l[k] for k in ("titre", "detail", "presse")}
+                                          for l in a_traiter.lister(c, date.today())["lignes"]]})
+
+    @serveur.tool(name="rappels", annotations=LECTURE)
+    def lire_rappels() -> dict[str, Any]:
+        """Les dates de l'année à venir (genre : rappel du foyer, garantie qui finit, credit : dernière mensualité,
+        plusieurs-fois, depense : prévue à la main, charge : celles qui ne tombent pas tous les mois) avec retard et
+        bientot, et les garanties. Une date AAAA-MM n'est connue qu'au mois près."""
+        return lire(lambda c: {"dates": rappels.dates(c, date.today()), "garanties": rappels.garanties(c, date.today())})
+
     @serveur.tool(name="patrimoine", annotations=LECTURE)
     def lire_patrimoine() -> dict[str, Any]:
-        """Le patrimoine mois par mois : comptes courants, livrets, biens et dettes (saisis dans Pécule), et le net
-        (comptes + livrets + biens − dettes) ; l'évolution sur un an et la liste des biens et dettes."""
+        """Le patrimoine mois par mois : comptes courants, livrets, biens et dettes, et le net (comptes + livrets + biens
+        − dettes). Les dettes : celles saisies à la main et le restant dû des crédits (dont_credits, détail dans credits).
+        L'évolution sur un an et la liste des biens et dettes saisis."""
         return lire(patrimoine.calculer)
+
+    @serveur.tool(name="projection_patrimoine", annotations=LECTURE)
+    def lire_projection_patrimoine(annees: int = 5, mensuel: int | None = None, ecart: int = 10000, biens: float = 0.0,
+                                   liberees: bool = False) -> dict[str, Any]:
+        """Le patrimoine net des années qui viennent (annees : 1, 3, 5, 10 ou 20), un point par an, en trois scénarios :
+        milieu (mensuel mis de côté chaque mois, en centimes ; sans lui, le rythme des douze derniers mois), prudent et
+        haut (ecart en moins et en plus par mois, en centimes). biens : leur évolution par an (0.02 = 2 %). liberees :
+        garder aussi les mensualités des crédits finis. Les crédits suivent leur échéancier, les livrets gagnent leurs
+        intérêts. Une simulation, sans la hausse des prix."""
+        def calcul(c):
+            r = patrimoine.reglages(json.dumps({"annees": annees, "mensuel": mensuel, "ecart": ecart, "biens": biens,
+                                                "liberees": liberees}))
+            p = patrimoine.projeter(c, r)
+            return {**{k: v for k, v in p.items() if k != "passe"}, "points": p["points"][11::12]}
+        return lire(lambda c: _ou_erreur(calcul, c))
 
     @serveur.tool(name="projets_epargne", annotations=LECTURE)
     def lire_projets_epargne() -> dict[str, Any]:

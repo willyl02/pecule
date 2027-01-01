@@ -1,5 +1,24 @@
 # Historique des versions
 
+## 0.35.0 — Ce qui t'attend, ce qui a changé, et où va ton patrimoine
+
+- **Rappels et « À traiter »** : une nouvelle page, et une cloche en haut qui compte ce qui t'attend (relevé en retard, opérations à classer,
+  charge qui a augmenté, abonnement pas noté, découvert prévu…). Tu y notes tes dates et les garanties de tes achats, et tu peux mettre le
+  tout dans l'agenda de ton téléphone.
+- **À classer** : une opération à la fois, avec trois propositions tirées de ce que tu as déjà classé.
+- **Comparer** : un mois, une année ou des dates face à une autre période, par catégorie ou par commerce.
+- **Ton patrimoine compte tes crédits** : leur restant dû y entre tout seul, le total baisse donc avec cette version. Ajoute dans les biens la
+  maison ou la voiture qu'ils ont payée. Si tu avais saisi une dette à la main, Pécule demande d'abord si c'est un de tes crédits.
+- **Où va le patrimoine** (Épargne) : les 1 à 20 ans qui viennent en trois scénarios, à partir de ce que tu mets vraiment de côté.
+- **Les dépenses, jour après jour** et **La frise du mois** : deux tuiles de la page Graphiques.
+- **Importer les fichiers d'une autre banque** : OFX, QIF, CAMT.053, CSV ou Excel. Pécule reconnaît les colonnes et demande à quel compte va
+  le fichier.
+- **Masquer les montants** : l'œil en haut de la page, ou la touche M.
+- **Plus vite** : raccourcis clavier (touche ?), barre du bas sur téléphone, recherche dans l'aide, dates dans les filtres du Journal.
+- **Une dépense en temps de travail** : donne ton salaire dans Réglages → Affichage, puis ouvre une dépense du Journal.
+- **Claude** sait comparer deux périodes, lire tes rappels et projeter le patrimoine.
+- **Une page que tu as composée toi-même** ne change pas : ajoute les nouvelles tuiles avec « Modifier la vue ».
+
 ## 0.34.1 — Virements : « Pas celle-ci »
 
 - **Écarter une proposition** : à côté de « C'est celle-ci », « Pas celle-ci » retire la ligne proposée pour ce virement. Elle ne revient

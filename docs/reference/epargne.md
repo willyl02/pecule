@@ -56,3 +56,18 @@ numéro du nom de fichier désigne le livret ; il est demandé la première fois
   saisi). Il ouvre l'année suivante.
 - Les intérêts sont réels si la banque les a crédités (libellé « INTERETS », de décembre à la mi-janvier), ou si elle couvre toute l'année
   et que le solde relevé est connu : relevé − 1er janvier − versements + retraits. Sinon ils restent projetés.
+
+## Le patrimoine : les crédits et la projection (0.35.0)
+
+`pecule/patrimoine.py`. Dettes = dettes saisies à la main + restant dû des crédits (`dont_credits`).
+
+- Restant dû à une date passée : les échéances remontées depuis le dernier chiffre de la banque, jusqu'au début du crédit, à son
+  capital ou au premier mois ; à venir : son échéancier. Une réserve payée par ses achats vaut la somme de ses achats.
+- Une dette saisie avant que les crédits comptent est peut-être l'un d'eux : tant que personne ne l'a dit
+  (`patrimoine_elements.dans_credits`), les crédits ne sont pas ajoutés. « C'est un crédit » : elle ne compte plus ici.
+
+**Projection**, mois par mois : comptes + livrets × (1 + taux) + biens × (1 + évolution) − dettes restantes + ce qui est mis de côté.
+
+- Mis de côté : la hausse moyenne des comptes et des livrets sur les douze derniers mois entiers (trois au moins), sans les intérêts ni
+  les remboursements anticipés ; ou le montant saisi. Scénarios prudent et haut : l'écart choisi, en moins et en plus.
+- Une dette saisie à la main garde sa dernière valeur. « Garder les mensualités » ajoute celles des crédits finis, dès le mois suivant.

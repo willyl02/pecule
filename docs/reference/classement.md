@@ -99,3 +99,9 @@ garde le montant d'origine et `partage`, sur toutes les parts, désigne cette li
 - Une part est « classée à la main » : ni les règles rejouées ni le reclassement par libellé n'y touchent.
 - Pointer une part les pointe toutes. Le montant d'une part ne se change, et une part ne se supprime, qu'en refaisant ou en
   annulant le partage. Une opération hors budget ne se partage pas.
+
+## 7. « À classer », une opération à la fois (Pécule, 0.35.0)
+
+`pecule/a_classer.py`. Trois propositions au plus, dans l'ordre : ce qui a déjà été choisi pour le même commerce (les mots du
+libellé, sans dates ni références), pour un libellé qui commence pareil, pour le même montant, puis les classements les plus
+courants. « Retenir » crée la règle et classe les autres opérations du même commerce.

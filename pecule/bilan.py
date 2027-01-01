@@ -128,7 +128,8 @@ def _patrimoine(conn: sqlite3.Connection, mois: str) -> dict | None:
     i = next((k for k, p in enumerate(points) if p["mois"] == mois), None)
     if i is None:
         return None
-    return {"net": points[i]["net"], "variation": points[i]["net"] - points[i - 1]["net"] if i else None}
+    return {"net": points[i]["net"], "variation": points[i]["net"] - points[i - 1]["net"] if i else None,
+            "dont_credits": points[i]["dont_credits"]}
 
 
 def analyse(conn: sqlite3.Connection, mois: str) -> dict | None:

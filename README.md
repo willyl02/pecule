@@ -16,7 +16,8 @@ réglable tuile par tuile (largeur, hauteur, titre), des courbes et des chiffres
 styles d'apparence clairs et sombres, dont le tien ; enfin les projets d'épargne (combien mettre de côté par
 mois, quand le projet sera atteint) et les hypothèses « Et si… » de la prévision. Depuis : les crédits, les budgets du mois
 en direct, la cagnotte des dépenses prévues, « Qui achète quoi », le partage d'une opération et le bilan de l'année à
-imprimer. La conception est dans `docs/superpowers/specs/`,
+imprimer ; les rappels et ce qui reste à traiter, la comparaison de deux périodes, les fichiers des autres banques (OFX, QIF,
+CAMT.053, CSV, Excel), et le patrimoine des années qui viennent. La conception est dans `docs/superpowers/specs/`,
 l'historique dans `CHANGELOG.md`.
 
 ## Poser tes questions à Claude
@@ -30,7 +31,7 @@ d'un mois complet, ou chaque mois à partir d'un jour) se règlent au même endr
 
 Pécule peut se relier à **Claude Desktop**, installé sur le même PC : **Réglages → Claude → Relier à Claude
 Desktop**. Claude lit alors le journal, la prévision, les analyses, les cartes, la surveillance, l'épargne, l'eau,
-l'électricité, la fiscalité, le bilan du mois et de l'année, les budgets, le patrimoine et les projets d'épargne (31 outils) pour
+l'électricité, la fiscalité, le bilan du mois et de l'année, les budgets, les rappels, le patrimoine et les projets d'épargne (35 outils) pour
 répondre (« combien en courses ce trimestre ? »), sans rien pouvoir modifier, sauf écrire l'analyse du bilan du mois
 (commande « Bilan du mois ») : le connecteur (`python -m pecule --mcp`) ouvre la base en lecture seule pour tout le
 reste. Ce que Claude lit pour répondre part dans la conversation avec Claude. « Retirer », ou la désinstallation de

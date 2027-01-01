@@ -46,3 +46,16 @@ entier. Un budget dépassé compte pour zéro (il ne rend pas l'argent aux autre
 
 Ils comptent par leur mensualité, de leur début à leur fin estimée, au jour du crédit : « Crédit : nom », catégorie Crédits.
 Le taux de charges fixes lit la même liste.
+
+## 5. « À traiter », rappels et garanties (Pécule, 0.35.0)
+
+**À traiter** (`pecule/a_traiter.py`) se recalcule à chaque lecture. Une ligne a une clé faite de ce qui la cause (la charge et son
+nouveau montant, le mois du découvert…) : « Plus tard » la cache sept jours et la croix pour de bon, pour une seule personne ; une
+situation nouvelle a une autre clé, donc revient. Un découvert prévu n'y est qu'à 45 jours, la valeur d'un bien qu'après un an.
+
+**Les dates de l'année** (`pecule/rappels.py`) : les rappels du foyer, les fins de garantie (annoncées 30 jours avant), la dernière
+mensualité des crédits, les paiements en plusieurs fois, les dépenses prévues, les charges qui ne tombent pas tous les mois. Une date
+connue au mois près passe après les jours précis du mois.
+
+**Agenda** : un fichier `.ics` (RFC 5545) de journées entières. Un rendez-vous garde son identifiant d'un export à l'autre ; les
+montants n'y sont que sur demande ; seuls les rappels du foyer ont une alarme.

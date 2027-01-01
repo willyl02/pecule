@@ -200,6 +200,7 @@ def test_bilan_s_affiche(ouvrir):
     for carte in ("#bi-ecarts", "#bi-g-natures", "#bi-grosses", "#bi-patrimoine"):
         assert page.locator(carte).count() == 1, carte
     assert page.locator("#bi-grosses tbody tr").count() == len(b["plus_grosses"])
+    assert re.search("crédits y est compté.*" + _euros(b["patrimoine"]["dont_credits"]), page.inner_text("#bi-patrimoine"))
     attendre(lambda: dessine(page, "#bi-g-natures"))
     capturer("bilan")
     assert not erreurs

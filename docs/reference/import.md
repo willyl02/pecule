@@ -161,3 +161,9 @@ sont alors celles de son compte, sur ses dates.
 **Rappel** (`pecule/rappel_import.py`) : un relevé (compte suivi, chaque carte) est en retard au-delà du seuil (10 jours
 par défaut ; 5, 10, 15, 30 ou jamais). Un compte sans rien depuis 60 jours, quand d'autres sont à jour, est tenu pour
 fermé. « Plus tard » : trois jours, pour la personne qui l'a demandé.
+
+## 9. Le compte d'un fichier d'une autre banque (Pécule, 0.35.0)
+
+Les fichiers décrits dans [formats.md § 5](formats.md) ne disent pas toujours leur compte. Il est alors choisi dans l'aperçu
+(POST `/api/imports/{id}/choix`), et l'import attend cette réponse. La couverture (§ 2) se lit sur ce compte, avec un statut de
+plus : `ECART`, des jours sans opération dans un fichier qui ne dit pas sa période. C'est un avis, pas une demande de confirmation.

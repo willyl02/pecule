@@ -35,7 +35,8 @@ const GUIDE = [
     <li>PayPal : <code>Download.csv</code>.</li></ul>
     <p>Si la banque renomme encore ses fichiers, Pécule s'y retrouve tant que le nom garde le numéro et les deux dates :
     un mot comme « carte », « facturettes » ou « CB » dit que c'est une carte ; sans ce mot, Pécule regarde les lignes
-    (que des paiements par carte, sous un numéro à quatre chiffres : une carte).</p>
+    (que des paiements par carte, sous un numéro à quatre chiffres : une carte). Pour un compte dans une autre banque, vois
+    « Les fichiers d'une autre banque ».</p>
     <p>Un aperçu montre d'abord, fichier par fichier, les lignes nouvelles et celles déjà présentes (ignorées) ; rien n'est
     écrit avant « Importer ». Une sauvegarde est faite juste avant. Le badge « Journal à jour au » dit jusqu'où vont les
     relevés chargés.</p>
@@ -50,6 +51,14 @@ const GUIDE = [
     <p><b>Le rappel</b> : quand un relevé a plus de 10 jours de retard, un bandeau le dit en haut du Tableau de bord et le
     badge « Journal à jour au » change de couleur. « Plus tard » le repousse de trois jours, pour toi seulement. Le délai
     se règle dans Importer, au-dessus du journal des imports (« jamais » l'arrête).</p>`],
+  ["bank", "Les fichiers d'une autre banque",
+   `<p>Un compte ailleurs ? Dépose son fichier dans <a href="#/importer">Importer</a>, comme les autres. Pécule lit les formats
+    d'échange des banques, <b>OFX</b>, <b>QIF</b> et <b>CAMT.053</b> (.xml), et les tableaux <b>CSV</b> ou <b>.xlsx</b>, dont il
+    reconnaît les colonnes. Si ta banque te laisse le choix, prends OFX.</p>
+    <p>L'aperçu montre trois lignes du fichier, le solde annoncé quand il y est, et demande <b>à quel compte</b> il va ;
+    « Nouveau compte… » le crée. Pécule s'en souvient la fois suivante. Si une dépense y apparaît comme un revenu, « Les signes
+    sont à l'envers » retourne tout le fichier. Une ligne en attente, annulée ou dans une autre monnaie est laissée de côté, et
+    l'aperçu le dit.</p>`],
   ["search", "Un prélèvement au mauvais nom",
    `<p>La banque confond parfois deux abonnements proches. À l'import, quand son libellé complet désigne une autre de tes charges, au
     bon montant, Pécule corrige le nom et le classement. Pour une ligne déjà importée, redépose le même relevé : rien n'est ajouté en
@@ -59,6 +68,13 @@ const GUIDE = [
     retélécharge à partir du … ». Le mieux : retélécharge le relevé depuis cette date (un relevé qui recouvre des jours déjà
     chargés ne crée pas de doublons), puis dépose-le à la place. Si tu continues quand même, ces jours ne seront jamais
     importés : il faudra saisir leurs opérations à la main dans le <a href="#/journal">Journal</a>.</p>`],
+  ["tag", "Classer ce qui ne l'est pas",
+   `<p><a href="#/classer">À classer</a> montre les opérations sans catégorie, une à la fois, avec trois propositions au plus,
+    tirées de ce que tu as déjà classé. Un clic, ou les touches <b>1</b>, <b>2</b>, <b>3</b>, et la suivante arrive ; <b>S</b>
+    passe, <b>Z</b> revient en arrière. Au téléphone, glisse vers la droite pour prendre la première proposition, vers la gauche
+    pour passer.</p>
+    <p>« Retenir pour … » en fait une règle : les opérations du même commerce sont classées d'un coup, et les prochaines le seront
+    dès l'import.</p>`],
   ["split", "Partager une opération",
    `<p>Un passage au supermarché, c'est parfois des courses, un vêtement et une ampoule. Dans le
     <a href="#/journal">Journal</a>, ouvre l'opération (le crayon) puis « <b>Partager</b> » : choisis la catégorie et le
@@ -78,6 +94,34 @@ const GUIDE = [
     commentaire, budget). Pour corriger beaucoup de lignes d'un coup : ${reglage("classement", "Classement")} → « Reclasser en
     masse » : saisis une partie du libellé, l'aperçu dit combien de lignes seront touchées, et la règle est enregistrée pour
     les prochains imports.</p>`],
+  ["bell", "Les rappels et « À traiter »",
+   `<p>La <b>cloche</b> en haut de la page compte ce qui t'attend, et ouvre <a href="#/rappels">Rappels</a>. <b>À traiter</b> réunit
+    ce que Pécule a remarqué : un relevé en retard, des opérations à classer, une charge qui n'est pas passée ou qui a augmenté, un
+    abonnement absent de tes charges, un découvert prévu, un crédit soldé dont la charge compte encore… Chaque ligne a un bouton
+    qui mène au bon endroit ; « Plus tard » la cache une semaine, la croix pour de bon. C'est aussi une tuile, à mettre sur ton
+    Tableau de bord.</p>
+    <p><b>Nouveau rappel</b> : le contrôle technique, la chaudière, la déclaration de revenus… Une date, un rythme, combien de
+    temps avant te prévenir, pour une personne ou tout le foyer. <b>L'année à venir</b> y ajoute les dates que Pécule connaît
+    déjà : la fin d'un crédit, les paiements en plusieurs fois, les dépenses prévues, les fins de garantie.</p>
+    <p><b>Mettre dans mon agenda</b> prépare un fichier à ouvrir sur ton téléphone ou ton PC : les dates vont dans ton agenda, et
+    tes rappels y sonnent même quand Pécule est fermé. Refais-le quand elles ont changé.</p>`],
+  ["shield", "Les garanties",
+   `<p>Dans le <a href="#/journal">Journal</a>, ouvre la dépense puis « <b>Garantie</b> » : la date, le prix et le vendeur sont déjà
+    remplis, il reste la durée (deux ans, la garantie légale d'un achat neuf chez un professionnel, sauf si tu dis autre chose). Ou
+    « Ajouter », dans <a href="#/rappels">Rappels</a>. Pécule prévient un mois avant la fin. La note peut dire où est rangée la
+    facture : Pécule ne garde pas la facture elle-même.</p>`],
+  ["eye-off", "Masquer les montants",
+   `<p>L'<b>œil</b> en haut de la page, ou la touche <b>M</b>, cache tous les montants, graphiques compris : pour montrer l'écran à
+    quelqu'un, ou ouvrir Pécule dans le train. Le même geste les remet. Le choix vaut pour cet appareil.</p>`],
+  ["bolt", "Aller plus vite : clavier, téléphone, recherche",
+   `<p><b>Au clavier</b>, <b>?</b> montre tous les raccourcis. <b>G</b> puis une lettre ouvre une page (G puis J, le Journal ; G puis
+    T, le Tableau de bord) ; <b>/</b> ou Ctrl + K cherche une page, une opération ou un sujet de l'aide ; <b>N</b> note une
+    opération à la main.</p>
+    <p><b>Au téléphone</b>, la barre du bas mène au Tableau de bord, au Journal, à ce qui reste à classer et aux comptes ;
+    « Menu » ouvre le reste.</p>`],
+  ["clock", "Une dépense en temps de travail",
+   `<p>Donne ton salaire net et tes heures par semaine dans ${reglage("affichage", "Affichage")} : quand tu ouvres une dépense du
+    Journal, Pécule dit combien de temps de travail elle représente. Chaque personne a son propre réglage.</p>`],
   ["gauge", "Le tableau de bord",
    `<p>L'année en un coup d'œil, en vision budget : revenus, dépenses, solde et taux d'épargne, puis le tableau mois par
     mois et ses graphiques. L'année se choisit en haut de l'écran.</p>
@@ -241,6 +285,13 @@ const GUIDE = [
     sa petite courbe ; Dépenses, Revenus ou Tous en haut. La carte de chaleur montre d'un coup d'œil les mois lourds.</p>
     <p>Clique une catégorie pour son détail : ses sous-catégories mois par mois, les cinq plus lourdes empilées et les
     autres en gris. Le classement des sous-catégories ouvre l'explorateur sur la ligne choisie.</p>`],
+  ["compare", "Comparer deux périodes",
+   `<p><a href="#/comparer">Comparer</a> met un mois, une année ou des dates au choix face à la période d'avant, à la même un an
+    plus tôt, à la moyenne des 3, 6 ou 12 mois d'avant, ou à d'autres dates. « Ce qui a changé » range les écarts
+    <b>par catégorie</b> (un clic ouvre les sous-catégories) ou <b>par commerce</b>, avec ceux qui sont nouveaux et ceux où tu n'as
+    plus rien dépensé. Touche un montant pour voir ses opérations.</p>
+    <p>Un mois en cours se compare au même jour de l'autre mois, sinon il paraîtrait toujours meilleur ; décoche « S'arrêter au même
+    jour » pour le voir face au mois entier.</p>`],
   ["wave", "Les tendances",
    `<p><b>Pareto</b> : les quelques sous-catégories qui font l'essentiel des dépenses (zone A jusqu'à 80 % du total, B
     jusqu'à 95 %, C le reste). <b>Moyenne mobile</b> sur trois mois : un ▲ marque les mois à plus de 15 % au-dessus de
@@ -275,6 +326,12 @@ const GUIDE = [
     point bas de l'année), la cascade des revenus au solde, les 12 postes les plus lourds, le socle par
     catégorie, la part fixe et variable des dépenses, et la part des dépenses identifiées (classées dans une catégorie
     qui a une nature).</p>`],
+  ["chart", "Le mois, jour après jour",
+   `<p>Deux tuiles de <a href="#/graphiques">Graphiques</a>, que tu peux aussi mettre sur ton Tableau de bord. <b>Les dépenses, jour
+    après jour</b> : ce qui est dépensé depuis le 1er, face au mois d'avant et à la moyenne, avec une estimation de la fin du mois ;
+    son crayon permet de ne garder que les dépenses courantes.</p>
+    <p><b>La frise du mois</b> : chaque rond est un jour de mouvements du compte, plein s'il est passé, vide s'il est encore
+    attendu ; en dessous, le solde en fin de journée. Touche un rond pour voir ses opérations.</p>`],
   ["card", "Les cartes à débit différé",
    `<p>Une carte à débit différé est un compte du journal : ses achats y arrivent un par un avec son relevé, et le compte
     courant porte un seul prélèvement « DEBIT DIFFERE » par mois. <a href="#/cartes-paypal">Cartes &amp; PayPal</a>
@@ -382,11 +439,24 @@ const GUIDE = [
     sont atténués et, pour le mois en cours, le <b>point bas</b> de la projection est marqué. Touche un jour pour voir
     toutes ses échéances. Une charge sans jour est listée sous le calendrier : donne-lui un jour pour la placer.</p>`],
   ["piggy", "Le patrimoine",
-   `<p>En tête d'<a href="#/epargne">Épargne</a>, le patrimoine du foyer à chaque fin de mois depuis le début du
-    journal : les comptes courants, les livrets, et les <b>biens</b> et <b>dettes</b> que tu saisis (la maison estimée,
-    une voiture, le capital restant dû d'un prêt…). « Ajouter un bien ou une dette », puis « Nouvelle valeur » quand
-    elle change : entre deux valeurs, Pécule trace une ligne droite. Net = comptes + livrets + biens − dettes ; les
-    cartes à débit différé n'y comptent pas.</p>`],
+   `<p>En tête d'<a href="#/epargne">Épargne</a>, le patrimoine du foyer à chaque fin de mois depuis le début du journal : les
+    comptes courants, les livrets, les <b>biens</b> (la maison estimée, une voiture…) et les <b>dettes</b>. Net = comptes + livrets
+    + biens − dettes ; les cartes à débit différé n'y comptent pas. « Ajouter un bien ou une dette », puis « Nouvelle valeur » quand
+    elle change : entre deux valeurs, Pécule trace une ligne droite.</p>
+    <p><b>Tes crédits y entrent tout seuls</b>, avec leur restant dû mois après mois. Si tu avais saisi une dette à la main, Pécule
+    demande d'abord si c'est un de tes crédits : si oui, la page Crédits la suit et elle n'est pas comptée deux fois ; si non, elle
+    s'ajoute. Tant que tu n'as pas répondu, les crédits ne comptent pas encore.</p>
+    <p>Un prêt sans ce qu'il a payé fausse le total : ajoute la maison ou la voiture dans les biens.</p>`],
+  ["trend", "Où va le patrimoine",
+   `<p>Plus bas dans <a href="#/epargne">Épargne</a>, les années qui viennent (de 1 à 20) en trois scénarios. <b>Comme
+    maintenant</b> part de ce que vous mettez vraiment de côté par mois, lu dans le journal des douze derniers mois ; tu peux écrire
+    un autre montant. <b>Prudent</b> et <b>En mettant plus</b> en retirent ou en ajoutent un peu chaque mois : l'écart se
+    règle.</p>
+    <p>Les crédits baissent selon leur échéancier et les livrets gagnent leurs intérêts. « Garder aussi les mensualités des crédits
+    finis » montre ce que ça change de les mettre de côté une fois libres. C'est une simulation, sans la hausse des prix ni les
+    imprévus.</p>
+    <p>Si tu as déjà composé cette page à ta façon, la tuile n'y est pas encore : « Modifier la vue », puis « Ajouter une tuile
+    ici ».</p>`],
   ["piggy", "Les projets d'épargne",
    `<p>En tête d'<a href="#/epargne">Épargne</a>, « Ajouter un projet » : un nom (voiture, vacances, travaux…), le montant à
     réunir et, si tu veux, une échéance. Pécule montre où tu en es et combien mettre de côté chaque mois pour tenir
@@ -507,6 +577,8 @@ const QUESTIONS = [
    "Quand Réglages → Reprise du classeur → « Comparer avec le classeur » est tout vert. La comparaison couvre les cinq lots : le journal, la prévision et les analyses, les cartes et l'épargne, l'eau, l'électricité, la taxe foncière, la fiscalité locale et l'impôt. Reprends une dernière fois le classeur, compare, puis ne saisis plus que dans Pécule."],
   ["Où sont mes données ?",
    "Sur ce PC seulement, dans le dossier de Pécule de ta session Windows (%LOCALAPPDATA%\\Pecule), et dans tes sauvegardes. Rien ne part sur internet : les téléphones passent par Tailscale, le réseau privé du foyer. Seule la recherche de mise à jour interroge GitHub, avec le numéro de version. Si tu as relié Claude Desktop ou ajouté une clé d'API, ce que Claude lit pour te répondre part dans votre conversation."],
+  ["Mon patrimoine a baissé d'un coup",
+   "Depuis la version 0.35.0, le restant dû de tes crédits y entre tout seul, pour tous les mois passés aussi. Si un crédit a payé une maison ou une voiture, ajoute-la dans les biens (Épargne → Patrimoine → « Ajouter un bien ou une dette ») : le total redevient juste."],
   ["Je cherche une page, une charge ou une opération",
    "Appuie sur Ctrl + K (ou ⌘ + K sur un Mac), tape quelques lettres, puis Entrée. La recherche trouve les pages, les charges et les revenus par leur libellé, et les opérations du journal."],
   ["Pécule ne répond plus sur mon téléphone",
@@ -563,8 +635,8 @@ export async function afficher(conteneur, parametres) {
       la reprise du classeur, les sauvegardes, le tableau de bord, la prévision, les charges, les revenus, les paiements
       échelonnés, les pages pour comprendre (analyse, tendances, explorateur, budget, graphiques), les cartes et PayPal,
       la surveillance et l'épargne, et la maison : l'eau, l'électricité et la fiscalité (taxe foncière, fiscalité locale,
-      impôt sur le revenu), et pour voir clair : le reste à vivre du mois, le calendrier des prélèvements, le patrimoine,
-      les projets d'épargne, les hypothèses « Et si… », le bilan du mois et de l'année et les crédits, avec Claude qui lit tout sans rien modifier, sauf écrire l'analyse du bilan du mois et enregistrer les crédits qu'on lui donne. Voici les
+      impôt sur le revenu), et pour voir clair : le reste à vivre du mois, le calendrier des prélèvements, les rappels,
+      la comparaison de deux périodes, le patrimoine et où il va, les projets d'épargne, les hypothèses « Et si… », le bilan du mois et de l'année et les crédits, avec Claude qui lit tout sans rien modifier, sauf écrire l'analyse du bilan du mois et enregistrer les crédits qu'on lui donne. Voici les
       gestes, pas à pas.</div></div></div>
     <div class="aide">
       <label class="aide-recherche"><span class="sr-only">Chercher dans l'aide</span>${icone("search")}<input type="search" id="aide-chercher"

@@ -2,6 +2,7 @@
 import asyncio
 import importlib.util
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 import json
 import os
 import sys
@@ -9,12 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from pecule import db, mcp_serveur, referentiels
+from pecule import db, mcp_serveur, rappels, referentiels
 
 OUTILS = {"statut", "operations", "resume_periode", "tableau_de_bord", "prevision", "charges", "revenus", "echelonnes",
           "analyse", "detail_categorie", "tendances", "explorer", "budget", "categories", "cartes", "paypal",
           "surveillance", "epargne", "eau", "electricite", "fiscalite", "bilan_du_mois", "patrimoine", "projets_epargne",
-          "credits", "bilan_de_l_annee", "budgets_du_mois", "cagnotte", "qui_achete_quoi", "enregistrer_analyse", "enregistrer_credits"}
+          "credits", "bilan_de_l_annee", "budgets_du_mois", "cagnotte", "qui_achete_quoi", "comparer", "a_traiter",
+          "rappels", "projection_patrimoine", "enregistrer_analyse", "enregistrer_credits"}
 ECRITURES = {"enregistrer_analyse", "enregistrer_credits"}
 RACINE = Path(__file__).resolve().parents[1]
 
@@ -61,7 +63,7 @@ def base(tmp_path):
 
 def test_outils_en_lecture_seule_sauf_l_analyse(base):
     outils = _async(mcp_serveur.creer(base).list_tools())
-    assert {o.name for o in outils} == OUTILS and len(OUTILS) == 31
+    assert {o.name for o in outils} == OUTILS and len(OUTILS) == 35
     for o in outils:
         assert o.annotations.read_only_hint is (o.name not in ECRITURES), o.name
         assert o.annotations.open_world_hint is False and o.description, o.name
@@ -82,6 +84,29 @@ def test_anticiper_et_bilan_de_l_annee(base):
     q = _appeler(serveur, "qui_achete_quoi", mois="2026-01")
     assert "erreur" not in q and "erreur" not in _appeler(serveur, "qui_achete_quoi", annee=2026)
     assert "erreur" in _appeler(serveur, "qui_achete_quoi", mois="janvier")
+
+
+def test_comparer_et_ce_qui_vient(base):
+    serveur = mcp_serveur.creer(base)
+    c = _appeler(serveur, "comparer", du="2026-01-01", au="2026-01-31")
+    assert (c["total"]["ici"], c["autre"]["nom"], c["categories"][0]["categorie"]) == (42000, "décembre 2025", "Courses")
+    assert _appeler(serveur, "comparer", du="2026-01-01", au="2026-12-31", avec="moyenne-3") == {
+        "montants": "centimes", "erreur": "La moyenne se compare à un mois."}
+    assert "erreur" in _appeler(serveur, "comparer", du="janvier", au="2026-01-31")
+    assert _appeler(serveur, "a_traiter")["lignes"] == [] and _appeler(serveur, "rappels")["dates"] == []
+    conn = db.connecter(base)
+    rappels.enregistrer(conn, None, id=None, titre="Contrôle technique", depart=date.today().isoformat(), rythme=24)
+    conn.close()
+    [l] = _appeler(serveur, "a_traiter")["lignes"]
+    assert l["titre"] == "Contrôle technique" and set(l) == {"titre", "detail", "presse"}
+    r = _appeler(serveur, "rappels")
+    assert [d["titre"] for d in r["dates"]] == ["Contrôle technique"] and r["garanties"] == []
+    p = _appeler(serveur, "projection_patrimoine", annees=3, mensuel=10000, ecart=5000)
+    assert len(p["points"]) == 3 and "passe" not in p
+    un_an = p["points"][0]
+    assert (un_an["haut"] - un_an["milieu"], un_an["milieu"] - un_an["prudent"]) == (60000, 60000)
+    assert un_an["milieu"] - p["depart"]["net"] == 120000
+    assert "erreur" in _appeler(serveur, "projection_patrimoine", annees=4)
 
 
 def test_operations_filtrees(base):
@@ -139,7 +164,8 @@ def test_chaque_outil_repond_sur_la_demo(tmp_path, monkeypatch):
         "eau": {}, "electricite": {}, "fiscalite": {"onglet": "impot"}, "bilan_du_mois": {}, "patrimoine": {},
         "projets_epargne": {},
         "credits": {}, "bilan_de_l_annee": {"annee": 2026}, "budgets_du_mois": {}, "cagnotte": {},
-        "qui_achete_quoi": {"annee": 2026},
+        "qui_achete_quoi": {"annee": 2026}, "comparer": {"avec": "moyenne-3"}, "a_traiter": {}, "rappels": {},
+        "projection_patrimoine": {"annees": 10},
     }
     assert set(appels) == OUTILS - ECRITURES
     for nom, arguments in appels.items():

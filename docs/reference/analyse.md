@@ -142,3 +142,19 @@ un rang sans montant positif est vide.
 **Cas limite** : la cascade prend les catégories du **type choisi** dans *Analyse* mais retire les **dépenses** du
 tableau de bord : si l'on choisit `Revenu`, elle n'a plus de sens. Pécule construit la cascade sur les dépenses
 seulement.
+
+## 5. Comparer deux périodes (Pécule, 0.35.0)
+
+`pecule/comparer.py`, vision budget.
+
+- L'autre période : la même durée juste avant (des mois entiers restent des mois entiers), un an plus tôt, la moyenne des 3, 6 ou 12
+  mois d'avant (pour un mois ; un mois d'avant le journal ne compte pas pour zéro), ou des dates.
+- Une période pas encore toute relevée arrête l'autre au même jour, sauf demande contraire.
+- Les catégories de nature Épargne sont comptées à part : ce ne sont pas des dépenses.
+- Un commerce se reconnaît aux mots de son libellé, sans dates ni références ; les quarante qui ont le plus bougé sont rendus.
+
+**Les dépenses, jour après jour** : les dépenses du mois additionnées (sans l'épargne), face au mois d'avant et à la moyenne des
+trois mois d'avant. Fin estimée = total du jour + ce que la moyenne dépense entre ce jour et la fin du mois.
+
+**La frise du mois** (`pecule/frise.py`) : les mouvements du compte suivi, jour par jour, sur quatre lignes (revenus, charges,
+achats, épargne) ; après le dernier relevé, ce que la projection du mois attend.

@@ -1,7 +1,7 @@
 # Les formats lus
 
 Trois exports alimentent le journal : le relevé du **compte courant**, le relevé détaillé de chaque **carte à
-débit différé**, et le relevé **PayPal**. Toutes les lignes d'exemple ci-dessous sont inventées.
+débit différé**, et le relevé **PayPal**. Pécule lit aussi les fichiers des autres banques (§ 5). Toutes les lignes d'exemple ci-dessous sont inventées.
 
 ## 1. Nom des fichiers bancaires
 

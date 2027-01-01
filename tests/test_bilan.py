@@ -135,8 +135,8 @@ def test_patrimoine_du_mois(base):
     base.execute("INSERT INTO comptes (nom, nature) VALUES ('Compte Exemple', 'courant')")
     base.execute("INSERT INTO rapprochements (compte, solde_depart) VALUES ('Compte Exemple', 0)")
     b = bilan.calculer(base, "2026-02")
-    assert b["patrimoine"] == {"net": 336000, "variation": 166000}
-    assert bilan.calculer(base, "2026-01")["patrimoine"] == {"net": 170000, "variation": None}
+    assert b["patrimoine"] == {"net": 336000, "variation": 166000, "dont_credits": 0}
+    assert bilan.calculer(base, "2026-01")["patrimoine"] == {"net": 170000, "variation": None, "dont_credits": 0}
 
 
 def test_enregistrer_analyse(base):
