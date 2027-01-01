@@ -7,10 +7,11 @@ import { appliquerApparence, peindreApparence } from "./apparence.js";
 import { demarrerAlerte } from "./mise-a-jour.js";
 import { peindreRaccourci } from "./raccourci-claude.js";
 
-const etat = { moi: null, menu: [], pages: {}, passage: 0, livrets: [] };
-// Les pages hors du menu, ouvertes depuis une page parente : le tableau de bord d'un livret (#/livret?id=…), le
+const etat = { moi: null, menu: [], pages: {}, passage: 0, livrets: [], comptes: [] };
+// Les pages hors du menu, ouvertes depuis une page parente : un compte (#/compte?id=…), un livret (#/livret?id=…), le
 // bilan de l'année (#/bilan-annee?annee=…).
-const SOUS_PAGES = [{ id: "livret", titre: "Livret", parent: "epargne", icone: "piggy" },
+const SOUS_PAGES = [{ id: "compte", titre: "Compte", parent: "comptes", icone: "wallet" },
+  { id: "livret", titre: "Livret", parent: "epargne", icone: "piggy" },
   { id: "bilan-annee", titre: "Bilan de l'année", parent: "bilan", icone: "calendar" }];
 const THEMES = ["auto", "clair", "sombre"];
 const LIBELLE_THEME = { auto: "Thème : automatique", clair: "Thème : clair", sombre: "Thème : sombre" };
@@ -162,20 +163,24 @@ function peindreLogoBanque(l) {
 
 function pageCourante() { return location.hash.slice(2).split("?")[0]; }
 
-/** Les livrets du foyer, en entrées décalées sous « Épargne » : relus à chaque page (ajout, nom changé…). */
+/** Les comptes et les livrets du foyer, en entrées décalées sous « Comptes » et « Épargne » : relus à chaque page
+ * (ajout, nom changé…). */
 function rafraichirLivrets() {
-  if (!etat.pages.livret) return;
-  api.get("/api/livrets").then((livrets) => {
-    if (JSON.stringify(livrets) === JSON.stringify(etat.livrets)) return;
-    etat.livrets = livrets;
-    peindreNav();
-  }).catch(() => { /* le bandeau garde la liste d'avant */ });
+  for (const [cle, page, url] of [["comptes", "compte", "/api/mes-comptes/liste"], ["livrets", "livret", "/api/livrets"]]) {
+    if (!etat.pages[page]) continue;
+    api.get(url).then((liste) => {
+      if (JSON.stringify(liste) === JSON.stringify(etat[cle])) return;
+      etat[cle] = liste;
+      peindreNav();
+    }).catch(() => { /* le bandeau garde la liste d'avant */ });
+  }
 }
 
 function sousEntrees(p, courante) {
-  if (p.id !== "epargne" || !etat.pages.livret) return "";
+  const [page, liste] = { comptes: ["compte", etat.comptes], epargne: ["livret", etat.livrets] }[p.id] || [];
+  if (!page || !etat.pages[page]) return "";
   const id = new URLSearchParams(location.hash.split("?")[1] || "").get("id");
-  return etat.livrets.map((l) => `<a class="nav-item nav-sous" href="#/livret?id=${l.id}"${courante === "livret" && id === String(l.id)
+  return liste.map((l) => `<a class="nav-item nav-sous" href="#/${page}?id=${l.id}"${courante === page && id === String(l.id)
     ? ' aria-current="page"' : ""}><span>${echapper(l.nom || l.titulaire)}</span></a>`).join("");
 }
 

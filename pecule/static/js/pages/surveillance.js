@@ -1,9 +1,10 @@
-// Surveillance : quatre contrôles recalculés à chaque ouverture, à la date où le journal est à jour (docs/reference/
+// Surveillance : les virements notés encore attendus, puis quatre contrôles recalculés à chaque ouverture, à la date où le journal est à jour (docs/reference/
 // surveillance.md) — charges attendues pas encore prélevées, écarts de montant, libellés jamais vus, paiements non
 // ventilés. Ne dépend pas de l'année choisie.
 import * as api from "../api.js";
 import { dateCourte, echapper, euros } from "../format.js";
 import { icone } from "../icones.js";
+import * as V from "../virements.js";
 
 const POURCENT = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const ECART = new Intl.NumberFormat("fr-FR", { style: "percent", signDisplay: "always", maximumFractionDigits: 0 });
@@ -85,18 +86,22 @@ function nonVentiles(nv) {
 
 export async function afficher(conteneur) {
   const s = await api.get("/api/surveillance");
-  const total = s.attendues.length + s.ecarts.length + s.nouveaux.length + s.non_ventiles.lignes.length;
+  const total = s.attendues.length + s.ecarts.length + s.nouveaux.length + s.non_ventiles.lignes.length + s.virements.length;
   conteneur.innerHTML = `
     <div class="head"><div><h1>Surveillance</h1>
       <div class="head-sub" id="sv-au">${s.au
     ? `Quatre contrôles, au ${dateCourte(s.au)}, date de la dernière opération du journal${total ? "" : " : rien à signaler"}.`
     : "Le journal est vide : rien à surveiller pour l'instant."}</div></div></div>
     <div class="su-grille">
+      ${s.virements.length ? `<section class="card tb-carte" id="sv-virements"><h2>Virements attendus <span class="su-nombre">${s.virements.length}</span></h2>
+        <div id="sv-virements-liste">${V.liste(s.virements)}</div><p class="an-note"><a href="#/comptes">Tous les virements</a></p></section>` : ""}
       ${attendues(s.attendues)}
       ${ecarts(s.ecarts)}
       ${nouveaux(s.nouveaux)}
       ${nonVentiles(s.non_ventiles)}
     </div>`;
+  const attendusIci = conteneur.querySelector("#sv-virements-liste");
+  if (attendusIci) V.brancher(attendusIci, () => afficher(conteneur));
   // sur téléphone, chaque ligne devient une fiche : chaque valeur porte le titre de sa colonne
   conteneur.querySelectorAll(".su-table").forEach((t) => {
     const titres = [...t.querySelectorAll("thead th")].map((th) => th.textContent.trim());

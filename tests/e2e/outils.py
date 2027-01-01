@@ -1,6 +1,8 @@
 """Outils partagés des tests de pages dans le navigateur."""
 import time
+from datetime import datetime, timezone
 
+AUJOURDHUI = datetime(2026, 12, 15, 10, tzinfo=timezone.utc)     # le jour où vivent ces tests
 PC, TELEPHONE = {"width": 1280, "height": 900}, {"width": 375, "height": 812}
 
 
@@ -12,6 +14,17 @@ def attendre(condition, delai=20):
             return resultat
         assert time.monotonic() < limite, "délai dépassé"
         time.sleep(0.1)
+
+
+def dater(page):
+    """Le navigateur vit le même jour que le serveur : seule sa date change, l'heure avance normalement."""
+    page.add_init_script("""(() => {
+        const Vraie = Date, ecart = %d - Vraie.now();
+        window.Date = class extends Vraie {
+            constructor(...a) { if (a.length) super(...a); else super(Vraie.now() + ecart); }
+            static now() { return Vraie.now() + ecart; }
+        };
+    })()""" % int(AUJOURDHUI.timestamp() * 1000))
 
 
 def dessine(page, selecteur):

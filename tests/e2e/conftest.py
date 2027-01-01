@@ -6,8 +6,9 @@ import os
 from pathlib import Path
 
 import pytest
+import time_machine
 
-from outils import PC, TELEPHONE
+from outils import AUJOURDHUI, PC, TELEPHONE, dater
 
 from pecule import desktop
 from pecule.web.app import create_app
@@ -46,6 +47,14 @@ def _debordants(page):
         return `écran ${bord} px ; ` + liste.slice(0, 6).map((e) => `${nom(e)} (${Math.round(e.getBoundingClientRect().right)} px, ${
           getComputedStyle(e).position}) dans ${nom(e.parentElement)} « ${(e.textContent || '').trim().slice(0, 40)} »`).join(' ; ');
     }""")
+
+
+@pytest.fixture(autouse=True)
+def en_decembre_2026():
+    """Le foyer de la démo s'arrête fin novembre 2026 : ces tests vivent toujours deux semaines plus tard, quelle que soit
+    la date du PC (le navigateur aussi, voir outils.dater)."""
+    with time_machine.travel(AUJOURDHUI, tick=True):
+        yield
 
 
 @pytest.fixture(autouse=True)
@@ -128,6 +137,7 @@ def ouvrir(navigateur, demo, tmp_path):
 
     def _ouvrir(chemin, attendre):
         page = navigateur.new_page(viewport=PC, reduced_motion="reduce")   # graphiques sans animation : captures nettes
+        dater(page)
         page.set_default_timeout(20000)
         erreurs = []
         page.on("pageerror", lambda e: erreurs.append(str(e)))

@@ -18,7 +18,7 @@ from datetime import date as Date
 from datetime import datetime
 from pathlib import PurePath
 
-from .. import actions, classement, credits, referentiels, sauvegardes
+from .. import actions, classement, credits, referentiels, sauvegardes, virements
 from ..db import transaction
 from . import cartes, couverture, paypal
 from .dedoublonnage import Deduplicateur
@@ -214,7 +214,8 @@ def preparer(conn: sqlite3.Connection, fichiers: list[tuple[str, bytes]]) -> Ape
 def executer(conn: sqlite3.Connection, personne_id: int | None, apercu_id: str) -> dict:
     """Importe le lot d'un aperçu : sauvegarde, écriture, neutralisation des règlements de carte, PayPal.
     Rend sauvegarde (chemin), fichiers, neutralises, ecarts (règlements du lot qui ne collent pas à leurs achats),
-    paypal (bilan du rapprochement), anticipes (les remboursements anticipés surveillés retrouvés dans le lot)."""
+    paypal (bilan du rapprochement), anticipes (les remboursements anticipés surveillés retrouvés dans le lot),
+    virements (ceux notés d'avance, retrouvés dans le lot)."""
     entree = _APERCUS.get(apercu_id)
     if entree is None or entree[0] <= _horloge():
         _APERCUS.pop(apercu_id, None)
@@ -234,10 +235,12 @@ def executer(conn: sqlite3.Connection, personne_id: int | None, apercu_id: str) 
                       f"ajoutée{'s' if ajoutees > 1 else ''} ; sauvegarde {copie.name}")
     _APERCUS.pop(apercu_id, None)
     anticipes = credits.rapprocher_anticipes(conn)        # les remboursements anticipés surveillés, enfin au journal
+    retrouves = virements.rapprocher(conn)                # les virements notés d'avance, enfin sur un relevé
     banque = [f for f in resultat.fichiers if f.genre in ("compte", "carte")]
     ecarts = []
     if banque:
         debut, fin = min(f.debut for f in banque), max(f.fin for f in banque)
         ecarts = [asdict(e) for e in resultat.ecarts if debut <= e.date <= fin]
     return {"sauvegarde": str(copie), "fichiers": [asdict(f) for f in resultat.fichiers],
-            "neutralises": resultat.neutralises, "ecarts": ecarts, "paypal": resultat.paypal, "anticipes": anticipes}
+            "neutralises": resultat.neutralises, "ecarts": ecarts, "paypal": resultat.paypal, "anticipes": anticipes,
+            "virements": retrouves}

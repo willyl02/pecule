@@ -270,7 +270,7 @@ def creer(chemin: Path) -> MCPServer:
     def lire_surveillance() -> dict[str, Any]:
         """Les quatre contrôles, à la date de la dernière opération du journal (au) : charges attendues pas encore
         prélevées, écarts de montant des charges, libellés jamais vus des 60 derniers jours, paiements non
-        ventilés regroupés par libellé."""
+        ventilés regroupés par libellé ; et les virements notés d'avance, encore attendus au relevé."""
         return lire(surveillance.calculer)
 
     @serveur.tool(name="epargne", annotations=LECTURE)

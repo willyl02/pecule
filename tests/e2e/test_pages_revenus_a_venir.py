@@ -2,15 +2,9 @@
 couleur à part et le solde projeté de « Revenus, dépenses et solde du compte », la mention dans « Les douze mois »,
 le graphique du rythme ; le réglage de la tuile les masque."""
 import json
-from datetime import date
-
-import pytest
 
 from outils import attendre, dessine, series
 
-pytestmark = pytest.mark.skipif(date.today() < date(2026, 12, 1),
-                                reason="la démo est relevée jusqu'à fin novembre 2026 : décembre doit être commencé")
-EN_COURS = date.today().year == 2026   # le solde projeté n'existe que pour le mois en cours
 
 
 def _noms(page, selecteur):
@@ -32,7 +26,7 @@ def test_revenus_a_venir_montres_puis_masques(ouvrir):
     page, erreurs, capturer = ouvrir("tableau-de-bord", "#tb-cartes [data-carte='projection']")
     _vue(page, {})
     assert "Revenus à venir" in _noms(page, "#tb-g-flux")
-    assert ("Solde projeté (fin du mois)" in _noms(page, "#tb-g-flux")) == EN_COURS
+    assert ("Solde projeté (fin du mois)" in _noms(page, "#tb-g-flux"))
     a_venir = page.evaluate("""() => echarts.getInstanceByDom(document.querySelector('#tb-g-flux')).getOption().series
         .find((s) => s.name === 'Revenus à venir').data""")
     assert a_venir[:11] == [None] * 11 and a_venir[11] > 0

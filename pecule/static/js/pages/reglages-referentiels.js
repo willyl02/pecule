@@ -104,7 +104,7 @@ async function categories(boite) {
 
 // ------------------------------------------------------------ listes simples
 /** Une liste de fiches modifiables sur place : chaque élément est un formulaire, plus un bouton « Ajouter ». */
-async function listeEditable(boite, { intro, url, cle = "id", titre, nouveau, champs, versCorps, ajouter }) {
+async function listeEditable(boite, { intro, url, cle = "id", titre, nouveau, champs, versCorps, ajouter, apres = () => {} }) {
   const peindre = async (enPlus = null) => {
     const liste = await api.get(url);
     const elements = enPlus ? [...liste, enPlus] : liste;
@@ -126,11 +126,11 @@ async function listeEditable(boite, { intro, url, cle = "id", titre, nouveau, ch
         e.preventDefault();
         let corps;
         try { corps = versCorps(f, ident); } catch (err) { echec(err); return; }
-        try { await api.post(url, corps); api.toast("Enregistré.", "ok"); await peindre(); } catch (err) { echec(err); }
+        try { await api.post(url, corps); api.toast("Enregistré.", "ok"); apres(); await peindre(); } catch (err) { echec(err); }
       });
       f.querySelector("[data-supprimer]")?.addEventListener("click", async () => {
         if (!confirm(`Supprimer « ${titre(Object.fromEntries(new FormData(f)))} » ?`)) return;
-        try { await api.del(`${url}/${encodeURIComponent(ident)}`); await peindre(); } catch (err) { echec(err); }
+        try { await api.del(`${url}/${encodeURIComponent(ident)}`); apres(); await peindre(); } catch (err) { echec(err); }
       });
     });
   };
@@ -144,7 +144,7 @@ const NATURES_COMPTE = [["courant", "Compte courant"], ["carte", "Carte à débi
 
 async function comptes(boite, parametres) {
   boite.innerHTML = '<div></div><section id="st-livrets"></section>';
-  await Promise.all([listeComptes(boite.firstElementChild), livrets(boite.lastElementChild, parametres)]);
+  await Promise.all([listeComptes(boite.firstElementChild, parametres), livrets(boite.lastElementChild, parametres)]);
 }
 
 /** Les livrets de la page Épargne, avec le même formulaire : ce sont les mêmes, modifiés ici ou là-bas. */
@@ -165,8 +165,9 @@ async function livrets(zone, parametres) {
     supprimerLivret(e.livrets.find((l) => String(l.id) === b.closest("[data-livret]").dataset.livret), apres)));
 }
 
-function listeComptes(boite) {
+function listeComptes(boite, parametres) {
   return listeEditable(boite, {
+    apres: parametres.app.rafraichirLivrets,      // le menu suit
     intro: `Les comptes du journal. Pour une <b>carte à débit différé</b>, ses 4 chiffres de fin : ce sont eux qui, dans le
       nom d'un fichier d'export, disent à quel compte il appartient. Renommer un compte met à jour tout le journal.
       Tes livrets sont plus bas.`,

@@ -1,14 +1,9 @@
 """Les tuiles qui glissent de mois en mois (0.15.0), sur la démo (journal à jour fin novembre, décembre en cours) :
 les flèches ‹ › de la Projection du mois (mois passé réel, mois à venir projeté) et des deux tuiles annuelles (douze
 mois qui glissent, les mois à venir en bande « Prévision ») ; la roue crantée reste dans le coin de sa tuile."""
-from datetime import date
-
-import pytest
 
 from outils import attendre, dessine, series
 
-pytestmark = pytest.mark.skipif(date.today() < date(2026, 12, 1) or date.today() >= date(2027, 1, 1),
-                                reason="la démo est relevée jusqu'à fin novembre 2026 : décembre 2026 doit être en cours")
 
 
 def _libelle(page, carte):

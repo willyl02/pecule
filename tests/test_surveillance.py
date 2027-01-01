@@ -225,4 +225,4 @@ def test_reference_derniere_date_du_journal(base):
 def test_surveillance_journal_vide(base):
     _charge(base, "Assurance Exemple", 3000, jour=1)
     assert surveillance.calculer(base) == {"au": None, "attendues": [], "ecarts": [], "nouveaux": [],
-                                           "non_ventiles": {"lignes": [], "total": 0}}
+                                           "non_ventiles": {"lignes": [], "total": 0}, "virements": []}

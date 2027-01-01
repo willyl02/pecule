@@ -4,6 +4,7 @@ import * as api from "../api.js";
 import * as G from "../graphiques.js";
 import { dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
 import { icone } from "../icones.js";
+import { ouvrir as nouveauVirement } from "../virements.js";
 
 const TAUX = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 2 });
 
@@ -119,7 +120,8 @@ export async function afficher(conteneur, parametres, versement = null) {
   const details = [l.nom ? l.titulaire : "", l.type || "", `${l.categorie} / ${l.sous_categorie}`].filter(Boolean).join(" · ");
   conteneur.innerHTML = `
     <div class="head"><div><a class="lv-retour" href="#/epargne">${icone("left")}Épargne</a><h1>${echapper(titre)}</h1>
-      <div class="head-sub">${echapper(details)}</div></div></div>
+      <div class="head-sub">${echapper(details)}</div></div>
+      <button class="btn btn-primary" type="button" id="lv-virement">${icone("plus")}Nouveau virement</button></div>
     ${tuiles(t, annee)}
     <div class="an-pile">
       <section class="card tb-carte"><h2>Projection sur ${t.projection.length} ans</h2>
@@ -133,6 +135,8 @@ export async function afficher(conteneur, parametres, versement = null) {
       <section class="card tb-carte"><h2>Derniers mouvements</h2>${mouvements(t)}</section>
     </div>`;
   graphique(t, annee);
+  conteneur.querySelector("#lv-virement").addEventListener("click", () =>
+    nouveauVirement(() => { location.hash = "#/comptes"; }, { de: `livret:${l.id}` }));
   const f = conteneur.querySelector("#lv-simulation");
   f.addEventListener("submit", (ev) => {
     ev.preventDefault();

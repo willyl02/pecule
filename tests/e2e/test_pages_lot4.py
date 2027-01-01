@@ -283,7 +283,7 @@ def test_la_page_quittee_ne_repeint_pas_la_suivante(ouvrir):
 def test_livret_tableau_de_bord(ouvrir):
     """Chaque livret a sa page : sous « Épargne » dans le bandeau, et en cliquant son nom dans le tableau."""
     page, erreurs, capturer = ouvrir("epargne", "#ep-table tbody tr")
-    sous = page.locator("#nav a.nav-sous")
+    sous = page.locator("#nav a.nav-sous[href^='#/livret']")
     attendre(lambda: sous.count() == 1)
     assert sous.first.inner_text().strip() == "Personne A"
     assert sous.first.get_attribute("href").startswith("#/livret?id=")

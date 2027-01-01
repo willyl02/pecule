@@ -8,6 +8,8 @@ import time
 from datetime import date
 from pathlib import Path
 
+from outils import dater
+
 from pecule.demo.classeur import fabriquer, valeurs_de_la_demo
 from pecule.demo.foyer import NUMERO_COMPTE, FoyerFictif
 from pecule.demo.releves import csv_carte, csv_compte
@@ -58,6 +60,7 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     releves = _releves(tmp_path)
 
     page = navigateur.new_page(viewport=PC)
+    dater(page)
     page.set_default_timeout(20000)
     erreurs = []
     page.on("pageerror", lambda e: erreurs.append(str(e)))
@@ -301,6 +304,7 @@ def test_parcours_complet(navigateur, appli, tmp_path):
 
 def test_recherche_trouve_une_charge(navigateur, demo):
     page = navigateur.new_page(viewport=PC)
+    dater(page)
     page.set_default_timeout(20000)
     erreurs = []
     page.on("pageerror", lambda e: erreurs.append(str(e)))

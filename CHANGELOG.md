@@ -1,5 +1,14 @@
 # Historique des versions
 
+## 0.33.0b1 — Tes comptes dans le menu, et les virements guettés au relevé
+
+- **Comptes** : une nouvelle page liste tes comptes et tes cartes, hors livrets d'épargne, chacun avec sa page (solde, courbe, derniers
+  mouvements). Ils sont aussi dans le menu, sous « Comptes ».
+- **Nouveau virement** : note un virement entre deux comptes, ou entre un compte et un livret. Il reste en surveillance jusqu'à ce que sa
+  ligne arrive dans un relevé, puis Pécule le valide et le classe : le solde du livret suit, et un virement entre deux comptes ne compte
+  ni en dépense ni en revenu.
+- **En cas de doute** : une ligne du même montant qui ne ressemble pas à un virement t'est proposée ; « Pas celle-ci » annule un mauvais choix.
+
 ## 0.32.1 — Un prélèvement mal nommé par la banque retrouve sa charge
 
 - **Import** : la banque confond parfois deux abonnements proches dans son libellé simplifié. Quand le libellé complet désigne une

@@ -1988,3 +1988,26 @@ i.ba-depenses, .lg-pastille.ba-depenses { background: var(--serie-2); }
   .ba-page .ba-col-barres { display: table-cell; }
   .ba-page .cp-defile { overflow: visible; }
 }
+
+/* 0.33.0 : la page Comptes et les virements guettés au relevé */
+.co-titre { margin: 4px 0 10px; font: 600 18px/1.25 var(--font-figures); }
+.co-fiche { color: inherit; text-decoration: none; }
+.co-fiche:hover { border-color: var(--accent); }
+.co-fiche .tb-titre { display: flex; align-items: center; gap: 6px; }
+.co-fiche .tb-titre svg { width: 16px; height: 16px; flex: none; }
+.co-negatif { color: var(--bad); }
+.vi-liste { list-style: none; margin: 0; padding: 0; }
+.vi-ligne { padding: 10px 0; border-bottom: 1px solid var(--hair); }
+.vi-ligne:last-child { border-bottom: 0; }
+.vi-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.vi-trajet { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.vi-trajet b { font-weight: 600; }
+.vi-trajet svg { width: 14px; height: 14px; margin: 0 4px; color: var(--muted); vertical-align: -2px; }
+.vi-trajet small { display: block; color: var(--muted); font-size: 12.5px; }
+.vi-cote { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0 0; color: var(--ink-2); font-size: 13.5px; }
+.vi-cote > span { min-width: 0; overflow-wrap: anywhere; }
+.vi-cote > svg { width: 15px; height: 15px; flex: none; color: var(--good); }
+.vi-doute > svg { color: var(--warn); }
+.vi-faits { margin-top: 10px; }
+.vi-faits > summary { cursor: pointer; color: var(--ink-2); font-weight: 500; }
+.vi-faits > :not(summary) { margin-top: 10px; }

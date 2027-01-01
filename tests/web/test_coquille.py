@@ -14,7 +14,7 @@ def test_menu_conforme_a_la_spec():
         ("Comprendre", ["Bilan", "Analyse", "Tendances", "Explorateur", "Budget", "Graphiques"]),
         ("Maison", ["Eau", "Électricité", "Fiscalité"]),
         ("Crédits", ["Synthèse", "Immobilier", "Conso banque", "Organismes et cartes", "En plusieurs fois"]),
-        ("", ["Épargne", "Surveillance"]),
+        ("", ["Comptes", "Épargne", "Surveillance"]),
         ("", ["Réglages", "Aide"])]
 
 

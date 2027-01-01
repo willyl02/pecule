@@ -212,3 +212,12 @@ def test_redeposer_le_releve_corrige_une_ligne_deja_importee(conn, foyer, qui, a
     _deux_abonnements(conn)
     n, ops = _importer_prelevement(conn, qui, -1000, "PRLV Tele Mobile")
     assert (n, ops) == (0, [("TELE MOBILE", "Choix" if a_la_main else "Mobile")])
+
+
+def test_l_import_valide_un_virement_attendu(conn, foyer, qui):
+    from pecule import epargne, virements
+    compte = conn.execute("SELECT id FROM comptes WHERE nom = 'Compte courant'").fetchone()[0]
+    livret = epargne.enregistrer_livret(conn, None, id=None, titulaire="Personne A", categorie="Épargne", sous_categorie="Livret")
+    virements.ajouter(conn, None, de=f"livret:{livret}", vers=f"compte:{compte}", montant=20000, date="2026-03-09")
+    r = executer(conn, qui, preparer(conn, [csv_compte(NUMERO, *MARS, [banque(date(2026, 3, 10), "VIR EXEMPLE", 20000, "EXV1")])]).id)
+    assert [(v["de"], v["vers"], v["date"]) for v in r["virements"]] == [("Personne A", "Compte courant", "2026-03-10")]

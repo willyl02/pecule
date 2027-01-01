@@ -179,11 +179,16 @@ def _non_ventiles(conn) -> dict:
 
 
 def calculer(conn: sqlite3.Connection) -> dict:
-    """Les quatre blocs, à la date où le journal est à jour (`au`) ; journal vide : rien à signaler."""
+    """Les quatre blocs, à la date où le journal est à jour (`au`), et les virements notés encore attendus ; journal
+    vide : rien à signaler."""
+    from . import virements               # les virements lisent l'épargne, qui lit ce module
+    virements.rapprocher(conn)
+    en_attente = [v for v in virements.lister(conn) if v["statut"] != "retrouvé"]
     au = journal.derniere_date(conn)
     if not au:
-        return {"au": None, "attendues": [], "ecarts": [], "nouveaux": [], "non_ventiles": {"lignes": [], "total": 0}}
+        return {"au": None, "attendues": [], "ecarts": [], "nouveaux": [], "non_ventiles": {"lignes": [], "total": 0},
+                "virements": en_attente}
     jour = date.fromisoformat(au)
     rattaches = rattacher(conn)
     return {"au": au, "attendues": _attendues(conn, rattaches), "ecarts": _ecarts(conn, rattaches),
-            "nouveaux": _nouveaux(conn, jour), "non_ventiles": _non_ventiles(conn)}
+            "nouveaux": _nouveaux(conn, jour), "non_ventiles": _non_ventiles(conn), "virements": en_attente}
