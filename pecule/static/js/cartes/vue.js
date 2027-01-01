@@ -1,5 +1,5 @@
 // Les vues en tuiles (spec lot 9 § 6.1 à 6.3, étendue aux sections en 0.10.7) : le Tableau de bord et les zones de
-// cartes des sections (Graphiques, Budget, Charges, Tendances, Bilan, Épargne, Prévision) se composent de la même
+// cartes des sections (Graphiques, Budget, Charges, Tendances, Bilan, Épargne, Patrimoine, Prévision) se composent de la même
 // façon. Chaque tuile a sa roue crantée (titre, réglages, largeur, hauteur) ; « Modifier la vue » ajoute la barre
 // d'outils de chaque tuile (déplacer, élargir, rehausser, régler, retirer), le glisser-déposer et l'ajout de tuiles.
 // Chaque changement est enregistré aussitôt : préférence `tableau_de_bord`, ou `vue_<zone>` pour une section.
@@ -14,7 +14,7 @@ import "./budget.js";
 import "./charges.js";
 import "./tendances.js";
 import "./bilan.js";
-import "./epargne.js";
+import "./patrimoine.js";
 import "./projection-patrimoine.js";
 import "./projets.js";
 import "./budgets-mois.js";
@@ -34,12 +34,14 @@ const RANGEE = 120;   // px, comme .tuile-fixe dans app.css
 const POURCENTS = { 3: "25 %", 4: "33 %", 6: "50 %", 8: "66 %", 9: "75 %", 12: "100 %" };
 const TITRES_PAGES = {
   "tableau-de-bord": "Tableau de bord", graphiques: "Graphiques", budget: "Budget", charges: "Charges",
-  tendances: "Tendances", bilan: "Bilan", epargne: "Épargne", prevision: "Prévision", credits: "Crédits", rappels: "Rappels",
+  tendances: "Tendances", bilan: "Bilan", epargne: "Épargne", patrimoine: "Patrimoine", prevision: "Prévision",
+  credits: "Crédits", rappels: "Rappels",
 };
 /** Les zones de tuiles de chaque section (pecule/tuiles.py, ZONES). */
 export const ZONES_DES_PAGES = {
   graphiques: ["graphiques"], budget: ["budget"], charges: ["charges-haut", "charges-lourdes"], tendances: ["tendances"],
-  bilan: ["bilan-haut", "bilan-ecarts"], epargne: ["epargne"], prevision: ["prevision"], credits: ["credits"],
+  bilan: ["bilan-haut", "bilan-ecarts"], epargne: ["epargne"], patrimoine: ["patrimoine"], prevision: ["prevision"],
+  credits: ["credits"],
 };
 
 /** La hauteur écrite à la française : « 2,4 », « Auto » pour 0. */

@@ -23,7 +23,7 @@ async function classement(boite, parametres) {
   let vue = VUES.some(([v]) => v === q.get("vue")) ? q.get("vue") : "regles";
   // « Créer une règle » depuis le Journal : le formulaire de nouvelle règle arrive prérempli (une fois)
   let prerempli = q.get("mot_cle") ? { mot_cle: q.get("mot_cle"), categorie: q.get("categorie") || "", sous_categorie: q.get("sous_categorie") || "" } : null;
-  // « Créer une règle » depuis la Surveillance : Reclasser en masse arrive avec le libellé cherché (une fois)
+  // « Créer une règle » depuis À vérifier : Reclasser en masse arrive avec le libellé cherché (une fois)
   if (vue === "reclasser" && q.get("texte")) prerempli = { texte: q.get("texte") };
   boite.innerHTML = `<div class="segmented cl-vues" role="tablist">${VUES.map(([v, l]) =>
       `<button type="button" role="tab" data-vue="${v}" aria-pressed="${v === vue}">${l}</button>`).join("")}</div>

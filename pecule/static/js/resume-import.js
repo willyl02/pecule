@@ -30,7 +30,7 @@ export function dessinerResume(r) {
       ${montant(m.avant)} → ${montant(m.apres)} <span class="${m.ecart > 0 ? "ri-hausse" : "ri-baisse"}">${montant(m.ecart, { signe: true })}</span>
       ${m.a_jour ? "" : `<button type="button" class="btn-lien" data-charge="${m.charge_id}" data-montant="${m.apres}">Mettre la charge à ${euros(m.apres)}</button>`}</li>`).join("")}</ul>` : "", "ri-attention")}
     ${point("clock", "Attendus, pas encore vus", r.manquants.length ? `<ul>${r.manquants.map((m) => `<li><b>${echapper(m.libelle)}</b> : ${montant(m.montant)}, le ${m.jour} du mois d'habitude
-      (dernier le ${dateCourte(m.dernier)})</li>`).join("")}</ul><p><a href="#/surveillance">Voir la Surveillance</a></p>` : "", "ri-attention")}
+      (dernier le ${dateCourte(m.dernier)})</li>`).join("")}</ul><p><a href="#/surveillance">Voir ce qui est à vérifier</a></p>` : "", "ri-attention")}
     ${point("pie", `Budgets de ${MOIS[Number(r.budgets_mois.slice(5)) - 1]}`, r.budgets.length ? `<ul>${r.budgets.map((b) => `<li><b>${echapper(b.categorie)}</b> :
       ${montant(b.depense)} sur ${montant(b.budget)}, ${b.etat === "depasse" ? "dépassé" : "ça part vite"}</li>`).join("")}</ul><p><a href="#/budget">Voir les budgets</a></p>` : "", "ri-attention")}
     ${point("store", "Vus pour la première fois", r.nouveaux.length ? `<ul>${r.nouveaux.map((o) => `<li><a href="${lien(o)}">${echapper(o.libelle)}</a> : ${montant(o.type === "Dépense" ? -o.montant : o.montant, { signe: true })}</li>`).join("")}</ul>` : "")}

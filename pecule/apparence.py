@@ -47,6 +47,13 @@ ETATS = {
     "clair": {"revenu": "#1e7a3a", "depense": "#b02a2a", "good": "#1e7a3a", "bad": "#b02a2a", "warn": "#a86b00"},
     "sombre": {"revenu": "#3fb36a", "depense": "#e66767", "good": "#3fb36a", "bad": "#e66767", "warn": "#e0a72e"},
 }
+# Les couleurs des thèmes du menu (celles d'app.css), à lire sur le fond de la page
+THEMES_MENU = {
+    "clair": {"quotidien": "#2767c0", "comptes": "#1d7a58", "budget": "#a94e08", "credits": "#ad356c",
+              "comprendre": "#6a50c0", "maison": "#0c7585"},
+    "sombre": {"quotidien": "#7aaef0", "comptes": "#5cc39b", "budget": "#ef9a5c", "credits": "#ee86b0",
+               "comprendre": "#ab97f2", "maison": "#57c2d1"},
+}
 _NOMS_ETATS = (("revenu", "Les revenus"), ("depense", "Les dépenses"), ("warn", "Les alertes"))
 _HEX = re.compile(r"^#[0-9a-f]{6}$")
 
@@ -64,6 +71,12 @@ def encre_accent(accent: str) -> str:
     return max(ENCRES_ACCENT, key=lambda e: palettes.contraste(e, accent))
 
 
+def _lisible(couleur: str, page: str, ink: str) -> str:
+    """La couleur, rapprochée du texte par dixièmes tant qu'elle se lit mal sur le fond de la page."""
+    return next((essai for i in range(10)
+                 if palettes.contraste(essai := melanger(couleur, ink, i / 10), page) >= TEXTE_MIN), ink)
+
+
 def jetons(base: dict, sombre: bool) -> dict[str, str]:
     """Les jetons de la feuille de style tirés des quatre couleurs d'un style."""
     page, surface, ink, accent = (base[c] for c in CHAMPS)
@@ -77,6 +90,7 @@ def jetons(base: dict, sombre: bool) -> dict[str, str]:
         "--base": melanger(ink, surface, 0.78 if sombre else 0.76),
         "--btn-ink": ink, "--btn-text": page if sombre else surface,
         "--accent": accent, "--accent-ink": encre_accent(accent),
+        **{f"--th-{nom}": _lisible(c, page, ink) for nom, c in THEMES_MENU["sombre" if sombre else "clair"].items()},
     }
 
 

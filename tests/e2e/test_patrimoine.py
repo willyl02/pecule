@@ -25,7 +25,7 @@ def _preparer(page, dette=True):
 
 
 def test_les_credits_entrent_dans_le_patrimoine(ouvrir):
-    page, erreurs, capturer = ouvrir("epargne", "#pa-graphique")
+    page, erreurs, capturer = ouvrir("patrimoine", "#pa-graphique")
     _preparer(page)
     assert "est-ce un crédit de ta page Crédits" in page.inner_text(".pa-question")
     assert page.locator("#pa-credits").count() == 0
@@ -45,7 +45,7 @@ def test_les_credits_entrent_dans_le_patrimoine(ouvrir):
 
 
 def test_la_projection_en_trois_scenarios(ouvrir):
-    page, erreurs, capturer = ouvrir("epargne", ".pp-graphique canvas")
+    page, erreurs, capturer = ouvrir("patrimoine", ".pp-graphique canvas")
     _preparer(page, dette=False)
     carte = page.locator("section[data-carte='projection-patrimoine']")
     attendre(lambda: dessine(page, ".pp-graphique"))

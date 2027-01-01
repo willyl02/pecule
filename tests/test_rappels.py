@@ -165,6 +165,8 @@ def test_le_reste_de_la_liste(conn, qui):
     bien = patrimoine.enregistrer_element(conn, qui, id=None, nom="Maison Exemple", genre="bien")
     patrimoine.enregistrer_valeur(conn, qui, bien, date="2025-10-01", valeur=20000000)
     titres = _titres(conn, qui)
+    [l] = [l for l in a_traiter.lister(conn, LE, qui)["lignes"] if l["cle"].startswith("valeur:")]
+    assert l["lien"] == "#/patrimoine"
     assert "Un relevé à importer" in titres
     assert "Révision Exemple : c'est payé ?" in titres and "Maison Exemple : sa valeur a plus d'un an" in titres
 
@@ -186,7 +188,8 @@ def test_une_dette_saisie_a_la_main_et_des_credits(conn, qui):
     patrimoine.enregistrer_valeur(conn, qui, dette, date="2025-06-01", valeur=500000)
     assert _titres(conn, qui) == ["Mon prêt : sa valeur a plus d'un an"]
     credits.enregistrer(conn, qui, nom="Prêt Exemple", famille="immobilier", restant_du=450000)
-    assert "Mon prêt : est-ce un de tes crédits ?" in _titres(conn, qui)
+    [l] = [l for l in a_traiter.lister(conn, LE, qui)["lignes"] if l["cle"].startswith("dette:")]
+    assert (l["titre"], l["lien"]) == ("Mon prêt : est-ce un de tes crédits ?", "#/patrimoine")
     patrimoine.dire_si_credit(conn, qui, dette, True)               # la page Crédits la suit : plus rien à tenir ici
     assert _titres(conn, qui) == []
 

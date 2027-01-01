@@ -19,9 +19,8 @@ def test_projets_de_la_demo(ouvrir):
     velo = page.locator(".pj-projet", has_text="Vélo")
     assert "mis de côté à la main" in velo.inner_text()
     assert re.search(r"par mois pendant \d+ mois pour avril 2027", velo.inner_text())
-    # la carte passe avant le patrimoine
-    assert page.evaluate("document.querySelector('[data-carte=projets]').compareDocumentPosition("
-                         "document.querySelector('[data-carte=patrimoine]')) & Node.DOCUMENT_POSITION_FOLLOWING") > 0
+    # le patrimoine a sa page : ici, les projets puis la prime
+    assert page.eval_on_selector_all("#ep-cartes-haut [data-carte].carte-cadre", "l => l.map((x) => x.dataset.carte)") == ["projets", "prime"]
     capturer("projets")
     assert not erreurs
 

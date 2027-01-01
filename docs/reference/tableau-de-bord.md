@@ -158,5 +158,5 @@ loyer).
 
 ## 5. Ce que le tableau de bord ne calcule pas
 
-Les liens « ► » de la colonne I sont un menu vers les autres feuilles : ils deviennent la barre latérale de
-Pécule.
+Les liens « ► » de la colonne I sont un menu vers les autres feuilles : ils deviennent le menu de Pécule
+(`pecule/web/navigation.py`).

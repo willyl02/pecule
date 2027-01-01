@@ -59,7 +59,7 @@ numéro du nom de fichier désigne le livret ; il est demandé la première fois
 
 ## Le patrimoine : les crédits et la projection (0.35.0)
 
-`pecule/patrimoine.py`. Dettes = dettes saisies à la main + restant dû des crédits (`dont_credits`).
+`pecule/patrimoine.py`, et sa propre page depuis la 0.36.0. Dettes = dettes saisies à la main + restant dû des crédits (`dont_credits`).
 
 - Restant dû à une date passée : les échéances remontées depuis le dernier chiffre de la banque, jusqu'au début du crédit, à son
   capital ou au premier mois ; à venir : son échéancier. Une réserve payée par ses achats vaut la somme de ses achats.

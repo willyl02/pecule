@@ -1,4 +1,4 @@
-# Fiscalité : taxe foncière, fiscalité locale du logement, impôt sur le revenu
+# Fiscalité (page « Impôts ») : taxe foncière, fiscalité locale du logement, impôt sur le revenu
 
 Trois feuilles préparées une ligne par année jusqu'en 2046. Une année est **réelle** quand son avis est saisi,
 sinon elle est **projetée** à partir de la précédente. Les hypothèses viennent de *Paramètres* R5:R8 :

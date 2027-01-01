@@ -133,7 +133,7 @@ def test_classer_une_operation_a_la_fois(ouvrir, au_clavier):
     else:
         page.keyboard.press("1")
         page.wait_for_selector(".head-sub:has-text('2 opérations à classer')")
-        page.wait_for_selector("#nav .pastille-n:has-text('2')")
+        page.wait_for_selector("#nav a .pastille-n:has-text('2')")
         avant = page.inner_text("#cs-fiche")
         page.keyboard.press("s")
         attendre(lambda: page.inner_text("#cs-fiche") != avant)

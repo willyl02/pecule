@@ -1,4 +1,4 @@
-"""API de la page Fiscalité : taxe foncière, années du service déchets, avis d'impôt sur le revenu (centimes). Les
+"""API de la page Impôts (#/fiscalite) : taxe foncière, années du service déchets, avis d'impôt sur le revenu (centimes). Les
 hypothèses de la simulation passent par l'API des hypothèses. Une erreur de saisie (`ValueError`) devient une
 réponse 400 avec son message."""
 from __future__ import annotations

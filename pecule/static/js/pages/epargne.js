@@ -7,7 +7,6 @@ import { contexte } from "../cartes/index.js";
 import { afficherZone, outilsVue } from "../cartes/vue.js";
 import { boutonImport, brancherImport, saisirSolde } from "../livrets-releves.js";
 import "../cartes/projets.js";
-import "../cartes/epargne.js";
 
 const TAUX = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 2 });
 const echec = (err) => api.toast(err.message, "erreur");

@@ -7,8 +7,12 @@
 export const CHAMPS = ["page", "surface", "ink", "accent"];
 export const CLE_CACHE = "pecule-apparence-jetons";
 const ENCRES_ACCENT = ["#ffffff", "#13120f"];
+const THEMES_MENU = {
+  clair: { quotidien: "#2767c0", comptes: "#1d7a58", budget: "#a94e08", credits: "#ad356c", comprendre: "#6a50c0", maison: "#0c7585" },
+  sombre: { quotidien: "#7aaef0", comptes: "#5cc39b", budget: "#ef9a5c", credits: "#ee86b0", comprendre: "#ab97f2", maison: "#57c2d1" },
+};
 const NOMS = ["--page", "--surface", "--surface-2", "--ink", "--ink-2", "--muted", "--hair", "--base", "--btn-ink",
-  "--btn-text", "--accent", "--accent-ink"];
+  "--btn-text", "--accent", "--accent-ink", ...Object.keys(THEMES_MENU.clair).map((nom) => `--th-${nom}`)];
 let calcules = { clair: null, sombre: null };
 
 const rvb = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
@@ -33,6 +37,15 @@ export function contraste(a, b) {
 const encreAccent = (accent) => (contraste(ENCRES_ACCENT[0], accent) >= contraste(ENCRES_ACCENT[1], accent)
   ? ENCRES_ACCENT[0] : ENCRES_ACCENT[1]);
 
+/** La couleur, rapprochée du texte par dixièmes tant qu'elle se lit mal sur le fond de la page. */
+function lisible(couleur, page, ink) {
+  for (let i = 0; i < 10; i += 1) {
+    const essai = melanger(couleur, ink, i / 10);
+    if (contraste(essai, page) >= 4.5) return essai;
+  }
+  return ink;
+}
+
 /** Les jetons de la feuille de style tirés des quatre couleurs d'un style. */
 export function jetons(base, sombre) {
   const { page, surface, ink, accent } = base;
@@ -46,6 +59,7 @@ export function jetons(base, sombre) {
     "--base": melanger(ink, surface, sombre ? 0.78 : 0.76),
     "--btn-ink": ink, "--btn-text": sombre ? page : surface,
     "--accent": accent, "--accent-ink": encreAccent(accent),
+    ...Object.fromEntries(Object.entries(THEMES_MENU[sombre ? "sombre" : "clair"]).map(([nom, c]) => [`--th-${nom}`, lisible(c, page, ink)])),
   };
 }
 

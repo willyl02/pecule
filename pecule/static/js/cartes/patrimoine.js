@@ -1,4 +1,4 @@
-// La carte « Patrimoine » d'Épargne (spec lot 6 § 6.4), aussi copiable sur le Tableau de bord (spec lot 7 § 6.1) :
+// La carte « Patrimoine » de la page du même nom (spec lot 6 § 6.4), aussi copiable sur le Tableau de bord (spec lot 7 § 6.1) :
 // comptes, livrets, biens et dettes mois par mois, et la saisie des biens et dettes, qui marche aussi depuis la copie.
 import * as api from "../api.js";
 import { dateCourte, echapper, euros, versCentimes } from "../format.js";
@@ -63,7 +63,7 @@ function cartePatrimoine(pa, p) {
   return `<section class="card tb-carte" id="ep-patrimoine"><h2>Patrimoine</h2>
       ${lire(`<p>Tout ce que le foyer possède, moins ce qu'il doit, à chaque fin de mois depuis le début du journal (le
         dernier point est daté du dernier relevé). <b>Comptes</b> : le solde des comptes courants (solde de départ du
-        rapprochement et opérations). <b>Livrets</b> : ceux de cette page. <b>Biens</b> et <b>dettes</b> : ce que tu
+        rapprochement et opérations). <b>Livrets</b> : ceux d'<a href="#/epargne">Épargne</a>. <b>Biens</b> et <b>dettes</b> : ce que tu
         saisis ci-dessous (la maison estimée, une dette familiale…) ; entre deux valeurs, Pécule trace une ligne droite, après
         la dernière la valeur reste. Le restant dû de tes <a href="#/credits">crédits</a> s'ajoute tout seul aux dettes : pour
         les mois passés, Pécule remonte les échéances depuis le dernier chiffre de la banque. Les cartes à débit différé ne comptent pas : leurs achats sont
@@ -182,7 +182,7 @@ function brancherPatrimoine(carte, pa, redessiner) {
 }
 
 enregistrer({
-  id: "patrimoine", titre: "Patrimoine", page: "epargne", cadre: false,
+  id: "patrimoine", titre: "Patrimoine", page: "patrimoine", cadre: false,
   async afficher(corps, ctx) {
     const pa = await ctx.charger("/api/patrimoine");
     const p = G.palette();

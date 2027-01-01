@@ -1,4 +1,4 @@
-// Surveillance : les virements notés encore attendus, puis quatre contrôles recalculés à chaque ouverture, à la date où le journal est à jour (docs/reference/
+// À vérifier (#/surveillance) : les virements notés encore attendus, puis quatre contrôles recalculés à chaque ouverture, à la date où le journal est à jour (docs/reference/
 // surveillance.md) — charges attendues pas encore prélevées, écarts de montant, libellés jamais vus, paiements non
 // ventilés. Ne dépend pas de l'année choisie.
 import * as api from "../api.js";
@@ -88,7 +88,7 @@ export async function afficher(conteneur) {
   const s = await api.get("/api/surveillance");
   const total = s.attendues.length + s.ecarts.length + s.nouveaux.length + s.non_ventiles.lignes.length + s.virements.length;
   conteneur.innerHTML = `
-    <div class="head"><div><h1>Surveillance</h1>
+    <div class="head"><div><h1>À vérifier</h1>
       <div class="head-sub" id="sv-au">${s.au
     ? `Quatre contrôles, au ${dateCourte(s.au)}, date de la dernière opération du journal${total ? "" : " : rien à signaler"}.`
     : "Le journal est vide : rien à surveiller pour l'instant."}</div></div></div>

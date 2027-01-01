@@ -116,20 +116,20 @@ def test_calendrier_telephone(ouvrir):
     assert not erreurs
 
 
-# --- Épargne : le patrimoine ------------------------------------------------------------------------------------------
+# --- Le patrimoine ----------------------------------------------------------------------------------------------------
 
 def test_patrimoine_s_affiche(ouvrir):
-    page, erreurs, capturer = ouvrir("epargne", "#pa-graphique")
+    page, erreurs, capturer = ouvrir("patrimoine", "#pa-graphique")
     attendre(lambda: dessine(page, "#pa-graphique"))
     mois = page.evaluate("echarts.getInstanceByDom(document.querySelector('#pa-graphique')).getOption().xAxis[0].data")
     assert len(mois) == 11
     assert [s["nom"] for s in series(page, "#pa-graphique")] == ["Comptes", "Livrets", "Biens", "Dettes", "Net"]
     assert page.locator("#pa-tuiles .tb-tuile").count() == 4
-    # en tête de page, après les projets d'épargne (lot 10) et « Que faire de cette prime ? »
+    # sa page a deux cartes : lui, puis où il va
     assert page.evaluate("[...document.querySelectorAll('#page section.card')].slice(0, 3)"
-                         ".map((s) => s.id || s.dataset.carte)") == ["projets", "prime", "ep-patrimoine"]
+                         ".map((s) => s.id || s.dataset.carte)") == ["ep-patrimoine", "projection-patrimoine"]
     assert all(n in page.inner_text("#pa-legende") for n in ("Comptes", "Livrets", "Biens", "Dettes", "Net"))
-    capturer("epargne-patrimoine")
+    capturer("patrimoine")
     assert not erreurs
 
 
@@ -145,7 +145,7 @@ def _ajouter(page, nom, genre, jour, valeur):
 
 
 def test_ajouter_un_bien_et_une_dette(ouvrir):
-    page, erreurs, _ = ouvrir("epargne", "#pa-graphique")
+    page, erreurs, _ = ouvrir("patrimoine", "#pa-graphique")
     _ajouter(page, "Maison Exemple", "bien", "2026-01-01", "200 000")
     _ajouter(page, "Prêt Exemple", "dette", "2026-01-01", "120 000")
     page.locator("#pa-elements tbody tr", has_text="Prêt Exemple").locator("[data-action=nouvelle-valeur]").click()
@@ -164,7 +164,7 @@ def test_ajouter_un_bien_et_une_dette(ouvrir):
 
 
 def test_supprimer_un_element(ouvrir):
-    page, erreurs, _ = ouvrir("epargne", "#pa-graphique")
+    page, erreurs, _ = ouvrir("patrimoine", "#pa-graphique")
     page.evaluate("""async () => { const r = await fetch('/api/patrimoine/elements', {method: 'POST',
         headers: {'X-Pecule': '1', 'Content-Type': 'application/json'},
         body: JSON.stringify({nom: 'Voiture Exemple', genre: 'bien', date: '2026-03-01', valeur: 800000})});
@@ -251,9 +251,7 @@ def test_supprimer_l_analyse(ouvrir):
 
 def test_menu_bilan(ouvrir):
     page, erreurs, _ = ouvrir("bilan", "#bi-tuiles")
-    suivant = page.evaluate("""() => { const g = [...document.querySelectorAll('#nav .nav-group')]
-        .find((x) => x.textContent.trim() === 'Comprendre'); return g.nextElementSibling.getAttribute('href'); }""")
-    assert suivant == "#/bilan"
+    assert page.locator("#menu-comprendre a:visible").first.get_attribute("href") == "#/bilan"
     page.set_viewport_size({"width": 375, "height": 800})
     page.wait_for_timeout(300)
     assert page.evaluate("document.documentElement.scrollWidth") <= 375

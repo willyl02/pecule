@@ -28,6 +28,8 @@ def test_style_pecule_et_etats_egalent_app_css(mode, selecteur):
     for cle, nom in (("revenu", "--revenu"), ("depense", "--depense"), ("good", "--good"), ("bad", "--bad"),
                      ("warn", "--warn")):
         assert etats[cle] == _var(bloc, nom), cle
+    for theme, couleur in apparence.THEMES_MENU[mode].items():
+        assert couleur == _var(bloc, f"--th-{theme}"), theme
 
 
 def test_noms_des_styles():
@@ -50,7 +52,23 @@ def test_jetons_de_reference():
     s = apparence.jetons({"page": "#000000", "surface": "#000000", "ink": "#ffffff", "accent": "#000000"}, True)
     assert s["--surface-2"] == "#0d0d0d" and s["--btn-text"] == "#000000" and s["--accent-ink"] == "#ffffff"
     assert set(j) == {"--page", "--surface", "--surface-2", "--ink", "--ink-2", "--muted", "--hair", "--base",
-                      "--btn-ink", "--btn-text", "--accent", "--accent-ink"}
+                      "--btn-ink", "--btn-text", "--accent", "--accent-ink",
+                      *(f"--th-{nom}" for nom in apparence.THEMES_MENU["clair"])}
+
+
+@pytest.mark.parametrize("mode", ["clair", "sombre"])
+def test_les_themes_du_menu_se_lisent_sur_tous_les_styles(mode):
+    bases = [s["base"] for s in apparence.STYLES[mode].values()]
+    # un fond choisi à la main, plus gris que les nôtres : la couleur se rapproche du texte jusqu'à se lire
+    gris = {"clair": ("#b8b8b8", "#000000"), "sombre": ("#4a4a4a", "#ffffff")}[mode]
+    bases.append({"page": gris[0], "surface": gris[0], "ink": gris[1], "accent": "#b8860b"})
+    for base in bases:
+        j = apparence.jetons(base, mode == "sombre")
+        for nom, couleur in apparence.THEMES_MENU[mode].items():
+            assert palettes.contraste(j[f"--th-{nom}"], base["page"]) >= 4.5, (base["page"], nom)
+    assert [j[f"--th-{n}"] for n in apparence.THEMES_MENU[mode]] != list(apparence.THEMES_MENU[mode].values())
+    pecule = apparence.jetons(apparence.STYLES[mode]["pecule"]["base"], mode == "sombre")
+    assert [pecule[f"--th-{n}"] for n in apparence.THEMES_MENU[mode]] == list(apparence.THEMES_MENU[mode].values())
 
 
 def test_un_texte_pale_est_refuse():

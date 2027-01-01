@@ -54,6 +54,12 @@ const P = {
   download: '<path d="M12 3.5v11M7.5 10 12 14.5 16.5 10"/><path d="M4.5 19.5h15"/>',
   phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/>',
   archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
+  soleil: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
+  euro: '<circle cx="12" cy="12" r="8.8"/><path d="M15.6 8.7a4.3 4.3 0 1 0 0 6.6M7.2 10.9h5.4M7.2 13.1h5"/>',
+  pourcent: '<path d="M18.5 5.5l-13 13"/><circle cx="7.5" cy="7.5" r="2.6"/><circle cx="16.5" cy="16.5" r="2.6"/>',
+  ampoule: '<path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6.4 6.4 0 0 0-4 11.4c.9.8 1.3 1.5 1.4 2.4h5.2c.1-.9.5-1.6 1.4-2.4A6.4 6.4 0 0 0 12 3z"/>',
+  coches: '<path d="m3.5 6.5 1.8 1.8L8.8 5M3.5 16l1.8 1.8 3.5-3.3M12.5 7h8M12.5 16.5h8"/>',
+  balance: '<path d="M12 4v16M8 20h8M5 7h14"/><path d="M5 7l-2.5 6.5h5zM19 7l-2.5 6.5h5z"/>',
   tag: '<path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9z"/><circle cx="8" cy="8" r="1.5"/>',
   pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
 };

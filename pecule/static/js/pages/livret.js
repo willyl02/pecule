@@ -1,4 +1,4 @@
-// Le tableau de bord d'un livret (ouvert depuis Épargne ou le bandeau) : son année, la projection des dix années
+// Le tableau de bord d'un livret (ouvert depuis Épargne ou le menu) : son année, la projection des dix années
 // suivantes au rythme des douze derniers mois ou à un versement simulé, et ses derniers mouvements.
 import * as api from "../api.js";
 import * as G from "../graphiques.js";

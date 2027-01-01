@@ -222,7 +222,7 @@ def test_parcours_complet(navigateur, appli, tmp_path):
 
     # 7 quinquies. Voir clair (lot 6) : le reste à vivre, le calendrier, le patrimoine, le bilan du mois
     for chemin, pret in (("tableau-de-bord", "#tb-reste"), ("charges", "#rc-calendrier .rc-cal-grille"),
-                         ("epargne", "#ep-patrimoine #pa-tuiles"), ("bilan", "#bi-tuiles")):
+                         ("patrimoine", "#ep-patrimoine #pa-tuiles"), ("bilan", "#bi-tuiles")):
         page.goto(f"{appli}/#/{chemin}")
         page.wait_for_selector(pret)
         capturer(f"voir-clair-{chemin}")
@@ -242,17 +242,15 @@ def test_parcours_complet(navigateur, appli, tmp_path):
     _attendre(lambda: page.evaluate("document.documentElement.dataset.palette") == "foret")
     page.click("#st-palettes [data-valeur='pecule']")
 
-    # 8. L'Aide : les gestes de tous les lots, plus rien « à venir »
+    # 8. L'Aide : les gestes de tous les lots, et le menu avec les noms qui ont changé
     page.goto(f"{appli}/#/aide")
     page.wait_for_selector(".aide-guide details")
-    assert "les pages pour comprendre" in page.inner_text(".head-sub")
-    assert all(m in page.inner_text(".head-sub") for m in ("cartes", "PayPal", "surveillance", "épargne", "eau",
-                                                           "électricité", "fiscalité"))
+    assert "les gestes, pas à pas" in page.inner_text(".head-sub")
     assert page.locator(".aide-guide details").count() >= 28
     titres = [t.strip() for t in page.locator(".aide-guide summary").all_inner_texts()]
     for titre in ("Le tableau de bord", "La prévision", "Les charges", "Les revenus", "Les paiements en plusieurs fois",
                   "L'analyse", "Les tendances", "L'explorateur", "Le budget", "Les graphiques",
-                  "Les cartes à débit différé", "Le relevé PayPal", "La surveillance", "L'épargne",
+                  "Les cartes à débit différé", "Le relevé PayPal", "Ce qui est à vérifier", "L'épargne", "Le menu",
                   "Eau et électricité", "La taxe foncière et la fiscalité locale", "L'impôt sur le revenu",
                   "Le reste à vivre du mois", "Le calendrier des prélèvements", "Le patrimoine",
                   "Le bilan du mois et l'analyse de Claude", "Composer ton Tableau de bord",
@@ -261,11 +259,12 @@ def test_parcours_complet(navigateur, appli, tmp_path):
         assert titre in titres, titre
     assert titres.index("L'impôt sur le revenu") < titres.index("Poser tes questions à Claude")
     assert titres.index("Le bilan du mois et l'analyse de Claude") < titres.index("Poser tes questions à Claude")
-    assert page.locator(".aide-avenir").count() == 0 and "Lot 5" not in page.inner_text(".aide")
     def texte(titre):
         fiche = page.locator(".aide-guide details").filter(has=page.locator("summary", has_text=titre))
         return fiche.evaluate("(d) => d.textContent")
-    assert "dernière opération du journal" in texte("La surveillance")
+    assert "dernière opération du journal" in texte("Ce qui est à vérifier")
+    menu = page.evaluate("async () => (await (await fetch('/api/navigation')).json())")
+    assert all(g["groupe"] in texte("Le menu") for g in menu) and all(p["avant"] in texte("Le menu") for g in menu for p in g["pages"])
     assert "Hypothèses" in texte("L'épargne") and "reporté" in texte("L'épargne")
     claude = page.locator(".aide-guide details", has_text="Poser tes questions à Claude")
     assert "part dans la conversation" in claude.evaluate("(d) => d.textContent")

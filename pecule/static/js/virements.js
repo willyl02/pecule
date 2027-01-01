@@ -1,5 +1,5 @@
 // Les virements de compte à compte ou avec un livret : le formulaire, la liste et ses boutons, pour les pages Comptes,
-// Compte, Livret et Surveillance. Un virement noté attend sa ligne au relevé : rien n'est écrit au journal d'avance.
+// Compte, Livret et À vérifier. Un virement noté attend sa ligne au relevé : rien n'est écrit au journal d'avance.
 import * as api from "./api.js";
 import { dateCourte, echapper, euros, versCentimes } from "./format.js";
 import { icone } from "./icones.js";
@@ -96,7 +96,7 @@ export async function ouvrir(redessiner, { de = "", vers = "" } = {}) {
     <p class="cr-aide">Pécule ne fait pas le virement : fais-le aussi chez ta banque. Il le guette dans tes prochains relevés, puis le classe
       tout seul. Les soldes changent quand la ligne arrive.</p>
     <p class="ma-erreur" role="alert"></p>
-    <div class="inline-actions"><button class="btn btn-primary" type="submit">Mettre en surveillance</button>
+    <div class="inline-actions"><button class="btn btn-primary" type="submit">Noter ce virement</button>
       <button class="btn btn-ghost" type="button" data-fermer>Annuler</button></div></form>`;
   document.body.append(dialogue);
   dialogue.addEventListener("close", () => dialogue.remove());

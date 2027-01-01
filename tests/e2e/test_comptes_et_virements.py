@@ -32,7 +32,7 @@ def test_comptes_et_virements(ouvrir):
     assert "+123,45" in page.inner_text(f"[data-compte='{compte['id']}']")
     capturer("comptes")
 
-    # une ligne douteuse arrive : proposée en Surveillance, confirmée là
+    # une ligne douteuse arrive : proposée dans À vérifier, confirmée là
     page.evaluate(CREER, ["/api/operations", {"date": "2026-11-21", "type": "Revenu", "libelle": "REMISE EXEMPLE", "montant": 12345,
                                               "compte": compte["nom"]}])
     aller("surveillance")
@@ -46,6 +46,7 @@ def test_comptes_et_virements(ouvrir):
     attendre(lambda: page.locator("#sv-virements").count() == 0)
 
     # la page du compte : le virement est retrouvé ; « Pas celle-ci » le remet en attente
+    page.click("#nav [data-plier='liste-comptes']")
     page.click(f"#rail a[href='#/compte?id={compte['id']}']")
     page.locator("#co-graphique canvas").wait_for()
     page.click("#co-liste .vi-faits summary")

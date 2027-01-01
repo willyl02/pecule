@@ -41,6 +41,7 @@
       </div>
       <button class="search-btn" id="search-btn" type="button"><span class="search-ico"></span><span>Rechercher</span><kbd>Ctrl K</kbd></button>
       <nav class="nav" id="nav" aria-label="Pages"></nav>
+      <nav class="rail-pages" id="rail-pages" aria-label="Réglages et aide"></nav>
       <div class="rail-foot">
         <div class="rail-who" id="rail-who"></div>
         <div class="rail-actions">
@@ -49,6 +50,7 @@
         </div>
       </div>
     </aside>
+    <button class="voile" id="voile" type="button" aria-label="Fermer le menu"></button>
     <div class="main" id="main">
       <div class="topbar">
         <button class="btn btn-ghost icon-btn" id="menu-btn" type="button" aria-label="Ouvrir le menu"></button>
@@ -57,6 +59,7 @@
         <span class="bar-outils"><a class="btn btn-ghost icon-btn" href="#/rappels" data-cloche></a><button class="btn btn-ghost icon-btn" type="button" data-oeil></button></span>
       </div>
       <header class="bar" id="bar">
+        <nav class="fil" id="fil" aria-label="Où tu es" hidden></nav>
         <span class="mj-alerte" id="mj-alerte" hidden></span>
         <a class="badge-journal" id="badge-journal" href="#/importer" hidden></a>
         <label class="annee"><span>Année</span><select id="annee" aria-label="Année affichée"></select></label>

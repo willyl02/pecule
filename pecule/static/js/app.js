@@ -1,16 +1,17 @@
-// Pécule : chef d'orchestre de l'interface (bandeau, routeur, thème, année, recherche, premier lancement).
+// Pécule : chef d'orchestre de l'interface (barres, routeur, thème, année, recherche, premier lancement) ; le menu est dans menu.js.
 // Chaque page est un module pages/<id>.js qui exporte afficher(conteneur, parametres).
 import * as api from "./api.js";
 import { charger as chargerATraiter, quandCaChange } from "./cartes/a-traiter.js";
 import { basculerDiscret, installerDiscret } from "./discret.js";
 import { echapper, dateCourte, euros, plier, reglerCentimes, reglerTravail } from "./format.js";
 import { icone, logo } from "./icones.js";
+import { allerDansLeMenu, basculerMenu, compterDansLeMenu, installerMenu, listerDansLeMenu } from "./menu.js";
 import { appliquerApparence, peindreApparence } from "./apparence.js";
 import { demarrerAlerte } from "./mise-a-jour.js";
 import { peindreRaccourci } from "./raccourci-claude.js";
 import { installerRaccourcis } from "./raccourcis.js";
 
-const etat = { moi: null, menu: [], pages: {}, passage: 0, livrets: [], comptes: [] };
+const etat = { moi: null, menu: [], pages: {}, passage: 0, boite: null };
 // Les pages hors du menu, ouvertes depuis une page parente : un compte (#/compte?id=…), un livret (#/livret?id=…), le
 // bilan de l'année (#/bilan-annee?annee=…).
 const SOUS_PAGES = [{ id: "compte", titre: "Compte", parent: "comptes", icone: "wallet" },
@@ -43,12 +44,12 @@ async function demarrer() {
     $("#page").innerHTML = `<p class="msg">Pécule ne répond pas (${echapper(err.message)}). Relance Pécule depuis le menu Démarrer.</p>`;
     return;
   }
-  etat.pages = Object.fromEntries(etat.menu.flatMap((g) => g.pages).map((p) => [p.id, p]));
+  etat.pages = Object.fromEntries(etat.menu.flatMap((g) => g.pages.map((p) => [p.id, { ...p, theme: g.groupe }])));
   for (const s of SOUS_PAGES) if (etat.pages[s.parent]?.pret) etat.pages[s.id] = { ...s, pret: true };
   appliquerPreferences(etat.moi.preferences);
   if (etat.moi.installation) { afficherInstallation(); return; }
   installerChrome();
-  window.addEventListener("hashchange", router);
+  window.addEventListener("hashchange", () => router(true));
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     if (choixTheme() === "auto") { peindreApparence(); router(); }
   });
@@ -79,10 +80,9 @@ function appliquerPreferences(prefs = {}) {
 }
 
 async function rafraichirMoi() {
-  const avant = etat.moi.a_classer;
   etat.moi = await api.get("/api/moi");
   appliquerPreferences(etat.moi.preferences);
-  if (etat.moi.a_classer !== avant) peindreNav();
+  peindreNav();
   rafraichirCloche(true);
   peindreBarre();
 }
@@ -119,23 +119,24 @@ async function changerTheme() {
 // ================================================================ habillage
 function installerChrome() {
   $("#menu-btn").innerHTML = icone("menu");
-  $("#menu-btn").addEventListener("click", () => $("#rail").classList.toggle("open"));
+  $("#menu-btn").addEventListener("click", () => basculerMenu());
   $("#theme-btn").addEventListener("click", changerTheme);
   $(".search-ico").innerHTML = icone("search");
   $("#search-btn").addEventListener("click", ouvrirRecherche);
   document.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); ouvrirRecherche(); }
   });
-  $("#annee").addEventListener("change", (e) => { stocker("pecule-annee", e.target.value); router(); });
-  installerDiscret(router);
+  $("#annee").addEventListener("change", (e) => { stocker("pecule-annee", e.target.value); router(true); });
+  installerDiscret(() => router());
+  installerMenu(etat.menu, etat.pages);
   quandCaChange(peindreCloche);
   peindreCloche(0);
   installerRaccourcis({ pages: () => etat.pages, gestes: {
     "/": ["Chercher", ouvrirRecherche],
-    m: ["Masquer ou afficher les montants", () => api.toast(basculerDiscret(router) ? "Montants masqués." : "Montants affichés.")],
+    m: ["Masquer ou afficher les montants", () => api.toast(basculerDiscret(() => router()) ? "Montants masqués." : "Montants affichés.")],
     n: ["Noter une opération à la main", () => { location.hash = "#/journal?ajouter=1"; }],
   } });
-  $("#barre-bas").addEventListener("click", (e) => { if (e.target.closest("[data-menu]")) $("#rail").classList.toggle("open"); });
+  $("#barre-bas").addEventListener("click", (e) => { if (e.target.closest("[data-menu]")) basculerMenu(); });
   peindreNav();
   peindreBarre();
   demarrerAlerte($("#mj-alerte"));   // « Une nouvelle version est disponible ! »
@@ -177,6 +178,7 @@ function peindreCloche(n) {
     a.title = libelle;
     a.setAttribute("aria-label", libelle);
   });
+  compterDansLeMenu("rappels", n);
 }
 
 let clocheLe = 0;
@@ -196,36 +198,17 @@ function peindreLogoBanque(l) {
 
 function pageCourante() { return location.hash.slice(2).split("?")[0]; }
 
-/** Les comptes et les livrets du foyer, en entrées décalées sous « Comptes » et « Épargne » : relus à chaque page
- * (ajout, nom changé…). */
+/** Les comptes et les livrets du foyer, sous « Comptes » et « Épargne » : relus à chaque page (ajout, nom changé…). */
 function rafraichirLivrets() {
-  for (const [cle, page, url] of [["comptes", "compte", "/api/mes-comptes/liste"], ["livrets", "livret", "/api/livrets"]]) {
-    if (!etat.pages[page]) continue;
-    api.get(url).then((liste) => {
-      if (JSON.stringify(liste) === JSON.stringify(etat[cle])) return;
-      etat[cle] = liste;
-      peindreNav();
-    }).catch(() => { /* le bandeau garde la liste d'avant */ });
+  for (const [page, url] of [["comptes", "/api/mes-comptes/liste"], ["epargne", "/api/livrets"]]) {
+    if (etat.pages[page]?.pret) api.get(url).then((liste) => listerDansLeMenu(page, liste)).catch(() => { /* le menu garde la liste d'avant */ });
   }
-}
-
-function sousEntrees(p, courante) {
-  const [page, liste] = { comptes: ["compte", etat.comptes], epargne: ["livret", etat.livrets] }[p.id] || [];
-  if (!page || !etat.pages[page]) return "";
-  const id = new URLSearchParams(location.hash.split("?")[1] || "").get("id");
-  return liste.map((l) => `<a class="nav-item nav-sous" href="#/${page}?id=${l.id}"${courante === page && id === String(l.id)
-    ? ' aria-current="page"' : ""}><span>${echapper(l.nom || l.titulaire)}</span></a>`).join("");
 }
 
 function peindreNav() {
   const courante = pageCourante();
-  $("#nav").innerHTML = etat.menu.map((g, i) => {
-    const titre = g.groupe ? `<div class="nav-group">${echapper(g.groupe)}</div>` : (i ? '<div class="nav-sep" role="separator"></div>' : "");
-    return titre + g.pages.map((p) => `<a class="nav-item${p.pret ? "" : " later"}" href="#/${p.id}" ${p.id === courante ? 'aria-current="page"' : ""}
-        ${p.pret ? "" : `title="Arrive avec le lot ${p.lot}"`}>${icone(p.icone)}<span>${echapper(p.titre)}</span>${
-      p.id === "classer" && etat.moi.a_classer ? `<i class="pastille-n">${etat.moi.a_classer}</i>` : ""}</a>${sousEntrees(p, courante)}`).join("");
-  }).join("");
-  $("#nav").querySelectorAll("a").forEach((a) => a.addEventListener("click", () => $("#rail").classList.remove("open")));
+  compterDansLeMenu("classer", etat.moi.a_classer);
+  allerDansLeMenu(courante, new URLSearchParams(location.hash.split("?")[1] || "").get("id") || "");
   peindreBarreBas(courante);
 }
 
@@ -247,17 +230,18 @@ function pageParDefaut() {
   return Object.values(etat.pages).find((p) => p.pret && !p.parent && p.id !== "reglages" && p.id !== "aide")?.id || "reglages";
 }
 
-async function router() {
+/** Affiche la page de l'adresse. `ailleurs` : on change de page ou d'année ; sinon, elle se redessine sur place. */
+async function router(ailleurs = false) {
   const ici = location.hash;
   const [chemin, requete] = ici.slice(1).split("?");
   const id = (chemin || "").replace(/^\//, "");
   const page = etat.pages[id];
-  if (!page) { history.replaceState(null, "", `#/${pageParDefaut()}`); return router(); }
+  if (!page) { history.replaceState(null, "", `#/${pageParDefaut()}`); return router(ailleurs); }
   peindreNav();
   rafraichirLivrets();
   rafraichirCloche();
-  $("#rail").classList.remove("open");
-  document.title = `${page.titre} — Pécule`;
+  basculerMenu(false);
+  document.title = `${page.complet || page.titre} — Pécule`;
   // Un lien peut choisir l'année (« #/prevision?annee=2027 ») : elle devient l'année affichée.
   const demandee = Number(new URLSearchParams(requete || "").get("annee"));
   if (etat.moi.annees.includes(demandee) && demandee !== annee()) {
@@ -265,7 +249,11 @@ async function router() {
     peindreBarre();
   }
   const passage = ++etat.passage;
-  const conteneur = $("#page");
+  // Chaque page a sa boîte : quittée pendant qu'elle charge, elle finit dans la sienne, hors de l'écran, et n'écrit ni
+  // son contenu ni son erreur par-dessus la suivante. Redessinée sur place (thème, montants masqués), elle garde la
+  // même : une fenêtre ouverte sait encore où mettre à jour ce qu'elle enregistre.
+  if (ailleurs || !etat.boite) etat.boite = document.createElement("div");
+  const conteneur = etat.boite;
   const parametres = {
     page, query: new URLSearchParams(requete || ""), moi: etat.moi, annee: annee(), menu: etat.menu,
     app: { rafraichirMoi, rafraichirLivrets, definirPreference, toast: api.toast },
@@ -275,24 +263,27 @@ async function router() {
     module = await import(page.pret ? `./pages/${FICHIERS[page.id] || page.id}.js` : "./pages/a-venir.js");
   } catch (err) {
     if (passage !== etat.passage) return;
+    $("#page").replaceChildren(conteneur);
     conteneur.innerHTML = `<div class="head"><h1>${echapper(page.titre)}</h1></div><p class="msg">Cette page n'a pas pu
       se charger. Si un bloqueur de publicité est installé dans ce navigateur, autorise l'adresse de Pécule dans ses
       réglages, puis recharge la page.<br><small>${echapper(err.message)}</small></p>`;
     return;
   }
   if (passage !== etat.passage) return;  // l'utilisateur est déjà ailleurs
-  if (location.hash !== ici) return router();   // il vient d'y partir : l'événement n'est pas encore arrivé
+  if (location.hash !== ici) return router(true);   // il vient d'y partir : l'événement n'est pas encore arrivé
+  $("#page").replaceChildren(conteneur);
   conteneur.innerHTML = "";
   try {
     await module.afficher(conteneur, parametres);
   } catch (err) {
-    conteneur.innerHTML = `<p class="msg">Cette page n'a pas pu s'afficher : ${echapper(err.message)}</p>`;
+    if (passage === etat.passage) conteneur.innerHTML = `<p class="msg">Cette page n'a pas pu s'afficher : ${echapper(err.message)}</p>`;
   }
-  window.scrollTo(0, 0);
+  if (passage === etat.passage) window.scrollTo(0, 0);
 }
 
 // ======================================================= recherche (Ctrl + K)
-// Les pages d'abord, puis les opérations du journal dont le libellé, le commentaire ou le montant correspond.
+// Les pages d'abord (par leur titre, l'ancien s'il a changé, ou leur thème), puis les opérations du journal dont le
+// libellé, le commentaire ou le montant correspond.
 function ouvrirRecherche() {
   const fond = $("#palette");
   const champ = $("#palette-input");
@@ -308,7 +299,8 @@ function ouvrirRecherche() {
   const TITRES = { charges: "Charges", revenus: "Revenus", op: "Opérations", aide: "Aide" };
   const peindre = () => {
     const q = plier(champ.value.trim());
-    const pages = toutes.filter((p) => !q || plier(p.titre).includes(q)).map((p) => ({ genre: "page", p }));
+    const rang = (p) => [`${p.titre} ${p.complet}`, p.avant, p.theme].findIndex((texte) => plier(texte).includes(q));
+    const pages = toutes.map((p) => ({ genre: "page", p, rang: rang(p) })).filter((x) => x.rang >= 0).sort((a, b) => a.rang - b.rang);
     const trouves = q.length < 2 ? [] : recurrents.filter((r) => plier(r.libelle).includes(q));
     const de = (quoi) => trouves.filter((r) => r.quoi === quoi).slice(0, 5).map((r) => ({ genre: quoi, r }));
     elements = [...pages, ...de("charges"), ...de("revenus"), ...operations.map((o) => ({ genre: "op", o })),
@@ -317,7 +309,8 @@ function ouvrirRecherche() {
     const li = (x, i) => {
       const debut = `<li role="option" data-i="${i}" aria-selected="${i === choix}">`;
       if (x.genre === "page") {
-        return `${debut}${icone(x.p.icone)}<span>${echapper(x.p.titre)}</span>${x.p.pret ? "" : `<small>lot ${x.p.lot}</small>`}</li>`;
+        const note = !x.p.pret ? "bientôt" : x.rang === 1 ? `avant : ${x.p.avant}` : x.p.theme;
+        return `${debut}${icone(x.p.icone)}<span>${echapper(x.p.titre)}</span>${note ? `<small>${echapper(note)}</small>` : ""}</li>`;
       }
       if (x.genre === "op") {
         return `${debut}${icone("list")}<span>${echapper(x.o.libelle)}</span>
@@ -350,7 +343,7 @@ function ouvrirRecherche() {
   const aller = (x) => {
     const texte = champ.value.trim();
     fermer();
-    $("#rail").classList.remove("open");
+    basculerMenu(false);
     if (x.genre === "page") location.hash = `#/${x.p.id}`;
     else if (x.genre === "op") location.hash = `#/journal?${new URLSearchParams({ texte, annee: "toutes" })}`;
     else if (x.genre === "aide") location.hash = `#/aide?${new URLSearchParams({ sujet: x.s.titre })}`;

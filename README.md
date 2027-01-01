@@ -7,17 +7,17 @@ contient que le programme.
 
 Livré, les dix lots : le socle (journal, import, reprise du classeur, sauvegardes), le tableau de bord, la
 prévision, les charges, les revenus et les paiements échelonnés, les pages pour comprendre (analyse, tendances,
-explorateur, budget, graphiques), les cartes et PayPal, la surveillance, l'épargne, l'eau, l'électricité et la
-fiscalité (taxe foncière, fiscalité locale, impôt sur le revenu), et pour voir clair : le reste à vivre du mois,
+explorateur, budget, graphiques), les cartes et PayPal, ce qui est à vérifier, l'épargne, l'eau, l'électricité et les
+impôts (taxe foncière, fiscalité locale, impôt sur le revenu), et pour voir clair : le reste à vivre du mois,
 le calendrier des prélèvements, le patrimoine et le bilan du mois avec l'analyse de Claude ; et à ma façon :
 le Tableau de bord composé de ses cartes préférées, les palettes de couleurs ; enfin la lecture des factures
-et des avis en PDF, qui pré-remplit les pages Eau, Électricité et Fiscalité ; et mes tuiles : un Tableau de bord
+et des avis en PDF, qui pré-remplit les pages Eau, Électricité et Impôts ; et mes tuiles : un Tableau de bord
 réglable tuile par tuile (largeur, hauteur, titre), des courbes et des chiffres sur ce que tu veux suivre, et des
 styles d'apparence clairs et sombres, dont le tien ; enfin les projets d'épargne (combien mettre de côté par
 mois, quand le projet sera atteint) et les hypothèses « Et si… » de la prévision. Depuis : les crédits, les budgets du mois
 en direct, la cagnotte des dépenses prévues, « Qui achète quoi », le partage d'une opération et le bilan de l'année à
 imprimer ; les rappels et ce qui reste à traiter, la comparaison de deux périodes, les fichiers des autres banques (OFX, QIF,
-CAMT.053, CSV, Excel), et le patrimoine des années qui viennent. La conception est dans `docs/superpowers/specs/`,
+CAMT.053, CSV, Excel), le patrimoine des années qui viennent, et un menu rangé par thèmes. La conception est dans `docs/superpowers/specs/`,
 l'historique dans `CHANGELOG.md`.
 
 ## Poser tes questions à Claude

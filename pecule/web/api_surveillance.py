@@ -1,4 +1,4 @@
-"""API de la page Surveillance : les quatre contrôles, recalculés à chaque appel."""
+"""API de la page À vérifier (#/surveillance) : les quatre contrôles, recalculés à chaque appel."""
 from __future__ import annotations
 
 import sqlite3

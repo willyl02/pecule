@@ -1,6 +1,4 @@
-// Aide de Pécule : les gestes, pas à pas, et les questions fréquentes. Une page pas encore livrée serait listée à la
-// fin (lue dans le menu) ; le lot 5 livré, il n'y en a plus.
-import * as api from "../api.js";
+// Aide de Pécule : les gestes, pas à pas, et les questions fréquentes.
 import { echapper, plier } from "../format.js";
 import { icone } from "../icones.js";
 
@@ -14,6 +12,18 @@ const GUIDE = [
     <p>Pécule s'ouvre dans sa propre fenêtre et garde une icône près de l'horloge (Ouvrir, Sauvegarder maintenant, Lancer au
     démarrage de Windows, Quitter). Laisse « Lancer à l'ouverture de session » coché : c'est ce qui le rend joignable depuis
     vos téléphones.</p>`],
+  ["list", "Le menu",
+   `<p>À gauche, les pages sont rangées en six thèmes, chacun sa couleur : <b>Au quotidien</b> (importer, classer, vérifier,
+    le journal), <b>Mes comptes</b> (comptes, cartes, épargne, patrimoine), <b>Mon budget</b> (revenus, charges, budget,
+    prévision), <b>Crédits</b>, <b>Comprendre</b> (bilan, comparaisons, graphiques…) et <b>Maison et impôts</b>. Un clic sur
+    un thème l'ouvre ou le ferme, et Pécule s'en souvient sur cet appareil.</p>
+    <p>La page où tu es ouvre son thème toute seule. En haut de la page, une ligne dit où tu es : « Mon budget › Charges ».
+    La petite flèche à côté de <b>Comptes</b> et d'<b>Épargne</b> déplie tes comptes et tes livrets, un par un. Un nombre sur un
+    thème fermé, c'est ce qui attend dedans.</p>
+    <p>Depuis la version 0.36.0, trois pages ont changé de nom : <b>Surveillance</b> est devenue
+    <a href="#/surveillance">À vérifier</a>, <b>Fiscalité</b> est devenue <a href="#/fiscalite">Impôts</a>, et la
+    <b>Synthèse</b> des crédits est devenue leur <a href="#/credits">Vue d'ensemble</a>. Le patrimoine a quitté Épargne pour
+    <a href="#/patrimoine">sa propre page</a>. La recherche (Ctrl + K) connaît aussi les anciens noms.</p>`],
   ["phone", "Ouvrir Pécule sur ton téléphone",
    `<p>Pécule passe par <b>Tailscale</b>, un réseau privé et chiffré entre vos appareils. ${reglage("telephone", "Sur ton téléphone")}
     coche les étapes une à une : Tailscale installé et connecté sur le PC, certificats HTTPS activés une fois pour toutes,
@@ -230,7 +240,7 @@ const GUIDE = [
     « Appliquer ». Les règlements de carte, hors budget, ne sont pas cochés : leurs achats sont déjà comptés un par un.</p>
     <p>Un abonnement arrêté qu'on reprendra peut-être : plutôt que de le supprimer, ouvre la charge et <b>Mettre en
     pause</b>. Elle passe, grisée, dans le bloc « En pause » sous le tableau et ne compte plus nulle part (totaux,
-    projection, prévision, calendrier, surveillance) ; ses réglages restent. Si le journal montre un nouveau
+    projection, prévision, calendrier, À vérifier) ; ses réglages restent. Si le journal montre un nouveau
     prélèvement, la ligne le signale ; <b>Réactiver</b> la remet en service telle quelle.</p>
     <p>Une charge qui paie un crédit (prêt, crédit renouvelable, achat en plusieurs fois, carte) affiche son nombre
     d'<b>échéances restantes</b> et la date de la dernière. Coche <b>Retirer à la fin du crédit</b> dans la charge : la
@@ -346,8 +356,8 @@ const GUIDE = [
     <p>Chaque prélèvement bancaire est rapproché de la ligne « PAYPAL » du journal (même montant, 0 à 6 jours plus
     tard) : la colonne « À la banque » donne sa date et ouvre le journal. « Pas encore au relevé bancaire » attend le
     prochain import du compte.</p>`],
-  ["eye", "La surveillance",
-   `<p><a href="#/surveillance">Surveillance</a> fait quatre contrôles à chaque ouverture : les charges attendues pas
+  ["coches", "Ce qui est à vérifier",
+   `<p><a href="#/surveillance">À vérifier</a> (avant : Surveillance) fait quatre contrôles à chaque ouverture : les charges attendues pas
     encore prélevées, les écarts de montant d'une charge, les libellés jamais vus des 60 derniers jours et les paiements
     non ventilés. Elle se calcule à la <b>date de la dernière opération du journal</b>, pas à celle du jour : après un
     import, elle est à jour.</p>
@@ -373,7 +383,7 @@ const GUIDE = [
     <p>Tes livrets se retrouvent dans ${reglage("comptes", "Comptes")} : ce sont les mêmes, tu peux les ajouter, les modifier ou les
     supprimer d'un côté comme de l'autre.</p>
     <p>Chaque livret a son <b>tableau de bord</b> : clique son nom dans Épargne, ou son entrée sous « Épargne » dans le
-    bandeau. Il montre l'année du livret, la projection des dix années suivantes au rythme des douze derniers mois (ou
+    menu. Il montre l'année du livret, la projection des dix années suivantes au rythme des douze derniers mois (ou
     à un versement par mois que tu simules), l'année où le plafond serait atteint et les derniers mouvements.</p>
     <p>Une <b>charge peut alimenter un livret</b> (l'argent de poche viré chaque mois sur le livret d'un enfant) :
     dans Charges, choisis le livret dans « Livret alimenté ». Ses prélèvements, reconnus au journal par son libellé
@@ -391,7 +401,7 @@ const GUIDE = [
     fuite) ne sert pas de référence. Rattachée à une sous-catégorie du journal, la page dit aussi ce qui a été
     <b>prélevé</b> chaque année.</p>`],
   ["receipt", "La taxe foncière et la fiscalité locale",
-   `<p><a href="#/fiscalite">Fiscalité</a>, onglet Taxe foncière : « Saisir un avis » avec la base, le taux de chaque
+   `<p><a href="#/fiscalite">Impôts</a>, onglet Taxe foncière : « Saisir un avis » avec la base, le taux de chaque
     collectivité (vide : taxe non appliquée cette année-là) et le montant de l'avis. Le total calculé ajoute les frais de
     gestion (${reglage("hypotheses", "Hypothèses")}) et doit égaler l'avis. Une année sans avis est projetée : base
     revalorisée, taux reconduits.</p>
@@ -399,7 +409,7 @@ const GUIDE = [
     « Saisir une année de déchets » (tarif, abonnement, régularisation, nombre de levées de bac). La simulation chiffre
     une sortie de bac en moins : change l'objectif de <b>levées</b> sur place, l'économie se recalcule.</p>`],
   ["list", "L'impôt sur le revenu",
-   `<p><a href="#/fiscalite?onglet=impot">Fiscalité, onglet Impôt sur le revenu</a> : « Saisir un avis » par année de
+   `<p><a href="#/fiscalite?onglet=impot">Impôts, onglet Impôt sur le revenu</a> : « Saisir un avis » par année de
     revenus, avec les lignes de l'avis <b>signées comme sur l'avis</b> (une décote, une réduction, un crédit sont
     négatifs ; un solde positif reste à payer, négatif est remboursé).</p>
     <p>Trois contrôles refont chaque avis à partir de ses lignes : le revenu fiscal de référence, le barème jusqu'à
@@ -407,7 +417,7 @@ const GUIDE = [
     l'administration). Le bandeau en tête dit si tout est OK ; sinon, un montant est mal saisi ou de signe inversé.</p>`],
   ["upload", "Lire une facture ou un avis en PDF",
    `<p>« <b>Lire un PDF</b> », en haut des pages <a href="#/eau">Eau</a>, <a href="#/electricite">Électricité</a> et
-    <a href="#/fiscalite">Fiscalité</a> (ou en déposant le PDF dans <a href="#/importer">Importer</a>), lit une facture
+    <a href="#/fiscalite">Impôts</a> (ou en déposant le PDF dans <a href="#/importer">Importer</a>), lit une facture
     d'eau ou d'électricité, un échéancier d'électricité, un avis de taxe foncière, un avis d'impôt sur le revenu ou l'échéancier du service déchets.</p>
     <p>L'aperçu dit ce qui a été reconnu (« Facture d'eau du … ») ou pourquoi Pécule ne peut rien en faire : document
     inconnu, PDF sans texte (une image scannée), PDF protégé par un mot de passe, avoir sans relevé de compteur.
@@ -438,8 +448,8 @@ const GUIDE = [
     cartes. Les flèches changent de mois. Le fond d'une case fonce avec ce qui sort ce jour-là ; les jours déjà relevés
     sont atténués et, pour le mois en cours, le <b>point bas</b> de la projection est marqué. Touche un jour pour voir
     toutes ses échéances. Une charge sans jour est listée sous le calendrier : donne-lui un jour pour la placer.</p>`],
-  ["piggy", "Le patrimoine",
-   `<p>En tête d'<a href="#/epargne">Épargne</a>, le patrimoine du foyer à chaque fin de mois depuis le début du journal : les
+  ["balance", "Le patrimoine",
+   `<p>La page <a href="#/patrimoine">Patrimoine</a> montre celui du foyer à chaque fin de mois depuis le début du journal : les
     comptes courants, les livrets, les <b>biens</b> (la maison estimée, une voiture…) et les <b>dettes</b>. Net = comptes + livrets
     + biens − dettes ; les cartes à débit différé n'y comptent pas. « Ajouter un bien ou une dette », puis « Nouvelle valeur » quand
     elle change : entre deux valeurs, Pécule trace une ligne droite.</p>
@@ -448,15 +458,13 @@ const GUIDE = [
     s'ajoute. Tant que tu n'as pas répondu, les crédits ne comptent pas encore.</p>
     <p>Un prêt sans ce qu'il a payé fausse le total : ajoute la maison ou la voiture dans les biens.</p>`],
   ["trend", "Où va le patrimoine",
-   `<p>Plus bas dans <a href="#/epargne">Épargne</a>, les années qui viennent (de 1 à 20) en trois scénarios. <b>Comme
+   `<p>Plus bas dans <a href="#/patrimoine">Patrimoine</a>, les années qui viennent (de 1 à 20) en trois scénarios. <b>Comme
     maintenant</b> part de ce que vous mettez vraiment de côté par mois, lu dans le journal des douze derniers mois ; tu peux écrire
     un autre montant. <b>Prudent</b> et <b>En mettant plus</b> en retirent ou en ajoutent un peu chaque mois : l'écart se
     règle.</p>
     <p>Les crédits baissent selon leur échéancier et les livrets gagnent leurs intérêts. « Garder aussi les mensualités des crédits
     finis » montre ce que ça change de les mettre de côté une fois libres. C'est une simulation, sans la hausse des prix ni les
-    imprévus.</p>
-    <p>Si tu as déjà composé cette page à ta façon, la tuile n'y est pas encore : « Modifier la vue », puis « Ajouter une tuile
-    ici ».</p>`],
+    imprévus.</p>`],
   ["piggy", "Les projets d'épargne",
    `<p>En tête d'<a href="#/epargne">Épargne</a>, « Ajouter un projet » : un nom (voiture, vacances, travaux…), le montant à
     réunir et, si tu veux, une échéance. Pécule montre où tu en es et combien mettre de côté chaque mois pour tenir
@@ -466,7 +474,7 @@ const GUIDE = [
     leur ordre ; la flèche fait passer un projet avant le précédent. Sans livret, tape ce qui est déjà de côté. La carte se
     copie sur le Tableau de bord comme les autres.</p>`],
   ["bank", "Les crédits",
-   `<p>La <a href="#/credits">Synthèse</a> des crédits résume tout : ce qui reste dû, les mensualités, les intérêts
+   `<p>La <a href="#/credits">vue d'ensemble</a> des crédits résume tout : ce qui reste dû, les mensualités, les intérêts
     encore à payer, le mois où tout sera remboursé, la répartition par type (anneaux du restant dû et des mensualités)
     et la frise de chaque crédit jusqu'à sa dernière échéance. Trois pages détaillent les rubriques :
     <a href="#/credits-immobilier">Immobilier</a>, <a href="#/credits-banque">Conso banque</a> (les crédits à la
@@ -498,7 +506,7 @@ const GUIDE = [
     enregistré ; « Noter ce remboursement anticipé » ouvre la fiche remplie. L'<b>anneau</b> de chaque prêt montre ce qui
     est remboursé, les intérêts déjà payés (estimés), le restant dû et les intérêts à venir. Une réserve dont le
     disponible passe sous 20 % du plafond est signalée, et son <b>historique des utilisations</b> s'aligne sur une frise.</p>
-    <p>La Synthèse donne le <b>taux d'endettement</b> : les mensualités divisées par les revenus récurrents du mois (à
+    <p>La vue d'ensemble donne le <b>taux d'endettement</b> : les mensualités divisées par les revenus récurrents du mois (à
     défaut, la moyenne des revenus du journal sur douze mois), avec le repère de 35 % des banques. La carte <b>Fins de
     crédit et argent libéré</b> liste, mois par mois, les crédits qui se terminent et ce qu'ils libèrent (« août 2029 :
     +210 € par mois »), avec un lien vers la Prévision de l'année ; ajoute-la au Tableau de bord par « Modifier la
@@ -507,7 +515,7 @@ const GUIDE = [
     demande à <b>Claude Desktop</b>, relié à Pécule, de les enregistrer d'après les captures de ton espace client
     (« enregistre ces crédits dans Pécule »).</p>`],
   ["split", "Les paiements en plusieurs fois",
-   `<p>Dans le groupe Crédits du menu, <a href="#/echelonnes">En plusieurs fois</a> : un achat payé en plusieurs fois,
+   `<p>Dans le thème Crédits du menu, <a href="#/echelonnes">En plusieurs fois</a> : un achat payé en plusieurs fois,
     un petit crédit à durée fixe. Indique le marchand, le montant total, le nombre d'échéances (2 à 24) et la date de
     la première. L'aperçu donne le montant par échéance et la date de la dernière ; « Ajouter » reste grisé tant qu'un
     contrôle échoue.</p>
@@ -578,25 +586,12 @@ const QUESTIONS = [
   ["Où sont mes données ?",
    "Sur ce PC seulement, dans le dossier de Pécule de ta session Windows (%LOCALAPPDATA%\\Pecule), et dans tes sauvegardes. Rien ne part sur internet : les téléphones passent par Tailscale, le réseau privé du foyer. Seule la recherche de mise à jour interroge GitHub, avec le numéro de version. Si tu as relié Claude Desktop ou ajouté une clé d'API, ce que Claude lit pour te répondre part dans votre conversation."],
   ["Mon patrimoine a baissé d'un coup",
-   "Depuis la version 0.35.0, le restant dû de tes crédits y entre tout seul, pour tous les mois passés aussi. Si un crédit a payé une maison ou une voiture, ajoute-la dans les biens (Épargne → Patrimoine → « Ajouter un bien ou une dette ») : le total redevient juste."],
+   "Depuis la version 0.35.0, le restant dû de tes crédits y entre tout seul, pour tous les mois passés aussi. Si un crédit a payé une maison ou une voiture, ajoute-la dans les biens (page Patrimoine, « Ajouter un bien ou une dette ») : le total redevient juste."],
   ["Je cherche une page, une charge ou une opération",
    "Appuie sur Ctrl + K (ou ⌘ + K sur un Mac), tape quelques lettres, puis Entrée. La recherche trouve les pages, les charges et les revenus par leur libellé, et les opérations du journal."],
   ["Pécule ne répond plus sur mon téléphone",
    "Vérifie que le PC est allumé (pas en veille), que Pécule est lancé (son icône près de l'horloge) et que Tailscale est connecté sur les deux appareils. Réglages → Sur ton téléphone dit ce qui manque."],
 ];
-
-function aVenir(menu) {
-  const parLot = new Map();
-  for (const groupe of menu) for (const p of groupe.pages) {
-    if (!p.pret) parLot.set(p.lot, [...(parLot.get(p.lot) || []), p.titre]);
-  }
-  if (!parLot.size) return "";
-  const lots = [...parLot.entries()].sort((a, b) => a[0] - b[0]);
-  return `<section class="card aide-avenir"><h2>Ce que Pécule ne fait pas encore</h2>
-    <p>Pécule reprend le classeur en cinq lots ; chacun arrive par une mise à jour. En attendant, ces pages disent
-    « arrive avec le lot … ».</p>
-    <ul>${lots.map(([lot, pages]) => `<li><b>Lot ${lot}</b> : ${pages.map(echapper).join(", ")}.</li>`).join("")}</ul></section>`;
-}
 
 const texteDe = (html) => html.replace(/<[^>]*>/g, " ");
 
@@ -628,22 +623,15 @@ function brancherRecherche(conteneur, sujet) {
 }
 
 export async function afficher(conteneur, parametres) {
-  let menu = [];
-  try { menu = await api.get("/api/navigation"); } catch { /* la liste des lots est un plus */ }
   conteneur.innerHTML = `<div class="head"><div><h1>Aide</h1>
-      <div class="head-sub">Pécule tient les finances du foyer, sur ce PC : le journal des opérations, l'import des relevés,
-      la reprise du classeur, les sauvegardes, le tableau de bord, la prévision, les charges, les revenus, les paiements
-      échelonnés, les pages pour comprendre (analyse, tendances, explorateur, budget, graphiques), les cartes et PayPal,
-      la surveillance et l'épargne, et la maison : l'eau, l'électricité et la fiscalité (taxe foncière, fiscalité locale,
-      impôt sur le revenu), et pour voir clair : le reste à vivre du mois, le calendrier des prélèvements, les rappels,
-      la comparaison de deux périodes, le patrimoine et où il va, les projets d'épargne, les hypothèses « Et si… », le bilan du mois et de l'année et les crédits, avec Claude qui lit tout sans rien modifier, sauf écrire l'analyse du bilan du mois et enregistrer les crédits qu'on lui donne. Voici les
-      gestes, pas à pas.</div></div></div>
+      <div class="head-sub">Pécule tient les finances du foyer, sur ce PC. Voici les gestes, pas à pas, puis les questions
+      qui reviennent. Claude peut tout lire sans rien modifier, sauf écrire l'analyse du bilan du mois et enregistrer les
+      crédits qu'on lui donne.</div></div></div>
     <div class="aide">
       <label class="aide-recherche"><span class="sr-only">Chercher dans l'aide</span>${icone("search")}<input type="search" id="aide-chercher"
         placeholder="Chercher dans l'aide : livret, virement, règle…" autocomplete="off"><small id="aide-compte" aria-live="polite"></small></label>
       <div class="cards aide-guide">${GUIDE.map(([ic, titre, texte], i) => `<details class="card"${i === 0 ? " open" : ""}>
         <summary>${icone(ic)}<b>${titre}</b></summary><div class="aide-texte">${texte}</div></details>`).join("")}</div>
-      ${aVenir(menu)}
       <h2 class="aide-titre">Questions</h2>
       <div class="cards">${QUESTIONS.map(([q, r]) => `<details class="card"><summary>${icone("help")}<b>${q}</b></summary>
         <div class="aide-texte"><p>${echapper(r)}</p></div></details>`).join("")}</div>

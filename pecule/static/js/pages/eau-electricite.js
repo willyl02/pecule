@@ -360,8 +360,8 @@ export async function afficher(conteneur, parametres) {
   const c = v.compteur, recues = v.en_ce_moment.reelles;
   const redessiner = () => afficher(conteneur, parametres).catch(echec);
   const prochaine = v.prochaine ? `prochaine facture attendue vers le ${dateCourte(v.prochaine.date_facture || v.prochaine.fin)}` : "";
-  // Tout vit dans .ma-page, recréée à chaque rendu : ses écouteurs disparaissent avec elle (#page sert à toutes les
-  // pages, un écouteur posé dessus survivrait au redessin et à la page suivante).
+  // Tout vit dans .ma-page, recréée à chaque rendu : ses écouteurs disparaissent avec elle (un écouteur posé sur
+  // `conteneur` survivrait au redessin).
   conteneur.innerHTML = `<div class="ma-page">
     <div class="head"><div><h1>${echapper(c.nom)}</h1>
       <div class="head-sub">${recues ? `${recues} facture${recues > 1 ? "s" : ""} reçue${recues > 1 ? "s" : ""}${prochaine ? ` ; ${prochaine}` : ""}.`

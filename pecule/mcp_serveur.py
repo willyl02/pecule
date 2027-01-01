@@ -45,10 +45,10 @@ Repères :
   donne la liste, avec la nature de chaque catégorie (Besoin, Envie, Épargne).
 - statut donne les années présentes et la date de la dernière opération : les chiffres ne vont pas plus loin que
   le dernier import de relevés.
-- La surveillance est calculée à la date de la dernière opération du journal (son champ au), pas à celle du jour :
-  une charge « pas encore prélevée » peut simplement attendre le prochain import.
+- La surveillance (page « À vérifier » de Pécule) est calculée à la date de la dernière opération du journal (son
+  champ au), pas à celle du jour : une charge « pas encore prélevée » peut simplement attendre le prochain import.
 - eau et electricite : les factures du compteur, les reçues (statut « réel ») puis celles que Pécule projette
-  (statut « projection »), l'année par année et les hypothèses. fiscalite : la taxe foncière (onglet taxe_fonciere),
+  (statut « projection »), l'année par année et les hypothèses. fiscalite (page « Impôts ») : la taxe foncière (onglet taxe_fonciere),
   la fiscalité locale du logement (locale) ou l'impôt sur le revenu (impot), une ligne par année, réelle quand l'avis
   est saisi, sinon projetée. Montants en centimes, ici signés : une régularisation, un écart, un solde peuvent être
   négatifs ; les lignes d'un avis d'impôt sont signées comme sur l'avis (un crédit est négatif). Un contrôle de

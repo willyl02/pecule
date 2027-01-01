@@ -25,7 +25,7 @@ def test_les_livrets_sont_les_memes_des_deux_cotes(ouvrir):
     un.locator("[name=nom]").fill("Livret Vacances")
     un.locator("[type=submit]").click()
     page.locator("[data-livret] .ref-titre b", has_text="Livret Vacances").wait_for()
-    page.locator("#rail .nav-sous", has_text="Livret Vacances").wait_for()
+    page.locator("#rail .nav-sous", has_text="Livret Vacances").wait_for(state="attached")   # replié
     ajouter("#st-livret-ajouter", "Livret Deux")
     page.locator("[data-livret] .ref-titre b", has_text="Livret Deux").wait_for()
     capturer("reglages_comptes_livrets")

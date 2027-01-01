@@ -15,8 +15,8 @@ def test_catalogue():
                                      "depenses-identifiees")} == {"graphiques"}
     assert vues.CARTES["pareto"] == "tendances"
     assert (vues.CARTES["schema-flux"], vues.CARTES["calendrier"], vues.CARTES["analyse-claude"],
-            vues.CARTES["patrimoine"], vues.CARTES["solde-cumule"]) == ("budget", "charges", "bilan", "epargne",
-                                                                         "prevision")
+            vues.CARTES["patrimoine"], vues.CARTES["projection-patrimoine"], vues.CARTES["solde-cumule"]) == (
+                "budget", "charges", "bilan", "patrimoine", "patrimoine", "prevision")
 
 
 def test_valider():

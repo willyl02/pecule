@@ -15,7 +15,7 @@ import "../cartes/budget.js";
 import "../cartes/charges.js";
 import "../cartes/tendances.js";
 import "../cartes/bilan.js";
-import "../cartes/epargne.js";
+import "../cartes/patrimoine.js";
 import "../cartes/projets.js";
 import "../cartes/prevision.js";
 import "../cartes/libres.js";

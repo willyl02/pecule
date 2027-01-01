@@ -5,7 +5,7 @@ Un élément (voir `tuiles.valider_element`) vaut, pour une tranche de dates [d�
   `epargne.mouvements_epargne` (sans filtre budget) ;
 - `categorie`, `sous_categorie` (vision budget) : ses dépenses, ses revenus pour une catégorie de revenus, dépenses
   moins revenus pour une catégorie « Revenu / Dépense » ;
-- `charge` : ses prélèvements reconnus comme dans la Surveillance (`surveillance.rattacher`) ;
+- `charge` : ses prélèvements reconnus comme dans À vérifier (`surveillance.rattacher`) ;
 - `libelle` : les dépenses (vision budget) dont le libellé contient le texte, sans majuscules ni accents ;
 - `livret` : son solde à la fin de la tranche (ou aujourd'hui), comme la page du livret.
 

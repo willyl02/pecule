@@ -1,4 +1,4 @@
-// La page d'un compte (ouverte depuis Comptes ou le bandeau) : son solde, sa courbe sur douze mois, ses virements et ses
+// La page d'un compte (ouverte depuis Comptes ou le menu) : son solde, sa courbe sur douze mois, ses virements et ses
 // derniers mouvements.
 import * as api from "../api.js";
 import * as G from "../graphiques.js";

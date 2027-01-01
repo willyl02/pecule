@@ -105,7 +105,7 @@ async function affichage(boite, parametres) {
   const prefs = parametres.moi.preferences || {};
   let travail = {};
   try { travail = JSON.parse(prefs.temps_travail || "{}"); } catch (e) { /* illisible : vide */ }
-  const pagesPretes = parametres.menu.flatMap((g) => g.pages).filter((p) => p.pret);
+  const pagesDe = (g) => g.pages.filter((p) => p.pret).map((p) => `<option value="${p.id}"${prefs.page_ouverture === p.id ? " selected" : ""}>${echapper(p.complet)}</option>`).join("");
   const choix = (cle, options, defaut) => `<div class="segmented" data-cle="${cle}">${options.map(([v, l]) =>
     `<button type="button" data-valeur="${v}" aria-pressed="${(prefs[cle] || defaut) === v}">${l}</button>`).join("")}</div>`;
   boite.innerHTML = `<p class="st-intro">Ces choix sont les tiens : chaque personne du foyer a les siens, sur tous ses appareils.</p>
@@ -132,8 +132,7 @@ async function affichage(boite, parametres) {
       <div class="st-styles" id="st-style-${mode}" data-mode="${mode}"></div>
       <div class="st-perso" id="st-perso-${mode}" hidden></div>`).join("")}</section>
     <section><h3>Page d'ouverture</h3>
-      <select id="page-ouverture">${pagesPretes.map((p) => `<option value="${p.id}" ${prefs.page_ouverture === p.id ? "selected" : ""}>${echapper(p.titre)}</option>`).join("")}</select>
-      <p class="st-intro" style="margin-top:8px">Les autres pages s'ajouteront à cette liste au fil des lots.</p></section>`;
+      <select id="page-ouverture" aria-label="Page d'ouverture">${parametres.menu.map((g) => (g.groupe ? `<optgroup label="${echapper(g.groupe)}">${pagesDe(g)}</optgroup>` : pagesDe(g))).join("")}</select></section>`;
   boite.querySelector("#st-travail").addEventListener("submit", async (e) => {
     e.preventDefault();
     const salaire = versCentimes(e.target.salaire.value);

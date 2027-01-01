@@ -1,28 +1,51 @@
+import re
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
+from pecule.web import navigation
 from pecule.web.app import create_app
 from pecule.web.navigation import MENU
 
 ECRIRE = {"X-Pecule": "1"}
 
 
-def test_menu_conforme_a_la_spec():
-    assert [(g["groupe"], [p["titre"] for p in g["pages"]]) for g in MENU] == [
-        ("Aujourd'hui", ["Tableau de bord", "Prévision", "Rappels"]),
-        ("Opérations", ["Journal", "À classer", "Importer", "Cartes & PayPal"]),
-        ("Récurrent", ["Charges", "Revenus"]),
-        ("Comprendre", ["Bilan", "Analyse", "Comparer", "Tendances", "Explorateur", "Budget", "Graphiques"]),
-        ("Maison", ["Eau", "Électricité", "Fiscalité"]),
-        ("Crédits", ["Synthèse", "Immobilier", "Conso banque", "Organismes et cartes", "En plusieurs fois"]),
-        ("", ["Comptes", "Épargne", "Surveillance"]),
-        ("", ["Réglages", "Aide"])]
+def test_le_menu_par_themes():
+    assert [(g["id"], g["groupe"], [p["titre"] for p in g["pages"]]) for g in MENU] == [
+        ("haut", "", ["Tableau de bord", "Rappels"]),
+        ("quotidien", "Au quotidien", ["Importer", "À classer", "À vérifier", "Journal"]),
+        ("comptes", "Mes comptes", ["Comptes", "Cartes & PayPal", "Épargne", "Patrimoine"]),
+        ("budget", "Mon budget", ["Revenus", "Fiches de paie", "Charges", "Budget", "Prévision"]),
+        ("credits", "Crédits", ["Vue d'ensemble", "Immobilier", "Conso banque", "Organismes et cartes", "En plusieurs fois"]),
+        ("comprendre", "Comprendre", ["Bilan", "Comparer", "Graphiques", "Tendances", "Analyse", "Explorateur"]),
+        ("maison", "Maison et impôts", ["Eau", "Électricité", "Impôts"]),
+        ("bas", "", ["Réglages", "Aide"])]
+
+
+def test_les_icones_et_les_couleurs_du_menu_existent():
+    """Un nom d'icône inconnu s'affiche comme un « i » ; une couleur absente, comme du texte noir."""
+    static = Path(navigation.__file__).parents[1] / "static"
+    icones = set(re.findall(r'^  "?([a-z-]+)"?: \'', (static / "js" / "icones.js").read_text(encoding="utf-8"), re.M))
+    css = (static / "css" / "app.css").read_text(encoding="utf-8")
+    for g in MENU:
+        assert {p["icone"] for p in g["pages"]} | ({g["icone"]} if g["groupe"] else set()) <= icones, g["id"]
+        assert not g["groupe"] or css.count(f"--th-{g['id']}: #") == 3, g["id"]      # clair, sombre du système, sombre choisi
+
+
+def test_une_page_renommee_garde_son_adresse_et_son_ancien_nom():
+    pages = {p["id"]: p for g in MENU for p in g["pages"]}
+    assert [(pages[i]["titre"], pages[i]["avant"]) for i in ("surveillance", "fiscalite", "credits")] == [
+        ("À vérifier", "Surveillance"), ("Impôts", "Fiscalité"), ("Vue d'ensemble", "Synthèse")]
+    assert pages["credits"]["complet"] == "Vue d'ensemble des crédits"       # sans son thème à côté, le titre ne dit rien
+    assert pages["journal"]["complet"] == "Journal" and pages["journal"]["avant"] == ""
 
 
 def test_chaque_page_a_un_identifiant_unique_et_un_lot():
     pages = [p for g in MENU for p in g["pages"]]
     assert len({p["id"] for p in pages}) == len(pages)
-    assert {p["lot"] for p in pages} == {1, 2, 3, 4, 5, 6}
-    assert {p["id"] for p in pages if p["lot"] == 1} == {"journal", "classer", "importer", "rappels", "comparer", "reglages", "aide"}
+    assert {p["lot"] for p in pages} == {1, 2, 3, 4, 5, 6, 7}
+    assert {p["id"] for p in pages if p["lot"] == 1} == {"journal", "classer", "importer", "rappels", "comparer", "patrimoine",
+                                                            "reglages", "aide"}
 
 
 def test_page_servie(client):
@@ -56,14 +79,14 @@ def test_api_moi_en_installation(client):
 
 
 def test_api_navigation(client, deux_personnes):
-    attendu = [{"groupe": g["groupe"], "pages": [{**p, "pret": p["lot"] <= 6} for p in g["pages"]]} for g in MENU]
+    attendu = [{**g, "pages": [{**p, "pret": p["lot"] <= 6} for p in g["pages"]]} for g in MENU]
     assert client.get("/api/navigation").json() == attendu
 
 
 def test_menu_complet(client, deux_personnes):
-    """Le lot 6 livré, toutes les pages du menu sont prêtes."""
+    """Toutes les pages du menu sont prêtes, sauf les fiches de paie, marquées « bientôt »."""
     pages = {p["id"]: p for g in client.get("/api/navigation").json() for p in g["pages"]}
-    assert all(p["pret"] for p in pages.values())
+    assert [i for i, p in pages.items() if not p["pret"]] == ["fiches-de-paie"]
     assert {"eau", "electricite", "fiscalite"} <= set(pages)
 
 

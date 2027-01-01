@@ -123,12 +123,12 @@ def _tout(conn: sqlite3.Connection, aujourdhui: date, personne_id: int | None) -
     for d in patrimoine.a_dire(conn, saisis) or []:
         lignes.append(_ligne(f"dette:{d['id']}", "bank", f"{d['nom']} : est-ce un de tes crédits ?",
                              "Les crédits peuvent entrer tout seuls dans le patrimoine, sans compter cette dette deux fois.",
-                             "#/epargne", "Répondre"))
+                             "#/patrimoine", "Répondre"))
     for e in saisis:
         if e["derniere"] and not e["dans_credits"] and e["derniere"]["date"][:7] < limite:
             lignes.append(_ligne(f"valeur:{e['id']}:{e['derniere']['date']}", "home", f"{e['nom']} : sa valeur a plus d'un an",
                                  f"{en_euros(e['derniere']['valeur'])} au {_jour(e['derniere']['date'])}.",
-                                 "#/epargne", "La mettre à jour"))
+                                 "#/patrimoine", "La mettre à jour"))
     return sorted(lignes, key=lambda l: not l["presse"])   # tri stable : le plus pressé d'abord
 
 

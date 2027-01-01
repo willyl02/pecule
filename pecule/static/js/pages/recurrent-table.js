@@ -50,7 +50,7 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
     <div class="j-tableau cp-defile"><table class="table rc-table" id="rc-table"></table></div>
     ${quoi === "charges" ? `<details class="rc-pauses" id="rc-pauses" hidden><summary></summary>
       <p class="rc-pauses-aide">Une charge en pause garde tous ses réglages mais ne compte plus nulle part : ni dans les
-        totaux, ni dans la projection, la prévision ou le calendrier, ni dans la surveillance. « Réactiver » la remet
+        totaux, ni dans la projection, la prévision ou le calendrier, ni dans À vérifier. « Réactiver » la remet
         en service telle quelle.</p>
       <div class="j-tableau cp-defile"><table class="table rc-table rc-table-pause" id="rc-table-pause"></table></div>
     </details>` : ""}

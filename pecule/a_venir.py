@@ -20,7 +20,7 @@ from .echeancier import Echeance, du_au_mois, echeances_fixees, periodicites, ry
 from .journal import derniere_date, derniere_date_du_compte
 from .surveillance import rattacher, repartir
 
-RETARD = 10            # jours : au-delà, une échéance pas vue n'est plus attendue (la Surveillance la signale)
+RETARD = 10            # jours : au-delà, une échéance pas vue n'est plus attendue (la page À vérifier la signale)
 FENETRE = 14           # jours autour de la date prévue où chercher une échéance mensuelle
 FENETRE_LONGUE = 20    # la même pour une échéance qui ne tombe pas tous les mois
 UN_JOUR = timedelta(days=1)

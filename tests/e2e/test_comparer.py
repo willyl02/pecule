@@ -5,7 +5,7 @@ from outils import attendre, dessine, series
 def test_comparer_un_mois(ouvrir):
     page, erreurs, capturer = ouvrir("comparer", ".co-table tbody tr")
     assert "Novembre 2026" in page.inner_text(".tb-tuiles") and "Octobre 2026" in page.inner_text(".tb-tuiles")
-    page.click("[data-plier]")
+    page.click(".co-table [data-plier]")
     page.wait_for_selector(".co-sous:not([hidden])")
     capturer("comparer")
     page.click("[data-par='commerce']")

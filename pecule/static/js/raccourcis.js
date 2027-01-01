@@ -4,7 +4,7 @@ import { echapper } from "./format.js";
 
 const ALLER = { t: "tableau-de-bord", p: "prevision", d: "rappels", j: "journal", l: "classer", i: "importer", c: "charges",
   r: "revenus", b: "bilan", a: "analyse", v: "comparer", u: "budget", e: "epargne", k: "credits", o: "comptes",
-  s: "surveillance", g: "reglages", h: "aide" };
+  s: "surveillance", m: "patrimoine", g: "reglages", h: "aide" };
 const DELAI = 1500;
 
 function occupe(e) {
@@ -42,7 +42,7 @@ export function montrer(pages, gestes) {
       ${Object.entries(gestes).map(([t, [texte]]) => ligne([t.toUpperCase()], texte)).join("")}
       ${ligne(["?"], "Montrer cette liste")}</ul>
     <h3>Aller à une page : G, puis la lettre</h3>
-    <ul class="ra-pages">${Object.entries(ALLER).filter(([, id]) => pages[id]?.pret).map(([t, id]) => ligne(["G", t.toUpperCase()], pages[id].titre)).join("")}</ul>
+    <ul class="ra-pages">${Object.entries(ALLER).filter(([, id]) => pages[id]?.pret).map(([t, id]) => ligne(["G", t.toUpperCase()], pages[id].complet)).join("")}</ul>
     <form method="dialog"><button class="btn btn-primary">Fermer</button></form>`;
   d.addEventListener("close", () => d.remove());
   d.addEventListener("click", (e) => { if (e.target === d) d.close(); });

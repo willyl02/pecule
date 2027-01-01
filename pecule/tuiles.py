@@ -48,7 +48,8 @@ ZONES: dict[str, tuple[tuple[str, int], ...]] = {
     "tendances": (("pareto", 12), ("moyenne-mobile", 12), ("regle-5030", 12)),
     "bilan-haut": (("analyse-claude", 12),),
     "bilan-ecarts": (("ce-qui-a-bouge", 12),),
-    "epargne": (("projets", 12), ("prime", 12), ("patrimoine", 12), ("projection-patrimoine", 12)),
+    "epargne": (("projets", 12), ("prime", 12)),
+    "patrimoine": (("patrimoine", 12), ("projection-patrimoine", 12)),
     "prevision": (("solde-cumule", 12),),
     "credits": (("credits", 12), ("credits-repartition", 12), ("credits-frise", 12), ("credits-fins", 12)),
 }

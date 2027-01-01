@@ -754,7 +754,7 @@ function tableau(d) {
 }
 
 async function synthese(conteneur, parametres, d, redessiner) {
-  conteneur.innerHTML = `${entete("Crédits", resume(d.totaux) || "Déclare tes crédits pour suivre ce qu'il reste à rembourser.")}
+  conteneur.innerHTML = `${entete("Vue d'ensemble des crédits", resume(d.totaux) || "Déclare tes crédits pour suivre ce qu'il reste à rembourser.")}
     ${LIRE}
     <div class="carte-grille" id="cr-cartes-haut"></div>
     <section class="cr-contenu">

@@ -164,14 +164,15 @@ def test_revenus_a_venir_un_reglage_des_graphiques_du_mois():
 def test_zones_des_pages():
     """Chaque section a ses zones de tuiles ; leur vue d'origine est celle de la page, cartes à leur largeur."""
     assert set(tuiles.ZONES) == {"graphiques", "budget", "charges-haut", "charges-lourdes", "tendances", "bilan-haut",
-                                 "bilan-ecarts", "epargne", "prevision", "credits"}
+                                 "bilan-ecarts", "epargne", "patrimoine", "prevision", "credits"}
     o = tuiles.origine("graphiques")
     assert [(t["type"], t["w"], t["h"]) for t in o["tuiles"]] == [
         ("rythme", 12, 0), ("depenses-cumulees", 12, 0), ("frise-mois", 12, 0), ("revenus-au-solde", 12, 0),
         ("postes-lourds", 6, 0), ("socle-categorie", 6, 0),
         ("fixe-variable", 6, 0), ("depenses-identifiees", 6, 0)]
     assert o["tuiles"][0]["reglages"] == {"a_venir": "montrer", "negatif": "couleur", "decouvert": "montrer"}
-    assert [t["type"] for t in tuiles.origine("epargne")["tuiles"]] == ["projets", "prime", "patrimoine", "projection-patrimoine"]
+    assert [t["type"] for t in tuiles.origine("epargne")["tuiles"]] == ["projets", "prime"]
+    assert [t["type"] for t in tuiles.origine("patrimoine")["tuiles"]] == ["patrimoine", "projection-patrimoine"]
     assert tuiles.origine() == tuiles.origine("tableau-de-bord")
     with pytest.raises(ValueError, match="Zone inconnue : nulle part."):
         tuiles.origine("nulle part")

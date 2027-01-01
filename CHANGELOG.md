@@ -1,5 +1,20 @@
 # Historique des versions
 
+## 0.36.0 — Un menu rangé par thèmes
+
+- **Six thèmes, chacun sa couleur** : Au quotidien, Mes comptes, Mon budget, Crédits, Comprendre, Maison et impôts. Un clic ouvre ou ferme
+  un thème, et Pécule s'en souvient sur cet appareil.
+- **Tu sais toujours où tu es** : la page affichée ouvre son thème toute seule, et une ligne en haut le dit (« Mon budget › Charges »).
+- **Tes comptes et tes livrets** se déplient un par un, avec la petite flèche à côté de Comptes et d'Épargne.
+- **Un nombre sur un thème fermé** dit ce qui attend dedans, par exemple les opérations à classer.
+- **Trois pages changent de nom** : Surveillance devient « À vérifier », Fiscalité devient « Impôts », et la Synthèse des crédits devient
+  « Vue d'ensemble ». La recherche (Ctrl + K) connaît aussi les anciens noms.
+- **Le patrimoine a sa page**, dans Mes comptes : il quitte Épargne.
+- **Sur téléphone** : des lignes plus hautes, et toucher à côté du menu le ferme.
+- **Fiches de paie** est au menu avec « bientôt » : la page arrive dans une prochaine version.
+- **Corrigé** : changer de page pendant qu'une autre chargeait pouvait afficher « Cette page n'a pas pu s'afficher » à la place de la
+  nouvelle.
+
 ## 0.35.0 — Ce qui t'attend, ce qui a changé, et où va ton patrimoine
 
 - **Rappels et « À traiter »** : une nouvelle page, et une cloche en haut qui compte ce qui t'attend (relevé en retard, opérations à classer,

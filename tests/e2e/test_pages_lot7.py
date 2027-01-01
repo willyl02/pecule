@@ -87,7 +87,7 @@ def test_cartes_des_autres_pages_enregistrees(ouvrir):
     base = page.url.split("#")[0]
     attendus = {
         "tendances": [("regle-5030", "#td-g-5030"), ("regle-5030", "#td-g-5030-mois"), ("moyenne-mobile", "#td-g-mobile")],
-        "epargne": [("patrimoine", "#pa-graphique"), ("projection-patrimoine", ".pp-graphique")],
+        "patrimoine": [("patrimoine", "#pa-graphique"), ("projection-patrimoine", ".pp-graphique")],
         "prevision": [("solde-cumule", None)],
     }
     for chemin, cartes in attendus.items():

@@ -1,4 +1,4 @@
-// Fiscalité, en onglets : taxe foncière, fiscalité locale du logement, impôt sur le revenu (docs/reference/fiscalite.md).
+// Impôts (#/fiscalite), en onglets : taxe foncière, fiscalité locale du logement, impôt sur le revenu (docs/reference/fiscalite.md).
 // Une année est réelle quand son avis est saisi, sinon projetée depuis la précédente.
 import * as api from "../api.js";
 import * as documents from "../documents.js";
@@ -625,9 +625,9 @@ export async function afficher(conteneur, parametres) {
   const redessiner = () => afficher(conteneur, parametres).catch(echec);
   // Tout vit dans .fi-page, recréée à chaque rendu : ses écouteurs disparaissent avec elle.
   conteneur.innerHTML = `<div class="fi-page">
-    <div class="head"><div><h1>Fiscalité</h1><div class="head-sub">${onglet.resume}</div></div><div class="head-tools" id="fi-outils"></div></div>
+    <div class="head"><div><h1>Impôts</h1><div class="head-sub">${onglet.resume}</div></div><div class="head-tools" id="fi-outils"></div></div>
     <section id="lp-apercu" aria-live="polite"></section>
-    <nav class="fi-onglets" aria-label="Rubriques de la fiscalité">${ONGLETS.map((o) => `<a href="#/fiscalite?onglet=${o.id}"${o === onglet ? ' aria-current="page"' : ""}>${o.titre}</a>`).join("")}</nav>
+    <nav class="fi-onglets" aria-label="Rubriques des impôts">${ONGLETS.map((o) => `<a href="#/fiscalite?onglet=${o.id}"${o === onglet ? ' aria-current="page"' : ""}>${o.titre}</a>`).join("")}</nav>
     <div class="an-pile" id="fi-corps"></div>
     <dialog class="ma-dialogue" id="fi-dialogue" aria-label="Saisie"></dialog></div>`;
   const racine = conteneur.querySelector(".fi-page");

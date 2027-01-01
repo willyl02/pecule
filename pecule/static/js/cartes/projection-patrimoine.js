@@ -1,4 +1,4 @@
-// La carte « Où va le patrimoine » d'Épargne : les années qui viennent en trois scénarios, à partir de ce que le foyer
+// La carte « Où va le patrimoine » de la page Patrimoine : les années qui viennent en trois scénarios, à partir de ce que le foyer
 // met vraiment de côté (pecule/patrimoine.py, `projeter`). Les réglages sont ceux de la personne.
 import * as api from "../api.js";
 import { euros, pourChamp, versCentimes } from "../format.js";
@@ -18,8 +18,8 @@ const AIDE = `<details class="tb-lire"><summary>${icone("info")}Comment lire</su
   <p><b>Ce que tu mets de côté par mois</b> vient du journal : ce dont les comptes et les livrets ont grossi, en moyenne, sur les
     douze derniers mois entiers, sans les intérêts ni les remboursements anticipés. Tu peux le remplacer. Les deux autres
     scénarios mettent de côté un peu moins ou un peu plus que ça.</p>
-  <p>À chaque mois s'ajoutent ce que les <b>crédits</b> remboursent (leur échéancier), les <b>intérêts des livrets</b> au taux de
-    cette page, et ce que les <b>biens</b> prennent si tu l'indiques. Quand un crédit finit, sa mensualité est libre : coche la
+  <p>À chaque mois s'ajoutent ce que les <b>crédits</b> remboursent (leur échéancier), les <b>intérêts des livrets</b> au taux
+    d'Épargne, et ce que les <b>biens</b> prennent si tu l'indiques. Quand un crédit finit, sa mensualité est libre : coche la
     case pour voir ce que ça donne si tu la gardes.</p>
   <p>C'est une simulation, sans la hausse des prix ni les imprévus : elle montre une direction, pas une promesse.</p></details>`;
 
@@ -92,7 +92,7 @@ function lus(f) {
 }
 
 enregistrer({
-  id: "projection-patrimoine", titre: "Où va le patrimoine", page: "epargne",
+  id: "projection-patrimoine", titre: "Où va le patrimoine", page: "patrimoine",
   async afficher(corps, ctx) {
     const d = await ctx.charger("/api/patrimoine/projection");
     if (!d.points.length) {
