@@ -138,6 +138,8 @@ export async function afficher(conteneur, parametres, versement = null) {
         <button class="btn btn-primary" type="button" id="lv-virement">${icone("plus")}Nouveau virement</button></div></div>
     ${tuiles(t, annee)}
     <div class="an-pile">
+      ${t.virements.length ? `<section class="card tb-carte" id="lv-virements"><h2>Virements en cours</h2>${enCours(t, l, annee)}
+        <div id="lv-virements-liste">${V.liste(t.virements)}</div></section>` : ""}
       <section class="card tb-carte"><h2>Projection sur ${t.projection.length} ans</h2>
         ${lire(`<p>La projection part du solde projeté au 31 décembre ${annee} et ajoute chaque année douze versements,
           placés en moyenne à mi-année, au taux du livret. Par défaut, le versement est le rythme des douze derniers mois
@@ -146,8 +148,6 @@ export async function afficher(conteneur, parametres, versement = null) {
           les intérêts. Les taux réglementés changent : c'est une projection, pas une promesse.</p>`)}
         ${projection(t, versement !== null)}</section>
       <section class="card tb-carte"><h2>Versements prévus</h2>${prevus(t)}</section>
-      ${t.virements.length ? `<section class="card tb-carte" id="lv-virements"><h2>Virements en cours</h2>${enCours(t, l, annee)}
-        <div id="lv-virements-liste">${V.liste(t.virements)}</div></section>` : ""}
       <section class="card tb-carte"><h2>Derniers mouvements</h2>${mouvements(t)}</section>
     </div>`;
   graphique(t, annee);
