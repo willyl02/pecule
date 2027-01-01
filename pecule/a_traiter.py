@@ -11,13 +11,13 @@ from urllib.parse import quote
 
 from . import (
     a_classer,
+    alertes,
     banque,
     cagnotte,
     credits,
     journal,
     patrimoine,
     personnes,
-    projection,
     rappel_import,
     rappels,
     recurrences,
@@ -31,7 +31,6 @@ from .db import transaction
 PREFERENCE = "a_traiter_plus_tard"
 PLUS_TARD = 7                # jours
 JAMAIS = "9999-12-31"
-DECOUVERT_PROCHE = 45        # jours : au-delà, la prévision a le temps de changer
 VALEUR_ANCIENNE = 12         # mois : la valeur d'un bien saisie il y a plus longtemps est à revoir
 
 
@@ -63,8 +62,7 @@ def _abonnements(conn: sqlite3.Connection) -> list[dict]:
 
 def _tout(conn: sqlite3.Connection, aujourdhui: date, personne_id: int | None) -> list[dict]:
     lignes = []
-    alerte = projection.alerte_decouvert(conn, tableau_de_bord.compte_suivi(conn), aujourdhui)
-    if alerte and alerte["date"] <= (aujourdhui + timedelta(days=DECOUVERT_PROCHE)).isoformat():
+    if alerte := alertes.decouvert(conn, tableau_de_bord.compte_suivi(conn), aujourdhui, personne_id):
         passe = alerte["date"] <= aujourdhui.isoformat()   # le dernier relevé date de quelques jours
         lignes.append(_ligne(f"decouvert:{alerte['mois']}", "warning", "Le compte serait déjà à découvert" if passe
                              else f"Découvert prévu le {_jour(alerte['date'])}",
@@ -151,7 +149,8 @@ def _reportes(conn: sqlite3.Connection, personne_id: int | None) -> dict[str, st
 
 def lister(conn: sqlite3.Connection, aujourdhui: date, personne_id: int | None = None) -> dict:
     """`lignes` : ce qui attend ; `caches` : combien sont remises à plus tard ou ignorées."""
-    toutes, reportes = _tout(conn, aujourdhui, personne_id), _reportes(conn, personne_id)
+    toutes = [l for l in _tout(conn, aujourdhui, personne_id) if alertes.montre(conn, personne_id, l["cle"])]
+    reportes = _reportes(conn, personne_id)
     visibles = [l for l in toutes if aujourdhui.isoformat() >= reportes.get(l["cle"], "")]
     return {"lignes": visibles, "total": len(visibles), "caches": len(toutes) - len(visibles)}
 

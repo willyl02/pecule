@@ -161,8 +161,6 @@ function peindreBarre() {
   badge.title = moi.journal_en_retard ? `${moi.journal_en_retard} jours de retard : importe le relevé` : "Importer un relevé";
   badge.innerHTML = moi.journal_a_jour ? `${icone("calendar")}${moi.banque_principale ? "Relevés" : "Journal à jour"} au ${dateCourte(moi.journal_a_jour)}` : "";
   const ou = moi.login ? `par Tailscale (${moi.login})` : "sur ce PC";
-  $("#who").innerHTML = `${icone("user")}<span>${echapper(moi.nom)}</span>`;
-  $("#who").title = `Connecté ${ou}`;
   $("#rail-who").innerHTML = `${icone("user")}<span>${echapper(moi.nom)}</span>`;
   $("#rail-who").title = `Connecté ${ou}`;
   let bandeau = $("#demo-bandeau");

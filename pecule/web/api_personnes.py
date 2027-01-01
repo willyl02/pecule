@@ -12,6 +12,7 @@ from .. import (
     __version__,
     a_classer,
     actions,
+    alertes,
     apparence,
     banque_journal,
     claude_desktop,
@@ -140,6 +141,16 @@ def definir_preference(corps: PreferenceEnvoyee, c: sqlite3.Connection = Depends
             c.execute("DELETE FROM preferences WHERE personne_id = ? AND cle = ?", (qui.id, corps.cle))
         else:
             personnes.definir_preference(c, qui.id, corps.cle, personnes.temps_travail(corps.valeur))
+        return {"ok": True}
+    if corps.cle == alertes.PREFERENCE:   # ce qui prévient, ou rien (les choix d'origine)
+        if corps.valeur is None:
+            c.execute("DELETE FROM preferences WHERE personne_id = ? AND cle = ?", (qui.id, corps.cle))
+            return {"ok": True}
+        try:
+            donnee = json.loads(corps.valeur)
+        except ValueError:
+            donnee = None
+        personnes.definir_preference(c, qui.id, corps.cle, json.dumps(alertes.valider(donnee), separators=(",", ":")))
         return {"ok": True}
     if corps.cle == "projection_patrimoine":   # l'horizon et les montants des trois scénarios, ou rien
         if corps.valeur is None:

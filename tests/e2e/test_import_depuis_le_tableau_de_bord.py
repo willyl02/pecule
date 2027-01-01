@@ -131,7 +131,7 @@ def test_les_fichiers_sont_lus_des_qu_ils_sont_choisis(ouvrir, releves, captures
     _choisir(page, releves)
     page.wait_for_function("() => window.retenu")
     assert page.inner_text(".tb-imports-aide") == "Lecture de tes 3 fichiers…"   # on reste ici, et ça se voit
-    assert page.locator(".tb-imports [data-import]:disabled").count() == 5
+    assert page.locator(".tb-imports [data-import]:disabled").count() == 6
     page.screenshot(path=captures / "tableau-de-bord-lecture-pc.png")
     page.set_viewport_size(TELEPHONE)
     assert page.locator(".tb-imports-aide").is_visible()

@@ -1,5 +1,13 @@
 # Historique des versions
 
+## 0.42.0 — Des alertes à ta mesure
+
+- **Réglages → Alertes** : choisis jusqu'à quand un découvert prévu te prévient, et ce que « À traiter », la cloche et les bandeaux
+  signalent. Chaque personne a ses choix.
+- **Découvert prévu** : d'origine, seuls le mois en cours et le suivant comptent. Avant, le Tableau de bord regardait douze mois.
+- **Tableau de bord** : un bouton « Bulletins de paie » dans la barre d'imports (PDF ou archive .zip).
+- Ton nom n'est plus affiché deux fois : il reste en bas du menu.
+
 ## 0.41.0 — Choisir ligne par ligne
 
 - **Récurrences détectées** : un choix par ligne, « Appliquer », « Pas maintenant » ou « Ne plus proposer ». Ce que tu refuses reste

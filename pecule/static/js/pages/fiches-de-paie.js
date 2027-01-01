@@ -133,7 +133,20 @@ function recu(r, foyer) {
   return `<div class="card fp-bilan">${bon}${qui}${mal}</div>`;
 }
 
-export async function afficher(conteneur, parametres, dernier = null) {
+let enAttente = null;   // des fiches lues depuis la barre d'imports du Tableau de bord, montrées à l'ouverture de la page
+
+/** Fait lire des fiches choisies ailleurs, puis ouvre la page sur le compte rendu. À appeler dans l'événement du choix. */
+export async function deposer(choisis, { seulementSiLues = false } = {}) {
+  const fichiers = [...choisis];
+  const r = await api.faireLire("/api/paie", fichiers);
+  if (seulementSiLues && !r.lues && !r.sans_nom.length) return false;
+  enAttente = { r, fichiers };
+  location.hash = `#/fiches-de-paie${r.lues ? `?${new URLSearchParams({ de: r.personnes[0], annee: r.au.slice(0, 4) })}` : ""}`;
+  return true;
+}
+
+export async function afficher(conteneur, parametres, dernier = enAttente) {
+  enAttente = null;
   const q = parametres.query;
   const demande = new URLSearchParams();
   if (q.get("de")) demande.set("de", q.get("de"));

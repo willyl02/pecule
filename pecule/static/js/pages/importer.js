@@ -5,6 +5,7 @@ import * as documents from "../documents.js";
 import { dateCourte, echapper, euros, pluriel } from "../format.js";
 import { icone } from "../icones.js";
 import { montrerResume } from "../resume-import.js";
+import { deposer as deposerFiches } from "./fiches-de-paie.js";
 
 /** Les fichiers de relevé que Pécule sait lire (pecule/imports/formats.py). */
 export const FICHIERS_LUS = ".csv,.tsv,.txt,.ofx,.qfx,.qif,.xml,.xlsx,text/csv";
@@ -138,7 +139,12 @@ let enAttente = null;   // lecture lancée ailleurs (barre d'imports du Tableau 
  * l'envoi se passe ainsi exactement comme depuis la page Importer. À appeler dans l'événement du choix ou du dépôt. */
 export async function importer(fichiers) {
   const lecture = lancer(fichiers);
-  await Promise.allSettled([lecture.documents, lecture.apercu]);
+  const pdf = [...fichiers];
+  const [lus] = await Promise.allSettled([lecture.documents, lecture.apercu]);
+  // des PDF que rien d'autre ne reconnaît : des bulletins de paie, sans doute
+  if (!lecture.nbReleves && lus.value?.every((d) => d.statut === "inconnu")) {
+    try { if (await deposerFiches(pdf, { seulementSiLues: true })) return; } catch { /* la page Importer dira ce qu'elle a lu */ }
+  }
   enAttente = lecture;
   if (location.hash.startsWith("#/importer")) dispatchEvent(new HashChangeEvent("hashchange"));
   else location.hash = "#/importer";

@@ -1,9 +1,10 @@
 """Les rappels, les garanties, les dates connues, l'agenda, et la liste « À traiter »."""
+import json
 from datetime import date
 
 import pytest
 
-from pecule import a_traiter, cagnotte, credits, patrimoine, personnes, rappels
+from pecule import a_traiter, cagnotte, credits, patrimoine, personnes, rappel_import, rappels
 from test_a_venir import COMPTE, _loyer, _op, _releve, qui  # noqa: F401
 
 LE = date(2026, 12, 15)
@@ -179,6 +180,37 @@ def test_un_decouvert_prevu(conn, qui):
     assert l["presse"] and l["titre"] == "Découvert prévu le 20/12/2026" and l["lien"] == "#/prevision"
     [l] = [l for l in a_traiter.lister(conn, date(2026, 12, 21), qui)["lignes"] if l["cle"].startswith("decouvert")]
     assert l["titre"] == "Le compte serait déjà à découvert"
+
+
+def _alertes(conn, qui, decouvert="1", masquees=()):
+    personnes.definir_preference(conn, qui, "alertes", json.dumps({"decouvert": decouvert, "masquees": list(masquees)}))
+
+
+def test_un_decouvert_lointain_attend_son_heure(conn, qui):
+    """D'origine : le mois en cours et le suivant ; chacun règle son horizon."""
+    _releve(conn, "2026-12-14")
+    _op(conn, "2026-12-14", "ACHAT EXEMPLE", 90000)
+    conn.execute("INSERT INTO charges (libelle, montant, periodicite, jour, premier_mois, projection)"
+                 " VALUES ('Travaux Exemple', 9000000, 'Annuel', 10, 3, 1)")
+    vu = lambda le=LE: any(t.startswith("Découvert prévu") for t in _titres(conn, qui, le))
+    assert not vu() and not vu(date(2027, 1, 31)) and vu(date(2027, 2, 1))
+    _alertes(conn, qui, "0")
+    assert not vu(date(2027, 2, 28)) and vu(date(2027, 3, 1))
+    _alertes(conn, qui, "3")
+    assert vu()
+    _alertes(conn, qui, "jamais")
+    assert not vu(date(2027, 3, 1))
+
+
+def test_masquer_un_genre_d_alerte(conn, qui):
+    autre = personnes.enregistrer(conn, id=None, nom="Personne B", logins=[], ce_pc=False)
+    _op(conn, "2026-10-12", "ACHAT EXEMPLE", 500, categorie="À classer")
+    _releve(conn, "2026-10-12")
+    assert {"Un relevé à importer", "1 opération à classer"} <= set(_titres(conn, qui)) and rappel_import.etat(conn, LE, qui)["montrer"]
+    _alertes(conn, qui, masquees=["import", "classer"])
+    assert not {"Un relevé à importer", "1 opération à classer"} & set(_titres(conn, qui))
+    assert not rappel_import.etat(conn, LE, qui)["montrer"] and rappel_import.etat(conn, LE, autre)["montrer"]
+    assert "1 opération à classer" in _titres(conn, autre) and a_traiter.lister(conn, LE, qui)["caches"] == 0
 
 
 def test_une_dette_saisie_a_la_main_et_des_credits(conn, qui):

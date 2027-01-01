@@ -6,11 +6,13 @@ import pytest
 
 from fausse_paie import pdf, texte
 from pecule import paie
+from pecule import pdf as pdf_lu
 
 
 @pytest.fixture(autouse=True)
 def sans_pdf(monkeypatch):
     monkeypatch.setattr(paie, "extraire", texte)
+    monkeypatch.setattr(pdf_lu, "extraire", texte)
 
 
 def _fichier(nom, contenu, genre="application/pdf"):
@@ -63,6 +65,31 @@ def test_deposer_et_lire_ses_fiches(ouvrir):
     page.wait_for_selector(".toast >> text=Fiche supprimée")
     page.wait_for_function("document.querySelectorAll('#fp-mois .fp-mois').length === 11")
     assert erreurs == []
+
+
+def _glisser(page, nom, contenu, genre):
+    page.evaluate("""([nom, contenu, genre]) => {
+      const d = new DataTransfer(); d.items.add(new File([new Uint8Array(contenu)], nom, { type: genre }));
+      document.querySelector(".tb-imports").dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true }));
+    }""", [nom, list(contenu), genre])
+
+
+def test_depuis_le_tableau_de_bord(ouvrir):
+    page, erreurs, _ = ouvrir("tableau-de-bord", ".tb-imports [data-import='paie']")
+    page.wait_for_load_state("networkidle")
+    noms = [p["nom"] for p in page.evaluate("fetch('/api/personnes').then((r) => r.json())")]
+    with page.expect_file_chooser() as choix:
+        page.click(".tb-imports [data-import='paie']")
+    choix.value.set_files(_fichier("coffre.zip", _archive(noms[1]), "application/zip"))
+    page.wait_for_selector(".fp-bilan")
+    assert f"24 fiches lues pour {noms[1]}" in page.inner_text(".fp-bilan")
+    assert page.inner_text("#fp-personnes [aria-pressed=true]") == noms[1]
+    for nom, contenu, genre in (("coffre.zip", _archive(noms[0]), "application/zip"), ("mars.pdf", pdf(mois="2026-03", prenom=noms[0]), "application/pdf")):
+        page.goto(f"{page.url.split('#')[0]}#/tableau-de-bord")
+        page.wait_for_selector(".tb-imports")
+        _glisser(page, nom, contenu, genre)                                # l'archive ou un seul PDF, glissés sur la barre
+        page.wait_for_selector(f".fp-bilan >> text=pour {noms[0]}")
+    assert not erreurs
 
 
 def test_une_fiche_sans_prenom_demande_a_qui_elle_est(ouvrir):

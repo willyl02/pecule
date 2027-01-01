@@ -65,8 +65,14 @@ def test_api_alerte_decouvert_a_venir(client, deux_personnes, base):
     base.execute("INSERT INTO periodicites (nom, occurrences, mois_consecutifs) VALUES ('Mensuel', 12, 1)")
     base.execute("INSERT INTO charges (libelle, montant, periodicite, jour) VALUES ('Loyer Exemple', 70000, 'Mensuel', 28)")
     hier = date.fromordinal(date.today().toordinal() - 1).isoformat()
-    base.execute("INSERT INTO operations (date, type, libelle, montant, compte) VALUES (?, 'Revenu', 'X', 100000,"
+    base.execute("INSERT INTO operations (date, type, libelle, montant, compte) VALUES (?, 'Revenu', 'X', 50000,"
                  " 'Compte courant')", (hier,))
     a = client.get("/api/tableau-de-bord", params={"annee": date.today().year}).json()["alerte"]
     assert a["point_bas"] < 0 and a["depasse"] is True and a["date"] > hier
+    assert client.get("/api/tableau-de-bord", params={"annee": 2026}).json()["alerte"] is not None
+    client.post("/api/preferences", json={"cle": "alertes", "valeur": '{"decouvert":"jamais","masquees":[]}'}, headers=ECRIRE)
+    assert client.get("/api/tableau-de-bord", params={"annee": 2026}).json()["alerte"] is None
+    for faux in ('{"decouvert":"2","masquees":[]}', '{"decouvert":"1","masquees":["x"]}', "pas du json", "[]"):
+        assert client.post("/api/preferences", json={"cle": "alertes", "valeur": faux}, headers=ECRIRE).status_code == 400
+    client.post("/api/preferences", json={"cle": "alertes", "valeur": None}, headers=ECRIRE)
     assert client.get("/api/tableau-de-bord", params={"annee": 2026}).json()["alerte"] is not None

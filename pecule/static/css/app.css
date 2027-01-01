@@ -162,8 +162,6 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-siz
 .fil a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .annee { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
 .annee select { min-height: 32px; padding: 4px 8px; font-weight: 600; color: var(--ink); }
-.who { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; color: var(--ink-2); }
-.who svg { width: 17px; height: 17px; color: var(--muted); }
 
 .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; padding: 14px 0 18px; }
 .head h1 { margin: 0; font: 600 34px/1.05 var(--font-figures); letter-spacing: 0.005em; }
@@ -428,7 +426,6 @@ body.installation .main { border-left: 0; }
   .main { padding: 0 16px 40px; border-left: 0; }
   .bar { justify-content: space-between; padding-top: 10px; }
   .fil { order: 1; flex: 1 1 60%; }
-  .who { order: 2; }
   .head h1 { font-size: 28px; }
   .st-shell { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .st-side { position: static; }

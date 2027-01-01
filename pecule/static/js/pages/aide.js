@@ -51,7 +51,7 @@ const GUIDE = [
     écrit avant « Importer ». Une sauvegarde est faite juste avant. Le badge « Journal à jour au » (« Relevés au » si ta
     banque est reliée) dit jusqu'où vont les relevés chargés.</p>
     <p>Plus court : la barre tout en haut du <a href="#/tableau-de-bord">Tableau de bord</a> (« Relevés CSV », « PayPal »,
-    « Facture d'eau », « Facture d'électricité », « Impôts et taxes ») ouvre le choix des fichiers, puis Importer en montre
+    « Facture d'eau », « Facture d'électricité », « Impôts et taxes », « Bulletins de paie ») ouvre le choix des fichiers, puis Importer en montre
     l'aperçu. Tu peux aussi y déposer tes fichiers. Si un autre programme (un antivirus,
     par exemple) tient encore les fichiers, Pécule réessaie tout seul pendant quelques secondes ; si rien ne passe,
     « Réessayer » reprend les mêmes fichiers.</p>
@@ -110,7 +110,8 @@ const GUIDE = [
    `<p>La <b>cloche</b> en haut de la page compte ce qui t'attend, et ouvre <a href="#/rappels">Rappels</a>. <b>À traiter</b> réunit
     ce que Pécule a remarqué : un relevé en retard, des opérations à classer, une charge qui n'est pas passée ou qui a augmenté, un
     abonnement absent de tes charges, un découvert prévu, un crédit soldé dont la charge compte encore… Chaque ligne a un bouton
-    qui mène au bon endroit ; « Plus tard » la cache une semaine, la croix pour de bon. C'est aussi une tuile, à mettre sur ton
+    qui mène au bon endroit ; « Plus tard » la cache une semaine, la croix pour de bon. Pour ne plus voir un genre d'alerte :
+    ${reglage("alertes", "Alertes")}. C'est aussi une tuile, à mettre sur ton
     Tableau de bord.</p>
     <p><b>Nouveau rappel</b> : le contrôle technique, la chaudière, la déclaration de revenus… Une date, un rythme, combien de
     temps avant te prévenir, pour une personne ou tout le foyer. <b>L'année à venir</b> y ajoute les dates que Pécule connaît
@@ -154,8 +155,9 @@ const GUIDE = [
     Sur téléphone, glisse du doigt sur la tuile. Le bouton en forme de maillon, à côté des flèches, <b>synchronise</b> ces
     tuiles : elles changent alors de mois ensemble. En gris, le même mois <b>il y a un an</b> pour comparer (la roue
     crantée le masque).</p>
-    <p><b>Découvert à venir</b> : si le solde projeté passe sous zéro d'ici douze mois, un bandeau le dit en haut du
-    Tableau de bord, avec la date et le point bas ; « Voir » amène la Projection du mois sur ce mois.</p>
+    <p><b>Découvert à venir</b> : si le solde projeté passe sous zéro ce mois-ci ou le suivant, un bandeau le dit en haut du
+    Tableau de bord, avec la date et le point bas ; « Voir » amène la Projection du mois sur ce mois. Pour regarder
+    plus loin, ou moins : ${reglage("alertes", "Alertes")}.</p>
     <p><b>Revenus à venir</b> : tant que le journal n'est pas importé jusqu'à la fin du mois, les salaires du mois manquent
     aux graphiques. « Revenus, dépenses et solde du compte », « Excédent ou déficit », « Les douze mois » et « Le rythme
     de l'année » montrent donc, en vert, les revenus récurrents encore attendus (après le dernier relevé du compte,

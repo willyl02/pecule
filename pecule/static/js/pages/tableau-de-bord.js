@@ -20,6 +20,7 @@ import "../cartes/projets.js";
 import "../cartes/prevision.js";
 import "../cartes/libres.js";
 import "../cartes/assistant.js";
+import { deposer as deposerFiches } from "./fiches-de-paie.js";
 import { importer } from "./importer.js";
 
 export { HAUTEUR_MAX, HAUTEUR_MIN, hauteurEnMots, LARGEURS } from "../cartes/vue.js";
@@ -32,6 +33,7 @@ const IMPORTS = [
   { id: "eau", libelle: "Facture d'eau", aide: "Facture d'eau en PDF", accept: ".pdf,application/pdf", icone: "receipt" },
   { id: "electricite", libelle: "Facture d'électricité", aide: "Facture d'électricité en PDF", accept: ".pdf,application/pdf", icone: "receipt" },
   { id: "impots", libelle: "Impôts et taxes", aide: "Avis d'impôt sur le revenu, taxe foncière, déchets (PDF)", accept: ".pdf,application/pdf", icone: "receipt" },
+  { id: "paie", libelle: "Bulletins de paie", aide: "Tes PDF, ou l'archive .zip de ton coffre-fort de paie", accept: ".pdf,.zip,application/pdf,application/zip", icone: "wallet" },
 ];
 
 function barreImports() {
@@ -45,21 +47,28 @@ function brancherImports(page) {
   const barre = page.querySelector(".tb-imports");
   const champ = barre.querySelector("#tb-fichiers");
   // L'envoi part ici même, dans l'événement ; la page Importer s'ouvre une fois les fichiers lus
-  const lire = (fichiers) => {
+  const aide = barre.querySelector(".tb-imports-aide"), invite = aide.textContent;
+  const occuper = (oui, texte) => {
+    barre.classList.toggle("lecture", oui);
+    barre.querySelectorAll("[data-import]").forEach((b) => { b.disabled = oui; });
+    aide.textContent = texte;
+  };
+  const lire = (fichiers, quoi = null) => {
     const nombre = fichiers.length;
     if (!nombre) return;
-    importer(fichiers);
-    barre.classList.add("lecture");
-    barre.querySelectorAll("[data-import]").forEach((b) => { b.disabled = true; });
-    barre.querySelector(".tb-imports-aide").textContent = `Lecture de ${nombre > 1 ? `tes ${nombre} fichiers` : "ton fichier"}…`;
+    if (quoi === "paie" || [...fichiers].every((f) => /\.zip$/i.test(f.name))) {
+      deposerFiches(fichiers).catch((err) => { api.toast(err.message, "erreur"); occuper(false, invite); });
+    } else importer(fichiers);
+    occuper(true, `Lecture de ${nombre > 1 ? `tes ${nombre} fichiers` : "ton fichier"}…`);
   };
   barre.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-import]");
     if (!b) return;
     champ.accept = IMPORTS.find((x) => x.id === b.dataset.import).accept;
+    champ.dataset.quoi = b.dataset.import;
     champ.click();
   });
-  champ.addEventListener("change", () => { lire(champ.files); champ.value = ""; });
+  champ.addEventListener("change", () => { lire(champ.files, champ.dataset.quoi); champ.value = ""; });
   barre.addEventListener("dragover", (ev) => { ev.preventDefault(); barre.classList.add("survol"); });
   barre.addEventListener("dragleave", () => barre.classList.remove("survol"));
   barre.addEventListener("drop", (ev) => {
@@ -76,7 +85,8 @@ function bandeauAlerte(zone, a) {
   zone.innerHTML = `<div class="tb-alerte-decouvert${a.depasse ? " tb-alerte-forte" : ""}" role="alert">${icone("warning")}
     <p>Découvert prévu : le compte passerait sous zéro le <b>${jour(a.date)} ${a.date.slice(0, 4)}</b>, jusqu'à
       <b class="montant">${euros(a.point_bas)}</b> le ${jour(a.point_bas_le)}${a.depasse ? ", au-delà du découvert autorisé" : ""}.</p>
-    <button type="button" class="btn" data-mois="${a.mois}">Voir ${mois}</button></div>`;
+    <button type="button" class="btn" data-mois="${a.mois}">Voir ${mois}</button>
+    <a class="btn btn-ghost icon-btn" href="#/reglages?section=alertes" title="Choisir quand être prévenu">${icone("settings", "Choisir quand être prévenu")}</a></div>`;
   zone.querySelector("button").addEventListener("click", () => {
     if (!allerAuMois(a.mois)) api.toast("Ajoute la tuile « Projection du mois » (Modifier la vue) pour voir ce mois.", "info");
   });

@@ -7,10 +7,10 @@ from datetime import date
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from .. import banque, personnes, tuiles, vues
+from .. import alertes, banque, personnes, tuiles, vues
 from .. import tableau_de_bord as T
 from ..personnes import Personne
-from ..projection import alerte_decouvert, projeter
+from ..projection import projeter
 from .securite import conn, personne
 
 routeur = APIRouter(dependencies=[Depends(personne)])
@@ -28,7 +28,7 @@ def tableau_de_bord(annee: int, c: sqlite3.Connection = Depends(conn), qui: Pers
     return {"compte": compte, "comptes": [r[0] for r in c.execute("SELECT nom FROM comptes ORDER BY ordre, id")],
             "indicateurs": T.indicateurs(c, annee), "douze_mois": T.douze_mois(c, annee, compte),
             "rapprochement": T.rapprochement(c, compte), "projection": projeter(c, compte, date.today()),
-            "alerte": alerte_decouvert(c, compte, date.today()),
+            "alerte": alertes.decouvert(c, compte, date.today(), qui.id),
             "adresse_banque": personnes.preference(c, qui.id, "adresse_banque"), "soldes_banque": banque.soldes(c)}
 
 

@@ -104,6 +104,14 @@ def test_an_dernier_glisser_synchroniser_et_alerte_decouvert(ouvrir, tmp_path):
     base.commit()
     base.close()
     page.reload()
+    page.wait_for_selector("#tb-sous-titre b")                            # mars est trop loin : rien, sauf si on le demande
+    assert page.locator("#tb-alerte .tb-alerte-decouvert").count() == 0
+    page.goto(f"{page.url.split('#')[0]}#/reglages?section=alertes")
+    assert page.is_checked("#al-form [name=decouvert][value='1']") and page.locator("#al-form [name=genre]:checked").count() == 9
+    page.check("#al-form [name=decouvert][value='3']")
+    page.wait_for_selector(".toast >> text=Alertes enregistrées")
+    capturer("reglages-alertes")
+    page.goto(f"{page.url.split('#')[0]}#/tableau-de-bord")
     page.wait_for_selector("#tb-alerte .tb-alerte-decouvert")
     texte = page.inner_text("#tb-alerte")
     assert "10 mars 2027" in texte and "au-delà du découvert autorisé" in texte

@@ -9,7 +9,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, timedelta
 
-from . import actions, banque_journal, journal, personnes, referentiels
+from . import actions, alertes, banque_journal, journal, personnes, referentiels
 from .db import transaction
 from .tableau_de_bord import compte_suivi
 
@@ -70,4 +70,4 @@ def etat(conn: sqlite3.Connection, aujourdhui: date, personne_id: int | None = N
     return {"seuil": limite, "seuils": list(SEUILS), "releves": sorted(retards, key=lambda r: -r["jours"]),
             "en_retard": sorted(en_retard, key=lambda r: -r["jours"]),
             "jours": max((r["jours"] for r in en_retard), default=0),
-            "montrer": bool(en_retard) and not (reporte and aujourdhui.isoformat() < reporte)}
+            "montrer": bool(en_retard) and alertes.montre(conn, personne_id, "import") and not (reporte and aujourdhui.isoformat() < reporte)}
