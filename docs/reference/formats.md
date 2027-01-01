@@ -132,3 +132,36 @@ Exemple inventé :
 La feuille *Import CSV* acceptait un relevé collé en colonnes A:E (date, libellé, débit, crédit, montant signé)
 puis `TransfererVersJournal`. Net = montant signé s'il existe, sinon `+|crédit|`, sinon `−|débit|`. Cette voie est
 remplacée par l'import de fichiers ; Pécule ne la reprend pas.
+
+## 5. Les autres banques (Pécule, 0.35.0)
+
+`imports/formats.py`. Rien n'y est propre à une banque : le contenu décide, pas le nom du fichier. Un fichier peut porter
+plusieurs comptes, il donne alors plusieurs relevés.
+
+| Format | Reconnu à | Compte | Période |
+|---|---|---|---|
+| OFX (1 et 2), QFX | `<OFX>` | `ACCTID` | `DTSTART` / `DTEND` |
+| QIF | `!Type:`, `!Account` | le nom du compte, s'il est écrit | celle des opérations |
+| CAMT.053 (et .052) | `BkToCstmr…` | IBAN ou autre identifiant | `FrToDt` |
+| CSV, texte tabulé, classeur `.xlsx` (première feuille) | ses colonnes | une colonne, une ligne au-dessus, ou le nom du fichier | celle des opérations |
+
+**Un tableau** se lit à partir de la première ligne où l'on trouve une date, et un montant ou un débit et un crédit ; les
+noms de colonnes sont comparés sans accents, casse ni parenthèses. Séparateur `;`, tabulation, `,` ou `|` ; UTF-8, UTF-16
+ou Windows-1252. Plusieurs tableaux à la suite sont plusieurs comptes. Sans en-têtes, la date, les montants et le libellé
+se reconnaissent à leur contenu.
+
+- **Dates** : `JJ/MM/AAAA`, `AAAA-MM-JJ`, `AAAAMMJJ` ; `MM/JJ/AAAA` si la colonne entière ne se lit qu'ainsi.
+- **Montants** : le signe décimal est celui qui précède un ou deux chiffres en fin de montant, le plus souvent dans le
+  fichier. Un montant sans signe suit la colonne « débit / crédit » s'il y en a une. Les frais sont ajoutés à la dépense.
+- **Libellé** : le détail remplace un libellé qu'il prolonge, et complète un libellé passe-partout (« PRLV SEPA »).
+- **Laissées de côté, et dites** : les lignes en attente ou annulées, dans une autre monnaie, sans montant.
+- Une date ou un montant illisible arrête le fichier, avec le numéro de la ligne : rien ne se perd en silence.
+- Le **solde** annoncé est montré dans l'aperçu.
+
+**Le compte qui reçoit** : celui dont le numéro est déclaré (un IBAN contient le numéro), sinon celui choisi la dernière
+fois pour ce numéro ou ce genre de fichier, sinon le seul compte courant s'il n'a encore reçu aucun relevé. Autrement
+l'aperçu le demande : un compte, un livret ou un nouveau compte. Le choix est gardé avec l'import (`imports.compte_id`,
+`empreinte`), comme le sens des montants quand on les a retournés (`inverse`).
+
+**Doublons** : d'un format à l'autre le libellé change. Une ligne est connue si le compte a déjà, ce jour-là, une opération
+du même montant qui n'a pas servi ; la référence, à la même date et au même montant, départage deux achats identiques.

@@ -6,6 +6,8 @@ import { dateCourte, echapper, euros } from "../format.js";
 import { icone } from "../icones.js";
 import { montrerResume } from "../resume-import.js";
 
+/** Les fichiers de relevé que Pécule sait lire (pecule/imports/formats.py). */
+export const FICHIERS_LUS = ".csv,.tsv,.txt,.ofx,.qfx,.qif,.xml,.xlsx,text/csv";
 const pluriel = (n, mot, pl = `${mot}s`) => `${n.toLocaleString("fr-FR")} ${n > 1 ? pl : mot}`;
 const echec = (err) => api.toast(err.message, "erreur");
 
@@ -28,26 +30,55 @@ function badgeCouverture(f) {
     case "CONTIGU": return `<span class="im-badge bon">${icone("check")}Fait suite au précédent</span>`;
     case "JOINTIF": return `<span class="im-badge bon">${icone("check")}Reprend le dernier jour chargé</span>`;
     case "RECOUVREMENT": return `<span class="im-badge">${pluriel(f.jours, "jour")} déjà chargé${f.jours > 1 ? "s" : ""} : les lignes connues sont ignorées</span>`;
+    case "ECART": return `<span class="im-badge">Rien pendant ${pluriel(f.jours, "jour")} avant ce fichier : normal si le compte n'a pas bougé</span>`;
     case "TROU": return `<span class="im-badge trou">${icone("warning")}<span>${pluriel(f.jours, "jour")} manquant${f.jours > 1 ? "s" : ""} : retélécharge à partir du ${dateCourte(joursAvant(f.debut, f.jours))}</span></span>`;
     default: return "";
   }
 }
 
-function carteFichier(f) {
+/** Où va le relevé : les comptes, les livrets, ou un compte à créer. */
+function choixDuCompte(f, destinations) {
+  const groupes = Map.groupBy(destinations, (d) => d.genre);
+  const nouveau = f.destination?.startsWith("nouveau:") ? f.destination : null;
+  const option = (valeur, nom) => `<option value="${echapper(valeur)}"${valeur === (f.destination || "") ? " selected" : ""}>${echapper(nom)}</option>`;
+  return `<div class="im-ou"><label>Va sur
+      <select data-ou="${f.cle}">${f.destination ? "" : option("", "Choisis le compte…")}
+        ${nouveau ? option(nouveau, `${nouveau.slice(8)} (nouveau)`) : ""}
+        ${[...groupes].map(([genre, liste]) => `<optgroup label="${echapper(genre)}">${liste.map((d) => option(d.valeur, d.nom)).join("")}</optgroup>`).join("")}
+        <option value="nouveau">Nouveau compte…</option></select></label>
+      <form class="im-nouveau" data-nouveau="${f.cle}" hidden><input type="text" name="nom" required maxlength="60" aria-label="Nom du nouveau compte"
+        placeholder="Nom du compte" value="${echapper(f.etiquette || "")}"><button class="btn btn-ghost" type="submit">Créer ce compte</button></form></div>`;
+}
+
+/** Ce que Pécule a compris d'un fichier d'une autre banque : quelques lignes, le solde, ce qui reste de côté. */
+function compris(f) {
+  const cote = Object.entries(f.ignorees).map(([raison, n]) => `${pluriel(n, "ligne")} ${raison}, laissée${n > 1 ? "s" : ""} de côté`);
+  return `<ul class="im-exemples" aria-label="Exemples de lignes lues">${f.exemples.map((e) => `<li><span>${dateCourte(e.date)}</span>
+        <span>${echapper(e.libelle)}</span><b class="montant">${euros(e.montant, { signe: true })}</b></li>`).join("")}</ul>
+      ${f.solde === null ? "" : `<p class="im-chiffres">Solde annoncé par la banque : <b class="montant">${euros(f.solde)}</b> au ${dateCourte(f.solde_au)}</p>`}
+      ${cote.length ? `<p class="im-chiffres">${cote.join(" · ")}</p>` : ""}
+      ${f.signe_douteux || f.inverse ? `<p class="im-chiffres">${f.inverse ? "Montants retournés." : "Plus d'entrées que de sorties."}
+        <button class="btn-lien" type="button" data-inverser="${f.cle}">${f.inverse ? "Remettre les signes du fichier" : "Les signes sont à l'envers"}</button></p>` : ""}`;
+}
+
+function carteFichier(f, destinations) {
   if (f.erreur && !f.genre) {
     return `<li class="im-fichier erreur"><div class="im-titre">${icone("warning")}<b>${echapper(f.nom)}</b></div>
       <p class="im-erreur">${echapper(f.erreur)}</p></li>`;
   }
   const periode = `du ${dateCourte(f.debut)} au ${dateCourte(f.fin)}`;
-  const quoi = f.genre === "paypal" ? "PayPal" : `${echapper(f.source)} → <b>${echapper(f.compte || "?")}</b>`;
-  const details = f.erreur ? `<p class="im-erreur">${echapper(f.erreur)}</p>` : `
+  const quoi = f.genre === "paypal" ? "PayPal" : f.modifiable ? `${echapper(f.format || "Relevé")} · ${pluriel(f.lues, "opération")}`
+    : `${echapper(f.source)} → <b>${echapper(f.compte || "?")}</b>`;
+  const details = f.erreur ? `<p class="im-erreur">${echapper(f.erreur)}</p>` : f.question ? `
+      <p class="im-question">${icone("info")}${echapper(f.question)}</p>${choixDuCompte(f, destinations)}${compris(f)}` : `
+      ${f.modifiable ? choixDuCompte(f, destinations) + compris(f) : ""}
       <p class="im-chiffres"><b>${pluriel(f.nouvelles, "ligne nouvelle", "lignes nouvelles")}</b>${
         f.nouvelles ? ` (${euros(f.montant)}${f.genre === "paypal" ? " d'achats" : ""})` : ""}${
         f.connues ? ` · ${pluriel(f.connues, "déjà présente", "déjà présentes")}${f.connues_par_reference ? `, dont ${f.connues_par_reference} par référence` : ""}` : ""}${
         f.corrigees ? ` · ${pluriel(f.corrigees, "libellé de la banque corrigé", "libellés de la banque corrigés")}` : ""}${
         f.a_classer ? ` · <span class="im-a-classer">${f.a_classer} à classer</span>` : ""}</p>
       ${badgeCouverture(f)}`;
-  return `<li class="im-fichier${f.erreur ? " erreur" : ""}${f.statut === "TROU" ? " trou" : ""}">
+  return `<li class="im-fichier${f.erreur ? " erreur" : ""}${f.question ? " question" : ""}${f.statut === "TROU" ? " trou" : ""}">
       <div class="im-titre">${icone(f.genre === "carte" ? "card" : f.genre === "paypal" ? "receipt" : "list")}<b>${echapper(f.nom)}</b></div>
       <p class="im-source">${quoi} · ${periode}</p>${details}</li>`;
 }
@@ -116,13 +147,13 @@ export async function importer(fichiers) {
 
 export async function afficher(conteneur, parametres) {
   conteneur.innerHTML = `<div class="head"><div><h1>Importer</h1>
-      <p class="head-sub">Dépose les relevés du compte, des cartes et de PayPal (plusieurs à la fois) : Pécule montre
-        d'abord ce qu'il va ajouter, puis importe après une sauvegarde. Une facture ou un avis en PDF est lu pour
-        pré-remplir sa page.</p></div></div>
+      <p class="head-sub">Dépose les relevés de tes comptes, de tes cartes et de PayPal, de n'importe quelle banque (plusieurs à
+        la fois) : Pécule montre d'abord ce qu'il va ajouter, puis importe après une sauvegarde. Une facture ou un avis en PDF
+        est lu pour pré-remplir sa page.</p></div></div>
     <label class="im-depot" id="im-depot">
-      <input type="file" multiple accept=".csv,text/csv,.pdf,application/pdf" hidden>
+      <input type="file" multiple accept="${FICHIERS_LUS},.pdf,application/pdf" hidden>
       ${icone("upload")}<b>Dépose tes relevés ici, ou clique pour les choisir</b>
-      <small>Compte : <code>operations_numéro_JJMMAAAA_JJMMAAAA.csv</code> · Carte : <code>facturettes_NNNN_JJMMAAAA_JJMMAAAA.csv</code> ·
+      <small>Relevés : <code>.csv</code> <code>.ofx</code> <code>.qif</code> <code>.xlsx</code> ou <code>.xml</code> (CAMT.053) ·
         PayPal : <code>Download.csv</code> · Factures d'eau, d'électricité, avis d'impôt : <code>.pdf</code></small>
     </label>
     <section id="im-documents" aria-live="polite"></section>
@@ -140,20 +171,42 @@ export async function afficher(conteneur, parametres) {
 
   const rechargerJournal = async () => { journal.innerHTML = journalDesImports(await api.get("/api/imports")); };
 
-  const montrer = (apercu) => {
-    const enErreur = apercu.fichiers.some((f) => f.erreur);
+  const montrer = (apercu, choix = {}) => {
+    const enErreur = apercu.fichiers.some((f) => f.erreur), aChoisir = apercu.fichiers.some((f) => f.question);
     const nouvelles = apercu.fichiers.reduce((s, f) => s + (f.nouvelles || 0), 0);
     const trous = apercu.fichiers.filter((f) => f.statut === "TROU" && f.genre !== "paypal").length;
     zone.innerHTML = `<div class="card im-carte">
         <h2>Aperçu : ${pluriel(apercu.fichiers.length, "fichier")}</h2>
-        <ul class="im-fichiers">${apercu.fichiers.map(carteFichier).join("")}</ul>
+        <ul class="im-fichiers">${apercu.fichiers.map((f) => carteFichier(f, apercu.destinations)).join("")}</ul>
         ${enErreur ? `<p class="im-erreur">${icone("warning")}Un fichier est en erreur : rien ne sera importé. Corrige-le (ou retire-le), puis dépose à nouveau.</p>` : ""}
         ${trous && !enErreur ? `<p class="im-attention">${icone("warning")}Des jours manquent entre le dernier relevé chargé et celui-ci : ils ne seront jamais importés si tu continues.</p>` : ""}
         <div class="inline-actions">
-          <button class="btn btn-primary" type="button" data-importer ${enErreur ? "disabled" : ""}>Importer ${pluriel(nouvelles, "ligne")}</button>
+          <button class="btn btn-primary" type="button" data-importer ${enErreur || aChoisir ? "disabled" : ""}>${aChoisir && !enErreur ? "Choisis d'abord le compte" : `Importer ${pluriel(nouvelles, "ligne")}`}</button>
           <button class="btn btn-ghost" type="button" data-annuler>Annuler</button>
         </div></div>`;
     zone.querySelector("[data-annuler]").addEventListener("click", () => { zone.innerHTML = ""; });
+    const choisir = async (cle, valeurs) => {       // l'aperçu refait avec ce choix, et le curseur laissé où il était
+      const voulus = { ...choix, [cle]: { ...choix[cle], ...valeurs } };
+      try {
+        montrer(await api.post(`/api/imports/${encodeURIComponent(apercu.id)}/choix`, voulus), voulus);
+      } catch (err) { echec(err); montrer(apercu, choix); }
+      zone.querySelector(`[data-ou="${cle}"]`)?.focus();
+    };
+    zone.querySelectorAll("[data-ou]").forEach((s) => s.addEventListener("change", () => {
+      const formulaire = zone.querySelector(`[data-nouveau="${s.dataset.ou}"]`);
+      formulaire.hidden = s.value !== "nouveau";
+      if (s.value === "nouveau") formulaire.elements.nom.focus();
+      else if (s.value) choisir(s.dataset.ou, { destination: s.value });
+    }));
+    zone.querySelectorAll("[data-nouveau]").forEach((f) => f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nom = f.elements.nom.value.trim();
+      if (nom) choisir(f.dataset.nouveau, { destination: `nouveau:${nom}` });
+    }));
+    zone.querySelectorAll("[data-inverser]").forEach((b) => b.addEventListener("click", () => {
+      const f = apercu.fichiers.find((x) => x.cle === b.dataset.inverser);
+      choisir(f.cle, { inverse: !f.inverse, ...(f.destination ? { destination: f.destination } : {}) });
+    }));
     const bouton = zone.querySelector("[data-importer]");
     bouton.addEventListener("click", async () => {
       bouton.disabled = true;

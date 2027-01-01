@@ -241,13 +241,26 @@ def compte_pour_carte(conn: sqlite3.Connection, numero: str) -> str | None:
     return ligne["nom"] if ligne else None
 
 
+def _meme_numero(a: str, b: str) -> bool:
+    """Le même compte : mêmes caractères (zéros de tête à part), ou un IBAN qui contient le numéro."""
+    a, b = _numero(a), _numero(b)
+    if not a.strip("0") or not b.strip("0"):
+        return False
+    court, long = sorted((a, b), key=len)
+    return a.lstrip("0") == b.lstrip("0") or (len(court) >= 8 and long[:2].isalpha() and len(long) >= 15 and court in long)
+
+
+def compte_au_numero(conn: sqlite3.Connection, numero_compte: str | None) -> str | None:
+    """Le compte déclaré avec ce numéro, ou None."""
+    return next((r["nom"] for r in conn.execute(
+        "SELECT nom, numero_compte FROM comptes WHERE numero_compte IS NOT NULL ORDER BY ordre, id")
+        if _meme_numero(r["numero_compte"], numero_compte or "")), None)
+
+
 def compte_courant(conn: sqlite3.Connection, numero_compte: str | None = None) -> str | None:
     """Le compte dont le numéro correspond (espaces et casse ignorés) ; sinon l'unique compte courant ; sinon None."""
-    voulu = _numero(numero_compte)
-    if voulu:
-        for r in conn.execute("SELECT nom, numero_compte FROM comptes WHERE numero_compte IS NOT NULL ORDER BY ordre, id"):
-            if _numero(r["numero_compte"]) == voulu:
-                return r["nom"]
+    if trouve := compte_au_numero(conn, numero_compte):
+        return trouve
     courants = conn.execute("SELECT nom FROM comptes WHERE nature = 'courant' ORDER BY ordre, id").fetchall()
     return courants[0]["nom"] if len(courants) == 1 else None
 

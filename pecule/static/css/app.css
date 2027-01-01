@@ -459,6 +459,19 @@ body.installation .main { border-left: 0; }
 .im-source, .im-chiffres { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); }
 .im-chiffres { margin-bottom: 6px; font-variant-numeric: tabular-nums; }
 .im-a-classer { color: var(--warn); font-weight: 500; }
+.im-fichier.question { border-color: var(--accent); }
+.im-question { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 14px; font-weight: 500; }
+.im-question svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
+.im-ou, .im-nouveau { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.im-ou { margin: 8px 0; font-size: 14px; color: var(--ink-2); }
+.im-ou label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.im-ou select { max-width: 100%; }
+.im-nouveau[hidden] { display: none; }
+.im-exemples { list-style: none; margin: 6px 0 8px; padding: 0 0 0 10px; border-left: 2px solid var(--hair); font-size: 13.5px; }
+.im-exemples li { display: flex; gap: 10px; padding: 2px 0; }
+.im-exemples li span:first-child { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.im-exemples li span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.im-exemples li b { flex: none; font-weight: 500; font-variant-numeric: tabular-nums; }
 .im-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 12.5px;
   background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hair); color: var(--ink-2); }
 .im-badge svg { width: 14px; height: 14px; flex: none; }

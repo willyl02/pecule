@@ -12,7 +12,9 @@ _DATE = re.compile(r"^(\d{1,4})[/.-](\d{1,2})[/.-](\d{1,4})$")
 
 
 def texte(contenu: bytes) -> str:
-    """UTF-8 avec ou sans BOM, sinon Windows-1252 (un CSV réenregistré par Excel)."""
+    """UTF-8 avec ou sans BOM, UTF-16 (le « texte Unicode » d'Excel), sinon Windows-1252 (un CSV réenregistré par Excel)."""
+    if contenu[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return contenu.decode("utf-16", errors="replace")
     if contenu.startswith(b"\xef\xbb\xbf"):
         return contenu[3:].decode("utf-8", errors="replace")
     try:

@@ -28,6 +28,17 @@ async def apercu(fichiers: list[UploadFile] = File(...), c: sqlite3.Connection =
     return (await run_in_threadpool(pipeline.preparer, c, lus)).en_dict()
 
 
+class Choix(BaseModel):
+    destination: str | None = None        # « compte:3 », « livret:2 » ou « nouveau:Nom du compte »
+    inverse: bool | None = None
+
+
+@routeur.post("/imports/{apercu_id}/choix")
+def choisir(apercu_id: str, corps: dict[str, Choix], c: sqlite3.Connection = Depends(conn)) -> dict:
+    """Le compte de chaque relevé (clé donnée par l'aperçu) : rend l'aperçu refait, rien n'est écrit."""
+    return pipeline.choisir(c, apercu_id, {k: v.model_dump(exclude_none=True) for k, v in corps.items()}).en_dict()
+
+
 @routeur.post("/imports/{apercu_id}/executer")
 def executer(apercu_id: str, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
     resultat = pipeline.executer(c, qui.id, apercu_id)

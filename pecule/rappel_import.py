@@ -50,6 +50,9 @@ def _releves(conn: sqlite3.Connection) -> dict[str, str]:
                                     " AND fin IS NOT NULL GROUP BY lower(source)"):
         nom = referentiels.compte_pour_carte(conn, source.split()[-1]) or source
         dates[nom] = max(fin, dates.get(nom, ""))
+    for nom, fin in conn.execute("SELECT c.nom, max(i.fin) FROM imports i JOIN comptes c ON c.id = i.compte_id"     # les autres banques
+                                 " WHERE c.nature <> 'carte' AND i.fin IS NOT NULL GROUP BY c.id"):
+        dates.setdefault(nom, fin)
     return dates
 
 

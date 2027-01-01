@@ -51,3 +51,38 @@ class Deduplicateur:
         ref = _reference(ligne.reference)
         if ref:
             self.references.add(ref)
+
+
+class DeduplicateurSouple:
+    """Pour les fichiers des autres banques. Le libellé change d'un format à l'autre et la référence d'un téléchargement à
+    l'autre : une ligne est déjà connue si le compte a, ce jour-là, une opération de ce montant qui n'a pas encore servi.
+    La référence, quand elle est au journal à la même date et au même montant, départage deux achats identiques."""
+
+    def __init__(self, conn: sqlite3.Connection, compte: str, lignes: list[LigneBanque]):
+        self.par_reference: Counter = Counter()
+        self.decompte: Counter = Counter()
+        if not lignes:
+            return
+        du_fichier = {(_reference(l.reference), l.date.isoformat(), l.montant) for l in lignes if _reference(l.reference)}
+        for jour, type_, montant, reference in conn.execute(
+                "SELECT date, type, montant, reference FROM releve WHERE compte = ? AND date BETWEEN ? AND ?",
+                (compte, min(l.date for l in lignes).isoformat(), max(l.date for l in lignes).isoformat())):
+            cle = (_reference(reference), jour, -montant if type_ == "Dépense" else montant)
+            if cle in du_fichier:
+                self.par_reference[cle] += 1
+            else:
+                self.decompte[cle[1:]] += 1
+
+    def connue(self, ligne: LigneBanque) -> str | None:
+        """« reference », « denombrement » ou None (ligne nouvelle)."""
+        cle = (_reference(ligne.reference), ligne.date.isoformat(), ligne.montant)
+        if self.par_reference[cle] > 0:
+            self.par_reference[cle] -= 1
+            return "reference"
+        if self.decompte[cle[1:]] > 0:
+            self.decompte[cle[1:]] -= 1
+            return "denombrement"
+        return None
+
+    def ajouter(self, ligne: LigneBanque) -> None:
+        """Rien à retenir : deux lignes identiques d'un même fichier sont deux opérations."""

@@ -119,10 +119,12 @@ def test_apercu_ne_sert_qu_une_fois(conn, foyer, qui):
 
 def test_erreurs_dans_l_apercu_et_import_refuse(conn, qui):
     apercu = preparer(conn, [csv_compte(NUMERO, *MARS, dix_lignes()), ("notes.txt", b"rien")])
-    assert "compte courant" in apercu.fichiers[0].erreur      # aucun compte courant déclaré
+    assert NUMERO in apercu.fichiers[0].question              # aucun compte déclaré : il faut dire où il va
     assert "pas un relevé reconnu" in apercu.fichiers[1].erreur
     with pytest.raises(ValueError, match="erreur"):
         executer(conn, qui, apercu.id)
+    with pytest.raises(ValueError, match="Choisis d'abord le compte"):
+        executer(conn, qui, preparer(conn, [csv_compte(NUMERO, *MARS, dix_lignes())]).id)
     assert compter_operations(conn) == 0
 
 

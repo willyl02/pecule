@@ -166,7 +166,7 @@ def test_page_importer_un_livret_ne_va_jamais_au_journal(base, tmp_path, monkeyp
     pipeline.executer(base, None, compte.id)
     n = base.execute("SELECT count(*) FROM operations").fetchone()[0]
     inconnu = pipeline.preparer(base, [(ANNEE, MOUVEMENTS)])                    # un numéro jamais vu : pas le compte
-    assert "Épargne" in inconnu.fichiers[0].erreur
+    assert inconnu.fichiers[0].question and inconnu.fichiers[0].destination is None
     l = _livret(base)
     _importer(base, l)
     lu = pipeline.preparer(base, [(ANNEE, MOUVEMENTS)])

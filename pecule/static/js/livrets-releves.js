@@ -125,7 +125,7 @@ export async function importerReleves(fichiers, livrets, apres) {
 
 /** Le bouton de choix des fichiers ; à brancher avec `brancherImport`. */
 export const boutonImport = (classe = "btn btn-primary") => `<label class="${classe} ep-importer">${icone("upload")}Importer les relevés de la banque
-  <input type="file" multiple accept=".csv,text/csv"></label>`;
+  <input type="file" multiple accept=".csv,.tsv,.txt,.ofx,.qfx,.qif,.xml,.xlsx,text/csv"></label>`;
 
 export function brancherImport(zone, livrets, apres) {
   const choix = zone.querySelector(".ep-importer input");

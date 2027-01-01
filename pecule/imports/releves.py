@@ -63,6 +63,13 @@ class Releve:
     debut: Date
     fin: Date
     lignes: list = field(default_factory=list)
+    # pour les fichiers des autres banques (formats.py)
+    format: str = ""                              # « CSV », « OFX »… ; vide pour les exports lus d'après leur nom
+    periode_sure: bool = True                     # la période est écrite, pas déduite des opérations
+    solde: tuple[int, Date] | None = None         # celui que la banque annonce
+    ignorees: dict[str, int] = field(default_factory=dict)       # raison → lignes laissées de côté
+    etiquette: str = ""                           # le nom du compte, tel que le fichier l'écrit
+    empreinte: str = ""                           # pour retrouver le compte choisi la fois d'avant
 
 
 class ReleveInconnu(Exception):
@@ -177,8 +184,16 @@ def _lignes_paypal(nom: str, contenu: str) -> list[LignePayPal]:
 
 
 def reconnaitre(nom_fichier: str, contenu: bytes) -> Releve:
-    """Reconnaît le relevé et lit ses lignes ; lève ReleveInconnu ou LigneIllisible."""
+    """Reconnaît le relevé (le premier, si le fichier en porte plusieurs) et lit ses lignes."""
+    return reconnaitre_tous(nom_fichier, contenu)[0]
+
+
+def reconnaitre_tous(nom_fichier: str, contenu: bytes) -> list[Releve]:
+    """Reconnaît les relevés du fichier, un par compte, et lit leurs lignes ; lève ReleveInconnu ou LigneIllisible."""
+    from . import formats
     nom = PurePath(nom_fichier).name
+    if formats.est_standard(contenu):
+        return formats.lire(nom, contenu) or _inconnu(nom)
     texte = lecture.texte(contenu)
     d_apres_nom = _lire_nom(nom)
     if d_apres_nom:
@@ -187,13 +202,20 @@ def reconnaitre(nom_fichier: str, contenu: bytes) -> Releve:
         if genre is None:
             genre = "carte" if len(numero) == 4 and _que_des_paiements_carte(texte) else "compte"
         source = f"Compte {numero}" if genre == "compte" else f"Carte {numero}"
-        return Releve(nom, genre, source, numero, debut, fin, lignes)
+        if lignes or not (autres := formats.lire(nom, contenu)):      # un nom du même genre, d'autres colonnes
+            return [Releve(nom, genre, source, numero, debut, fin, lignes)]
+        return autres
     premiere = next(iter(texte.splitlines()), "")
     if _est_paypal(premiere):
         lignes = _lignes_paypal(nom, texte)
         if not lignes:
             raise ReleveInconnu(f"Le relevé PayPal « {nom} » ne contient aucune opération lisible.")
         dates = [l.date for l in lignes]
-        return Releve(nom, "paypal", "PayPal", "", min(dates), max(dates), lignes)
-    raise ReleveInconnu(f"« {nom} » n'est pas un relevé reconnu. Pécule attend un fichier nommé {FORMATS_ATTENDUS}, "
-                        "ou un relevé PayPal (son en-tête commence par Date, Heure, Fuseau horaire).")
+        return [Releve(nom, "paypal", "PayPal", "", min(dates), max(dates), lignes)]
+    return formats.lire(nom, contenu) or _inconnu(nom)
+
+
+def _inconnu(nom: str):
+    raise ReleveInconnu(f"« {nom} » n'est pas un relevé reconnu. Pécule lit les exports OFX, QIF et CAMT.053, les CSV et les "
+                        "classeurs Excel qui ont une colonne de date, un libellé et un montant (ou un débit et un crédit), et "
+                        f"le relevé PayPal. Il reconnaît aussi, d'après leur nom, {FORMATS_ATTENDUS}.")

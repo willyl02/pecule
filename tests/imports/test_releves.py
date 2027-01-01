@@ -48,10 +48,18 @@ def test_nom_avec_suffixe_de_telechargement():
     assert (r.genre, r.fin) == ("compte", date(2026, 1, 31))
 
 
-def test_nom_inconnu_donne_les_formats_attendus():
-    _, contenu = csv_compte("00000000001", *JANVIER, [ligne_fictive()])
+def test_fichier_renomme_se_lit_par_ses_colonnes():
+    """Les mêmes lignes, au mot près, que sous le nom donné par la banque ; seul le numéro du compte est perdu."""
+    nom, contenu = csv_compte("00000000001", *JANVIER, [ligne_fictive(reference="EXA1"), ligne_fictive(montant=241800)])
+    attendu, lu = reconnaitre(nom, contenu), reconnaitre("releve-janvier.csv", contenu)
+    assert lu.lignes == attendu.lignes and [l.libelle_complet for l in lu.lignes] == [l.libelle_complet for l in attendu.lignes]
+    assert (lu.genre, lu.numero, lu.format, lu.periode_sure) == ("compte", "", "CSV", False)
+
+
+def test_fichier_inconnu_donne_les_formats_attendus():
     with pytest.raises(ReleveInconnu) as e:
-        reconnaitre("releve-janvier.csv", contenu)
+        reconnaitre("notes.txt", b"Penser au pain ; et au lait\n")
+    assert "OFX, QIF et CAMT.053" in str(e.value)
     assert "<numéro de compte>_<JJMMAAAA>_<JJMMAAAA>.csv" in str(e.value)
     assert "carte_<NNNN>_<JJMMAAAA>_<JJMMAAAA>.csv" in str(e.value)
     assert "operations_<numéro de compte>" in str(e.value) and "facturettes_<NNNN>" in str(e.value)
@@ -85,10 +93,12 @@ def test_sans_mot_qui_le_dise_le_contenu_tranche():
     assert reconnaitre("export_00000000001_01012026_31012026.csv", carte).genre == "compte"
 
 
-def test_nom_avec_dates_sans_numero_refuse():
+def test_nom_avec_dates_sans_numero():
     _, contenu = csv_compte("00000000001", *JANVIER, [ligne_fictive()])
+    r = reconnaitre("operations_01012026_31012026.csv", contenu)
+    assert (r.numero, r.lignes) == ("", [ligne_fictive()])
     with pytest.raises(ReleveInconnu, match="n'est pas un relevé reconnu"):
-        reconnaitre("operations_01012026_31012026.csv", contenu)
+        reconnaitre("operations_01012026_31012026.csv", b"rien\n")
 
 
 def test_date_impossible_dans_le_nom_refusee():

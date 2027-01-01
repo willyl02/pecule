@@ -1,4 +1,4 @@
-"""Les relevés de la banque pour les livrets (le même CSV que pour le compte courant) : un fichier remplace, sur sa
+"""Les relevés de la banque pour les livrets (les mêmes fichiers que pour le compte courant) : un fichier remplace, sur sa
 période, les mouvements du livret ; le relire ne crée donc pas de doublon. `epargne` compte ces mouvements à la place de
 ceux du journal sur les jours couverts. Rien n'est écrit au journal : l'argent du foyer n'a pas bougé deux fois.
 """
@@ -10,9 +10,9 @@ import time
 from collections import Counter
 from datetime import date
 
-from . import actions, epargne, sauvegardes
+from . import actions, epargne, referentiels, sauvegardes
 from .db import transaction
-from .imports.releves import LigneIllisible, Releve, ReleveInconnu, reconnaitre
+from .imports.releves import LigneIllisible, Releve, ReleveInconnu, reconnaitre_tous
 
 DUREE = 30 * 60                                                  # secondes pendant lesquelles des fichiers lus attendent
 _LUS: dict[str, tuple[float, list[tuple[str, bytes]]]] = {}      # jeton → (expiration, fichiers)
@@ -55,24 +55,31 @@ def ecrire(conn: sqlite3.Connection, personne_id: int | None, livret_id: int, re
             conn.execute("DELETE FROM livrets_releves WHERE livret_id = ? AND debut >= ? AND fin <= ?", (livret_id, debut, fin))
             conn.execute("INSERT INTO livrets_releves (livret_id, debut, fin, importe_par) VALUES (?, ?, ?, ?)",
                          (livret_id, debut, fin, personne_id))
-        conn.execute("UPDATE livrets SET numero = NULL WHERE numero = ? AND id <> ?", (_numero(releve.numero), livret_id))
-        conn.execute("UPDATE livrets SET numero = ? WHERE id = ?", (_numero(releve.numero), livret_id))
+        if numero := _numero(releve.numero):
+            conn.execute("UPDATE livrets SET numero = NULL WHERE numero = ? AND id <> ?", (numero, livret_id))
+            conn.execute("UPDATE livrets SET numero = ? WHERE id = ?", (numero, livret_id))
         actions.noter(conn, personne_id, "relevé d'un livret importé", nom(livret))
     connues = (avant & Counter(lignes)).total()
     return {"nouvelles": len(lignes) - connues, "connues": connues}
 
 
-def _lire(conn: sqlite3.Connection, nom_fichier: str, contenu: bytes) -> tuple[Releve | None, str | None]:
-    try:
-        releve = reconnaitre(nom_fichier, contenu)
-    except (ReleveInconnu, LigneIllisible) as e:
-        return None, str(e)
-    if releve.genre != "compte":
-        return None, "C'est un relevé de carte ou de PayPal : dépose-le dans la page Importer."
-    for r in conn.execute("SELECT nom, numero_compte FROM comptes WHERE numero_compte IS NOT NULL"):
-        if _numero(r["numero_compte"]) == _numero(releve.numero):
-            return None, f"C'est le relevé du compte « {r['nom']} » : dépose-le dans la page Importer."
-    return releve, None
+def _lire(conn: sqlite3.Connection, fichiers: list[tuple[str, bytes]]) -> list[tuple[str, Releve | None, str | None]]:
+    """(fichier, relevé, erreur) de chaque relevé : un fichier qui porte plusieurs comptes en donne plusieurs."""
+    lus = []
+    for nom_fichier, contenu in fichiers:
+        try:
+            releves = reconnaitre_tous(nom_fichier, contenu)
+        except (ReleveInconnu, LigneIllisible) as e:
+            lus.append((nom_fichier, None, str(e)))
+            continue
+        for releve in releves:
+            erreur = None
+            if releve.genre != "compte":
+                erreur = "C'est un relevé de carte ou de PayPal : dépose-le dans la page Importer."
+            elif compte := referentiels.compte_au_numero(conn, releve.numero):
+                erreur = f"C'est le relevé du compte « {compte} » : dépose-le dans la page Importer."
+            lus.append((nom_fichier, None if erreur else releve, erreur))
+    return lus
 
 
 def preparer(conn: sqlite3.Connection, fichiers: list[tuple[str, bytes]]) -> dict:
@@ -82,8 +89,7 @@ def preparer(conn: sqlite3.Connection, fichiers: list[tuple[str, bytes]]) -> dic
     for cle in [c for c, (expire, _) in _LUS.items() if expire <= time.monotonic()]:
         _LUS.pop(cle)
     sortie = []
-    for nom_fichier, contenu in fichiers:
-        releve, erreur = _lire(conn, nom_fichier, contenu)
+    for nom_fichier, releve, erreur in _lire(conn, fichiers):
         if releve is None:
             sortie.append({"nom": nom_fichier, "erreur": erreur})
             continue
@@ -101,23 +107,22 @@ def preparer(conn: sqlite3.Connection, fichiers: list[tuple[str, bytes]]) -> dic
 
 
 def executer(conn: sqlite3.Connection, personne_id: int | None, jeton: str, choix: list[dict], aujourdhui: date) -> list[dict]:
-    """Importe les fichiers lus : `choix`, un par fichier et dans le même ordre, porte `livret_id` (None : laissé de côté)
+    """Importe les fichiers lus : `choix`, un par relevé lu et dans le même ordre, porte `livret_id` (None : laissé de côté)
     et, si la personne l'a donné, le `solde` affiché par la banque avec sa `date`."""
     entree = _LUS.get(jeton)
     if entree is None or entree[0] <= time.monotonic():
         _LUS.pop(jeton, None)
         raise ValueError("Ces relevés ont expiré ou ont déjà servi : choisis-les à nouveau.")
-    fichiers = entree[1]
-    if len(choix) != len(fichiers):
-        raise ValueError("Il faut un choix par fichier.")
+    lus = _lire(conn, entree[1])
+    if len(choix) != len(lus):
+        raise ValueError("Il faut un choix par relevé.")
     if not any(c.get("livret_id") for c in choix):
         raise ValueError("Choisis le livret d'au moins un relevé.")
     numeros: dict[int, str] = {}
     retenus = []
-    for (nom_fichier, contenu), c in zip(fichiers, choix, strict=True):
+    for (_, releve, erreur), c in zip(lus, choix, strict=True):
         if not c.get("livret_id"):
             continue
-        releve, erreur = _lire(conn, nom_fichier, contenu)
         if releve is None:
             raise ValueError(erreur)
         if numeros.setdefault(c["livret_id"], _numero(releve.numero)) != _numero(releve.numero):

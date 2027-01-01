@@ -36,3 +36,16 @@ def test_api_import_sans_sauvegarde_possible(client, deux_personnes, base, tmp_p
     r = client.post(f"/api/imports/{apercu['id']}/executer", headers=ECRIRE)
     assert r.status_code == 503 and "dossier des sauvegardes" in r.json()["detail"]
     assert client.get("/api/operations").json()["total"] == 0
+
+
+def test_api_choisir_le_compte(client, deux_personnes, base):
+    csv = ("fichiers", ("export.csv", "Date;Libellé;Montant\n14/12/2026;MARCHE EXEMPLE;-42,10\n".encode()))
+    apercu = client.post("/api/imports/apercu", files=[csv], headers=ECRIRE).json()
+    assert apercu["fichiers"][0]["question"] and apercu["destinations"] == []
+    assert client.post(f"/api/imports/{apercu['id']}/executer", headers=ECRIRE).status_code == 400
+    r = client.post(f"/api/imports/{apercu['id']}/choix", json={"0.0": {"destination": "nouveau:Compte B"}}, headers=ECRIRE)
+    assert r.status_code == 200 and (r.json()["fichiers"][0]["compte"], r.json()["fichiers"][0]["nouvelles"]) == ("Compte B", 1)
+    assert r.json()["fichiers"][0]["exemples"] == [{"date": "2026-12-14", "libelle": "MARCHE EXEMPLE", "montant": -4210}]
+    assert client.post(f"/api/imports/{apercu['id']}/executer", headers=ECRIRE).status_code == 200
+    assert client.get("/api/operations").json()["lignes"][0]["compte"] == "Compte B"
+    assert client.post("/api/imports/inconnu/choix", json={}, headers=ECRIRE).status_code == 400
