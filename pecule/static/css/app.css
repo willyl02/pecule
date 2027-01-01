@@ -2206,6 +2206,8 @@ body.installation .barre-bas { display: none; }
 }
 
 /* Le patrimoine : les crédits repris tout seuls, et la projection */
+#ep-tuiles { margin-top: var(--gap); }
+#pa-ajouter, #pj-ajouter { margin-top: 10px; }
 .ma-note { margin: 0; font-size: 13.5px; color: var(--ink-2); }
 .pa-question { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: start; margin: 0 0 12px; padding: 12px 14px;
   border: 1px solid var(--accent); border-radius: 10px; font-size: 14px; }

@@ -15,7 +15,7 @@ import sys
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-OUTILS_ATTENDUS = 26
+OUTILS_ATTENDUS = 35
 ECRITURES = {"enregistrer_analyse", "enregistrer_credits"}    # les deux écritures : analyse du mois, crédits
 
 
