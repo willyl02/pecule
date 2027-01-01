@@ -92,6 +92,15 @@ def verification(conn: sqlite3.Connection, compte: str) -> dict | None:
             "ecart": None if journal is None or cartes_en_attente else journal - b["solde"]}
 
 
+def pointage_utile(conn: sqlite3.Connection) -> bool:
+    """Le pointage ne sert qu'à vérifier un solde à la main : la banque lue le fait toute seule. Il reste si elle ne compte pas, ou
+    si un autre compte, qu'elle ne lit pas, se vérifie encore avec le solde de son relevé."""
+    return jour_lu(conn) is None or conn.execute(
+        "SELECT 1 FROM rapprochements r JOIN comptes c ON c.nom = r.compte WHERE r.solde_releve IS NOT NULL AND c.nature IN ('courant', 'autre')"
+        " AND c.id NOT IN (SELECT compte_id FROM banque_comptes WHERE compte_id IS NOT NULL AND solde IS NOT NULL AND lu_le IS NOT NULL)"
+    ).fetchone() is not None
+
+
 # ------------------------------------------------------------------- rapprocher
 def _jour(texte: str) -> date:
     return date.fromisoformat(texte[:10])

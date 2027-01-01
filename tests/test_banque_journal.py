@@ -128,6 +128,21 @@ def test_la_verification_remplace_la_validation(conn, service):
     assert rapprochement(conn, COURANT)["banque"] is None
 
 
+def test_le_pointage_ne_sert_que_sans_la_banque(conn, service):
+    pointage = lambda: journal.lister(conn, journal.Filtre())["pointage"]
+    assert pointage()
+    _lire(conn, service, solde=50000)
+    assert not pointage()
+    enregistrer_rapprochement(conn, None, COURANT, 0, 50000)
+    assert not pointage()                                                             # un ancien solde de relevé n'y change rien
+    conn.execute("INSERT INTO comptes (nom, nature) VALUES ('Compte Exemple', 'courant')")
+    enregistrer_rapprochement(conn, None, "Compte Exemple", 0, 1000)
+    assert pointage()                                                                 # ce compte-là se vérifie encore à la main
+    conn.execute("DELETE FROM rapprochements WHERE compte = 'Compte Exemple'")
+    banque_journal.regler(conn, None, mode="releves")
+    assert pointage()
+
+
 def test_sans_solde_de_depart_la_banque_suffit(conn, service):
     assert mes_comptes.vue(conn, date.today())["total"] is None
     _lire(conn, service, solde=4200)

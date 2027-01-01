@@ -1,5 +1,10 @@
 # Historique des versions
 
+## 0.43.1 — Le pointage s'efface
+
+- **Journal** : quand ta banque est reliée, le pointage n'est plus affiché (coches, filtre, « Tout pointer », sélection), puisque Pécule vérifie
+  le solde tout seul. Rien n'est effacé : il revient avec « Les relevés d'abord » ou sans banque.
+
 ## 0.43.0 — Plus rien à valider
 
 - **Rapprochement bancaire** : quand ta banque est reliée, la tuile compare toute seule son solde et celui du journal. Plus de solde à

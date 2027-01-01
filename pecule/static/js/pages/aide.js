@@ -100,12 +100,13 @@ const GUIDE = [
     restent. Tu peux recommencer tant que tu travailles encore dans Excel.</p>
     <p>Ensuite, « Comparer avec le classeur » met côte à côte les chiffres du classeur et ceux de Pécule : nombre d'opérations,
     totaux, revenus et dépenses de l'année, mois par mois. Tout doit être identique.</p>`],
-  ["check", "Pointer, corriger, reclasser",
-   `<p>Dans le <a href="#/journal">Journal</a>, coche des lignes puis « Pointer », ou « <b>Tout pointer</b> » : il pointe
-    ce que les filtres montrent, toutes pages comprises, et rien d'autre ; un clic sur une ligne la modifie (catégorie,
-    commentaire, budget). Pour corriger beaucoup de lignes d'un coup : ${reglage("classement", "Classement")} → « Reclasser en
+  ["check", "Corriger, reclasser, pointer",
+   `<p>Dans le <a href="#/journal">Journal</a>, le crayon d'une ligne la modifie (catégorie, commentaire, budget). Pour corriger beaucoup de lignes d'un coup : ${reglage("classement", "Classement")} → « Reclasser en
     masse » : saisis une partie du libellé, l'aperçu dit combien de lignes seront touchées, et la règle est enregistrée pour
-    les prochains imports.</p>`],
+    les prochains imports.</p>
+    <p><b>Pointer</b> sert à vérifier un solde à la main. Si ta banque est reliée, Pécule le vérifie tout seul et le pointage n'est
+    plus affiché ; ce qui était pointé le reste, et il revient avec « Les relevés d'abord ». Sans banque reliée : coche des lignes puis
+    « Pointer », ou « <b>Tout pointer</b> », qui pointe ce que les filtres montrent, toutes pages comprises, et rien d'autre.</p>`],
   ["bell", "Les rappels et « À traiter »",
    `<p>La <b>cloche</b> en haut de la page compte ce qui t'attend, et ouvre <a href="#/rappels">Rappels</a>. <b>À traiter</b> réunit
     ce que Pécule a remarqué : un relevé en retard, des opérations à classer, une charge qui n'est pas passée ou qui a augmenté, un
@@ -142,7 +143,7 @@ const GUIDE = [
     vous versez sur vos livrets. Reprendre de l'argent sur un livret n'est pas un revenu. Tant que le mois n'est pas
     entièrement relevé, le taux affiché est <b>prévu</b> : il compte les revenus, les charges et le reste des budgets
     encore attendus. Même chose pour le solde du mois dans « Les douze mois ».</p>
-    <p><b>Rapprocher un compte</b> : choisis le compte, saisis le solde de départ et le solde de ton dernier relevé.
+    <p><b>Rapprocher un compte</b> : si ta banque est reliée, c'est tout seul. Sinon, choisis le compte, saisis le solde de départ et le solde de ton dernier relevé.
     L'écart doit tomber à zéro ; sinon, « Voir les opérations non pointées » ouvre le journal sur ce qu'il reste à pointer.</p>
     <p><b>Projection du mois</b> : le solde du compte suivi jusqu'à la fin du mois, avec les charges et les revenus encore à
     venir, les crédits qu'aucune charge ne paie, et ce qu'il <b>reste des budgets</b> du mois (le budget de la Prévision

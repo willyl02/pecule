@@ -320,6 +320,7 @@ textarea { min-height: 80px; resize: vertical; width: 100%; }
 .journal .j-tags .tag { margin: 3px 4px 0 0; }
 .journal .j-tags:empty { display: none; }
 .journal .j-pt, .journal .j-act { width: 40px; text-align: center; }
+.j-sans-pointage :is(.j-case, .j-pt, [name="pointee"], #j-tout-pointer) { display: none; }
 .journal th.j-pt svg { width: 15px; height: 15px; vertical-align: middle; }
 .journal tbody tr[data-id]:hover { background: var(--surface-2); }
 .journal tr.j-pointee .j-date, .journal tr.j-pointee .j-lib > span:first-child { color: var(--ink-2); }
@@ -449,6 +450,7 @@ body.installation .main { border-left: 0; }
   .journal tr[data-id] { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 12px;
     border-bottom: 1px solid var(--hair); }
   .journal tr[data-id] > td { display: block; padding: 0; border: 0; width: auto; min-width: 0; max-width: none; text-align: left; }
+  .j-sans-pointage .journal tr[data-id] { grid-template-columns: 0 minmax(0, 1fr) auto; padding-left: 2px; }
   .journal .j-case { grid-column: 1; grid-row: 1 / span 3; }
   .journal .j-lib { grid-column: 2; grid-row: 1; }
   .journal .montant { grid-column: 3; grid-row: 1; text-align: right; }

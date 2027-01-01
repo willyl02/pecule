@@ -33,6 +33,8 @@ export async function afficher(conteneur, parametres) {
   const [categories, comptes] = await Promise.all([api.get("/api/categories"), api.get("/api/comptes")]);
   const annee = parametres.annee;
 
+  // Le pointage (et la sélection, qui ne sert qu'à lui) n'apparaît que s'il est utile : la réponse le dit
+  conteneur.classList.add("j-sans-pointage");
   conteneur.innerHTML = `<div class="head">
       <div><h1>Journal</h1><div class="head-sub" id="j-resume" aria-live="polite"></div></div>
       <div class="head-tools"><button class="btn" type="button" id="j-tout-pointer" hidden></button><button class="btn btn-accent" type="button" id="j-ajouter">${icone("plus")}Ajouter une opération</button></div>
@@ -105,6 +107,12 @@ export async function afficher(conteneur, parametres) {
     try {
       etat.resultat = await api.get(`/api/operations?${p}`);
     } catch (err) { echec(err); return; }
+    conteneur.classList.toggle("j-sans-pointage", !etat.resultat.pointage);
+    if (!etat.resultat.pointage && etat.filtre.pointee) {     // un ancien lien : ce filtre ne se voit plus, il ne doit rien cacher
+      filtres.elements.pointee.value = etat.filtre.pointee = "";
+      await charger();
+      return;
+    }
     const pages = Math.max(1, Math.ceil(etat.resultat.total / etat.par_page));
     if (etat.page > pages) { etat.page = pages; await charger(); return; }
     peindre();
@@ -145,7 +153,7 @@ export async function afficher(conteneur, parametres) {
 
   const ligne = (op) => {
     const aClasser = op.categorie === "À classer" || !op.categorie;
-    return `<tr data-id="${op.id}" class="${op.pointee ? "j-pointee" : ""}" title="${echapper(histoire(op))}">
+    return `<tr data-id="${op.id}" class="${op.pointee && etat.resultat.pointage ? "j-pointee" : ""}" title="${echapper(histoire(op))}">
       <td class="j-case"><input type="checkbox" data-choisir ${etat.selection.has(op.id) ? "checked" : ""} aria-label="Sélectionner"></td>
       <td class="j-date">${dateCourte(op.date)}<small class="j-mobile"> · ${echapper(op.compte)}</small></td>
       <td class="j-lib"><span>${echapper(op.libelle)}</span>

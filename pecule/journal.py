@@ -121,7 +121,7 @@ def lister(conn: sqlite3.Connection, filtre: Filtre, *, page: int = 1, par_page:
                           (*args, par_page, (page - 1) * par_page)).fetchall()
     return {"lignes": [_ligne(r) for r in lignes], "total": total, "revenus": revenus, "depenses": depenses,
             "a_pointer": conn.execute(f"SELECT count(*) FROM operations o{ou}{' AND' if ou else ' WHERE'} o.pointee = 0", args).fetchone()[0],
-            "page": page, "par_page": par_page}
+            "pointage": banque_journal.pointage_utile(conn), "page": page, "par_page": par_page}
 
 
 def lire(conn: sqlite3.Connection, op_id: int) -> dict | None:

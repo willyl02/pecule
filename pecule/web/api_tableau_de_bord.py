@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from .. import alertes, banque, personnes, tuiles, vues
+from .. import alertes, banque, banque_journal, personnes, tuiles, vues
 from .. import tableau_de_bord as T
 from ..personnes import Personne
 from ..projection import projeter
@@ -25,7 +25,11 @@ class Rapprochement(BaseModel):
 @routeur.get("/tableau-de-bord")
 def tableau_de_bord(annee: int, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
     compte = T.compte_suivi(c)
-    return {"compte": compte, "comptes": [r[0] for r in c.execute("SELECT nom FROM comptes ORDER BY ordre, id")],
+    # une carte ne se vérifie qu'en pointant : avec la banque lue, elle n'est plus proposée
+    pointage = banque_journal.pointage_utile(c)
+    comptes = [r["nom"] for r in c.execute("SELECT nom, nature FROM comptes ORDER BY ordre, id")
+               if r["nature"] != "carte" or r["nom"] == compte or pointage]
+    return {"compte": compte, "comptes": comptes,
             "indicateurs": T.indicateurs(c, annee), "douze_mois": T.douze_mois(c, annee, compte),
             "rapprochement": T.rapprochement(c, compte), "projection": projeter(c, compte, date.today()),
             "alerte": alertes.decouvert(c, compte, date.today(), qui.id),

@@ -78,7 +78,12 @@ def test_relier_sa_banque_puis_la_lire(ouvrir, service):
     couleurs = page.evaluate("""() => { const g = window.echarts.getInstanceByDom(document.querySelector('#tb-g-solde'));
       return [g.getOption().legend[0].textStyle.color, getComputedStyle(document.body).getPropertyValue('--ink-2').trim()]; }""")
     assert couleurs[0] == couleurs[1]
-    capturer("banque-rapprochement")
+    page.evaluate("location.hash = '#/journal?pointee=false&annee=toutes'")          # un ancien lien : rien n'est caché
+    page.wait_for_selector("#j-table tbody tr[data-id]")
+    page.wait_for_function("() => !location.hash.includes('pointee')")
+    for cache in ("#j-table .j-pt", "#j-table .j-case", "#j-tout-pointer", "[name=pointee]"):
+        assert page.locator(f"{cache} >> visible=true").count() == 0, cache
+    capturer("banque-journal")
     assert not erreurs
 
 
