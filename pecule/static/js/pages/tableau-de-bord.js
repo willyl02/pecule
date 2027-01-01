@@ -20,6 +20,7 @@ import "../cartes/projets.js";
 import "../cartes/prevision.js";
 import "../cartes/libres.js";
 import "../cartes/assistant.js";
+import "../cartes/a-traiter.js";
 import { importer } from "./importer.js";
 
 export { HAUTEUR_MAX, HAUTEUR_MIN, hauteurEnMots, LARGEURS } from "../cartes/vue.js";

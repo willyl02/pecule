@@ -131,12 +131,12 @@ def test_le_solde_preleve_est_reconnu_et_ne_fait_pas_d_alerte(conn, qui):
     assert etat.du_mois(A, 1, "charges") == []                       # le solde est passé
     assert [(x.date.isoformat(), x.echeance.montant) for x in etat.du_mois(A, 2, "charges")] == [(f"{A}-02-04", 5000)]
     rattaches = surveillance.rattacher(conn)
-    assert surveillance._ecarts(conn, rattaches) == [] and surveillance._attendues(conn, rattaches) == []
+    assert surveillance.ecarts(conn, rattaches) == [] and surveillance.attendues(conn, rattaches) == []
     dernier = rattaches[c][-1]
     [m] = resume_import._mouvements(conn, {dernier["id"]}, rattaches)
     assert m["a_jour"]                                               # « mettre la charge à 200 € » n'est pas proposé
     _op(conn, f"{A}-02-04", 9000)                                    # un montant que l'échéancier n'annonçait pas
-    assert [e["charge_id"] for e in surveillance._ecarts(conn, surveillance.rattacher(conn))] == [c]
+    assert [e["charge_id"] for e in surveillance.ecarts(conn, surveillance.rattacher(conn))] == [c]
 
 
 def test_une_absence_se_juge_a_la_date_de_l_echeancier(conn, qui):
@@ -144,7 +144,7 @@ def test_une_absence_se_juge_a_la_date_de_l_echeancier(conn, qui):
     _poser(conn, qui, c)
     _op(conn, f"{A - 1}-12-12", 4000)
     conn.execute("INSERT INTO operations (date, type, libelle, montant) VALUES (?, 'Dépense', 'CAFE', 100)", (f"{A}-01-28",))
-    [a] = surveillance._attendues(conn, surveillance.rattacher(conn))
+    [a] = surveillance.attendues(conn, surveillance.rattacher(conn))
     assert (a["jour"], a["montant"]) == (11, 20000)
     conn.execute("INSERT INTO operations (date, type, libelle, montant) VALUES (?, 'Dépense', 'CAFE', 100)", (f"{A}-11-28",))
-    assert surveillance._attendues(conn, surveillance.rattacher(conn)) == []   # rien n'est prévu en novembre
+    assert surveillance.attendues(conn, surveillance.rattacher(conn)) == []   # rien n'est prévu en novembre

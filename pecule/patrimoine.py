@@ -111,30 +111,31 @@ def valeur_au(points: list[tuple[date, int]], jour: date) -> int | None:
     return points[-1][1]
 
 
-def _elements(conn: sqlite3.Connection) -> list[dict]:
-    elements = []
+def elements(conn: sqlite3.Connection) -> list[dict]:
+    """Les biens et les dettes saisis, avec leurs valeurs datées."""
+    liste = []
     for e in conn.execute("SELECT id, nom, genre FROM patrimoine_elements ORDER BY ordre, id"):
         valeurs = [dict(v) for v in conn.execute("SELECT date, valeur FROM patrimoine_valeurs WHERE element_id = ?"
                                                  " ORDER BY date", (e["id"],))]
-        elements.append({"id": e["id"], "nom": e["nom"], "genre": e["genre"], "valeurs": valeurs,
+        liste.append({"id": e["id"], "nom": e["nom"], "genre": e["genre"], "valeurs": valeurs,
                          "derniere": valeurs[-1] if valeurs else None})
-    return elements
+    return liste
 
 
 def calculer(conn: sqlite3.Connection) -> dict:
     """Le patrimoine mois par mois (centimes) ; net = comptes + livrets + biens − dettes."""
-    elements = _elements(conn)
+    saisis = elements(conn)
     courants = [r["nom"] for r in conn.execute("SELECT nom FROM comptes WHERE nature = 'courant' ORDER BY ordre, nom")]
     avec_depart = {r["compte"] for r in conn.execute("SELECT compte FROM rapprochements")}
     au = derniere_date(conn)
     premiere = conn.execute("SELECT min(date) FROM operations").fetchone()[0]
-    resultat = {"mois": [], "actuel": None, "evolution": None, "elements": elements,
+    resultat = {"mois": [], "actuel": None, "evolution": None, "elements": saisis,
                 "comptes_sans_depart": [c for c in courants if c not in avec_depart], "au": au}
     if not au or not premiere:
         return resultat
     fin = date.fromisoformat(au[:10])
     livrets = [(l, epargne.taux_effectif(conn, l)) for l in epargne.livrets_avec_flux(conn)]
-    series = [(e["genre"], [(date.fromisoformat(v["date"]), v["valeur"]) for v in e["valeurs"]]) for e in elements]
+    series = [(e["genre"], [(date.fromisoformat(v["date"]), v["valeur"]) for v in e["valeurs"]]) for e in saisis]
     a, m = int(premiere[:4]), int(premiere[5:7])
     while (a, m) <= (fin.year, fin.month):
         jour = min(date(a, m, calendar.monthrange(a, m)[1]), fin)

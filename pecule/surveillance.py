@@ -62,7 +62,7 @@ def rattacher(conn: sqlite3.Connection) -> dict[int, list[dict]]:
     return resultat
 
 
-def _attendues(conn, rattaches) -> list[dict]:
+def attendues(conn, rattaches) -> list[dict]:
     """Les charges dont le jour est passé sans prélèvement au journal, chacune à la date du relevé du compte qui la
     paie (celui de son dernier prélèvement, à défaut le compte suivi) : une carte plus à jour que le compte courant ne
     fait pas croire que les charges du compte manquent."""
@@ -114,7 +114,7 @@ def prevu_par_l_echeancier(fixees: dict[str, list[dict]] | None, prelevement: di
                for du_mois in (fixees or {}).values() for e in du_mois)
 
 
-def _ecarts(conn, rattaches) -> list[dict]:
+def ecarts(conn, rattaches) -> list[dict]:
     resultat, fixees = [], echeancier.echeances_fixees(conn)
     for c in conn.execute("SELECT id, libelle, montant FROM charges WHERE montant > 0 AND suspendue_le IS NULL"
                           " ORDER BY ordre, id"):
@@ -190,5 +190,5 @@ def calculer(conn: sqlite3.Connection) -> dict:
                 "virements": en_attente}
     jour = date.fromisoformat(au)
     rattaches = rattacher(conn)
-    return {"au": au, "attendues": _attendues(conn, rattaches), "ecarts": _ecarts(conn, rattaches),
+    return {"au": au, "attendues": attendues(conn, rattaches), "ecarts": ecarts(conn, rattaches),
             "nouveaux": _nouveaux(conn, jour), "non_ventiles": _non_ventiles(conn), "virements": en_attente}

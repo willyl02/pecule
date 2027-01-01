@@ -2113,3 +2113,44 @@ body.installation .barre-bas { display: none; }
 .cs-fin { display: grid; justify-items: center; gap: 10px; padding: 34px 16px; text-align: center; }
 .cs-fin svg { width: 34px; height: 34px; color: var(--good); }
 .cs-fin p { margin: 0; }
+
+/* Rappels : ce qui attend, l'année à venir, les garanties */
+.bar-outils .pastille-n { position: absolute; top: -2px; right: -4px; min-width: 17px; margin: 0; padding: 0 4px; font-size: 11px; line-height: 17px; }
+.ra-page { display: grid; gap: 16px; }
+.at-liste, .ra-liste, .ra-mois ul, .ra-faits ul { list-style: none; margin: 0; padding: 0; }
+.at-ligne, .ra-date { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hair); }
+.at-ligne:first-child, .ra-mois li:first-child { border-top: 0; }
+.at-ligne > svg, .ra-date > svg { width: 20px; height: 20px; flex: none; color: var(--muted); }
+.at-presse > svg, .ra-retard > svg { color: var(--bad); }
+.at-texte { flex: 1 1 auto; min-width: 0; }
+.at-texte b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.at-texte small { color: var(--ink-2); font-size: 13.5px; }
+.at-gestes { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.at-caches { margin-top: 8px; }
+.ra-mois h3 { margin: 16px 0 2px; font-size: 14px; color: var(--ink-2); }
+.ra-jour { flex: 0 0 30px; font: 600 20px var(--font-figures); text-align: center; }
+.ra-retard .at-texte small { color: var(--bad); }
+.ra-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ra-tete h2 { margin: 0; }
+.ra-filtre { max-width: 280px; margin: 10px 0 0; }
+.ra-garantie { padding: 12px 0; border-top: 1px solid var(--hair); }
+.ra-garantie small { color: var(--ink-2); font-size: 13.5px; }
+.ra-garantie .pj-barre { margin: 4px 0 6px; }
+.ra-finie { opacity: .7; }
+.ra-faits { margin-top: 14px; }
+.ra-faits summary { cursor: pointer; color: var(--ink-2); font-size: 14px; }
+.ra-faits li { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.ra-faits li.ra-garantie { display: block; }
+.ra-faits li > svg { width: 16px; height: 16px; color: var(--good); }
+.ra-faits li > span:not(.at-gestes) { flex: 1; }
+.ra-faits small { color: var(--muted); }
+.ra-idees { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; }
+.ra-idees .btn { background: var(--surface-2); }
+.ra-duree { display: flex; gap: 6px; }
+.ma-champs .ma-large { grid-column: 1 / -1; }
+.ra-choix { display: grid; gap: 10px; margin: 14px 0 18px; padding: 0; border: 0; }
+@media (max-width: 560px) {
+  .at-ligne { flex-wrap: wrap; }
+  .at-ligne .at-texte { flex-basis: calc(100% - 32px); }
+  .at-ligne .at-gestes { margin-left: 32px; }
+}

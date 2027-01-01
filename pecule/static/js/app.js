@@ -1,6 +1,7 @@
 // Pécule : chef d'orchestre de l'interface (bandeau, routeur, thème, année, recherche, premier lancement).
 // Chaque page est un module pages/<id>.js qui exporte afficher(conteneur, parametres).
 import * as api from "./api.js";
+import { charger as chargerATraiter, quandCaChange } from "./cartes/a-traiter.js";
 import { basculerDiscret, installerDiscret } from "./discret.js";
 import { echapper, dateCourte, euros, plier, reglerCentimes, reglerTravail } from "./format.js";
 import { icone, logo } from "./icones.js";
@@ -82,6 +83,7 @@ async function rafraichirMoi() {
   etat.moi = await api.get("/api/moi");
   appliquerPreferences(etat.moi.preferences);
   if (etat.moi.a_classer !== avant) peindreNav();
+  rafraichirCloche(true);
   peindreBarre();
 }
 
@@ -126,6 +128,8 @@ function installerChrome() {
   });
   $("#annee").addEventListener("change", (e) => { stocker("pecule-annee", e.target.value); router(); });
   installerDiscret(router);
+  quandCaChange(peindreCloche);
+  peindreCloche(0);
   installerRaccourcis({ pages: () => etat.pages, gestes: {
     "/": ["Chercher", ouvrirRecherche],
     m: ["Masquer ou afficher les montants", () => api.toast(basculerDiscret(router) ? "Montants masqués." : "Montants affichés.")],
@@ -163,6 +167,23 @@ function peindreBarre() {
     $("#main").insertAdjacentHTML("afterbegin", `<div class="demo-bandeau" id="demo-bandeau" role="note">${icone("info")}
       <span><b>Démo</b> : un foyer inventé, dans une base temporaire effacée en quittant. Tes vraies données ne sont pas touchées.</span></div>`);
   } else if (!moi.demo && bandeau) bandeau.remove();
+}
+
+/** La cloche du haut : combien de choses attendent (page Rappels). Relue à chaque page, une fois par minute au plus. */
+function peindreCloche(n) {
+  const libelle = n ? `${n} chose${n > 1 ? "s" : ""} à traiter` : "Rien à traiter";
+  document.querySelectorAll("[data-cloche]").forEach((a) => {
+    a.innerHTML = `${icone("bell")}${n ? `<i class="pastille-n">${n > 99 ? "99+" : n}</i>` : ""}`;
+    a.title = libelle;
+    a.setAttribute("aria-label", libelle);
+  });
+}
+
+let clocheLe = 0;
+function rafraichirCloche(tout_de_suite = false) {
+  if (!tout_de_suite && Date.now() - clocheLe < 60000) return;
+  clocheLe = Date.now();
+  chargerATraiter().catch(() => { /* la prochaine page redemandera */ });
 }
 
 /** Le logo de banque choisi (Réglages → Logo et site de la banque), à côté de « Pécule ». */
@@ -234,6 +255,7 @@ async function router() {
   if (!page) { history.replaceState(null, "", `#/${pageParDefaut()}`); return router(); }
   peindreNav();
   rafraichirLivrets();
+  rafraichirCloche();
   $("#rail").classList.remove("open");
   document.title = `${page.titre} — Pécule`;
   // Un lien peut choisir l'année (« #/prevision?annee=2027 ») : elle devient l'année affichée.

@@ -2,7 +2,7 @@
 // dans un champ, et laissent au navigateur tout ce qui se fait avec Ctrl, Alt ou ⌘.
 import { echapper } from "./format.js";
 
-const ALLER = { t: "tableau-de-bord", p: "prevision", d: "echeances", j: "journal", l: "classer", i: "importer", c: "charges",
+const ALLER = { t: "tableau-de-bord", p: "prevision", d: "rappels", j: "journal", l: "classer", i: "importer", c: "charges",
   r: "revenus", b: "bilan", a: "analyse", v: "comparer", u: "budget", e: "epargne", k: "credits", o: "comptes",
   s: "surveillance", g: "reglages", h: "aide" };
 const DELAI = 1500;

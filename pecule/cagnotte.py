@@ -165,6 +165,16 @@ def _depenses(conn: sqlite3.Connection, aujourdhui: date) -> tuple[list[dict], l
     return echeances, depenses
 
 
+def a_payer(conn: sqlite3.Connection, aujourdhui: date) -> list[dict]:
+    """Les dépenses prévues, mois par mois : {mois, libelle, montant, depense_id}."""
+    return _depenses(conn, aujourdhui)[0]
+
+
+def en_retard(conn: sqlite3.Connection, aujourdhui: date) -> list[dict]:
+    """Celles dont le mois est passé sans qu'elles soient marquées payées."""
+    return [d for d in _depenses(conn, aujourdhui)[1] if d["en_retard"]]
+
+
 def _plan(sorties: list[int], pot: int) -> list[tuple[int, int]]:
     """Les versements à partir de ce mois : (montant, nombre de mois). À chaque étape, le plus petit rythme qui ne laisse
     aucun mois à découvert, jusqu'au dernier mois qui le demande ; quand plus rien ne manque, 0 jusqu'au bout."""

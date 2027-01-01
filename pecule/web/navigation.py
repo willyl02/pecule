@@ -10,7 +10,8 @@ def _p(id: str, titre: str, lot: int, icone: str) -> dict:
 
 MENU: list[dict] = [
     {"groupe": "Aujourd'hui", "pages": [_p("tableau-de-bord", "Tableau de bord", 2, "gauge"),
-                                         _p("prevision", "Prévision", 2, "trend")]},
+                                         _p("prevision", "Prévision", 2, "trend"),
+                                         _p("rappels", "Rappels", 1, "bell")]},
     {"groupe": "Opérations", "pages": [_p("journal", "Journal", 1, "list"),
                                         _p("classer", "À classer", 1, "tag"),
                                         _p("importer", "Importer", 1, "upload"),

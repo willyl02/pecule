@@ -178,6 +178,7 @@ export async function afficher(conteneur, parametres) {
         <button class="btn btn-ghost" type="button" data-fermer>Annuler</button>
         <a class="btn btn-ghost" data-regle href="#/reglages?section=classement&vue=regles&${new URLSearchParams({
           mot_cle: op.libelle, categorie: op.categorie === "À classer" ? "" : op.categorie, sous_categorie: op.sous_categorie === "À classer" ? "" : op.sous_categorie })}">${icone("tag")}Créer une règle</a>
+        ${op.type === "Dépense" ? `<a class="btn btn-ghost" href="#/rappels?garantie=${op.id}">${icone("shield")}Garantie</a>` : ""}
         ${op.budget ? `<button class="btn btn-ghost" type="button" data-partager>${icone("split")}${op.partage ? "Modifier le partage" : "Partager"}</button>` : ""}
         ${op.partage ? "" : `<button class="btn btn-ghost btn-danger" type="button" data-supprimer>${icone("trash")}Supprimer</button>`}
       </div>
