@@ -459,7 +459,7 @@ body.installation .main { border-left: 0; }
   .journal .j-date { grid-column: 2; grid-row: 3; font-size: 13px; color: var(--muted); }
   .journal .j-compte { display: none !important; }
   .journal .j-pt { grid-column: 3; grid-row: 2; text-align: right; }
-  .journal .j-act { grid-column: 3; grid-row: 3; text-align: right; }
+  .journal tr[data-id] > .j-act { grid-column: 3; grid-row: 3; text-align: right; }
   .j-mobile { display: inline; }
   .journal tr.j-edition, .journal tr.j-edition > td, .journal tr.j-vide, .journal tr.j-vide > td { display: block; }
   .j-form .j-large { grid-column: 1 / -1; }
@@ -2310,7 +2310,7 @@ body.installation .barre-bas { display: none; }
 .co-moins { right: 50%; border-radius: 4px 0 0 4px; background: var(--serie-1); }
 .fr-graphique { height: 310px; min-width: 0; }
 .fr-attendu { background: transparent !important; border: 2px solid var(--muted); border-radius: 50%; }
-.j-date { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 14px; }
+label.j-date { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 14px; }
 @media (max-width: 720px) {
   .co-type { margin-left: 0; }
   .co-table .co-dessin, .co-table .co-autre { display: none; }
