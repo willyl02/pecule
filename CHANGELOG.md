@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 0.45.0 — La banque à tes heures
+
+- **Réglages → Connexion à la banque** : choisis les heures des lectures automatiques, en plus de leur nombre (1, 2 ou 3 par jour).
+  D'origine : 7 h, 13 h et 19 h. Rubaro ne lit plus la nuit ; s'il était fermé à l'heure choisie, il lit dès que tu l'ouvres.
+- **Rapprochement bancaire** : une opération déjà passée par la banque mais datée de demain est bien dans son solde. La 0.43.0 disait
+  le contraire, d'où un faux écart. Si tu avais calé ce jour-là, clique une dernière fois sur « Caler sur la banque ».
+
 ## 0.44.0 — Pécule devient Rubaro
 
 - **Nouveau nom** : l'application s'appelle maintenant Rubaro, dans toutes ses pages, sa fenêtre, ses messages et ses raccourcis Windows.

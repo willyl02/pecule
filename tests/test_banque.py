@@ -259,7 +259,7 @@ def test_une_lecture_ratee_garde_la_precedente(conn, service, reliee):
 
 
 def test_les_lectures_toutes_seules(conn, service, reliee, monkeypatch):
-    maintenant = [datetime.now().replace(microsecond=0)]
+    maintenant = [datetime(2026, 3, 10, 6, 30)]
     monkeypatch.setattr(banque, "_maintenant", lambda: maintenant[0])
     for _ in range(48):                                                 # une journée, toutes les demi-heures
         banque.lire_si_besoin(conn)
@@ -277,21 +277,23 @@ def test_le_decompte_des_lectures(conn, service, reliee, monkeypatch):
     maintenant = [datetime(2026, 3, 10, 8, 0)]
     monkeypatch.setattr(banque, "_maintenant", lambda: maintenant[0])
     reste = lambda: banque.lectures(conn, reliee)
-    assert reste() == {"restantes": 4, "sur": 4, "prochaine": None}
+    assert reste() == {"restantes": 4, "sur": 4, "prochaine": None, "rendue": None}
     for _ in range(3):
         banque.lire(conn, reliee)
         maintenant[0] += timedelta(hours=1)
     assert reste()["restantes"] == 1
-    maintenant[0] = datetime(2026, 3, 11, 7, 0)
+    banque_journal.regler(conn, None, heures=["03:00", "13:00", "19:00"])
+    maintenant[0] = datetime(2026, 3, 11, 3, 0)
     assert banque.lire_si_besoin(conn) == 0                             # la dernière reste pour le bouton
+    maintenant[0] = datetime(2026, 3, 11, 7, 0)
     banque.lire(conn, reliee)
-    assert reste() == {"restantes": 0, "sur": 4, "prochaine": "2026-03-11T08:00:00"}
+    assert reste() == {"restantes": 0, "sur": 4, "prochaine": "2026-03-11T08:00:00", "rendue": "2026-03-11T08:00:00"}
     maintenant[0] = datetime(2026, 3, 11, 8, 0)
     assert reste()["restantes"] == 1                                    # vingt-quatre heures après la première
     service.erreur = banque_api.ErreurBanque("Trop de lectures.", "limite")
     with pytest.raises(ValueError):
         banque.lire(conn, reliee)
-    assert reste() == {"restantes": 0, "sur": 4, "prochaine": "2026-03-11T14:00:00"}   # la banque a dit stop
+    assert reste() == {"restantes": 0, "sur": 4, "prochaine": "2026-03-11T14:00:00", "rendue": "2026-03-11T09:00:00"}   # la banque a dit stop
     service.erreur = None
     banque.lire(conn, reliee)
     assert reste()["prochaine"] != "2026-03-11T14:00:00"                # elle répond de nouveau : le refus est oublié

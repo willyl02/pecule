@@ -88,7 +88,7 @@ function carteConnexion(c, etat) {
   const choix = (x) => `<option value="">Ne pas suivre</option>${[...groupes].map(([genre, l]) => `<optgroup label="${echapper(genre)}">${l.map((y) =>
     `<option value="${y.ref}"${y.ref === x.ref ? " selected" : ""}>${echapper(y.nom)}</option>`).join("")}</optgroup>`).join("")}`;
   return `<section class="card tel-carte" data-connexion="${c.id}"><h3>${icone("bank")}${echapper(c.banque)}</h3>
-    <ul class="tel-etapes">${puce(acces)}${puce(c.lue_le ? [true, `Lue le ${quand(c.lue_le)}`, `${etat.reglages.rythme ? `${etat.reglages.rythme > 1 ? "Trois fois" : "Une fois"} par jour, toute seule, quand Rubaro est ouvert.` : ""} À la main : ${reste(c.lectures)} (la loi en permet ${c.lectures.sur} par 24 heures).`]
+    <ul class="tel-etapes">${puce(acces)}${puce(c.lue_le ? [true, `Lue le ${quand(c.lue_le)}`, `${etat.reglages.rythme ? `Toute seule à ${enumerer(etat.reglages.heures.map(heure))}, quand Rubaro est ouvert.` : ""} À la main : ${reste(c.lectures)} (la loi en permet ${c.lectures.sur} par 24 heures).`]
     : [false, "Pas encore lue", suivis ? "Clique sur « Lire maintenant »." : "Dis d'abord quels comptes suivre."])}</ul>
     ${c.erreur ? `<p class="im-erreur" role="alert">${icone("warning")}<span>${echapper(c.erreur)}</span></p>` : ""}
     <div class="bq-comptes">${c.comptes.map((x) => `<label><span><b>${echapper(x.nom || "Compte")}</b><small>${x.fin_iban ? `numéro finissant par ${echapper(x.fin_iban)}` : ""}${
@@ -104,7 +104,18 @@ function carteConnexion(c, etat) {
 const MODES = [
   ["banque", "La banque d'abord", "Tes soldes sont ceux de la banque, et ses opérations comptent dès qu'elle les a passées. Tes relevés les complètent ensuite : ils disent qui a acheté quoi."],
   ["releves", "Les relevés d'abord", "Tes soldes et tes dépenses viennent des relevés importés. La banque est seulement montrée à côté, dans Comptes."]];
-const RYTHMES = [[3, "3 fois par jour"], [1, "1 fois par jour"], [0, "Seulement à la main"]];
+// « 7 h », « 18 h 30 »
+const heure = (h) => `${Number(h.slice(0, 2))} h${h.slice(3) === "00" ? "" : ` ${h.slice(3)}`}`;
+const enumerer = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} et ${l.at(-1)}` : l[0]);
+const DEMI_HEURES = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+
+function choixHeure(h, i) {
+  const choix = DEMI_HEURES.includes(h) ? DEMI_HEURES : [...DEMI_HEURES, h].sort();
+  return `<label class="field"><span>${["Première", "Deuxième", "Troisième"][i]} lecture</span><select name="heures">${choix.map((x) =>
+    `<option value="${x}"${x === h ? " selected" : ""}>${heure(x)}</option>`).join("")}</select></label>`;
+}
+
+const RYTHMES = [[3, "3 fois par jour"], [2, "2 fois par jour"], [1, "1 fois par jour"], [0, "Seulement à la main"]];
 
 function comportement(r) {
   const rangee = (nom, valeur, choisi, contenu) => `<label class="bq-choix${valeur === choisi ? " choisi" : ""}"><input type="radio" name="${nom}" value="${valeur}"${valeur === choisi ? " checked" : ""}>
@@ -112,6 +123,8 @@ function comportement(r) {
   return `<form class="card tel-carte" id="bq-comportement"><h3>${icone("settings")}Ce que Rubaro en fait</h3>
     <fieldset class="bq-reglage"><legend>Soldes et dépenses</legend>${MODES.map(([v, t, d]) => rangee("mode", v, r.mode, `<b>${t}</b><small>${d}</small>`)).join("")}</fieldset>
     <fieldset class="bq-reglage bq-rythme"><legend>Lecture toute seule, quand Rubaro est ouvert</legend>${RYTHMES.map(([v, t]) => rangee("rythme", v, r.rythme, t)).join("")}</fieldset>
+    ${r.rythme ? `<fieldset class="bq-reglage bq-heures"><legend>À ${r.rythme > 1 ? "quelles heures" : "quelle heure"}</legend>${r.heures.map(choixHeure).join("")}
+      <p class="tel-note">Si Rubaro est fermé à cette heure-là, il lit dès que tu l'ouvres. Il ne lit jamais avant la première heure.</p></fieldset>` : ""}
     <p class="tel-note">Vaut pour tout le foyer. Tu peux changer d'avis : tes relevés ne bougent pas. Seul le classement fait à la main sur une ligne « banque » serait à refaire.</p></form>`;
 }
 
@@ -216,10 +229,12 @@ function brancher(boite, etat, parametres) {
   // ------------------------------------------------------------ une banque reliée
   boite.querySelector("#bq-comportement")?.addEventListener("change", async (ev) => {
     const { name, value } = ev.target;
-    const nouvel = await essayer(() => api.put("/api/banque/reglages", { [name]: name === "rythme" ? Number(value) : value }));
-    if (nouvel) api.toast(name === "rythme" ? "Rythme enregistré." : value === "banque" ? "Les soldes suivent maintenant la banque." : "Les soldes suivent maintenant tes relevés.", "ok");
+    const heures = [...boite.querySelectorAll("#bq-comportement select[name=heures]")];
+    const rang = heures.indexOf(ev.target);
+    const nouvel = await essayer(() => api.put("/api/banque/reglages", { [name]: name === "rythme" ? Number(value) : name === "heures" ? heures.map((s) => s.value) : value }));
+    if (nouvel) api.toast(name === "rythme" ? "Rythme enregistré." : name === "heures" ? "Heures enregistrées." : value === "banque" ? "Les soldes suivent maintenant la banque." : "Les soldes suivent maintenant tes relevés.", "ok");
     redessiner(nouvel || etat);
-    boite.querySelector(`#bq-comportement input[name="${name}"]:checked`)?.focus();
+    (boite.querySelectorAll("#bq-comportement select[name=heures]")[rang] || boite.querySelector(`#bq-comportement input[name="${name}"]:checked`))?.focus();
   });
   boite.querySelectorAll("select[data-compte]").forEach((s) => s.addEventListener("change", async () => {
     const nouvel = await essayer(() => api.put(`/api/banque/comptes/${s.dataset.compte}`, { ref: s.value }));

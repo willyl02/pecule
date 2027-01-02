@@ -209,7 +209,7 @@ const GUIDE = [
     appareils.</p>`],
   ["bank", "Lire ta banque chaque jour",
    `<p>Dans ${reglage("banque", "Connexion à la banque")}, un guide en cinq étapes relie Rubaro à ta banque (un quart d'heure, une seule
-    fois). Ensuite, trois fois par jour tant qu'il est ouvert, Rubaro lit le <b>solde</b> et les <b>dernières opérations</b>. En haut à
+    fois). Ensuite, à 7 h, 13 h et 19 h, Rubaro lit le <b>solde</b> et les <b>dernières opérations</b>. En haut à
     droite, « Banque lue le… à… » donne la date et l'heure de la dernière lecture.</p>
     <p><b>La banque d'abord</b> : le solde de tes comptes (et des livrets reliés) est celui de la banque, partout dans Rubaro. Ses opérations
     débitées entrent tout de suite au Journal, avec l'étiquette « banque », et comptent dans les dépenses, les budgets et la projection. Un
@@ -218,19 +218,21 @@ const GUIDE = [
     payé, donc <b>qui a acheté quoi</b>. Rien ne compte deux fois, et ce que tu avais classé ou partagé à la main reste. Les jours d'avant se
     recalent pour arriver au solde de la banque. Tant que les relevés des cartes manquent, le bilan d'un mois les attend.</p>
     <p>Pour changer : ${reglage("banque", "Connexion à la banque")} → « Ce que Rubaro en fait ». « <b>Les relevés d'abord</b> » montre la banque à
-    côté, sans la compter ; le rythme de lecture se règle au même endroit.</p>
+    côté, sans la compter ; le nombre de lectures par jour et leurs <b>heures</b> se règlent au même
+    endroit. Si Rubaro est fermé à l'heure choisie, il lit dès que tu l'ouvres, mais jamais avant la première heure du jour.</p>
     <p>Dans <a href="#/comptes">Comptes</a>, « <b>Pas encore sur tes relevés</b> » liste ce que tes CSV n'ont pas encore apporté.</p>
     <p>En haut à gauche, la <b>pastille</b> à droite du logo de ta banque dit où en est la connexion : <b>verte</b>, tout va bien ; <b>orange</b>,
     à regarder (l'accès finit bientôt, la dernière lecture a échoué ou date) ; <b>rouge</b>, l'accès est fini. Passe la souris dessus pour
     la raison, clique pour ouvrir les Réglages.</p>
     <p>Le bouton aux <b>deux flèches</b>, juste à côté, lit la banque tout de suite. Son petit chiffre est le nombre de lectures qui restent :
-    la loi en permet <b>quatre par 24 heures</b>. Rubaro en fait trois au plus tout seul et t'en garde toujours une. À zéro, le bouton dit
+    la loi en permet <b>quatre par 24 heures</b>. Rubaro en fait trois au plus tout seul et garde la quatrième pour toi (il ne s'en sert que si une autre se libère
+    dans les quatre heures). Avec deux lectures par jour, il t'en reste deux. À zéro, le bouton dit
     l'heure de la prochaine.</p>
     <p>Un <b>virement noté</b> dans Comptes est « Retrouvé » dès que la banque l'a passé, et le solde du livret suit. « Vu à la banque » : elle
     l'annonce seulement, ou Rubaro hésite et te demande si c'est le bon.</p>
     <p><b>Plus rien à valider</b> : au Tableau de bord, le Rapprochement bancaire compare tout seul le solde de la banque et celui du
     journal. Un écart dit qu'une ligne manque ou compte deux fois ; « Caler sur la banque » corrige le point de départ. Une opération que
-    la banque donne déjà mais <b>datée de demain</b> n'est pas dans son solde : Comptes la montre à part, « déjà annoncé ».</p>
+    la banque a déjà passée mais <b>datée de demain</b>, comme des frais, est déjà dans son solde : Rubaro la compte aussi.</p>
     <p>« Tes relevés disent pareil » : les relevés et ce qui les attend donnent exactement le solde de la banque. Sinon, Rubaro écrit ce
     qu'ils donnent : un relevé manque peut-être, ou le solde de départ n'est pas le bon.</p>
     <p>Rubaro passe par Enable Banking, un service agréé, en <b>lecture seule</b> : rien ne peut être payé ni déplacé. Ton code de banque se tape

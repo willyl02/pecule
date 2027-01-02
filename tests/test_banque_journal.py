@@ -82,20 +82,30 @@ def test_le_solde_est_celui_de_la_banque(conn, service):
     assert _solde(conn) == 99000
 
 
-def test_une_operation_datee_de_demain_n_est_pas_dans_le_solde(conn, service):
+def test_une_operation_de_demain_deja_passee_est_dans_le_solde(conn, service):
+    """Des frais passés ce soir par la banque, mais datés de demain : son solde les compte déjà."""
     conn.execute("INSERT INTO rapprochements (compte, solde_depart) VALUES (?, 100000)", (COURANT,))
     _releve(conn, (30, -1000, "ACHAT EXEMPLE"), fin=10)
-    _lire(conn, service, op(il_y_a(-1), -250, "FRAIS EXEMPLE"), solde=99000)
-    vue = mes_comptes.vue(conn, date.today())
-    fiche = vue["comptes"][0]
-    assert (fiche["solde"], fiche["annonce"], vue["total"]) == (99000, -250, 99000)
-    assert patrimoine.calculer(conn)["actuel"]["comptes"] == 99000
-    verifie = rapprochement(conn, COURANT)["banque"]
-    assert (verifie["solde"], verifie["journal"], verifie["ecart"]) == (99000, 99000, 0)
-    compte = conn.execute("SELECT id FROM comptes WHERE nom = ?", (COURANT,)).fetchone()["id"]
-    assert banque.apercu(conn)["soldes"][compte]["ecart"] in (0, None)
-    demain = mes_comptes.vue(conn, il_y_a(-1))["comptes"][0]                          # le lendemain, sans nouvelle lecture
-    assert (demain["solde"], demain["annonce"]) == (98750, 0)
+    demain, compte = il_y_a(-1), conn.execute("SELECT id FROM comptes WHERE nom = ?", (COURANT,)).fetchone()["id"]
+
+    def verifier():
+        for le in (date.today(), demain):                                             # le lendemain, sans nouvelle lecture : pareil
+            vue = mes_comptes.vue(conn, le)
+            assert (vue["comptes"][0]["solde"], vue["comptes"][0]["annonce"], vue["total"]) == (98750, 0, 98750)
+        assert _solde(conn) == 98750 and patrimoine.calculer(conn)["actuel"]["comptes"] == 98750
+        verifie = rapprochement(conn, COURANT)["banque"]
+        assert (verifie["solde"], verifie["journal"], verifie["ecart"], verifie["depart"]) == (98750, 98750, 0, 100000)
+        assert banque.apercu(conn)["soldes"][compte]["ecart"] == 0
+
+    _lire(conn, service, op(demain, -250, "FRAIS EXEMPLE"), solde=98750)
+    verifier()
+    _releve(conn, (-1, -250, "FRAIS DU RELEVE"), debut=5)                             # le relevé l'apporte, sans nouvelle lecture
+    assert not any(provisoire for *_, provisoire in _journal(conn))
+    verifier()
+    conn.execute("INSERT INTO operations (date, type, libelle, montant, compte) VALUES (?, 'Dépense', 'LOYER SAISI', 4000, ?)",
+                 (demain.isoformat(), COURANT))                                       # une ligne saisie en avance, elle, n'y est pas
+    fiche = mes_comptes.vue(conn, date.today())["comptes"][0]
+    assert (fiche["solde"], fiche["annonce"]) == (98750, -4000) and rapprochement(conn, COURANT)["banque"]["ecart"] == 0
 
 
 def test_une_operation_datee_de_demain_compte_dans_la_projection(conn, service):
@@ -103,7 +113,7 @@ def test_une_operation_datee_de_demain_compte_dans_la_projection(conn, service):
     demain = il_y_a(-1)
     _lire(conn, service, solde=99000)
     avant = projection.projeter(conn, COURANT, date.today(), (demain.year, demain.month))
-    _lire(conn, service, op(demain, -250, "FRAIS EXEMPLE"), solde=99000)
+    _lire(conn, service, op(demain, -250, "FRAIS EXEMPLE"), solde=98750)
     apres = projection.projeter(conn, COURANT, date.today(), (demain.year, demain.month))
     assert apres["fin_de_mois"] == avant["fin_de_mois"] - 250
     assert [(x["date"], x["montant"]) for x in apres["a_venir"] if x["libelle"] == "FRAIS EXEMPLE"] == [(demain.isoformat(), 250)]
@@ -306,19 +316,45 @@ def test_un_virement_et_son_releve(conn, service):
 
 
 def test_les_reglages(conn, service, monkeypatch):
-    assert banque_journal.reglages(conn) == {"mode": "banque", "rythme": 3}
-    for faux in ({"mode": "autre"}, {"rythme": 9}):
+    assert banque_journal.reglages(conn) == {"mode": "banque", "rythme": 3, "heures": ["07:00", "13:00", "19:00"]}
+    for faux in ({"mode": "autre"}, {"rythme": 9}, {"heures": ["08:00"]}, {"heures": ["08:00", "12:00", "25:00"]}, {"heures": ["08:00", "08:30", "12:00"]}):
         with pytest.raises(ValueError):
             banque_journal.regler(conn, None, **faux)
-    _lire(conn, service)
-    plus_tard = datetime.now() + timedelta(hours=9)
-    monkeypatch.setattr(banque, "_maintenant", lambda: plus_tard.replace(microsecond=0))
-    banque_journal.regler(conn, None, rythme=0)
-    assert banque.lire_si_besoin(conn) == 0
+    assert banque_journal.regler(conn, None, heures=["20:15", "06:30", "12:00"])["heures"] == ["06:30", "12:00", "20:15"]
+    assert banque_journal.regler(conn, None, rythme=2)["heures"] == ["08:00", "18:00"]                # un autre nombre : celles d'origine
+    assert banque_journal.regler(conn, None, rythme=1, heures=["21:00"])["heures"] == ["21:00"]
+    assert banque_journal.regler(conn, None, rythme=0)["heures"] == []
+
+
+def test_les_lectures_aux_heures_choisies(conn, service, monkeypatch):
+    maintenant = [datetime(2026, 3, 10, 22, 0)]
+    monkeypatch.setattr(banque, "_maintenant", lambda: maintenant[0])
+    conn.execute("DELETE FROM banque_lectures")
+
+    def journee(jour, de=0, a=24):
+        """Les heures des lectures faites toutes seules, l'application ouverte de `de` à `a`."""
+        lues = []
+        for n in range(de * 12, a * 12):
+            maintenant[0] = datetime(2026, 3, jour) + timedelta(minutes=5 * n)
+            if banque.lire_si_besoin(conn):
+                lues.append(f"{maintenant[0]:%H:%M}")
+        return lues
+
+    banque.lire(conn, service.id)                                                     # à la main, la veille au soir
+    banque_journal.regler(conn, None, rythme=2)
+    assert journee(11) == ["08:00", "18:00"]                                          # jamais la nuit
+    banque_journal.regler(conn, None, heures=["09:30", "20:00"])
+    assert journee(12) == ["09:30", "20:00"]
+    assert journee(13, 11, 15) == ["11:00"]                                           # fermé à 9 h 30 : à l'ouverture
     banque_journal.regler(conn, None, rythme=1)
-    assert banque.lire_si_besoin(conn) == 0
+    maintenant[0] = datetime(2026, 3, 14, 7, 40)
+    banque.lire(conn, service.id)
+    assert journee(14, 8) == []                                                       # lue juste avant l'heure
     banque_journal.regler(conn, None, rythme=3)
-    assert banque.lire_si_besoin(conn) == 1
+    assert journee(15, 11) == ["11:00", "13:00", "19:00"]                             # en retard un jour…
+    assert journee(16) == ["07:00", "13:00", "19:00"]                                 # … à l'heure le lendemain
+    banque_journal.regler(conn, None, rythme=0)
+    assert journee(17) == []
 
 
 def test_un_vrai_import_complete_la_banque(conn, service):

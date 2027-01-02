@@ -5,7 +5,7 @@ relevé » tant qu'aucune ligne d'un relevé n'a son montant à trois jours prè
 c'est le relevé de la carte qui le dit. Ce que les comptes et le journal en font est dans `banque_journal`.
 
 Une lecture sans personne devant l'écran est limitée à quatre en vingt-quatre heures par la loi. Rubaro compte toutes les
-siennes comme ça (il ne dit pas à la banque qui regarde) : trois au plus toutes seules, et il en reste toujours une à la main.
+siennes comme ça (il ne dit pas à la banque qui regarde) : trois au plus toutes seules, aux heures choisies, et la quatrième se garde pour le bouton.
 """
 from __future__ import annotations
 
@@ -29,7 +29,8 @@ log = logging.getLogger(__name__)
 
 PAYS = "FR"
 JOURS_LUS, JOURS_MAX = 35, 85             # jours demandés à la banque : au moins, et au plus si le relevé est ancien
-TOUTES_LES, UNE_FOIS = timedelta(hours=8), timedelta(hours=20)      # trois fois, ou une fois par jour
+JUSTE_AVANT = timedelta(minutes=30)       # lue si peu avant l'heure choisie : cette lecture-là suffit
+BIENTOT_RENDUE = timedelta(hours=4)       # la dernière lecture sert aussi toute seule si le bouton en retrouve une d'ici là
 PAR_JOUR, JOURNEE = 4, timedelta(hours=24)   # lectures permises par la loi
 PERIMEE = timedelta(hours=36)             # au-delà, le témoin signale une lecture ancienne
 APRES_ECHEC = timedelta(hours=6)
@@ -350,7 +351,8 @@ def lire(conn: sqlite3.Connection, id: int) -> None:
 
 
 def lectures(conn: sqlite3.Connection, id: int) -> dict:
-    """Combien de lectures la banque permet encore, et l'heure de la prochaine quand il n'en reste plus."""
+    """Combien de lectures la banque permet encore, et l'heure de la prochaine quand il n'en reste plus. `rendue` : quand la plus
+    ancienne sortira du compte."""
     quand = _maintenant()
     faites = [(datetime.fromisoformat(r["le"]), r["refusee"]) for r in conn.execute(
         "SELECT le, refusee FROM banque_lectures WHERE connexion_id = ? AND le > ? ORDER BY le",
@@ -362,25 +364,30 @@ def lectures(conn: sqlite3.Connection, id: int) -> dict:
         restantes, prochaine = 0, refus[-1] + APRES_ECHEC
     elif not restantes:
         prochaine = bonnes[-PAR_JOUR] + JOURNEE
-    return {"restantes": restantes, "sur": PAR_JOUR, "prochaine": prochaine.isoformat() if prochaine else None}
+    return {"restantes": restantes, "sur": PAR_JOUR, "prochaine": prochaine.isoformat() if prochaine else None,
+            "rendue": (bonnes[0] + JOURNEE).isoformat() if bonnes else None}
 
 
 def lire_si_besoin(conn: sqlite3.Connection) -> int:
-    """Les lectures faites toutes seules. Rend combien ont eu lieu."""
+    """Les lectures faites toutes seules, aux heures choisies ; si Rubaro était fermé à cette heure-là, dès qu'il est ouvert. Jamais
+    avant la première heure du jour, sauf pour une banque jamais lue. Rend combien ont eu lieu."""
     if not banque_api.etat()["configuree"]:
         return 0
-    rythme = banque_journal.reglages(conn)["rythme"]
-    if not rythme:
+    heures = banque_journal.reglages(conn)["heures"]
+    if not heures:
         return 0
-    quand, faites, intervalle = _maintenant(), 0, TOUTES_LES if rythme == 3 else UNE_FOIS
+    quand, faites = _maintenant(), 0
+    prevues = [p for h in heures if (p := datetime.fromisoformat(f"{quand:%Y-%m-%d}T{h}:00")) <= quand]
     for c in conn.execute("SELECT * FROM banque_connexions WHERE finie = 0 AND id IN (SELECT connexion_id FROM banque_comptes"
                           " WHERE compte_id IS NOT NULL OR livret_id IS NOT NULL)").fetchall():
-        if c["lue_le"] and quand - datetime.fromisoformat(c["lue_le"]) < intervalle:
+        if c["lue_le"] and (not prevues or datetime.fromisoformat(c["lue_le"]) >= prevues[-1] - JUSTE_AVANT):
             continue
-        if c["essai_le"] and quand - datetime.fromisoformat(c["essai_le"]) < APRES_ECHEC:
+        essai = c["essai_le"] and datetime.fromisoformat(c["essai_le"])
+        if essai and quand - essai < APRES_ECHEC and not (prevues and essai < prevues[-1]):
             continue
-        if lectures(conn, c["id"])["restantes"] < 2:      # la dernière reste pour le bouton
-            continue
+        permises = lectures(conn, c["id"])
+        if permises["restantes"] < 2 and not (permises["restantes"] and quand + BIENTOT_RENDUE >= datetime.fromisoformat(permises["rendue"])):
+            continue                                      # la dernière reste pour le bouton
         try:
             lire(conn, c["id"])
             faites += 1
@@ -423,13 +430,14 @@ def _ecart(conn: sqlite3.Connection, b: sqlite3.Row, attente: list[dict]) -> int
     if b["solde"] is None or not b["solde_sur"] or not conn.execute(
             "SELECT 1 FROM rapprochements WHERE compte = ?", (nom,)).fetchone():
         return None
-    jour = (b["lu_le"] or b["solde_au"])[:10]            # une opération datée d'après n'est pas dans le solde lu
-    siennes = [o for o in attente if o["compte_id"] == b["compte_id"] and o["passee"] and o["date"] <= jour]
+    jour = (b["lu_le"] or b["solde_au"])[:10]
+    siennes = [o for o in attente if o["compte_id"] == b["compte_id"] and o["passee"]]
     differe = conn.execute("SELECT 1 FROM comptes WHERE nature = 'carte'").fetchone()
     if differe and any(o["carte"] for o in siennes):
         return None
     lignes = conn.execute("SELECT coalesce(sum(CASE type WHEN 'Revenu' THEN montant ELSE -montant END), 0) FROM operations"
                           " WHERE compte = ? AND banque IS NULL AND substr(date, 1, 10) <= ?", (nom, jour)).fetchone()[0]
+    lignes += banque_journal.en_avance(conn, nom, jour, des_releves=True)
     return b["solde"] - depart_des_releves(conn, nom) - lignes - sum(o["montant"] for o in siennes)
 
 
@@ -502,8 +510,8 @@ def etat(conn: sqlite3.Connection, aujourdhui: date, nom_reseau: str | None) -> 
 
 
 class Lecteur:
-    """Un fil discret qui regarde toutes les trente minutes si une lecture est due."""
-    ATTENTE, PREMIER = 30 * 60, 20
+    """Un fil discret qui regarde toutes les cinq minutes si une lecture est due."""
+    ATTENTE, PREMIER = 5 * 60, 20
 
     def __init__(self):
         self._chemin: Path | None = None

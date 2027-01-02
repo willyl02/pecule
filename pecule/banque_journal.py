@@ -15,35 +15,46 @@ from datetime import date, timedelta
 from . import actions, classement
 from .db import transaction
 
-MODE, RYTHME = "banque_mode", "banque_rythme"
-CHOIX = {MODE: ("banque", "releves"), RYTHME: ("3", "1", "0")}      # le premier est celui d'origine ; rythme : lectures par jour
+MODE, RYTHME, HEURES = "banque_mode", "banque_rythme", "banque_heures"
+CHOIX = {MODE: ("banque", "releves"), RYTHME: ("3", "2", "1", "0")}      # le premier est celui d'origine ; rythme : lectures par jour
+HEURES_D_ORIGINE = {3: ["07:00", "13:00", "19:00"], 2: ["08:00", "18:00"], 1: ["08:00"], 0: []}
 ECART = 3                                 # jours entre la banque et la ligne du relevé
 ANCIENNE = 7                              # jours avant la fin du relevé : là, une ligne devrait déjà être en face
 TOLERANCE, AUTOUR = 2, 3                  # centimes et jours, entre un débit groupé et les achats de sa carte
 _BANALS = {"VIR", "VIRT", "VRT", "VIREMENT", "VIREMENTS", "SEPA", "PRLV", "PRELEVEMENT", "CB", "CARTE", "ACHAT", "PAIEMENT", "PAR",
            "FACT", "FACTURE", "INST", "INSTANTANE", "RECU", "EMIS", "FAVEUR", "DE", "DU", "LE", "LA", "EN", "POUR", "REF", "RETRAIT",
            "DAB", "CHEQUE", "CHQ", "EUR", "FR", "FRA", "FRANCE", "MANDAT", "MOTIF", "NUM", "NO"}
+_HEURE = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
 _MASQUE = re.compile(r"[X*]+\s?(\d{4})(?!\d)", re.IGNORECASE)
 _LIENS = ("virements_operations", "virements_ecartes", "credits_anticipes", "garanties")
 
 
 # -------------------------------------------------------------------- réglages
 def reglages(conn: sqlite3.Connection) -> dict:
-    lus = dict(conn.execute("SELECT cle, valeur FROM meta WHERE cle IN (?, ?)", (MODE, RYTHME)).fetchall())
+    lus = dict(conn.execute("SELECT cle, valeur FROM meta WHERE cle IN (?, ?, ?)", (MODE, RYTHME, HEURES)).fetchall())
     valeur = lambda cle: lus.get(cle) if lus.get(cle) in CHOIX[cle] else CHOIX[cle][0]
-    return {"mode": valeur(MODE), "rythme": int(valeur(RYTHME))}
+    rythme, heures = int(valeur(RYTHME)), (lus.get(HEURES) or "").split(",")
+    return {"mode": valeur(MODE), "rythme": rythme, "heures": heures if heures != [""] and len(heures) == rythme else HEURES_D_ORIGINE[rythme]}
 
 
 def principale(conn: sqlite3.Connection) -> bool:
     return reglages(conn)["mode"] == "banque"
 
 
-def regler(conn: sqlite3.Connection, personne_id: int | None, *, mode: str | None = None, rythme: int | None = None) -> dict:
+def regler(conn: sqlite3.Connection, personne_id: int | None, *, mode: str | None = None, rythme: int | None = None,
+           heures: list[str] | None = None) -> dict:
+    if heures is not None:
+        heures = sorted(heures)
+        if len(heures) != (reglages(conn)["rythme"] if rythme is None else rythme) or not all(_HEURE.fullmatch(h) for h in heures):
+            raise ValueError("Donne une heure pour chaque lecture.")
+        minutes = [int(h[:2]) * 60 + int(h[3:]) for h in heures]
+        if any(b - a < 60 for a, b in zip(minutes, minutes[1:])):
+            raise ValueError("Laisse au moins une heure entre deux lectures.")
     with transaction(conn):
-        for cle, valeur in ((MODE, mode), (RYTHME, None if rythme is None else str(rythme))):
+        for cle, valeur in ((MODE, mode), (RYTHME, None if rythme is None else str(rythme)), (HEURES, None if heures is None else ",".join(heures))):
             if valeur is None:
                 continue
-            if valeur not in CHOIX[cle]:
+            if cle in CHOIX and valeur not in CHOIX[cle]:
                 raise ValueError("Ce choix n'existe pas.")
             conn.execute("INSERT INTO meta (cle, valeur) VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur",
                          (cle, valeur))
@@ -62,9 +73,26 @@ def jour_lu(conn: sqlite3.Connection, compte: str | None = None) -> str | None:
                         " WHERE ? IS NULL OR c.nom = ?", (compte, compte)).fetchone()[0]
 
 
+_SIGNE = "CASE o.type WHEN 'Revenu' THEN {0} ELSE -{0} END"
+_EN_AVANCE = f"""SELECT coalesce(sum({_SIGNE.format("o.montant")}), 0) FROM operations o WHERE o.compte = ? AND substr(o.date, 1, 10) > ?
+ AND (o.banque IS NOT NULL OR EXISTS (SELECT 1 FROM banque_operations x JOIN banque_comptes b ON b.id = x.banque_compte_id
+ JOIN comptes c ON c.id = b.compte_id WHERE c.nom = o.compte AND x.passee = 1 AND x.date > substr(b.lu_le, 1, 10)
+ AND x.montant = {_SIGNE.format("coalesce(o.montant_releve, o.montant)")} AND abs(julianday(x.date) - julianday(substr(o.date, 1, 10))) <= {ECART}))"""
+
+
+def en_avance(conn: sqlite3.Connection, compte: str, apres: str, *, des_releves: bool = False) -> int:
+    """Ce que la banque a déjà passé, donc déjà compté dans son solde, mais daté d'après ce jour (des frais datés de demain).
+    Zéro pour un jour d'avant la lecture : ce solde-là ne les comptait pas. `des_releves` : sans les lignes provisoires."""
+    lu = conn.execute("SELECT max(substr(b.lu_le, 1, 10)) FROM banque_comptes b JOIN comptes c ON c.id = b.compte_id WHERE c.nom = ?",
+                      (compte,)).fetchone()[0]
+    if lu is None or apres < lu:
+        return 0
+    return conn.execute(_EN_AVANCE + (" AND o.banque IS NULL" if des_releves else ""), (compte, apres)).fetchone()[0]
+
+
 def depart(conn: sqlite3.Connection, compte: str) -> int | None:
-    """Le solde de départ qui amène le compte au solde lu à la banque, le jour de la lecture. Un relevé importé ensuite ne
-    change donc pas ce jour-là, et les jours d'après s'y ajoutent. None : la banque ne dit rien de ce compte."""
+    """Le solde de départ qui amène le compte au solde lu à la banque, opérations passées en avance comprises. Un relevé importé
+    ensuite ne change donc pas ce solde, et les jours d'après s'y ajoutent. None : la banque ne dit rien de ce compte."""
     if not principale(conn):
         return None
     b = conn.execute("SELECT b.solde, substr(b.lu_le, 1, 10) AS jour FROM banque_comptes b JOIN comptes c ON c.id = b.compte_id"
@@ -73,7 +101,7 @@ def depart(conn: sqlite3.Connection, compte: str) -> int | None:
         return None
     return b["solde"] - conn.execute(
         "SELECT coalesce(sum(CASE type WHEN 'Revenu' THEN montant ELSE -montant END), 0) FROM operations"
-        " WHERE compte = ? AND substr(date, 1, 10) <= ?", (compte, b["jour"])).fetchone()[0]
+        " WHERE compte = ? AND substr(date, 1, 10) <= ?", (compte, b["jour"])).fetchone()[0] - en_avance(conn, compte, b["jour"])
 
 
 def verification(conn: sqlite3.Connection, compte: str) -> dict | None:

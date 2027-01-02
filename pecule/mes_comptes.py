@@ -37,7 +37,8 @@ def _fiche(conn: sqlite3.Connection, c: dict, attente: list[dict], aujourdhui: D
         fiche["a_debiter"] = conn.execute(
             "SELECT coalesce(sum(CASE type WHEN 'Dépense' THEN montant ELSE -montant END), 0) FROM operations"
             " WHERE compte = ? AND date_reglement > ?", (nom, aujourdhui.isoformat())).fetchone()[0]
-    if lu:      # la banque donne parfois déjà une opération datée de demain : son solde ne la compte pas encore
+    if lu:      # ce que la banque a déjà passé, même daté de demain, est dans son solde ; une ligne saisie en avance, non
+        fiche["solde"] += banque_journal.en_avance(conn, nom, aujourdhui.isoformat())
         fiche["annonce"] = solde_au(conn, nom, Date.max) - fiche["solde"]
     for v in attente:
         for cote in v["cotes"]:

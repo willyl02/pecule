@@ -224,7 +224,12 @@ def test_les_reglages_et_le_journal(ouvrir, service):
     page.evaluate("location.hash = '#/reglages?section=banque'")
     page.click("#bq-comportement label:has-text('1 fois par jour')")
     page.wait_for_selector(".toast >> text=Rythme enregistré")
-    page.wait_for_selector("[data-connexion] >> text=Une fois par jour")
+    page.wait_for_selector("[data-connexion] >> text=Toute seule à 8 h, quand")
+    page.click("#bq-comportement label:has-text('3 fois par jour')")
+    page.wait_for_selector("[data-connexion] >> text=Toute seule à 7 h, 13 h et 19 h")
+    page.locator("#bq-comportement select[name=heures]").nth(1).select_option("12:30")
+    page.wait_for_selector(".toast >> text=Heures enregistrées")
+    page.wait_for_selector("[data-connexion] >> text=Toute seule à 7 h, 12 h 30 et 19 h")
     page.click("#bq-comportement label:has-text(\"Les relevés d'abord\")")
     page.wait_for_selector(".toast >> text=Les soldes suivent maintenant tes relevés")
     assert page.locator("#bq-comportement input[name=mode]:checked").input_value() == "releves"

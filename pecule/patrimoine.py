@@ -183,7 +183,7 @@ def calculer(conn: sqlite3.Connection) -> dict:
                                      if c["valeurs"][-1]]
     for i, jour in enumerate(jours):
         lendemain = date.fromordinal(jour.toordinal() + 1)
-        comptes = sum(solde_au(conn, c, lendemain) for c in courants)
+        comptes = sum(solde_au(conn, c, lendemain) + banque_journal.en_avance(conn, c, jour.isoformat()) for c in courants)
         en_livrets = sum(epargne.solde_livret_au(conn, l, jour, t) for l, t in livrets)
         biens = sum(valeur_au(p, jour) or 0 for g, p in series if g == "bien")
         en_credits = sum(c["valeurs"][i] for c in suivis)

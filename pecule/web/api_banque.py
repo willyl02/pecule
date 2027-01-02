@@ -56,11 +56,12 @@ def lire_etat(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
 class Reglages(BaseModel):
     mode: str | None = None
     rythme: StrictInt | None = None
+    heures: list[str] | None = None
 
 
 @routeur.put("/banque/reglages")
 def regler(corps: Reglages, request: Request, c: sqlite3.Connection = Depends(conn), qui: Personne = Depends(personne)) -> dict:
-    banque_journal.regler(c, qui.id, mode=corps.mode, rythme=corps.rythme)
+    banque_journal.regler(c, qui.id, mode=corps.mode, rythme=corps.rythme, heures=corps.heures)
     return _etat(c, request)
 
 

@@ -18,9 +18,9 @@ export function attendu(c) {
     c.solde === null ? "" : `, soit <span class="montant">${euros(c.solde + c.attendu)}</span> après`}`;
 }
 
-/** Ce que la banque a déjà transmis, mais daté d'après aujourd'hui : son solde ne le compte pas encore. */
+/** Les lignes saisies en avance, datées d'après aujourd'hui : le solde de la banque ne les compte pas encore. */
 export function annonce(c) {
-  return c.annonce ? `<small class="co-annonce">déjà annoncé : <span class="montant">${euros(c.annonce, { signe: true })}</span>, soit <span class="montant">${
+  return c.annonce ? `<small class="co-annonce">daté d'après aujourd'hui : <span class="montant">${euros(c.annonce, { signe: true })}</span>, soit <span class="montant">${
     euros(c.solde + c.annonce)}</span> après</small>` : "";
 }
 
