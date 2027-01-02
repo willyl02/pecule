@@ -2,7 +2,7 @@
 renouvelables et cartes de crédit, rangés en trois rubriques : l'immobilier, les crédits à la consommation de la
 banque, les organismes de crédit et cartes de magasin.
 
-Pour chaque crédit, Pécule part de ce qui reste dû à une date (le chiffre de la banque), de la mensualité et du taux
+Pour chaque crédit, Rubaro part de ce qui reste dû à une date (le chiffre de la banque), de la mensualité et du taux
 annuel (le taux nominal, à défaut le TAEG) pour dérouler l'échéancier : chaque mois, les intérêts du mois sur le
 capital restant, le reste de la mensualité rembourse le capital, la dernière échéance solde le crédit. Les échéances
 déjà passées depuis la date du restant dû donnent le restant estimé aujourd'hui. Sans taux, l'échéancier est sans
@@ -14,7 +14,7 @@ mensualité, la sienne couvre tout, ses utilisations sont du détail. Les totaux
 
 Le libellé bancaire (un mot du prélèvement, souvent la référence du prêt) retrouve dans le journal les échéances
 payées : les dernières, le total de l'année, et si celle du mois est passée. Sans libellé, ou s'il ne trouve rien,
-Pécule propose les prélèvements du même montant. Quand plusieurs crédits ont le même libellé (deux crédits du même
+Rubaro propose les prélèvements du même montant. Quand plusieurs crédits ont le même libellé (deux crédits du même
 organisme), chaque prélèvement va au crédit dont l'échéance attendue est la plus proche de son montant.
 
 Un remboursement anticipé (0.13.0) réduit le capital à sa date : la durée (mensualité inchangée) ou la mensualité

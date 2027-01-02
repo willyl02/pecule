@@ -1,8 +1,8 @@
-"""Pécule sur ton téléphone : sur le PC, Tailscale relaie l'interface vers les appareils du foyer.
+"""Rubaro sur ton téléphone : sur le PC, Tailscale relaie l'interface vers les appareils du foyer.
 
-Pécule n'écoute que le PC lui-même (127.0.0.1). « tailscale serve » ouvre une adresse HTTPS privée
+Rubaro n'écoute que le PC lui-même (127.0.0.1). « tailscale serve » ouvre une adresse HTTPS privée
 (https://mon-pc.tail1234.ts.net), joignable seulement par les appareils du réseau Tailscale (et ceux avec qui le PC
-est partagé), et la relaie vers Pécule : la liaison est chiffrée, et Tailscale dit qui se connecte (en-tête
+est partagé), et la relaie vers Rubaro : la liaison est chiffrée, et Tailscale dit qui se connecte (en-tête
 Tailscale-User-Login). Il reste à accepter ce nom (l'en-tête Host) : l'API le garde dans meta « nom_tailscale »,
 que securite.py lit. Si Tailscale exige des droits d'administrateur, Windows le demande. (Repris de Foulée.)
 """
@@ -75,7 +75,7 @@ def port() -> int:
 
 
 def _relaie(serve: dict, nom: str, voulu: int) -> bool:
-    """La configuration de « tailscale serve » relaie-t-elle https://<nom>/ vers Pécule ?"""
+    """La configuration de « tailscale serve » relaie-t-elle https://<nom>/ vers Rubaro ?"""
     for hote, site in (serve.get("Web") or {}).items():
         if hote.split(":", 1)[0].rstrip(".") != nom:
             continue
@@ -136,7 +136,7 @@ def _en_administrateur(*args: str) -> None:  # pragma: no cover - Windows
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ErreurTelephone("Windows n'a pas pu demander l'autorisation d'administrateur.") from exc
     if fait.returncode != 0:
-        raise ErreurTelephone("Autorisation refusée : sans elle, Tailscale ne peut pas relayer Pécule. Réessaie et "
+        raise ErreurTelephone("Autorisation refusée : sans elle, Tailscale ne peut pas relayer Rubaro. Réessaie et "
                               "réponds « Oui ».")
 
 

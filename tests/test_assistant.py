@@ -1,4 +1,4 @@
-"""Claude dans Pécule : clé d'API, modèle, conversation, analyse programmée. Aucun appel réseau : un faux client rend
+"""Claude dans Rubaro : clé d'API, modèle, conversation, analyse programmée. Aucun appel réseau : un faux client rend
 de vraies réponses du SDK (BetaMessage). Données inventées."""
 import json
 from datetime import date

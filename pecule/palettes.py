@@ -19,7 +19,7 @@ ECART_NORMAL = 15
 CONTRASTE_MIN = 3
 
 PALETTES: dict[str, dict] = {
-    "pecule": {"libelle": "Pécule",
+    "pecule": {"libelle": "Rubaro",
                "clair": ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"],
                "sombre": ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"]},
     "ocean": {"libelle": "Océan",

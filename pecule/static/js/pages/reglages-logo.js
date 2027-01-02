@@ -1,4 +1,4 @@
-// Réglages → Logo et site de la banque : l'adresse qu'ouvre « Ma banque » (Tableau de bord) ; importer un PNG, lui donner un nom, choisir celui qui s'affiche à côté de « Pécule ».
+// Réglages → Logo et site de la banque : l'adresse qu'ouvre « Ma banque » (Tableau de bord) ; importer un PNG, lui donner un nom, choisir celui qui s'affiche à côté de « Rubaro ».
 import * as api from "../api.js";
 import { echapper } from "../format.js";
 import { icone } from "../icones.js";
@@ -23,10 +23,10 @@ async function logo(boite, parametres) {
     <form class="lg-ajout" id="lg-adresse" novalidate>
       <label class="field"><span>Adresse du site</span><input type="text" inputmode="url" name="adresse" maxlength="500" autocomplete="off"
         value="${echapper(moi.preferences.adresse_banque || "")}" placeholder="https://…">
-        <small>Le bouton « Ma banque » du Tableau de bord l'ouvre dans ton navigateur. Pécule ne voit ni ton identifiant ni ton code.</small></label>
+        <small>Le bouton « Ma banque » du Tableau de bord l'ouvre dans ton navigateur. Rubaro ne voit ni ton identifiant ni ton code.</small></label>
       <button class="btn btn-primary" type="submit">Enregistrer</button></form>
     <h3>Le logo</h3>
-    <p class="st-intro">Le logo de ta banque s'affiche en haut du menu, à côté de « Pécule ». Les logos importés servent à tout
+    <p class="st-intro">Le logo de ta banque s'affiche en haut du menu, à côté de « Rubaro ». Les logos importés servent à tout
       le foyer ; chacun choisit celui qu'il voit.</p>
     ${logos.length ? `<h3>Tes logos</h3><ul class="lg-liste">${logos.map((l) => `
       <li data-logo="${l.id}"${l.id === choisi?.id ? " data-choisi" : ""}><img src="/api/logos/${l.id}/image" alt="">

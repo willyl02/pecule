@@ -1,7 +1,7 @@
 [project]
 name = "pecule"
-version = "0.43.1"
-description = "Pécule — les finances du foyer, sur ton PC"
+version = "0.44.0"
+description = "Rubaro — les finances du foyer, sur ton PC"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
@@ -43,5 +43,5 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Starlette annonce le passage de son client de test à httpx2 ; sans effet sur Pécule
+# Starlette annonce le passage de son client de test à httpx2 ; sans effet sur Rubaro
 filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]

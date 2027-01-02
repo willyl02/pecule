@@ -30,7 +30,7 @@ function creditsASuivre(liste) {
     : c.etat === "dernier" ? ["cr-neutre", "clock", `Plus qu'un prélèvement : ${euros(c.dernier.montant)} le ${dateCourte(c.dernier.date)}, puis soldé`]
       : ["cr-neutre", "repeat", `${euros(c.mensualite)} par mois`]);
   const charges = (c) => (c.charges.length ? `Charge : ${c.charges.map((x) => `${echapper(x.libelle)}${x.en_pause ? " (en pause)" : ""}`).join(", ")}`
-    : c.etat === "soldé" ? "Sans charge à son nom : il ne compte plus." : "Sans charge à son nom : Pécule le compte tout seul jusqu'à sa fin.");
+    : c.etat === "soldé" ? "Sans charge à son nom : il ne compte plus." : "Sans charge à son nom : Rubaro le compte tout seul jusqu'à sa fin.");
   return `<section class="card tb-carte rc-credits" id="rc-credits"><h2>Crédits soldés, bientôt soldés ou sans charge</h2><ul>${liste.map((c) => {
     const [classe, ic, texte] = etat(c);
     return `<li data-credit="${c.id}" data-etat="${c.etat}"><a href="#/${PAGES_CREDITS[c.rubrique] || "credits"}?credit=${c.id}">${echapper(c.nom)}</a>

@@ -79,7 +79,7 @@ def enregistrer(conn: sqlite3.Connection, *, id: int | None, nom: str, logins: l
         if ce_pc:
             conn.execute("UPDATE personnes SET ce_pc = 0 WHERE id <> ?", (id,))
         if conn.execute("SELECT count(*) FROM personnes WHERE ce_pc = 1").fetchone()[0] == 0:
-            raise ValueError("Une personne doit être « ce PC » : celle qui utilise Pécule directement sur le PC.")
+            raise ValueError("Une personne doit être « ce PC » : celle qui utilise Rubaro directement sur le PC.")
         conn.execute("DELETE FROM identites WHERE personne_id = ?", (id,))
         conn.executemany("INSERT INTO identites (login, personne_id) VALUES (?, ?)", [(x, id) for x in propres])
     return id

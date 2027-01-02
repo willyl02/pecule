@@ -272,7 +272,7 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
         data-prime-mois="${i + 1}" value="${pourChamp(primes[i])}"></label></div>`).join("")}</div>
       <p class="rv-aide" data-repris ${l.mois_repris_de ? "" : "hidden"}>${notePrimes(l.mois_repris_de)}</p>
       <p class="rv-aide"><b>Dont prime</b> : la part du montant qui est une prime, même à peu près. Le montant du mois est le
-        total, prime comprise ; si tu le laisses vide, la prime s'ajoute au montant habituel. Sans rien, Pécule estime les
+        total, prime comprise ; si tu le laisses vide, la prime s'ajoute au montant habituel. Sans rien, Rubaro estime les
         primes d'après les gros mois ; 0 : pas de prime ce mois-là.</p>
       <p class="rv-aide">Montant vide : le montant habituel. 0 : rien ce mois-là. Ces montants nourrissent la projection du mois
         et la prévision.</p>
@@ -305,7 +305,7 @@ export async function afficherTable(boite, { quoi, texte = "", apresChangement =
     try {
       const r = await api.get(`/api/revenus/${form.dataset.id}/reel?${parametres}`);
       remplirGrille(form, r.montants);
-      // Deux revenus dans la même catégorie : Pécule a deviné le mot du virement propre à celui-ci.
+      // Deux revenus dans la même catégorie : Rubaro a deviné le mot du virement propre à celui-ci.
       if (r.devine && !form.libelle_bancaire.value.trim()) form.libelle_bancaire.value = r.devine;
       statut.textContent = r.operations
         ? `${r.operations} opération${r.operations > 1 ? "s" : ""} retrouvée${r.operations > 1 ? "s" : ""} (${r.critere}${

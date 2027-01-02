@@ -1,4 +1,4 @@
-"""L'API de Claude dans Pécule : messagerie, réglages, clé (jamais renvoyée), analyse à la demande. Sans réseau."""
+"""L'API de Claude dans Rubaro : messagerie, réglages, clé (jamais renvoyée), analyse à la demande. Sans réseau."""
 import pytest
 from anthropic.types.beta import BetaMessage
 

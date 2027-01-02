@@ -42,7 +42,7 @@ def _meta(conn: sqlite3.Connection, cle: str) -> int:
 def regler(conn: sqlite3.Connection, personne_id: int | None, *, livret_id: int | None = None, montant: int = 0,
            versement: int | None = None) -> None:
     """Où est la cagnotte : un livret (`montant` : la part de son solde qui est à elle, 0 : tout), ou un montant donné à la
-    main (centimes). `versement` : ce qu'on y met chaque mois (0 : ce que Pécule calcule ; None : inchangé)."""
+    main (centimes). `versement` : ce qu'on y met chaque mois (0 : ce que Rubaro calcule ; None : inchangé)."""
     if any(isinstance(m, bool) or not isinstance(m, int) or m < 0 for m in (montant, versement or 0)):
         raise ValueError("Un montant de la cagnotte est positif ou nul.")
     with transaction(conn):

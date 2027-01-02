@@ -1,4 +1,4 @@
-"""Relier Pécule à Claude Desktop : son fichier de configuration, modifié avec soin (adapté de Foulée)."""
+"""Relier Rubaro à Claude Desktop : son fichier de configuration, modifié avec soin (adapté de Foulée)."""
 import json
 import re
 import sys

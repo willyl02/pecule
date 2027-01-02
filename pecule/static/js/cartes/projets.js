@@ -64,10 +64,10 @@ function carteProjets(d) {
       ${tuile("Déjà de côté", euros(t.mis_de_cote), t.cible ? `${Math.round((100 * t.mis_de_cote) / t.cible)} %` : "")}
       ${tuile("Reste", euros(t.reste))}
       ${tuile("À mettre de côté par mois", euros(t.mensuel), "pour tenir les échéances")}</div>` : "";
-  return `${lire(`<p>Un projet, c'est un montant à réunir et, si tu veux, une échéance (un mois). Pécule dit combien
+  return `${lire(`<p>Un projet, c'est un montant à réunir et, si tu veux, une échéance (un mois). Rubaro dit combien
       mettre de côté chaque mois pour y arriver à temps, arrondi à l'euro au-dessus.</p>
       <p>Rattaché à un <b>livret</b>, un projet prend sa part du solde du livret aujourd'hui ; plusieurs projets sur
-      un même livret se servent dans leur ordre (la flèche fait passer un projet avant le précédent). Pécule estime alors
+      un même livret se servent dans leur ordre (la flèche fait passer un projet avant le précédent). Rubaro estime alors
       quand il sera atteint au rythme du livret (ce qui y arrive par mois, d'habitude), sans compter les intérêts :
       <b>dans les temps</b> si c'est avant l'échéance, <b>en retard</b> sinon. Sans livret, ce qui est mis de côté se
       saisit à la main.</p>

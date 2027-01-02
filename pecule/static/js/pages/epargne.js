@@ -240,7 +240,7 @@ export async function afficher(conteneur, parametres) {
           enregistre, Échap annule). Un solde au 1er janvier non saisi reprend le solde projeté de l'année précédente
           (« reporté »). Le solde relevé, celui de ta banque au 31 décembre, donne l'écart avec le calcul.</p>
           <p>Pour tomber juste avec ta banque : clique le <b>solde estimé</b> et recopie celui qu'elle affiche, avec sa date ;
-          Pécule en déduit le solde au 1er janvier (« déduit du JJ/MM ») et repart de là. <b>Importe aussi les relevés</b> (CSV)
+          Rubaro en déduit le solde au 1er janvier (« déduit du JJ/MM ») et repart de là. <b>Importe aussi les relevés</b> (CSV)
           des livrets : sur leur période, les mouvements de la banque remplacent ceux du journal, qui ne voit pas les
           virements d'un livret à l'autre. Avec les deux, les intérêts affichés sont les vrais (« réels »). Un virement va au livret dont il porte la sous-catégorie : classe-le dans le Journal.</p>
           <p>Chaque livret a un titulaire (une personne du foyer, ou un prénom tapé, celui d'un enfant par exemple), un

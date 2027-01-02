@@ -220,7 +220,7 @@ function graphiqueSocle(el, dm, ind) {
 }
 
 // ------------------------------------------------------------------ rapprochement
-// Le site s'ouvre dans le navigateur, jamais dans Pécule : son adresse reste visible avant de taper un code
+// Le site s'ouvre dans le navigateur, jamais dans Rubaro : son adresse reste visible avant de taper un code
 function boutonBanque(adresse) {
   return adresse
     ? `<a class="btn" data-ma-banque href="${echapper(adresse)}" target="_blank" rel="noopener noreferrer"
@@ -239,7 +239,7 @@ function carteVerification(r, comptes, adresse) {
       : `<span class="tb-ecart tb-ecart-faux">${icone("warning")}${euros(b.ecart, { signe: true })}</span>`;
   const note = b.ecart === 0 ? "Tout concorde : rien à valider."
     : b.cartes_en_attente ? "Des achats par carte sont connus, mais pas encore leur carte : importe son relevé."
-      : b.ecart === null ? "Cale une fois le journal sur la banque : Pécule surveillera ensuite l'écart."
+      : b.ecart === null ? "Cale une fois le journal sur la banque : Rubaro surveillera ensuite l'écart."
         : "Une ligne manque au journal, ou y est en trop. Si tout y est, c'est le point de départ qui était faux : cale-le sur la banque.";
   return `<form id="tb-rapprochement" class="tb-rapp" autocomplete="off">
     <div class="tb-rapp-champs">${choixCompte(r, comptes)}</div>
@@ -678,7 +678,7 @@ enregistrer({
   async afficher(corps, ctx) {
     const d = await donnees(ctx);
     corps.innerHTML = `<div id="tb-rapp-corps">${carteRapprochement(d.rapprochement, d.comptes, d.adresse_banque, d.soldes_banque)}</div>
-      ${lire(d.rapprochement.banque ? `<p>Ta banque est reliée : son solde fait foi partout dans Pécule, et il n'y a <b>plus rien à valider</b>.
+      ${lire(d.rapprochement.banque ? `<p>Ta banque est reliée : son solde fait foi partout dans Rubaro, et il n'y a <b>plus rien à valider</b>.
         Cette tuile vérifie seulement que le journal arrive au même chiffre, toutes ses lignes comprises, pointées ou non. Une
         opération datée de demain n'y compte pas encore, comme à la banque.</p>
         <p>Un <b>écart</b> dit qu'une ligne manque ou compte deux fois. « Caler sur la banque » corrige le point de départ du journal quand
@@ -754,7 +754,7 @@ enregistrer({
         charge ne paie, les débits différés des cartes et ce qu'il <b>reste des budgets</b> du mois (le budget de la
         Prévision moins ce qui est déjà dépensé). Le <b>point bas</b> est le moment le plus serré du mois.</p>
         <p>Un prélèvement ou un salaire <b>en avance</b> n'est pas compté deux fois ; <b>en retard</b>, il reste attendu
-        jusqu'à dix jours après sa date (Pécule le reconnaît à son libellé bancaire).</p>
+        jusqu'à dix jours après sa date (Rubaro le reconnaît à son libellé bancaire).</p>
         <p>Les flèches ‹ › changent de mois. Un mois passé est tout réel. Un mois à venir (jusqu'à douze mois devant)
         part du solde prévu en fin du mois d'avant et compte les budgets de la Prévision en entier, répartis jour par
         jour.</p>

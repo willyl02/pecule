@@ -85,7 +85,7 @@ def _tout(conn: sqlite3.Connection, aujourdhui: date, personne_id: int | None) -
             finie = b["etat"] == "finie"
             lignes.append(_ligne(f"banque:{b['id']}:{b['valide_jusqu_au']}:{b['etat']}", "bank",
                                  "L'accès à ta banque est fini" if finie else "L'accès à ta banque finit bientôt",
-                                 f"{b['banque']} : " + ("Pécule ne lit plus ni le solde ni les achats." if finie else
+                                 f"{b['banque']} : " + ("Rubaro ne lit plus ni le solde ni les achats." if finie else
                                                         f"jusqu'au {_jour(b['valide_jusqu_au'])}."),
                                  "#/reglages?section=banque", "Renouveler", presse=finie))
     retards = rappel_import.etat(conn, aujourdhui, personne_id)["en_retard"]

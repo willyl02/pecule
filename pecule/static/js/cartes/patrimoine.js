@@ -64,9 +64,9 @@ function cartePatrimoine(pa, p) {
       ${lire(`<p>Tout ce que le foyer possède, moins ce qu'il doit, à chaque fin de mois depuis le début du journal (le
         dernier point est daté du dernier relevé). <b>Comptes</b> : le solde des comptes courants (solde de départ du
         rapprochement et opérations). <b>Livrets</b> : ceux d'<a href="#/epargne">Épargne</a>. <b>Biens</b> et <b>dettes</b> : ce que tu
-        saisis ci-dessous (la maison estimée, une dette familiale…) ; entre deux valeurs, Pécule trace une ligne droite, après
+        saisis ci-dessous (la maison estimée, une dette familiale…) ; entre deux valeurs, Rubaro trace une ligne droite, après
         la dernière la valeur reste. Le restant dû de tes <a href="#/credits">crédits</a> s'ajoute tout seul aux dettes : pour
-        les mois passés, Pécule remonte les échéances depuis le dernier chiffre de la banque. Les cartes à débit différé ne comptent pas : leurs achats sont
+        les mois passés, Rubaro remonte les échéances depuis le dernier chiffre de la banque. Les cartes à débit différé ne comptent pas : leurs achats sont
         réglés le mois suivant.</p>`)}
       ${tuiles}
       ${a ? `${legendePatrimoine(p)}<div class="td-graphique" id="pa-graphique" role="img" aria-label="Patrimoine mois par mois"></div>` : ""}

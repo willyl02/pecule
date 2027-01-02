@@ -76,6 +76,6 @@ export function logo(taille = 28) {
   return `<svg viewBox="0 0 32 32" width="${taille}" height="${taille}" class="logo" aria-hidden="true">
     <circle cx="16" cy="16" r="15" fill="var(--accent)"/>
     <circle cx="16" cy="16" r="12" fill="none" stroke="#f1d58a" stroke-width="1.2" opacity="0.85"/>
-    <path d="M12.6 23.2V9.2h4.9a4.2 4.2 0 0 1 0 8.4h-4.9" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12.6 23.2V9.2h4.9a4.2 4.2 0 0 1 0 8.4h-4.9M17.2 17.6l3.7 5.6" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`;
 }

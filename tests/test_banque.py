@@ -52,7 +52,7 @@ def _carte(conn, n=0):
 def test_la_cle_se_range_hors_de_la_base(conn, service, tmp_path):
     fichier = config.dossier_donnees() / banque_api.FICHIER
     etat = banque_api.etat()
-    assert etat["configuree"] and etat["active"] and etat["nom"] == "Pécule" and "PRIVATE" not in json.dumps(etat)
+    assert etat["configuree"] and etat["active"] and etat["nom"] == "Rubaro" and "PRIVATE" not in json.dumps(etat)
     assert banque_api._sortir(json.loads(fichier.read_text(encoding="utf-8"))).decode().strip() == pem().strip()
     if sys.platform == "win32":                                          # chiffrée par la session Windows
         import base64
@@ -130,7 +130,7 @@ def test_l_accord_relie_le_compte_courant(conn, service):
 
 
 @pytest.mark.parametrize("quoi, message", [({"code": None, "erreur": "access_denied"}, "pas donné son accord"),
-                                           ({"code": "abc", "jeton": "inconnu"}, "recommence depuis Pécule")])
+                                           ({"code": "abc", "jeton": "inconnu"}, "recommence depuis Rubaro")])
 def test_un_retour_sans_accord(conn, service, quoi, message):
     banque.commencer(conn, None, BANQUE, None)
     with pytest.raises(ValueError, match=message):

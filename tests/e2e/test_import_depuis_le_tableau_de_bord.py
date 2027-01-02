@@ -86,7 +86,7 @@ def test_deposer_trois_releves(ouvrir, releves, chemin, zone):
 
 
 def test_un_envoi_perdu_est_refait(ouvrir, releves):
-    """Le navigateur perd la connexion au premier envoi : Pécule renvoie, sans rien demander."""
+    """Le navigateur perd la connexion au premier envoi : Rubaro renvoie, sans rien demander."""
     page, _, _ = ouvrir("tableau-de-bord", ".tb-imports [data-import='releves']")
     envois = []
 
@@ -145,14 +145,14 @@ def test_les_fichiers_sont_lus_des_qu_ils_sont_choisis(ouvrir, releves, captures
 
 
 def test_si_rien_ne_passe_les_fichiers_sont_gardes(ouvrir, releves, captures):
-    """Pécule injoignable : un message clair (jamais « Failed to fetch »), et « Réessayer » reprend les mêmes fichiers,
+    """Rubaro injoignable : un message clair (jamais « Failed to fetch »), et « Réessayer » reprend les mêmes fichiers,
     même partis du disque entre-temps."""
     page, _, _ = ouvrir("tableau-de-bord", ".tb-imports [data-import='releves']")
     page.route(APERCU, lambda route: route.abort("connectionrefused"))
     _choisir(page, releves)
     page.wait_for_selector("#im-apercu [data-reessayer]")
     texte = page.inner_text("#im-apercu")
-    assert "envoyer tes 3 fichiers à Pécule" in texte and "gardés en mémoire" in texte
+    assert "envoyer tes 3 fichiers à Rubaro" in texte and "gardés en mémoire" in texte
     assert "Failed to fetch" not in page.inner_text("body")
     page.screenshot(path=captures / "import-reessayer-pc.png")
     page.set_viewport_size(TELEPHONE)
@@ -166,7 +166,7 @@ def test_si_rien_ne_passe_les_fichiers_sont_gardes(ouvrir, releves, captures):
 
 
 def test_un_fichier_disparu_se_choisit_a_nouveau(ouvrir, releves):
-    """Un fichier que le navigateur ne peut plus lire : Pécule le dit, et un bouton rouvre le choix des fichiers."""
+    """Un fichier que le navigateur ne peut plus lire : Rubaro le dit, et un bouton rouvre le choix des fichiers."""
     page, _, _ = ouvrir("importer", "#im-depot")
     with page.expect_file_chooser() as choix:
         page.click("#im-depot")
@@ -179,7 +179,7 @@ def test_un_fichier_disparu_se_choisit_a_nouveau(ouvrir, releves):
     choix.value.set_files(str(releves[0]))
     page.wait_for_selector("#im-apercu [data-rechoisir]")
     texte = page.inner_text("#im-apercu")
-    assert "envoyer ton fichier à Pécule" in texte and "choisis-le à nouveau" in texte
+    assert "envoyer ton fichier à Rubaro" in texte and "choisis-le à nouveau" in texte
     page.unroute(APERCU)
     with page.expect_file_chooser() as choix:
         page.click("[data-rechoisir]")

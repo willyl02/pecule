@@ -45,7 +45,7 @@ class LigneComparaison:
 
     @property
     def ecart(self) -> int | None:
-        """Pécule − classeur, en centimes (ou en nombre), quand les deux sont des nombres."""
+        """Rubaro − classeur, en centimes (ou en nombre), quand les deux sont des nombres."""
         if type(self.excel) is int and type(self.pecule) is int:
             return self.pecule - self.excel
         return None

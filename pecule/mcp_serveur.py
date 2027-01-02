@@ -1,8 +1,8 @@
-"""Le connecteur Claude : un serveur MCP sur la base de Pécule, en lecture seule à deux exceptions près.
+"""Le connecteur Claude : un serveur MCP sur la base de Rubaro, en lecture seule à deux exceptions près.
 
 Claude Desktop lance « pecule --mcp » et dialogue avec lui par l'entrée et la sortie standard (rien d'autre ne doit
 y être écrit). Chaque outil de lecture ouvre une connexion de lecture (toute écriture y est refusée), calcule avec les
-mêmes fonctions que les pages de Pécule, ferme la connexion et rend un dictionnaire JSON. Les montants sont en
+mêmes fonctions que les pages de Rubaro, ferme la connexion et rend un dictionnaire JSON. Les montants sont en
 centimes. Deux écritures : `enregistrer_analyse` (le texte de l'analyse du bilan d'un mois) et
 `enregistrer_credits` (créer ou mettre à jour des crédits, comme l'import d'un fichier de la page Crédits).
 """
@@ -26,16 +26,16 @@ from . import credits as les_credits
 from .projection import projeter
 
 INSTRUCTIONS = """\
-Pécule tient les finances d'un foyer : le journal des opérations bancaires, les charges et revenus récurrents, la
+Rubaro tient les finances d'un foyer : le journal des opérations bancaires, les charges et revenus récurrents, la
 prévision de l'année et ses analyses, les cartes bancaires et PayPal, la surveillance, les livrets d'épargne, les
 compteurs d'eau et d'électricité et la fiscalité (taxe foncière, fiscalité locale, impôt sur le revenu). Les données
 sont dans une base SQLite sur le PC du foyer.
 
 Repères :
-- Lecture seule, avec deux exceptions : enregistrer_analyse, qui range dans Pécule ton analyse du bilan d'un mois ;
+- Lecture seule, avec deux exceptions : enregistrer_analyse, qui range dans Rubaro ton analyse du bilan d'un mois ;
   enregistrer_credits, qui crée ou met à jour des crédits (par exemple d'après des captures de l'espace client que
   l'utilisateur te donne). Ne les appelle que si on te le demande. Pour tout le reste, l'utilisateur passe par
-  Pécule.
+  Rubaro.
 - Montants en centimes, entiers et positifs : 123456 veut dire 1 234,56 €. Le type (« Dépense » ou « Revenu »)
   donne le sens. Écris les montants en euros dans tes réponses.
 - Dates au format AAAA-MM-JJ ; du et au sont inclus.
@@ -45,9 +45,9 @@ Repères :
   donne la liste, avec la nature de chaque catégorie (Besoin, Envie, Épargne).
 - statut donne les années présentes et la date de la dernière opération : les chiffres ne vont pas plus loin que
   le dernier import de relevés ou la dernière lecture de la banque.
-- La surveillance (page « À vérifier » de Pécule) est calculée à la date de la dernière opération du journal (son
+- La surveillance (page « À vérifier » de Rubaro) est calculée à la date de la dernière opération du journal (son
   champ au), pas à celle du jour : une charge « pas encore prélevée » peut simplement attendre le prochain import.
-- eau et electricite : les factures du compteur, les reçues (statut « réel ») puis celles que Pécule projette
+- eau et electricite : les factures du compteur, les reçues (statut « réel ») puis celles que Rubaro projette
   (statut « projection »), l'année par année et les hypothèses. fiscalite (page « Impôts ») : la taxe foncière (onglet taxe_fonciere),
   la fiscalité locale du logement (locale) ou l'impôt sur le revenu (impot), une ligne par année, réelle quand l'avis
   est saisi, sinon projetée. Montants en centimes, ici signés : une régularisation, un écart, un solde peuvent être
@@ -76,7 +76,7 @@ Repères :
 - Une opération partagée entre plusieurs catégories apparaît en plusieurs lignes ; montant_releve est alors son montant
   entier sur le relevé.
 - comparer : deux périodes face à face, par catégorie et par commerce ; préfère-le à deux resume_periode quand on te
-  demande ce qui a changé. a_traiter : ce qui attend un geste dans Pécule (relevé en retard, opérations à classer, charge
+  demande ce qui a changé. a_traiter : ce qui attend un geste dans Rubaro (relevé en retard, opérations à classer, charge
   pas passée ou qui a augmenté, abonnement pas noté, découvert prévu…). rappels : les dates de l'année à venir et les
   garanties.
 - credits : les crédits du foyer par rubrique (immobilier, banque, organisme), chacun avec son restant dû estimé
@@ -85,15 +85,15 @@ Repères :
 
 MOIS_INVALIDE = {"erreur": "Mois invalide : AAAA-MM."}
 _MOIS = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
-BASE_ABSENTE = "Pécule n'a pas encore de base : ouvre Pécule une première fois."
+BASE_ABSENTE = "Rubaro n'a pas encore de base : ouvre Rubaro une première fois."
 LECTURE = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 ECRITURE_ANALYSE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True,
                                    openWorldHint=False)
 ECRITURE_CREDITS = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True,
                                    openWorldHint=False)
-BASE_NON_MIGREE = "Ouvre Pécule une fois après sa mise à jour, puis recommence."
+BASE_NON_MIGREE = "Ouvre Rubaro une fois après sa mise à jour, puis recommence."
 COMMANDE_BILAN = """\
-Fais le bilan du mois de Pécule ({quel}).
+Fais le bilan du mois de Rubaro ({quel}).
 
 1. Appelle l'outil bilan_du_mois{argument} et lis-le en entier ; si une hausse ou une baisse t'interroge, regarde
    les opérations du mois concernées (outil operations).
@@ -102,7 +102,7 @@ Fais le bilan du mois de Pécule ({quel}).
    séparés par une ligne vide, et si besoin une liste dont chaque ligne commence par « - ». Pas de titre, pas de
    tableau, pas de mise en forme.
 3. Enregistre-la avec l'outil enregistrer_analyse (le mois AAAA-MM du bilan, ton texte), puis dis-le : elle
-   s'affiche en tête de la page Bilan de Pécule, pour les deux personnes du foyer.
+   s'affiche en tête de la page Bilan de Rubaro, pour les deux personnes du foyer.
 """
 
 
@@ -135,7 +135,7 @@ _CHAMPS_OPERATION = ("date", "type", "categorie", "sous_categorie", "libelle", "
 
 def creer(chemin: Path) -> MCPServer:
     """Le serveur, sur la base `chemin` (qui peut ne pas encore exister : les outils le disent alors)."""
-    serveur = MCPServer(name="Pécule", instructions=INSTRUCTIONS, version=__version__)
+    serveur = MCPServer(name="Rubaro", instructions=INSTRUCTIONS, version=__version__)
 
     def lire(calcul: Callable[[sqlite3.Connection], dict]) -> dict[str, Any]:
         try:
@@ -144,7 +144,7 @@ def creer(chemin: Path) -> MCPServer:
             return {"erreur": BASE_ABSENTE}
         try:
             return {"montants": "centimes", **calcul(conn)}
-        except sqlite3.OperationalError as e:     # une base pas encore passée à la version de ce Pécule
+        except sqlite3.OperationalError as e:     # une base pas encore passée à la version de ce Rubaro
             if "no such table" in str(e):
                 return {"erreur": BASE_NON_MIGREE}
             raise
@@ -156,7 +156,7 @@ def creer(chemin: Path) -> MCPServer:
     @outil
     def statut() -> dict[str, Any]:
         """État de la base : nombre d'opérations, première et dernière date, années présentes, version de
-        Pécule."""
+        Rubaro."""
         def calcul(c):
             nombre, premiere, derniere = c.execute("SELECT count(*), min(date), max(date) FROM operations").fetchone()
             annees = [r[0] for r in c.execute(
@@ -187,7 +187,7 @@ def creer(chemin: Path) -> MCPServer:
         """Revenus, dépenses et solde d'une période, et le détail par catégorie (vision budget)."""
         return lire(lambda c: _resume(c, du, au))
 
-    # les fonctions dont le nom serait celui d'un module de Pécule sont nommées autrement, l'outil garde le sien
+    # les fonctions dont le nom serait celui d'un module de Rubaro sont nommées autrement, l'outil garde le sien
     @serveur.tool(name="tableau_de_bord", annotations=LECTURE)
     def lire_tableau_de_bord(annee: int) -> dict[str, Any]:
         """Les indicateurs de l'année (revenus, dépenses, solde, taux d'épargne, charges fixes, reste à vivre), les
@@ -262,7 +262,7 @@ def creer(chemin: Path) -> MCPServer:
 
     @outil
     def categories() -> dict[str, Any]:
-        """Les catégories (type, nature) et leurs sous-catégories, dans l'ordre de Pécule, et les comptes."""
+        """Les catégories (type, nature) et leurs sous-catégories, dans l'ordre de Rubaro, et les comptes."""
         def calcul(c):
             return {"categories": [{"nom": x["nom"], "type": x["type"], "nature": x["nature"],
                                     "sous_categories": [s["nom"] for s in x["sous_categories"]]}
@@ -329,7 +329,7 @@ def creer(chemin: Path) -> MCPServer:
     def bilan_ou_erreur(c: sqlite3.Connection, mois: str | None) -> dict:
         mois = mois or bilan.mois_par_defaut(c)
         if mois is None:
-            return {"erreur": "Aucune opération dans Pécule : rien à faire le bilan."}
+            return {"erreur": "Aucune opération dans Rubaro : rien à faire le bilan."}
         try:
             return bilan.calculer(c, mois)
         except ValueError as e:
@@ -393,7 +393,7 @@ def creer(chemin: Path) -> MCPServer:
 
     @serveur.tool(name="a_traiter", annotations=LECTURE)
     def lire_a_traiter() -> dict[str, Any]:
-        """Ce qui attend un geste dans Pécule, le plus pressé d'abord : découvert prévu, rappels, garanties qui finissent,
+        """Ce qui attend un geste dans Rubaro, le plus pressé d'abord : découvert prévu, rappels, garanties qui finissent,
         relevés en retard, opérations à classer, charges pas passées ou qui ont changé de montant, abonnements qui ne
         sont pas dans les charges, dépenses prévues passées, crédits soldés, valeurs à mettre à jour."""
         return lire(lambda c: {"lignes": [{k: l[k] for k in ("titre", "detail", "presse")}
@@ -452,7 +452,7 @@ def creer(chemin: Path) -> MCPServer:
 
     @serveur.tool(name="enregistrer_credits", annotations=ECRITURE_CREDITS)
     def ecrire_credits(credits: list[dict[str, Any]]) -> dict[str, Any]:
-        """Crée ou met à jour des crédits dans Pécule, comme « Importer un fichier » de la page Crédits. Un crédit
+        """Crée ou met à jour des crédits dans Rubaro, comme « Importer un fichier » de la page Crédits. Un crédit
         déjà là (même référence, sinon même nom) est remplacé par ce que tu envoies : renvoie tous ses champs, pas
         seulement ceux qui changent (lis-les d'abord avec l'outil credits). Tout ou rien : une erreur n'enregistre
         rien. Chaque crédit : nom et famille (immobilier, consommation, auto, travaux, etudes, renouvelable, carte,
@@ -478,7 +478,7 @@ def creer(chemin: Path) -> MCPServer:
 
     @serveur.tool(name="enregistrer_analyse", annotations=ECRITURE_ANALYSE)
     def ecrire_analyse(mois: str, texte: str) -> dict[str, Any]:
-        """Range dans Pécule ton analyse du bilan d'un mois (AAAA-MM), qui remplace la
+        """Range dans Rubaro ton analyse du bilan d'un mois (AAAA-MM), qui remplace la
         précédente et s'affiche en tête de la page Bilan. Texte simple en français, 4 000 caractères au plus. Ne
         l'appelle que si on te demande le bilan du mois ou d'enregistrer une analyse."""
         if not Path(chemin).is_file():
@@ -496,7 +496,7 @@ def creer(chemin: Path) -> MCPServer:
 
     @serveur.prompt(name="bilan_du_mois", title="Bilan du mois",
                     description="Claude lit le bilan d'un mois, écrit une analyse pour le foyer et la range dans "
-                                "Pécule.")
+                                "Rubaro.")
     def commande_bilan_du_mois(mois: str | None = None) -> str:
         """mois : AAAA-MM, facultatif (par défaut le dernier mois complet)."""
         if mois:

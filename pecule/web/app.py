@@ -1,4 +1,4 @@
-"""L'application FastAPI de Pécule."""
+"""L'application FastAPI de Rubaro."""
 from __future__ import annotations
 
 import mimetypes
@@ -58,7 +58,7 @@ def create_app(chemin_base: Path | None = None) -> FastAPI:
     finally:
         conn.close()
 
-    app = FastAPI(title="Pécule", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Rubaro", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.chemin_base = chemin
     securite.installer(app)
 

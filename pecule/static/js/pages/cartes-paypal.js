@@ -226,7 +226,7 @@ async function vuePaypal(conteneur, annee, nature) {
       <div class="head-tools">${choixDeLaVue("paypal")}</div></div>
     ${tuiles(r.synthese)}
     <section class="card tb-carte"><h2>Relevé</h2>
-      ${lire(`<p>Un achat PayPal est réglé par un prélèvement bancaire, en général un ou deux jours plus tard. Pécule
+      ${lire(`<p>Un achat PayPal est réglé par un prélèvement bancaire, en général un ou deux jours plus tard. Rubaro
         retrouve ce prélèvement au journal : sa date bancaire, l'écart en jours (J+n) et un lien vers l'opération. Un
         prélèvement « pas encore au relevé bancaire » attend le prochain import du compte.</p>`)}
       <div class="pp-natures" id="pp-natures"><label>Nature <select>${choix}</select></label></div>

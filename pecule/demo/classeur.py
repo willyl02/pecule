@@ -302,7 +302,7 @@ def _valeur_excel(v, unite: str):
 
 
 def valeurs_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict[str, object]:
-    """Ce que Pécule calcule pour les cellules de résultat des blocs de la comparaison, en valeurs Excel (euros,
+    """Ce que Rubaro calcule pour les cellules de résultat des blocs de la comparaison, en valeurs Excel (euros,
     dates, nombres) : posées dans le classeur inventé, elles rendent sa comparaison toute verte. Les blocs lus par
     cellules sont calculés avec les réglages par défaut, ceux qu'écrit `fabriquer` (type Dépense, catégories du
     référentiel) ; les autres posent leurs cellules eux-mêmes (`vers_excel`)."""
@@ -320,7 +320,7 @@ def valeurs_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> d
 
 def valeurs_de_la_demo(foyer: FoyerFictif, annee: int = 2026) -> dict[str, object]:
     """Les cellules de résultat du classeur de la démo : celles du tableau de bord calculées à part sur le foyer,
-    les autres calculées par Pécule sur une reprise d'essai (base temporaire), à la date du classeur."""
+    les autres calculées par Rubaro sur une reprise d'essai (base temporaire), à la date du classeur."""
     from .. import db
     from ..reprise.appliquer import _ecrire
     from ..reprise.classeur import lire

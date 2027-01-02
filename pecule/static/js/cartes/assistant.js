@@ -1,5 +1,5 @@
 // La tuile « Demander à Claude » (0.9.3) : une messagerie, comme celle du coach de Foulée, pour poser à Claude des
-// questions sur l'épargne, les revenus, les dépenses, les imports… Claude lit les données de Pécule avec les outils
+// questions sur l'épargne, les revenus, les dépenses, les imports… Claude lit les données de Rubaro avec les outils
 // du connecteur ; chaque personne a sa conversation. Le modèle se choisit dans Réglages → Claude.
 import * as api from "../api.js";
 import { echapper } from "../format.js";
@@ -55,10 +55,10 @@ function accueil(etat) {
     const d = etat.desktop || {};
     const desktop = d.installe
       ? `<div class="cl-desktop"><p><b>Avec ton abonnement Claude, sans rien payer de plus :</b> pose tes questions dans
-          Claude Desktop, ${d.relie ? "déjà relié à Pécule" : "une fois relié à Pécule"}.</p>
+          Claude Desktop, ${d.relie ? "déjà relié à Rubaro" : "une fois relié à Rubaro"}.</p>
           <div class="inline-actions">${d.relie
     ? `<button type="button" class="btn btn-primary" data-action="desktop">${icone("claude")}Ouvrir Claude Desktop</button>`
-    : `<a class="btn btn-primary" href="${REGLAGES}">${icone("claude")}Relier Pécule à Claude Desktop</a>`}</div></div>`
+    : `<a class="btn btn-primary" href="${REGLAGES}">${icone("claude")}Relier Rubaro à Claude Desktop</a>`}</div></div>`
       : "";
     return `<div class="cl-vide"><p><b>Pose tes questions à Claude sur vos finances</b>, directement ici : épargne, revenus,
       dépenses, imports, factures, impôts…</p>
@@ -67,7 +67,7 @@ function accueil(etat) {
       Anthropic, à part de l'abonnement) ${etat.local ? "" : "depuis le PC, "}dans
       <a href="${REGLAGES}">Réglages → Claude</a>.</p></div>`;
   }
-  return `<div class="cl-vide"><p>Pose ta question sur vos finances : Claude va chercher les chiffres dans Pécule pour
+  return `<div class="cl-vide"><p>Pose ta question sur vos finances : Claude va chercher les chiffres dans Rubaro pour
       te répondre.</p>
     <div class="cl-suggestions">${SUGGESTIONS.map((s) => `<button type="button" class="cl-suggestion" data-suggestion="${
   echapper(s)}">${echapper(s)}</button>`).join("")}</div></div>`;
@@ -96,7 +96,7 @@ async function afficher(corps) {
       <button type="submit" class="btn btn-primary cl-envoyer" aria-label="Envoyer"${pret ? "" : " disabled"}>${icone("send")}</button>
     </form>
     <p class="cl-note">Claude lit les données utiles à ta question ; elles partent dans la conversation. Sa réponse peut
-      se tromper : vérifie les chiffres importants dans Pécule.</p>`;
+      se tromper : vérifie les chiffres importants dans Rubaro.</p>`;
 
   const fil = corps.querySelector(".cl-fil");
   const formulaire = corps.querySelector(".cl-ecrire");

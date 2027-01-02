@@ -1,5 +1,5 @@
 // Les fiches de paie : déposer les PDF (ou l'archive .zip du coffre-fort), voir où part le brut, ce qui change d'un mois
-// à l'autre et d'une année à l'autre. Pécule garde les chiffres, jamais les fichiers (pecule/paie.py).
+// à l'autre et d'une année à l'autre. Rubaro garde les chiffres, jamais les fichiers (pecule/paie.py).
 import * as api from "../api.js";
 import { MOIS, dateCourte, echapper, euros, pluriel } from "../format.js";
 import * as G from "../graphiques.js";
@@ -15,7 +15,7 @@ const liste = (mots) => (mots.length > 1 ? `${mots.slice(0, -1).join(", ")} et $
 function depot(nom) {
   return `<label class="im-depot" id="fp-depot">${icone("upload")}
       <b>Dépose ${nom ? `les fiches de paie` : "tes fiches de paie"} ici, ou clique pour les choisir</b>
-      <small>Des PDF, ou l'archive .zip de ton coffre-fort en une seule fois. Pécule reconnaît la personne à son prénom, garde les
+      <small>Des PDF, ou l'archive .zip de ton coffre-fort en une seule fois. Rubaro reconnaît la personne à son prénom, garde les
         chiffres et oublie les fichiers. Déposer deux fois la même fiche ne la compte qu'une fois.</small>
       <input type="file" accept=".pdf,.zip,application/pdf,application/zip" multiple class="sr-only"></label>
     <div id="fp-recu" aria-live="polite"></div>`;

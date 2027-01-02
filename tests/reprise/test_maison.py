@@ -52,8 +52,8 @@ def test_debut_vide_signale(tmp_path):
     d = _lire(tmp_path, foyer=foyer)
     premiere = _factures(d, "eau")[0]
     assert premiere["debut"] is None and premiere["index_depart"] is None
-    assert "Eau, ligne 14 : début de période vide : à compléter dans Pécule." in d.anomalies
-    assert "Eau, ligne 14 : index de début vide : à compléter dans Pécule." in d.anomalies
+    assert "Eau, ligne 14 : début de période vide : à compléter dans Rubaro." in d.anomalies
+    assert "Eau, ligne 14 : index de début vide : à compléter dans Rubaro." in d.anomalies
 
 
 def test_facture_sans_fin_ecartee(tmp_path):

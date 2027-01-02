@@ -1,4 +1,4 @@
-"""Fabrique des relevés CSV inventés, dans les formats que Pécule lit (docs/reference/formats.md).
+"""Fabrique des relevés CSV inventés, dans les formats que Rubaro lit (docs/reference/formats.md).
 
 Ce sont les seuls relevés des tests : le dépôt ne contient aucun fichier CSV.
 """

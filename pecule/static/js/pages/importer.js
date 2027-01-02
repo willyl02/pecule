@@ -1,4 +1,4 @@
-// Importer : déposer les relevés (compte, cartes, PayPal), voir ce que Pécule va ajouter, importer, lire le rapport ;
+// Importer : déposer les relevés (compte, cartes, PayPal), voir ce que Rubaro va ajouter, importer, lire le rapport ;
 // le journal des imports dessous. Les PDF (factures, avis) déposés ici sont lus à part (lot 8).
 import * as api from "../api.js";
 import * as documents from "../documents.js";
@@ -7,7 +7,7 @@ import { icone } from "../icones.js";
 import { montrerResume } from "../resume-import.js";
 import { deposer as deposerFiches } from "./fiches-de-paie.js";
 
-/** Les fichiers de relevé que Pécule sait lire (pecule/imports/formats.py). */
+/** Les fichiers de relevé que Rubaro sait lire (pecule/imports/formats.py). */
 export const FICHIERS_LUS = ".csv,.tsv,.txt,.ofx,.qfx,.qif,.xml,.xlsx,text/csv";
 const echec = (err) => api.toast(err.message, "erreur");
 
@@ -50,7 +50,7 @@ function choixDuCompte(f, destinations) {
         placeholder="Nom du compte" value="${echapper(f.etiquette || "")}"><button class="btn btn-ghost" type="submit">Créer ce compte</button></form></div>`;
 }
 
-/** Ce que Pécule a compris d'un fichier d'une autre banque : quelques lignes, le solde, ce qui reste de côté. */
+/** Ce que Rubaro a compris d'un fichier d'une autre banque : quelques lignes, le solde, ce qui reste de côté. */
 function compris(f) {
   const cote = Object.entries(f.ignorees).map(([raison, n]) => `${pluriel(n, "ligne")} ${raison}, laissée${n > 1 ? "s" : ""} de côté`);
   return `<ul class="im-exemples" aria-label="Exemples de lignes lues">${f.exemples.map((e) => `<li><span>${dateCourte(e.date)}</span>
@@ -114,7 +114,7 @@ function journalDesImports(liste) {
   if (!liste.length) return `<p class="cl-vide">Aucun relevé importé pour l'instant.</p>`;
   return `<div class="im-journal">${liste.map((i) => `
       <div class="im-ligne">
-        <span class="im-quand">${dateCourte(i.date_import)}<small>${echapper(i.personne || "Pécule")}</small></span>
+        <span class="im-quand">${dateCourte(i.date_import)}<small>${echapper(i.personne || "Rubaro")}</small></span>
         <span class="im-src"><b>${echapper(i.source)}</b><small>${i.debut ? `du ${dateCourte(i.debut)} au ${dateCourte(i.fin)}` : ""}</small></span>
         <span class="im-nb">${pluriel(i.lignes, "ligne")}<small>${euros(i.montant)}</small></span>
         <span class="im-rem">${echapper(i.remarque || "")}<small>${echapper(i.fichier || "")}</small></span>
@@ -153,7 +153,7 @@ export async function importer(fichiers) {
 export async function afficher(conteneur, parametres) {
   conteneur.innerHTML = `<div class="head"><div><h1>Importer</h1>
       <p class="head-sub">Dépose les relevés de tes comptes, de tes cartes et de PayPal, de n'importe quelle banque (plusieurs à
-        la fois) : Pécule montre d'abord ce qu'il va ajouter, puis importe après une sauvegarde. Une facture ou un avis en PDF
+        la fois) : Rubaro montre d'abord ce qu'il va ajouter, puis importe après une sauvegarde. Une facture ou un avis en PDF
         est lu pour pré-remplir sa page.</p></div></div>
     <label class="im-depot" id="im-depot">
       <input type="file" multiple accept="${FICHIERS_LUS},.pdf,application/pdf" hidden>
@@ -242,7 +242,7 @@ export async function afficher(conteneur, parametres) {
       const plusieurs = err.fichiers.length > 1;
       const conseil = err.illisible
         ? `Un autre programme (antivirus, synchronisation…) ${plusieurs ? "tient encore l'un d'eux" : "le tient encore"}, ou il a changé sur le disque. Clique sur «&nbsp;Réessayer&nbsp;» ; si ça ne suffit pas, choisis-${plusieurs ? "les" : "le"} à nouveau.`
-        : `${plusieurs ? "Ils sont gardés" : "Il est gardé"} en mémoire : vérifie que Pécule est toujours ouvert, puis clique sur «&nbsp;Réessayer&nbsp;».`;
+        : `${plusieurs ? "Ils sont gardés" : "Il est gardé"} en mémoire : vérifie que Rubaro est toujours ouvert, puis clique sur «&nbsp;Réessayer&nbsp;».`;
       ou.innerHTML = `<div class="card im-pas-partis" role="alert">
           <p class="im-erreur">${icone("warning")}<b>${echapper(err.message)}</b></p>
           <p>${conseil}</p>

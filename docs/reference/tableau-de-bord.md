@@ -27,7 +27,7 @@ part 33,3 %, reste à vivre (30 000 − 9 000) / 12 = 1 750 par mois.
 **Cas limites** : le reste à vivre du classeur divise toujours par 12, même en cours d'année (il compare des revenus
 partiels à des charges annuelles pleines).
 
-**Pécule (0.21.0)**
+**Rubaro (0.21.0)**
 - **Taux d'épargne** : `((R − retraits) − (D − versements)) / (R − retraits)`, où versements et retraits sont les
   opérations du budget classées dans une catégorie de nature Épargne. Verser 500 € sur un livret n'est pas une dépense ; en
   retirer n'est pas un revenu. Même règle pour les douze mois et le bilan. Exemple inventé : revenus 2 000 + 100 retirés du
@@ -66,7 +66,7 @@ Exemple inventé : solde de départ 1 000 ; en janvier +2 450 de salaire, −2 0
 - Les colonnes C:F (budget) et G (trésorerie) ne se recoupent pas, et c'est voulu : achats carte à leur date
   d'achat d'un côté, règlements groupés de l'autre.
 
-**Mois pas encore entièrement relevé (Pécule 0.21.0)** : à côté du réel, `revenus_a_venir`, `depenses_a_venir` (charges
+**Mois pas encore entièrement relevé (Rubaro 0.21.0)** : à côté du réel, `revenus_a_venir`, `depenses_a_venir` (charges
 encore attendues et reste des budgets), `solde_prevu` et `taux_prevu` ([a-venir.md](a-venir.md)). La tuile montre le
 taux prévu : celui du jour ne veut rien dire tant que le salaire n'est pas arrivé.
 
@@ -99,7 +99,7 @@ pointée est fausse ou manquante.
 **Entrées** : journal ; échéancier des charges et des revenus (voir [echeancier.md](echeancier.md)) ; solde de
 fin du mois précédent.
 
-**Ce que Pécule calcule autrement (0.21.0)** — tout est dans [a-venir.md](a-venir.md) : la frontière est celle du relevé
+**Ce que Rubaro calcule autrement (0.21.0)** — tout est dans [a-venir.md](a-venir.md) : la frontière est celle du relevé
 **du compte suivi** ; un prélèvement en avance n'est pas compté deux fois, un prélèvement en retard reste attendu ; les
 crédits sans charge et les échéances sans jour comptent ; le **reste des budgets** du mois est retranché. Le reste à vivre
 du mois, lui, est donné **avant** le reste des budgets : c'est cet argent-là qu'on dépense. Si le relevé s'arrête avant le
@@ -142,13 +142,13 @@ loyer).
 **Cas limites**
 - La frontière est la dernière date du journal, **pas** la date du jour : des jours déjà passés mais pas encore
   importés restent projetés (sinon un prélèvement passé non importé disparaîtrait des deux côtés).
-- C49 en janvier prend le solde de départ C33 : juste seulement si le journal commence cette année-là. Pécule
+- C49 en janvier prend le solde de départ C33 : juste seulement si le journal commence cette année-là. Rubaro
   prend le solde réel de fin décembre.
 - G16:G27 suit l'année analysée, la projection suit le mois réel : si l'année analysée n'est pas l'année en cours,
-  C49 lit le mauvais solde. Pécule calcule le solde au 1er du mois réel directement.
+  C49 lit le mauvais solde. Rubaro calcule le solde au 1er du mois réel directement.
 - Les débits différés ne regardent que les achats dont le compte **n'est pas** le compte rapproché.
 
-**Il y a un an et découvert à venir (Pécule)**
+**Il y a un an et découvert à venir (Rubaro)**
 - La projection porte le solde réel, jour par jour, du même mois un an plus tôt (jusqu'à la dernière date du
   journal), et rien si le journal ne remonte pas jusque-là. Les tuiles qui glissent portent, pour chaque mois, le
   solde du compte en fin du même mois un an plus tôt et son excédent ou déficit (vision budget).
@@ -158,5 +158,5 @@ loyer).
 
 ## 5. Ce que le tableau de bord ne calcule pas
 
-Les liens « ► » de la colonne I sont un menu vers les autres feuilles : ils deviennent le menu de Pécule
+Les liens « ► » de la colonne I sont un menu vers les autres feuilles : ils deviennent le menu de Rubaro
 (`pecule/web/navigation.py`).

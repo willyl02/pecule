@@ -1,4 +1,4 @@
-// Accès à l'API locale de Pécule. Toute requête qui modifie quelque chose porte l'en-tête
+// Accès à l'API locale de Rubaro. Toute requête qui modifie quelque chose porte l'en-tête
 // X-Pecule, exigé par le serveur (un formulaire d'un autre site ne peut pas l'ajouter).
 
 async function lireErreur(reponse) {
@@ -10,12 +10,12 @@ async function lireErreur(reponse) {
   return erreur;
 }
 
-/** `fetch`, avec une phrase claire quand rien n'est revenu de Pécule (le navigateur dit alors « Failed to fetch »). */
+/** `fetch`, avec une phrase claire quand rien n'est revenu de Rubaro (le navigateur dit alors « Failed to fetch »). */
 async function appeler(url, options) {
   try {
     return await fetch(url, options);
   } catch (err) {
-    const erreur = new Error("Pécule n'a pas répondu : réessaie dans un instant.");
+    const erreur = new Error("Rubaro n'a pas répondu : réessaie dans un instant.");
     erreur.reseau = true;
     erreur.cause = err;
     throw erreur;
@@ -60,7 +60,7 @@ async function copier(fichier) {
   }
 }
 
-/** Fait lire des fichiers par Pécule (relevés, PDF). Rien n'est écrit : un envoi perdu peut donc être refait.
+/** Fait lire des fichiers par Rubaro (relevés, PDF). Rien n'est écrit : un envoi perdu peut donc être refait.
  *
  * À appeler dans l'événement même du choix ou du dépôt : l'envoi et la copie en mémoire partent aussitôt. Un fichier
  * choisi reste sur le disque ; s'il y change ou disparaît avant d'être parti (antivirus, dossier synchronisé,
@@ -77,10 +77,10 @@ export async function faireLire(url, choisis) {
     try {
       return await envoyer(url, formulaire);
     } catch (err) {
-      if (!err.reseau) throw err;   // Pécule a répondu : son message dit ce qui ne va pas
+      if (!err.reseau) throw err;   // Rubaro a répondu : son message dit ce qui ne va pas
       fichiers = await copies;
       if (essai === PAUSES.length) {
-        err.message = `Le navigateur n'a pas réussi à envoyer ${fichiers.length > 1 ? `tes ${fichiers.length} fichiers` : "ton fichier"} à Pécule.`;
+        err.message = `Le navigateur n'a pas réussi à envoyer ${fichiers.length > 1 ? `tes ${fichiers.length} fichiers` : "ton fichier"} à Rubaro.`;
         err.fichiers = fichiers;
         err.illisible = fichiers.some((f, i) => f === originaux[i]);
         throw err;

@@ -125,7 +125,7 @@ def _erreur(r, chemin: str) -> ErreurBanque:
     code = str(corps.get("error") or corps.get("code") or "") if isinstance(corps, dict) else ""
     code = code.upper() if re.fullmatch(r"\w{1,60}", code) else ""
     if r.status_code == 429 or "RATE_LIMIT" in code:
-        return ErreurBanque("La banque ne permet que quelques lectures par jour, et elles sont faites : Pécule réessaiera"
+        return ErreurBanque("La banque ne permet que quelques lectures par jour, et elles sont faites : Rubaro réessaiera"
                             " plus tard.", "limite")
     de_session = chemin.startswith(("/accounts/", "/sessions/"))
     if "SESSION" in code or "CONSENT" in code or (de_session and r.status_code in (401, 403, 404)):
@@ -143,7 +143,7 @@ fabrique = Api             # remplacée dans les tests : aucune banque n'est app
 def api() -> Api:
     range_ = _lire()
     if range_ is None:
-        raise ErreurBanque("Donne d'abord à Pécule la clé d'Enable Banking.", "cle")
+        raise ErreurBanque("Donne d'abord à Rubaro la clé d'Enable Banking.", "cle")
     try:
         cle = _sortir(range_)
     except (OSError, ValueError):

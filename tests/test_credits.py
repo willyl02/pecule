@@ -553,7 +553,7 @@ def test_credits_a_suivre_sur_la_page_charges(conn):
 
 
 def test_charge_partie_avec_le_credit_revient_si_le_credit_repart(conn):
-    """Un anticipé supprimé ou corrigé : le crédit n'est plus soldé, la charge que Pécule avait retirée revient."""
+    """Un anticipé supprimé ou corrigé : le crédit n'est plus soldé, la charge que Rubaro avait retirée revient."""
     from pecule import recurrent
     i = _credit(conn, restant_au="2026-12-01", libelle_bancaire="PRET EXEMPLE")
     ch = conn.execute("INSERT INTO charges (libelle, libelle_bancaire, montant, fin_avec_credit) VALUES"

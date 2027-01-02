@@ -1,4 +1,4 @@
-"""Comparaison avec le classeur : les chiffres qu'affiche le classeur, face à ceux que Pécule calcule sur les
+"""Comparaison avec le classeur : les chiffres qu'affiche le classeur, face à ceux que Rubaro calcule sur les
 données reprises. Égalité au centime. Chaque lot ajoute ses blocs à BLOCS (docs/reference/tableau-de-bord.md).
 
 Le classeur lu est par défaut la copie gardée par la dernière reprise ; l'année est l'« année analysée » du
@@ -92,7 +92,7 @@ def _indicateurs_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date)
     i = tableau_de_bord.indicateurs(conn, annee)
     return {f"Revenus {annee}": r["revenus"], f"Dépenses {annee}": r["depenses"],
             f"Solde {annee}": r["revenus"] - r["depenses"], "Charges fixes (annuel)": i["charges_fixes"],
-            # le classeur ne compte que les revenus déjà au journal ; Pécule y ajoute ceux de l'année encore attendus
+            # le classeur ne compte que les revenus déjà au journal ; Rubaro y ajoute ceux de l'année encore attendus
             "Reste à vivre moyen / mois": diviser(i["revenus"] - i["charges_fixes"], 12),
             "Épargne estimée": i["epargne_estimee"],
             f"Versé sur l'épargne en {annee}": i["verse_epargne"]}
@@ -186,7 +186,7 @@ def _credits_du_mois(conn: sqlite3.Connection, annee: int, m: int) -> int:
 
 def _prevision_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict[str, Valeur]:
     """La prévision à la manière du classeur : sans les crédits, qu'il ne connaît pas, et le mois en cours y finit au
-    solde du 1er plus un mois simulé entier (Pécule, lui, tient compte de ce qui est déjà passé)."""
+    solde du 1er plus un mois simulé entier (Rubaro, lui, tient compte de ce qui est déjà passé)."""
     p = prevision.calculer(conn, annee, aujourd_hui)
     t = p["totaux"]
     charges = next(l for l in p["lignes"] if l["poste"] == "charges")
@@ -363,7 +363,7 @@ def tendances_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date, *,
     depenses = [x["depenses"] for x in mm["mois"]]
     for x in mm["mois"][2:]:
         m = x["mois"]
-        # un mois futur : Pécule ne l'affiche pas, le classeur y compte des zéros ; on le recalcule comme lui
+        # un mois futur : Rubaro ne l'affiche pas, le classeur y compte des zéros ; on le recalcule comme lui
         valeurs[f"Moyenne mobile — {NOMS_DES_MOIS[m - 1]}"] = (
             x["moyenne_mobile"] if x["moyenne_mobile"] is not None else diviser(sum(depenses[m - 3:m]), 3))
     valeurs["Dépenses moyennes des mois actifs"] = mm["moyenne_depenses"]
@@ -453,7 +453,7 @@ def _cartes_excel(wb) -> dict[str, Valeur]:
 
 def cartes_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date, *, cartes: list[str] | None = None,
                   cartes_repartition: list[str] | None = None) -> dict[str, Valeur]:
-    """Comme le classeur (les remboursements s'ajoutent) ; une carte du classeur est le compte carte de Pécule qui
+    """Comme le classeur (les remboursements s'ajoutent) ; une carte du classeur est le compte carte de Rubaro qui
     porte ses quatre chiffres, sinon le compte de même nom."""
     numeros = {c["numero"]: c["compte"] for c in lister_cartes(conn) if c["numero"]}
 
@@ -483,7 +483,7 @@ def cartes_pecule(conn: sqlite3.Connection, annee: int, aujourd_hui: date, *, ca
 
 
 def _cartes_vers_excel(conn: sqlite3.Connection, annee: int, aujourd_hui: date) -> dict[str, object]:
-    """Les cellules du classeur inventé : ses cartes sont celles de Pécule (A7:A9, les deux premières dans les
+    """Les cellules du classeur inventé : ses cartes sont celles de Rubaro (A7:A9, les deux premières dans les
     répartitions), ses catégories celles du référentiel (A33…)."""
     noms = [c["compte"] for c in lister_cartes(conn)][:3]
     calcul = cartes_pecule(conn, annee, aujourd_hui, cartes=noms, cartes_repartition=noms[:2])

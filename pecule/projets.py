@@ -1,5 +1,5 @@
 """Les projets d'épargne (lot 10) : un but (« Voiture », « Vacances »…), un montant à réunir et, s'il le faut, une
-échéance (un mois). Pécule dit ce qui est déjà mis de côté, ce qu'il reste, combien mettre de côté par mois pour
+échéance (un mois). Rubaro dit ce qui est déjà mis de côté, ce qu'il reste, combien mettre de côté par mois pour
 tenir l'échéance et, pour un projet rattaché à un livret, quand il sera atteint au rythme actuel.
 
 Un projet rattaché à un livret prend sa part du solde du livret aujourd'hui : les projets d'un même livret se servent

@@ -37,7 +37,7 @@ def test_version_de_python_du_programme():
 
 
 def test_desinstallation_retire_claude():
-    """Désinstaller retire Pécule de Claude Desktop, après avoir fermé l'application et avant d'effacer Python."""
+    """Désinstaller retire Rubaro de Claude Desktop, après avoir fermé l'application et avant d'effacer Python."""
     debut = ISS.index("procedure CurUninstallStepChanged")
     desinstallation = ISS[debut:ISS.index("end;\n", ISS.index("usPostUninstall", debut))]
     etape = desinstallation[desinstallation.index("usUninstall"):desinstallation.index("usPostUninstall")]

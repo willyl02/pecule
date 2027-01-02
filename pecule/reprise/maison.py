@@ -138,14 +138,14 @@ def _factures(ws, compteur: str, lecteur) -> list[dict]:
             if cols["cadran_2"]:
                 ligne["index_depart_2"] = lecteur.entier(ws[f"G{n}"], f, n, "index de début du second cadran")
             if debut is None:
-                lecteur.signaler(f, n, "début de période vide : à compléter dans Pécule.")
+                lecteur.signaler(f, n, "début de période vide : à compléter dans Rubaro.")
             if ligne["index_depart"] is None:
-                lecteur.signaler(f, n, "index de début vide : à compléter dans Pécule.")
+                lecteur.signaler(f, n, "index de début vide : à compléter dans Rubaro.")
         elif index_fin < factures[-1]["index_fin"]:   # compteur changé : son index de départ est en E
             ligne["index_depart"] = lecteur.entier(ws[f"E{n}"], f, n, "index de début")
             lecteur.signaler(f, n, "index de fin plus petit que celui de la facture précédente : nouveau compteur"
                                    + (f", parti de {ligne['index_depart']}." if ligne["index_depart"] is not None
-                                      else " (index de début à compléter dans Pécule)."))
+                                      else " (index de début à compléter dans Rubaro)."))
         factures.append(ligne)
     return factures
 
@@ -184,7 +184,7 @@ def _taxe_fonciere(wb, wf, lecteur) -> list[dict]:
         vues.add(a)
         base = lecteur.montant(ws[f"B{n}"], f, n, "base")
         if base is not None and base < 0:
-            lecteur.signaler(f, n, "base négative : à compléter dans Pécule.")
+            lecteur.signaler(f, n, "base négative : à compléter dans Rubaro.")
             base = None
         ligne = {"annee": a, "base": base}
         for cle, colonne in _TAUX.items():

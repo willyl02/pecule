@@ -1,4 +1,4 @@
-"""L'API de la connexion à la banque : la clé reste secrète et sur le PC, et la banque renvoie vers Pécule."""
+"""L'API de la connexion à la banque : la clé reste secrète et sur le PC, et la banque renvoie vers Rubaro."""
 import pytest
 
 from fausse_banque import APPLICATION, BANQUE, RETOUR, installer, op, il_y_a, pem
@@ -25,7 +25,7 @@ def test_le_guide_de_bout_en_bout_en_recopiant_l_adresse(client, service):
     assert client.get("/api/banque/temoin").json() is None
     assert d["local"] and not d["cle"]["configuree"] and d["retour"] == {"adresse": RETOUR, "automatique": False} and d["connexions"] == []
     r = _cle(client)
-    assert r.status_code == 200 and r.json()["cle"] == {"configuree": True, "nom": "Pécule", "active": True} and "PRIVATE" not in r.text
+    assert r.status_code == 200 and r.json()["cle"] == {"configuree": True, "nom": "Rubaro", "active": True} and "PRIVATE" not in r.text
     assert client.get("/api/banque/liste").json() == ["Autre Banque Exemple", BANQUE]
     assert client.post("/api/banque/autoriser", json={"banque": BANQUE}, headers=X).json()["url"].startswith("https://")
     assert client.get("/api/banque").json()["attente"]

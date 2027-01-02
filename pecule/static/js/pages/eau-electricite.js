@@ -365,7 +365,7 @@ export async function afficher(conteneur, parametres) {
   conteneur.innerHTML = `<div class="ma-page">
     <div class="head"><div><h1>${echapper(c.nom)}</h1>
       <div class="head-sub">${recues ? `${recues} facture${recues > 1 ? "s" : ""} reçue${recues > 1 ? "s" : ""}${prochaine ? ` ; ${prochaine}` : ""}.`
-    : "Saisis tes factures : Pécule enchaîne les index et projette les suivantes."}</div></div>
+    : "Saisis tes factures : Rubaro enchaîne les index et projette les suivantes."}</div></div>
       <div class="head-tools">${documents.bouton()}<button type="button" class="btn btn-ghost" data-action="echeancier">${icone("calendar")}Échéancier</button><button type="button" class="btn btn-primary" id="ma-saisir" data-action="saisir">${icone("plus")}Saisir une facture</button></div></div>
     <section id="lp-apercu" aria-live="polite"></section>
     ${tuiles(v)}

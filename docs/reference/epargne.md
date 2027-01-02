@@ -38,7 +38,7 @@ intérêts 0,03 × 1 000 + 0,03 × 500 / 2 = 37,50 ; fin d'année 1 537,50.
   pas modélisées.
 - Les mouvements ne filtrent pas sur `budget = Oui` ni sur la catégorie : seule la sous-catégorie compte.
 - Le « reste à reclasser » est ajouté aux totaux sans intérêts.
-- Le classeur n'a qu'une année de soldes au 1er janvier (saisie écrasée chaque année). Pécule garde un solde au
+- Le classeur n'a qu'une année de soldes au 1er janvier (saisie écrasée chaque année). Rubaro garde un solde au
   1er janvier par livret et par année.
 
 **Cellules** : D11:H15, C5:C7, C18:C20. Le tableau de bord reprend C6 (épargne estimée) et C18 (versé cette

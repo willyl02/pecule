@@ -330,9 +330,9 @@ def _lire_tableau(nom: str, format_: str, t: _Tableau, numero_du_nom: str) -> li
         groupes.setdefault((compte, t.cellule(l, "nom_compte")), []).append((ligne, nombre("solde")))
     if not groupes:
         if illisibles:
-            raise ReleveInconnu(f"« {nom} » : Pécule ne sait pas lire ses dates (« {illisibles} »).")
+            raise ReleveInconnu(f"« {nom} » : Rubaro ne sait pas lire ses dates (« {illisibles} »).")
         if ignorees[MONNAIE]:
-            raise ReleveInconnu(f"« {nom} » n'est pas en euros : Pécule ne compte qu'en euros.")
+            raise ReleveInconnu(f"« {nom} » n'est pas en euros : Rubaro ne compte qu'en euros.")
         return []
     ecrit = _numero_au_dessus(t.avant) or numero_du_nom
     sortie = []
@@ -430,7 +430,7 @@ def _ofx(nom: str, texte: str) -> list[Releve]:
                                periode=tuple(bornes) if all(bornes) else None,
                                solde=(solde, au) if solde is not None and au else None))
     if not releves:
-        raise ReleveInconnu(f"« {nom} » n'est pas en euros : Pécule ne compte qu'en euros." if etranger
+        raise ReleveInconnu(f"« {nom} » n'est pas en euros : Rubaro ne compte qu'en euros." if etranger
                             else f"« {nom} » (OFX) ne contient aucun relevé de compte.")
     return releves
 
@@ -543,7 +543,7 @@ def _camt(nom: str, contenu: bytes) -> list[Releve]:
             etiquette=texte(s, "Acct/Nm"), periode=(debut, fin) if debut and fin else None, ignorees=ignorees,
             solde=(signe(final) * centimes(final), jour(final, "Dt")) if final is not None and jour(final, "Dt") else None))
     if not releves:
-        raise ReleveInconnu(f"« {nom} » n'est pas en euros : Pécule ne compte qu'en euros." if etranger
+        raise ReleveInconnu(f"« {nom} » n'est pas en euros : Rubaro ne compte qu'en euros." if etranger
                             else f"« {nom} » (CAMT) ne contient aucune opération lisible.")
     return releves
 

@@ -117,7 +117,7 @@ class LigneCsv:
     libelle: str
     montant: int
     detail: str = ""       # 3e colonne : « Libellé opération », plus long que le libellé simplifié
-    cat_banque: str = ""   # 7e et 8e colonnes : la catégorie de la banque, que Pécule sait traduire
+    cat_banque: str = ""   # 7e et 8e colonnes : la catégorie de la banque, que Rubaro sait traduire
     sc_banque: str = ""
 
 
@@ -152,7 +152,7 @@ def premier_mot(libelle: str) -> str:
 
 
 def lire_releve(chemin: Path) -> tuple[list[LigneCsv], Counter]:
-    """Les lignes d'un relevé CSV de la banque, lu comme Pécule le lit : date en 1re colonne, libellé en 2e,
+    """Les lignes d'un relevé CSV de la banque, lu comme Rubaro le lit : date en 1re colonne, libellé en 2e,
     débit en 9e, crédit en 10e, date de valeur en 12e. Renvoie aussi le nombre de colonnes vu par ligne."""
     lignes = texte_du_fichier(chemin.read_bytes()).splitlines()
     if not lignes:
@@ -243,7 +243,7 @@ def candidats(op: OperationApi) -> dict[str, str]:
 
 
 class Classeur:
-    """Les règles de Pécule (mot-clé contenu dans le libellé, le plus long d'abord) et ses correspondances de
+    """Les règles de Rubaro (mot-clé contenu dans le libellé, le plus long d'abord) et ses correspondances de
     catégories de la banque, lues dans sa base sans la modifier."""
 
     def __init__(self, base: Path):
@@ -264,7 +264,7 @@ class Classeur:
         return next((r for r in self.regles if r[0] in texte), None)
 
     def classer(self, libelle: str, cat_banque: str = "", sc_banque: str = "") -> tuple[str, tuple | None]:
-        """(« règle », « correspondance » ou « aucune », catégorie) comme Pécule à l'import."""
+        """(« règle », « correspondance » ou « aucune », catégorie) comme Rubaro à l'import."""
         if r := self.regle(libelle):
             return "règle", (r[1], r[2])
         cb = cat_banque.strip().upper()
@@ -499,9 +499,9 @@ def rapport(jours: int, comptes: list[dict], par_compte: dict[int, list[dict]], 
                       any(num in p.op.libelle for nom, num in cartes.items() if nom.endswith(str(numeros.get(p.ligne.fichier)))))))
 
     if classeur is None:
-        r.append("\nClassement Pécule : base introuvable (--base), test sauté.")
+        r.append("\nClassement Rubaro : base introuvable (--base), test sauté.")
         return "\n".join(r) + "\n"
-    r.append(f"\nClassement avec tes règles Pécule ({len(classeur.regles)} règles, {len(classeur.correspondances)} correspondances)")
+    r.append(f"\nClassement avec tes règles Rubaro ({len(classeur.regles)} règles, {len(classeur.correspondances)} correspondances)")
     for statut in sorted({p.op.statut for p in rapprochees}):
         du = [p for p in rapprochees if p.op.statut == statut]
         issues = Counter()
@@ -671,7 +671,7 @@ def main(argv: list[str] | None = None, api: Api | None = None) -> int:
     p.add_argument("--session", help="réutiliser une session déjà ouverte (son identifiant, dans session.txt)")
     p.add_argument("--jours", type=int, default=30, help="nombre de jours à récupérer (30 par défaut)")
     p.add_argument("--csv", action="append", default=[], help="un relevé CSV de la banque à comparer (répétable ; par défaut : tous les .csv du dossier courant)")
-    p.add_argument("--base", help="la base de Pécule (par défaut : %%LOCALAPPDATA%%\\Pecule\\pecule.db)")
+    p.add_argument("--base", help="la base de Rubaro (par défaut : %%LOCALAPPDATA%%\\Pecule\\pecule.db)")
     p.add_argument("--rafraichir", action="store_true",
                    help="relire les opérations à la banque même si un essai précédent les a déjà enregistrées")
     p.add_argument("--sortie", default="essai_eb_sortie", help="dossier où écrire les résultats")
@@ -752,9 +752,9 @@ def main(argv: list[str] | None = None, api: Api | None = None) -> int:
     if base and base.is_file():
         try:
             classeur = Classeur(base)
-            print(f"Règles Pécule lues ({len(classeur.regles)}).")
+            print(f"Règles Rubaro lues ({len(classeur.regles)}).")
         except Exception as e:  # base verrouillée ou d'un autre format : le test est sauté
-            print(f"Règles Pécule illisibles ({e}) : test du classement sauté.")
+            print(f"Règles Rubaro illisibles ({e}) : test du classement sauté.")
     paires = None
     if a.csv:
         paires = rapprocher(ops, [l for l in lignes_csv if l.date >= depuis - timedelta(days=ECART_JOURS)])

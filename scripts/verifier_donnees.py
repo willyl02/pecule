@@ -1,6 +1,6 @@
 """Vérifie que le dépôt ne contient aucune donnée personnelle.
 
-Pécule est publié dans un dépôt public. Ce script échoue (code 1) si un fichier de données est suivi par git
+Rubaro est publié dans un dépôt public. Ce script échoue (code 1) si un fichier de données est suivi par git
 (relevé, classeur, base), ou si un fichier suivi contient un des mots de `.pecule-interdits.txt` — une liste
 gardée sur ta machine, jamais envoyée, avec les noms, adresses et numéros qui ne doivent jamais sortir.
 

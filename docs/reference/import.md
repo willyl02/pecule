@@ -8,7 +8,7 @@ Les formats sont décrits dans [formats.md](formats.md), le classement dans [cla
 1. Choisir un ou plusieurs fichiers.
 2. **Sauvegarde** : une copie complète du classeur, horodatée `…_AAAA-MM-JJ_HHhMMmSSs`, dans le dossier de
    *Paramètres* R10 (vide : à côté du classeur), puis purge des plus anciennes au-delà de R11 copies (20 par
-   défaut). Si la copie échoue, le classeur **importe quand même** et l'écrit en fin de rapport. Pécule, lui,
+   défaut). Si la copie échoue, le classeur **importe quand même** et l'écrit en fin de rapport. Rubaro, lui,
    **refuse l'import** sans sauvegarde réussie.
 3. Lire les règles de classement et les correspondances.
 4. **Vérifier tous les noms** et la **couverture** de chaque fichier (§ 2) avant d'écrire quoi que ce soit : un
@@ -45,7 +45,7 @@ Exemple inventé : un import « Compte 00000000001 » couvre jusqu'au 31/03/2026
 
 **Cas limites**
 - La recherche de source par inclusion fait qu'une source « Carte 11 » trouverait aussi les imports de
-  « Carte 1111 ». Pécule compare la source exacte.
+  « Carte 1111 ». Rubaro compare la source exacte.
 
 ## 3. Lignes déjà présentes (doublons)
 
@@ -151,7 +151,7 @@ déjà présentes ignorées, dont M par référence`).
 
 Le rapprochement avec le journal bancaire est décrit dans [cartes-paypal.md](cartes-paypal.md).
 
-## 8. Le résumé et le rappel (Pécule, 0.22.0)
+## 8. Le résumé et le rappel (Rubaro, 0.22.0)
 
 **Résumé du dernier import** (`pecule/resume_import.py`) : tous les fichiers importés ensemble. Il se recalcule sur le
 journal d'aujourd'hui : une ligne classée depuis n'est plus « à classer ». Un prélèvement « a bougé » au-delà de 1 € et de
@@ -162,7 +162,7 @@ sont alors celles de son compte, sur ses dates.
 par défaut ; 5, 10, 15, 30 ou jamais). Un compte sans rien depuis 60 jours, quand d'autres sont à jour, est tenu pour
 fermé. « Plus tard » : trois jours, pour la personne qui l'a demandé.
 
-## 9. Le compte d'un fichier d'une autre banque (Pécule, 0.35.0)
+## 9. Le compte d'un fichier d'une autre banque (Rubaro, 0.35.0)
 
 Les fichiers décrits dans [formats.md § 5](formats.md) ne disent pas toujours leur compte. Il est alors choisi dans l'aperçu
 (POST `/api/imports/{id}/choix`), et l'import attend cette réponse. La couverture (§ 2) se lit sur ce compte, avec un statut de

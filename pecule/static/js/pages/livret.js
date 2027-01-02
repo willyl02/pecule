@@ -129,7 +129,7 @@ export async function afficher(conteneur, parametres, versement = null) {
   if (location.hash !== ici) return;
   const l = t.livret;
   const titre = l.nom || l.titulaire;
-  document.title = `${titre} — Pécule`;
+  document.title = `${titre} — Rubaro`;
   const details = [l.nom ? l.titulaire : "", l.type || "", `${l.categorie} / ${l.sous_categorie}`].filter(Boolean).join(" · ");
   conteneur.innerHTML = `
     <div class="head"><div><a class="lv-retour" href="#/epargne">${icone("left")}Épargne</a><h1>${echapper(titre)}</h1>

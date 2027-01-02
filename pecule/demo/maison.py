@@ -2,7 +2,7 @@
 déchets, simulation des levées et avis d'impôt sur le revenu. Tout est inventé.
 
 `ecrire_feuilles` écrit seulement les cellules de saisie, aux adresses que lit la reprise
-(docs/reference/reprise.md, Compteurs et Fiscalité) ; les cellules calculées viennent des valeurs de Pécule
+(docs/reference/reprise.md, Compteurs et Fiscalité) ; les cellules calculées viennent des valeurs de Rubaro
 (`classeur.fabriquer(valeurs_calculees=…)`). Comme dans le vrai classeur, les années de *Taxe foncière*,
 *Fiscalité locale* et *Impôt sur le revenu* sont du texte.
 """

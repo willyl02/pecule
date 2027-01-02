@@ -54,7 +54,7 @@ async function personnes(boite, parametres) {
   const moi = parametres.moi;
   const ou = moi.login ? `par Tailscale, avec l'identité <code>${echapper(moi.login)}</code>` : "directement sur ce PC";
   boite.innerHTML = `<p class="st-intro">Tu es connecté en tant que <b>${echapper(moi.nom)}</b>, ${ou}.
-      Depuis un téléphone, Pécule reconnaît chacun à son <b>identité Tailscale</b> (l'adresse du compte, visible
+      Depuis un téléphone, Rubaro reconnaît chacun à son <b>identité Tailscale</b> (l'adresse du compte, visible
       dans l'appli Tailscale). Sur le PC lui-même, c'est la personne « ce PC ».</p>
     <div class="cards" id="personnes"></div>
     <p class="inline-actions" style="margin-top:14px"><button class="btn" type="button" id="ajouter">${icone("plus")}Ajouter une personne</button></p>`;
@@ -89,7 +89,7 @@ async function personnes(boite, parametres) {
         } catch (err) { api.toast(err.message, "erreur"); }
       });
       f.querySelector("[data-supprimer]")?.addEventListener("click", async () => {
-        if (!confirm(`Retirer ${f.nom.value} de Pécule ? Ses identités Tailscale ne donneront plus accès.`)) return;
+        if (!confirm(`Retirer ${f.nom.value} de Rubaro ? Ses identités Tailscale ne donneront plus accès.`)) return;
         try {
           await api.del(`/api/personnes/${f.dataset.id}`);
           await personnes(boite, parametres);

@@ -20,7 +20,7 @@ def test_ecart_et_contraste_de_reference():
 
 def test_noms_et_libelles():
     assert list(palettes.PALETTES) == ["pecule", "ocean", "foret", "crepuscule", "contraste"]
-    assert [p["libelle"] for p in palettes.PALETTES.values()] == ["Pécule", "Océan", "Forêt", "Crépuscule",
+    assert [p["libelle"] for p in palettes.PALETTES.values()] == ["Rubaro", "Océan", "Forêt", "Crépuscule",
                                                                    "Contraste élevé"]
     assert list(palettes.ACCENTS) == ["or", "bleu", "vert", "violet", "rose", "orange"]
     assert [a["libelle"] for a in palettes.ACCENTS.values()] == ["Or", "Bleu", "Vert", "Violet", "Rose", "Orange"]

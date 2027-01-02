@@ -100,7 +100,7 @@ def tableau(conn: sqlite3.Connection, id: int, aujourdhui: Date) -> dict:
 
 
 def regler_solde(conn: sqlite3.Connection, personne_id: int | None, id: int, *, date: str, solde: int | None) -> None:
-    """« Le 10 mars au soir, il y avait tant » : Pécule en déduit le solde de départ."""
+    """« Le 10 mars au soir, il y avait tant » : Rubaro en déduit le solde de départ."""
     compte = _compte(conn, id)
     if compte["nature"] == "carte":
         raise ValueError("Une carte n'a pas de solde : ses achats sont débités du compte.")

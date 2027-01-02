@@ -63,7 +63,7 @@ organismes 25 = 235 € → 3,92 €/m³.
 - La projection du coût n'applique que la dérive du prix (pas celle du volume) et retire la régularisation de la
   facture de référence.
 - Une facture exceptionnelle (fuite) reste telle quelle dans le tableau ; elle entre dans la projection de l'année
-  suivante. Pécule permet de l'exclure des références.
+  suivante. Rubaro permet de l'exclure des références.
 - Le « prélevé » ne vaut que pour les années couvertes par le journal.
 
 ## 2. Électricité (*Électricité*) — une facture de solde par an

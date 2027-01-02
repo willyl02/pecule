@@ -63,7 +63,7 @@ export function jetons(base, sombre) {
   };
 }
 
-/** Les quatre couleurs du style choisi pour un thème ; null : le style Pécule (celui d'app.css). */
+/** Les quatre couleurs du style choisi pour un thème ; null : le style Rubaro (celui d'app.css). */
 export function baseDe(valeur, mode, styles) {
   if (!valeur || typeof valeur !== "object") return null;
   const choix = valeur[mode] || "pecule";
@@ -82,7 +82,7 @@ export function estSombre() {
   return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
-/** Pose les jetons du thème affiché (ou les retire, pour le style Pécule) ; à rappeler quand le thème change. */
+/** Pose les jetons du thème affiché (ou les retire, pour le style Rubaro) ; à rappeler quand le thème change. */
 export function peindreApparence() {
   const racine = document.documentElement;
   const voulus = calcules[estSombre() ? "sombre" : "clair"] || {};

@@ -30,7 +30,7 @@ mois `B(sous-catégorie = A, mois = m, type = E3)`, total N, moyenne `N / 12`, p
 
 **Cas limites**
 - Les sommes par sous-catégorie **ne filtrent pas la catégorie** : deux sous-catégories de même nom dans deux
-  catégories sont additionnées ensemble. Pécule filtre sur le couple (catégorie, sous-catégorie).
+  catégories sont additionnées ensemble. Rubaro filtre sur le couple (catégorie, sous-catégorie).
 - `(Tous)` additionne revenus et dépenses dans la même case.
 - Les lignes « hors liste » (catégorie absente du référentiel) n'apparaissent dans aucune ligne, mais comptent
   dans les totaux du tableau de bord.
@@ -68,7 +68,7 @@ C37 = somme des 30 ; C39 = nombre de rangs en zone A ; C40 = nombre de sous-cat�
 | ligne 59 | moyenne des mois **actifs** : moyenne des valeurs > 0 de chaque colonne |
 
 **Cas limite** : les mois futurs valent 0 et entrent dans la moyenne mobile (le classeur compte trois nombres, pas
-trois mois actifs) : la courbe plonge en fin d'année. Pécule n'affiche pas la moyenne mobile d'un mois futur.
+trois mois actifs) : la courbe plonge en fin d'année. Rubaro n'affiche pas la moyenne mobile d'un mois futur.
 
 ### 2.3 Règle 50/30/20 (A64:F69, calcul en AA65:AC94)
 
@@ -89,7 +89,7 @@ B = montant de la nature ; B69 = total ; C = `B / B69` ; E = `C − cible`.
 **Cas limites**
 - Les parts sont calculées sur les **dépenses**, pas sur le revenu (le classeur le dit lui-même en F67).
 - Le total par nature ne lit que les 25 premières catégories (lignes 65 à 89) alors que 30 sont calculées : une
-  26e catégorie serait ignorée. Pécule prend toutes les catégories.
+  26e catégorie serait ignorée. Rubaro prend toutes les catégories.
 
 ## 3. Explorateur (*Explorateur*)
 
@@ -117,7 +117,7 @@ filtre « tous / toutes » devient « non vide » et `Non` (hors budget) devient
 
 **Cas limites**
 - Avec « tous / toutes », le critère « non vide » **exclut** les lignes dont le champ est vide (une sous-catégorie
-  vide sort du total), alors que le classement des 15 plus grosses les garde. Pécule traite « toutes » comme
+  vide sort du total), alors que le classement des 15 plus grosses les garde. Rubaro traite « toutes » comme
   « aucun filtre » partout.
 - À montant égal, la ligne la plus basse du journal sort la première au classement.
 
@@ -140,10 +140,10 @@ Classements : toujours décroissants, à égalité la ligne la plus basse d'abor
 un rang sans montant positif est vide.
 
 **Cas limite** : la cascade prend les catégories du **type choisi** dans *Analyse* mais retire les **dépenses** du
-tableau de bord : si l'on choisit `Revenu`, elle n'a plus de sens. Pécule construit la cascade sur les dépenses
+tableau de bord : si l'on choisit `Revenu`, elle n'a plus de sens. Rubaro construit la cascade sur les dépenses
 seulement.
 
-## 5. Comparer deux périodes (Pécule, 0.35.0)
+## 5. Comparer deux périodes (Rubaro, 0.35.0)
 
 `pecule/comparer.py`, vision budget.
 

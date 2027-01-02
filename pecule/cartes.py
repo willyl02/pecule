@@ -2,7 +2,7 @@
 détaillés, répartitions par catégorie, par mois et par sous-catégorie (docs/reference/cartes-paypal.md § 1).
 
 Une carte est un compte de nature « carte » ; ses achats sont au journal un par un, et le compte courant porte une
-ligne « DEBIT DIFFERE … NNNN » par règlement. Pécule retranche les remboursements d'une carte (ses lignes de type
+ligne « DEBIT DIFFERE … NNNN » par règlement. Rubaro retranche les remboursements d'une carte (ses lignes de type
 Revenu) et prend toutes les cartes ; `comme_le_classeur` reproduit le classeur, qui additionne toutes les lignes,
 pour la comparaison. La synthèse et les répartitions lisent l'année sur la date de la ligne, le rapprochement sur la
 date de règlement.

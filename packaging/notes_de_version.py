@@ -2,7 +2,7 @@
 
     python packaging/notes_de_version.py 0.2.0 > notes.md
 
-Ce qui précède la ligne « --- » apparaît aussi dans Pécule (Réglages → Mises à jour).
+Ce qui précède la ligne « --- » apparaît aussi dans Rubaro (Réglages → Mises à jour).
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 PIED = """
 ---
-**Installer ou mettre à jour** (déjà installé ? Pécule se met à jour depuis Réglages → Mises à jour)
+**Installer ou mettre à jour** (déjà installé ? Rubaro se met à jour depuis Réglages → Mises à jour)
 
 - **Windows** : télécharge `Pecule-Setup-{version}.exe` ci-dessous et double-clique dessus (pas besoin d'être
   administrateur). Windows peut afficher « Windows a protégé votre ordinateur » (installateur non signé) :
@@ -25,7 +25,7 @@ Empreintes SHA-256 : voir `SHA256SUMS.txt`.
 
 
 def _deplier(corps: str) -> str:
-    """Une puce coupée sur plusieurs lignes (suite indentée) tient sur une seule : Pécule lit une nouveauté par
+    """Une puce coupée sur plusieurs lignes (suite indentée) tient sur une seule : Rubaro lit une nouveauté par
     ligne, y compris les versions déjà installées."""
     lignes: list[str] = []
     for ligne in corps.splitlines():
@@ -41,7 +41,7 @@ def notes(version: str, racine: Path = RACINE) -> str:
     texte = (racine / "CHANGELOG.md").read_text(encoding="utf-8")
     # « ## 0.2.0 » ne doit pas attraper « ## 0.2.0b1 » : rien de collé au numéro
     trouve = re.search(rf"^## \[?{re.escape(version)}\]?(?![\w.])[^\n]*\n(.*?)(?=^## |\Z)", texte, re.S | re.M)
-    corps = _deplier(trouve.group(1).strip()) if trouve else f"Pécule {version}."
+    corps = _deplier(trouve.group(1).strip()) if trouve else f"Rubaro {version}."
     return corps + "\n" + PIED.format(version=version)
 
 

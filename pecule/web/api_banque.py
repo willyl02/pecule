@@ -25,9 +25,9 @@ def _etat(c: sqlite3.Connection, request: Request) -> dict:
 
 def _depuis_le_pc(request: Request) -> None:
     if config.est_demo():
-        raise ValueError("En démonstration, Pécule ne se connecte à aucune banque.")
+        raise ValueError("En démonstration, Rubaro ne se connecte à aucune banque.")
     if not request.state.local:
-        raise HTTPException(403, "La clé se donne depuis le PC où Pécule est installé.")
+        raise HTTPException(403, "La clé se donne depuis le PC où Rubaro est installé.")
 
 
 class Cle(BaseModel):
@@ -147,13 +147,13 @@ def deconnecter(id: int, request: Request, c: sqlite3.Connection = Depends(conn)
 
 @retour.get("/banque/retour")
 def page_de_retour(request: Request, c: sqlite3.Connection = Depends(conn)) -> HTMLResponse:
-    """Ouverte par la banque ; le jeton à usage unique tiré par Pécule dit que c'est bien la suite de sa demande."""
+    """Ouverte par la banque ; le jeton à usage unique tiré par Rubaro dit que c'est bien la suite de sa demande."""
     try:
         _terminer(c, request.url.query)
-        titre, texte, code = "C'est fait", "Ta banque est reliée. Ferme cet onglet et reviens dans Pécule : la suite y est déjà.", 200
+        titre, texte, code = "C'est fait", "Ta banque est reliée. Ferme cet onglet et reviens dans Rubaro : la suite y est déjà.", 200
     except ValueError as e:
         titre, texte, code = "Pas encore", str(e), 400
     return HTMLResponse(f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
-<title>Pécule — {titre}</title><link rel="stylesheet" href="/static/css/app.css"></head>
+<title>Rubaro — {titre}</title><link rel="stylesheet" href="/static/css/app.css"></head>
 <body><main class="refus"><h1>{titre}</h1><p>{html.escape(texte)}</p></main></body></html>""", status_code=code)

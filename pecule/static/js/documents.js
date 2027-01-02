@@ -1,4 +1,4 @@
-// Lire un PDF (lot 8) : le fichier part vers Pécule, qui le lit en mémoire et n'écrit rien ; l'aperçu dit ce qui a été
+// Lire un PDF (lot 8) : le fichier part vers Rubaro, qui le lit en mémoire et n'écrit rien ; l'aperçu dit ce qui a été
 // reconnu ; « Vérifier et enregistrer » garde la saisie le temps d'aller à sa page, qui ouvre son formulaire pré-rempli.
 import * as api from "./api.js";
 import { echapper } from "./format.js";

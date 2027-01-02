@@ -1,6 +1,6 @@
-"""Claude Desktop : où il range sa configuration, et comment y ajouter (ou retirer) Pécule (adapté de Foulée).
+"""Claude Desktop : où il range sa configuration, et comment y ajouter (ou retirer) Rubaro (adapté de Foulée).
 
-Claude Desktop lance lui-même le connecteur de Pécule (« python -m pecule --mcp »), d'après son fichier
+Claude Desktop lance lui-même le connecteur de Rubaro (« python -m pecule --mcp »), d'après son fichier
 claude_desktop_config.json. Selon la version installée, ce fichier n'est pas au même endroit : la version « paquet »
 de Windows (Microsoft Store / MSIX) lit %LOCALAPPDATA%\\Claude-Data\\claude_<paquet>\\, les autres %APPDATA%\\Claude.
 On écrit dans tous les fichiers existants : c'est sans risque, et on est sûr de toucher le bon.
@@ -122,7 +122,7 @@ def _relie(contenus: list[dict | None]) -> bool:
 
 
 def relie() -> bool:
-    """Pécule est dans la configuration de Claude Desktop (sans regarder s'il est ouvert : rapide)."""
+    """Rubaro est dans la configuration de Claude Desktop (sans regarder s'il est ouvert : rapide)."""
     return _relie([lire(p) for p in chemins_config() if p.exists()])
 
 
@@ -138,7 +138,7 @@ def ouvrir() -> None:
         else:
             subprocess.Popen(["xdg-open", "claude://"])
     except OSError as e:
-        raise ValueError(f"Pécule n'a pas pu ouvrir Claude Desktop ({e}). Ouvre-le depuis le menu Démarrer.") from e
+        raise ValueError(f"Rubaro n'a pas pu ouvrir Claude Desktop ({e}). Ouvre-le depuis le menu Démarrer.") from e
 
 
 def etat() -> dict:
@@ -153,26 +153,26 @@ def etat() -> dict:
 
 
 def ecrire(*, retirer: bool = False, seulement_le_mien: bool = False) -> dict:
-    """Ajoute (ou retire) Pécule dans chaque fichier de configuration de Claude Desktop. Un fichier JSON invalide
+    """Ajoute (ou retire) Rubaro dans chaque fichier de configuration de Claude Desktop. Un fichier JSON invalide
     arrête tout avant la moindre écriture (ValueError). Une copie horodatée est faite avant de modifier un fichier.
 
     seulement_le_mien (désinstallation) : ne retire l'entrée que si elle lance cette installation-ci."""
     if config.est_demo():
-        raise ValueError("En démonstration, Pécule ne touche pas à Claude Desktop.")
+        raise ValueError("En démonstration, Rubaro ne touche pas à Claude Desktop.")
     a_ecrire = []
     for chemin in _cibles():
         if retirer and not chemin.exists():
             continue
         contenu = lire(chemin)
         if contenu is None or not isinstance(contenu.get("mcpServers", {}), dict):
-            raise ValueError(f"{chemin} n'est pas un JSON valide pour Claude Desktop : Pécule n'y touche pas.")
+            raise ValueError(f"{chemin} n'est pas un JSON valide pour Claude Desktop : Rubaro n'y touche pas.")
         a_ecrire.append((chemin, contenu))
     modifies, copies = [], []
     for chemin, contenu in a_ecrire:
         serveurs = contenu.setdefault("mcpServers", {})
         if retirer:
             if SERVEUR not in serveurs or (seulement_le_mien and not _est_le_mien(serveurs[SERVEUR])):
-                continue   # rien à retirer, ou une autre installation de Pécule
+                continue   # rien à retirer, ou une autre installation de Rubaro
             del serveurs[SERVEUR]
         else:
             serveurs[SERVEUR] = entree()

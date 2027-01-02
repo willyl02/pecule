@@ -119,7 +119,7 @@ def test_raccourci_claude_desktop_et_sa_coche(ouvrir, monkeypatch):
     page.wait_for_selector("text=relie-le dans Réglages")
     assert ouverts == [1]
     # la tuile, sans clé, propose de relier Claude Desktop
-    assert page.locator(".cl-desktop a[href*='section=claude']").inner_text().strip() == "Relier Pécule à Claude Desktop"
+    assert page.locator(".cl-desktop a[href*='section=claude']").inner_text().strip() == "Relier Rubaro à Claude Desktop"
     capturer("raccourci-claude")
     page.goto(page.url.split("#")[0] + "#/reglages?section=claude")
     coche = page.locator("#cl-raccourci")

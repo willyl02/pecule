@@ -7,7 +7,7 @@ thème est celui d'`app.css` : rien n'est posé en ligne.
 
 Un style est lisible quand le texte contraste au moins à 4,5 sur les cartes et sur le fond, l'accent, les revenus,
 les dépenses et les alertes au moins à 3 sur les cartes, le texte d'un bouton d'accent au moins à 3 sur l'accent, et
-quand chaque série de la palette des graphiques garde au moins 90 % du contraste qu'elle a sur le style Pécule (les
+quand chaque série de la palette des graphiques garde au moins 90 % du contraste qu'elle a sur le style Rubaro (les
 palettes du lot 7 sont réglées pour ce fond-là).
 """
 from __future__ import annotations
@@ -29,14 +29,14 @@ def _style(libelle: str, indice: str, page: str, surface: str, ink: str, accent:
 
 STYLES: dict[str, dict[str, dict]] = {
     "clair": {
-        "pecule": _style("Pécule", "Les couleurs d'origine de Pécule.", "#f4f3ef", "#fdfcfa", "#1d1b16", "#b8860b"),
+        "pecule": _style("Rubaro", "Les couleurs d'origine de Rubaro.", "#f4f3ef", "#fdfcfa", "#1d1b16", "#b8860b"),
         "sable": _style("Sable", "Tons chauds, crème et terre cuite.", "#f3eee5", "#fffdf8", "#2b2118", "#c2410c"),
         "ciel": _style("Ciel", "Bleu clair et frais.", "#edf2f8", "#fbfdff", "#14213a", "#2563c9"),
         "contraste": _style("Contraste", "Blanc et noir francs, pour le plein soleil.", "#ececec", "#ffffff",
                             "#000000", "#c8102e"),
     },
     "sombre": {
-        "pecule": _style("Pécule", "Les couleurs d'origine de Pécule.", "#13120f", "#1c1a16", "#ece8df", "#d4a72c"),
+        "pecule": _style("Rubaro", "Les couleurs d'origine de Rubaro.", "#13120f", "#1c1a16", "#ece8df", "#d4a72c"),
         "ardoise": _style("Ardoise", "Gris bleuté, accent bleu.", "#11151c", "#1a202b", "#e6eaf2", "#4f8ef7"),
         "encre": _style("Encre", "Noir profond : économe sur les écrans OLED.", "#000000", "#101010", "#f2f2f2",
                         "#e5384c"),
@@ -117,13 +117,13 @@ def verifier(base: dict, mode: str, palette: str) -> list[str]:
     for i, teinte in enumerate(palettes.PALETTES[palette][mode], start=1):
         attendu = palettes.contraste(teinte, reference)
         if (c := palettes.contraste(teinte, surface)) < SERIES_PART * attendu:
-            problemes.append(f"La couleur {i} des graphiques ressort moins bien que sur le style Pécule : contraste"
+            problemes.append(f"La couleur {i} des graphiques ressort moins bien que sur le style Rubaro : contraste"
                              f" {_nombre(c)} au lieu de {_nombre(attendu)}.")
     return problemes
 
 
 def base_de(valeur: dict | None, mode: str) -> dict | None:
-    """Les quatre couleurs du style choisi pour un thème ; None : le style Pécule (celui d'app.css)."""
+    """Les quatre couleurs du style choisi pour un thème ; None : le style Rubaro (celui d'app.css)."""
     if not isinstance(valeur, dict):
         return None
     choix = valeur.get(mode) or "pecule"

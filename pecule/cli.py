@@ -7,7 +7,7 @@
   --at-login       lancé à l'ouverture de session Windows (sans ouvrir l'interface)
   --after-update   relancé par l'installateur après une mise à jour
   --mcp            le connecteur Claude : lecture seule, sauf l'analyse du mois et les crédits (lancé par Claude Desktop)
-  --retirer-claude retire Pécule de Claude Desktop (lancé par la désinstallation)
+  --retirer-claude retire Rubaro de Claude Desktop (lancé par la désinstallation)
 """
 from __future__ import annotations
 
@@ -23,15 +23,15 @@ from . import __version__, config, desktop
 
 
 def _analyseur() -> argparse.ArgumentParser:
-    a = argparse.ArgumentParser(prog="pecule", description="Pécule — les finances du foyer, sur ton PC.")
-    a.add_argument("--version", action="version", version=f"Pécule {__version__}")
+    a = argparse.ArgumentParser(prog="pecule", description="Rubaro — les finances du foyer, sur ton PC.")
+    a.add_argument("--version", action="version", version=f"Rubaro {__version__}")
     a.add_argument("--serve", action="store_true", help="serveur seul, sans icône ni navigateur")
     a.add_argument("--demo", action="store_true", help="base temporaire remplie par un foyer inventé")
     a.add_argument("--port", type=int, default=config.PORT, help=f"port d'écoute ({config.PORT} par défaut)")
     a.add_argument("--no-browser", action="store_true", help="ne pas ouvrir l'interface")
     a.add_argument("--at-login", action="store_true", help=argparse.SUPPRESS)
     a.add_argument("--after-update", action="store_true", help=argparse.SUPPRESS)
-    a.add_argument("--quit", action="store_true", help="fermer la copie de Pécule en cours")
+    a.add_argument("--quit", action="store_true", help="fermer la copie de Rubaro en cours")
     a.add_argument("--mcp", action="store_true", help="connecteur Claude (lancé par Claude Desktop lui-même)")
     a.add_argument("--retirer-claude", action="store_true", help=argparse.SUPPRESS)
     return a
@@ -111,7 +111,7 @@ def preparer_demo(dossier: Path | None = None) -> Path:
         b = personnes.enregistrer(conn, id=None, nom="Personne B", logins=["b@exemple.fr"], ce_pc=False)
         classeur = dossier / "classeur-demo.xlsx"
         foyer = FoyerFictif()
-        # Deux passes : une reprise d'essai donne les chiffres de Pécule à poser dans le classeur, puis la vraie.
+        # Deux passes : une reprise d'essai donne les chiffres de Rubaro à poser dans le classeur, puis la vraie.
         fabriquer(classeur, foyer, valeurs_calculees=valeurs_de_la_demo(foyer, 2026))
         appliquer.remplacer_tout(conn, a, lire(classeur))
         for carte, titulaire in (("1111", a), ("2222", b)):      # chacun sa carte, le compte est commun
@@ -137,7 +137,7 @@ def serveur(*, port: int) -> int:
     from . import assistant, banque
     assistant.PLANIFICATEUR.demarrer(config.chemin_base())   # l'analyse du bilan faite toute seule, si réglée
     banque.LECTEUR.demarrer(config.chemin_base())            # la banque lue toute seule, si elle est reliée
-    print(f"Pécule {__version__}{' (démo)' if config.est_demo() else ''} : {desktop.url_pour(port)}")
+    print(f"Rubaro {__version__}{' (démo)' if config.est_demo() else ''} : {desktop.url_pour(port)}")
     try:
         uvicorn.run(app, host=config.HOTE, port=port, log_level="warning", proxy_headers=False)
     finally:

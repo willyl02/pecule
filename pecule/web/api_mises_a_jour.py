@@ -1,5 +1,5 @@
 """API de Réglages → Mises à jour : version installée, canal (stable ou bêta), vérifier, installer (sur le PC,
-quand Pécule a été installé par Pecule-Setup.exe), et la fermeture demandée par l'installateur."""
+quand Rubaro a été installé par Pecule-Setup.exe), et la fermeture demandée par l'installateur."""
 from __future__ import annotations
 
 import sqlite3
@@ -66,9 +66,9 @@ def regler(corps: Canal, request: Request, c: sqlite3.Connection = Depends(conn)
 def agir(corps: Demande, request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
     if corps.action == "installer":
         if not request.state.local:
-            raise HTTPException(403, "La mise à jour s'installe depuis le PC où Pécule est installé.")
+            raise HTTPException(403, "La mise à jour s'installe depuis le PC où Rubaro est installé.")
         if updates.mode() != "exe":
-            raise ValueError("Pécule tourne depuis le code source : mets-le à jour avec git pull.")
+            raise ValueError("Rubaro tourne depuis le code source : mets-le à jour avec git pull.")
     updates.TRAVAIL.lancer(corps.action, _canal(c))
     return _etat(c, request)
 
@@ -80,9 +80,9 @@ def installer(app: FastAPI) -> None:
     def quitter(request: Request) -> dict:
         """Ferme l'application de bureau : l'installateur le demande avant de remplacer le programme."""
         if not request.state.local:
-            raise HTTPException(403, "Pécule se ferme depuis le PC où il est installé.")
+            raise HTTPException(403, "Rubaro se ferme depuis le PC où il est installé.")
         fermer = getattr(request.app.state, "quitter", None)
         if fermer is None:
-            raise HTTPException(409, "Pécule tourne en serveur seul : arrête-le là où il a été lancé.")
+            raise HTTPException(409, "Rubaro tourne en serveur seul : arrête-le là où il a été lancé.")
         threading.Timer(0.3, fermer).start()   # laisse partir la réponse
         return {"ok": True}

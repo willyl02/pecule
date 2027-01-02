@@ -1,8 +1,8 @@
 # Référence du classeur d'origine
 
-Ces pages décrivent, **sans aucune donnée**, ce que calcule le classeur Excel que Pécule remplace : chaque
+Ces pages décrivent, **sans aucune donnée**, ce que calcule le classeur Excel que Rubaro remplace : chaque
 format de fichier lu, chaque règle de classement, chaque bloc de chaque feuille. Elles ont été écrites une fois,
-classeur ouvert à côté, pour que Pécule puisse être construit et vérifié sans lui.
+classeur ouvert à côté, pour que Rubaro puisse être construit et vérifié sans lui.
 
 Aucun montant, libellé bancaire, nom, numéro de compte, de carte, de compteur ou de contrat réel n'y figure. Les
 exemples chiffrés sont **inventés**. Les noms de catégories cités (« Logement », « Paiements non ventilés »…)
@@ -18,9 +18,9 @@ sont ceux du référentiel par défaut : ce sont des intitulés, pas des donnée
 | [reprise.md](reprise.md) | Où lire chaque entité dans le classeur, colonne par colonne | 1 |
 | [tableau-de-bord.md](tableau-de-bord.md) | Indicateurs de l'année, douze mois, rapprochement, projection du mois | 1 et 2 |
 | [echeancier.md](echeancier.md) | Quand une charge ou un revenu récurrent tombe | 2 |
-| [a-venir.md](a-venir.md) | Ce qui est encore attendu : relevé de chaque compte, retards, avances, reste des budgets | Pécule |
-| [anticiper.md](anticiper.md) | Budgets du mois en direct, cagnotte des dépenses prévues, « Que faire de cette prime ? » | Pécule |
-| [bilan-annuel.md](bilan-annuel.md) | Bilan de l'année à imprimer, « Qui achète quoi » | Pécule |
+| [a-venir.md](a-venir.md) | Ce qui est encore attendu : relevé de chaque compte, retards, avances, reste des budgets | Rubaro |
+| [anticiper.md](anticiper.md) | Budgets du mois en direct, cagnotte des dépenses prévues, « Que faire de cette prime ? » | Rubaro |
+| [bilan-annuel.md](bilan-annuel.md) | Bilan de l'année à imprimer, « Qui achète quoi » | Rubaro |
 | [prevision.md](prevision.md) | Prévision annuelle : réel, simulation, marge de manœuvre | 2 |
 | [recurrent.md](recurrent.md) | Charges, revenus, échelonnés, détection des récurrences et des doublons | 2 |
 | [analyse.md](analyse.md) | Analyse croisée, tendances (Pareto, moyenne mobile, 50/30/20), explorateur, graphiques | 3 |
@@ -66,7 +66,7 @@ remplissent toutes les conditions ». `nb [conditions]` compte les lignes. `reve
 sommes, l'une avec `type = Revenu`, l'autre avec `type = Dépense`.
 
 **Plages.** Les formules du classeur lisent le journal sur les lignes 5 à 10000 ; quelques blocs (Explorateur,
-Eau, Électricité) s'arrêtent à la ligne 2003. Pécule n'a pas de telles limites : ce n'est pas un comportement à
+Eau, Électricité) s'arrêtent à la ligne 2003. Rubaro n'a pas de telles limites : ce n'est pas un comportement à
 reproduire.
 
 ## Gabarit de chaque bloc
@@ -78,4 +78,4 @@ reproduire.
 ## Ce que le classeur contenait aussi
 
 À côté du classeur se trouvait une ébauche d'interface web qui pilotait les macros par des fichiers d'échange
-(macros `ActiverEcouteInterface`, `TraiterDemandes`…). Pécule la remplace entièrement ; elle n'est pas décrite ici.
+(macros `ActiverEcouteInterface`, `TraiterDemandes`…). Rubaro la remplace entièrement ; elle n'est pas décrite ici.

@@ -34,7 +34,7 @@ function formulaireSolde(c) {
         value="${pourChamp(c.solde)}"></label>
       <label class="field"><span>Le soir du</span><input type="date" name="date" required value="${c.au ? c.au.slice(0, 10) : ""}"></label>
       <div class="inline-actions"><button class="btn btn-primary" type="submit">Enregistrer</button></div>
-      <small class="lv-rythme">Recopie un solde lu sur ton relevé : Pécule compte ensuite toutes les lignes du compte à partir de là.</small></form>`;
+      <small class="lv-rythme">Recopie un solde lu sur ton relevé : Rubaro compte ensuite toutes les lignes du compte à partir de là.</small></form>`;
   return c.solde === null ? `<section class="card tb-carte"><h2>Donne un solde</h2>${form}</section>`
     : `<details class="vi-faits"><summary>Corriger le solde</summary>${form}</details>`;
 }
@@ -72,7 +72,7 @@ export async function afficher(conteneur, parametres) {
   if (location.hash !== ici) return;
   const c = d.compte;
   const redessiner = () => afficher(conteneur, parametres);
-  document.title = `${c.nom} — Pécule`;
+  document.title = `${c.nom} — Rubaro`;
   const carte = c.nature === "carte";
   conteneur.innerHTML = `
     <div class="head"><div><a class="lv-retour" href="#/comptes">${icone("left")}Comptes</a><h1>${echapper(c.nom)}</h1>

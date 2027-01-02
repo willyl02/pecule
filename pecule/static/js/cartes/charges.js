@@ -274,7 +274,7 @@ enregistrer({
         pour un douzième, un paiement en plusieurs fois pour ses échéances des douze prochains mois divisées par douze.
         Un crédit qu'aucune charge ne paie compte pour sa mensualité ; un crédit payé par une charge n'est compté qu'une fois.</p>
         <p>Les revenus sont les revenus récurrents déclarés (salaires, primes…), mois par mois sur l'année (le montant
-        prévu de chaque mois pour un salaire irrégulier). Par défaut, Pécule prend le <b>mois médian</b> : la moitié des
+        prévu de chaque mois pour un salaire irrégulier). Par défaut, Rubaro prend le <b>mois médian</b> : la moitié des
         mois rapporte moins, l'autre plus, si bien que les gros mois (primes, treizième mois) ne gonflent pas un mois
         ordinaire. La roue crantée de la tuile peut prendre la moyenne de l'année à la place (le total divisé par douze). Les
         versements programmés vers l'épargne ne sont pas des dépenses : ils sont donnés à part.</p>

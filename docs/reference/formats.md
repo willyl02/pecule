@@ -1,7 +1,7 @@
 # Les formats lus
 
 Trois exports alimentent le journal : le relevé du **compte courant**, le relevé détaillé de chaque **carte à
-débit différé**, et le relevé **PayPal**. Pécule lit aussi les fichiers des autres banques (§ 5). Toutes les lignes d'exemple ci-dessous sont inventées.
+débit différé**, et le relevé **PayPal**. Rubaro lit aussi les fichiers des autres banques (§ 5). Toutes les lignes d'exemple ci-dessous sont inventées.
 
 ## 1. Nom des fichiers bancaires
 
@@ -13,7 +13,7 @@ Le classeur refuse tout le lot si un seul nom n'est pas reconnu. Il attendait, d
 | 4 | `carte_<NNNN>_<JJMMAAAA>_<JJMMAAAA>` (« carte » sans casse) | `Carte <NNNN>` | `carte_1111_01032026_31032026.csv` |
 
 La banque a depuis renommé ses exports (`operations_00000000001_01032026_31032026.csv` pour le compte,
-`facturettes_1111_01032026_31032026.csv` pour une carte). Pécule lit donc le nom avec souplesse (0.10.1) :
+`facturettes_1111_01032026_31032026.csv` pour une carte). Rubaro lit donc le nom avec souplesse (0.10.1) :
 
 - le nom, sans extension ni suffixe de téléchargement, est découpé sur `_`, les espaces, `.` et `-` ;
 - les **deux derniers blocs de 8 chiffres** sont la période (JJMMAAAA) ;
@@ -35,9 +35,9 @@ Les anciens noms donnent la même source qu'avant : un relevé renommé va sur l
 
 **Cas limites**
 - Un fichier téléchargé deux fois s'appelle souvent `…_31032026 (1).csv` : le dernier morceau ne fait plus 8
-  caractères, le classeur refuse le lot. Pécule retire ce suffixe de téléchargement avant d'analyser le nom.
+  caractères, le classeur refuse le lot. Rubaro retire ce suffixe de téléchargement avant d'analyser le nom.
 - Une date impossible (`32132026`) n'est pas rejetée par le classeur : Excel la fait déborder sur le mois suivant.
-  Pécule la refuse.
+  Rubaro la refuse.
 
 ## 2. Relevé de compte et relevé de carte (même structure)
 
@@ -46,7 +46,7 @@ Les anciens noms donnent la même source qu'avant : un relevé renommé va sur l
 - **Guillemets** : un `"` ouvre ou ferme une zone où le séparateur ne coupe pas ; les guillemets eux-mêmes sont
   retirés.
 - **Encodage** : le classeur lit le fichier en ANSI (Windows-1252). Un fichier réenregistré par Excel reste en
-  Windows-1252 ; un export récent peut être en UTF-8 avec BOM. Pécule accepte les trois (UTF-8 avec ou sans BOM,
+  Windows-1252 ; un export récent peut être en UTF-8 avec BOM. Rubaro accepte les trois (UTF-8 avec ou sans BOM,
   Windows-1252).
 - **Première ligne** : toujours un en-tête, toujours ignorée. Les lignes vides sont ignorées.
 - Une ligne de données doit avoir **au moins 12 champs** ; sinon elle est ignorée.
@@ -131,9 +131,9 @@ Exemple inventé :
 
 La feuille *Import CSV* acceptait un relevé collé en colonnes A:E (date, libellé, débit, crédit, montant signé)
 puis `TransfererVersJournal`. Net = montant signé s'il existe, sinon `+|crédit|`, sinon `−|débit|`. Cette voie est
-remplacée par l'import de fichiers ; Pécule ne la reprend pas.
+remplacée par l'import de fichiers ; Rubaro ne la reprend pas.
 
-## 5. Les autres banques (Pécule, 0.35.0)
+## 5. Les autres banques (Rubaro, 0.35.0)
 
 `imports/formats.py`. Rien n'y est propre à une banque : le contenu décide, pas le nom du fichier. Un fichier peut porter
 plusieurs comptes, il donne alors plusieurs relevés.

@@ -49,7 +49,7 @@ class FausseBanque:
     def appel(self, methode, chemin, **options):
         self.appels.append((methode, chemin))
         if chemin == "/application":
-            return {"name": "Pécule", "active": self.active, "redirect_urls": self.retours}
+            return {"name": "Rubaro", "active": self.active, "redirect_urls": self.retours}
         if chemin == "/aspsps":
             return {"aspsps": [{"name": BANQUE, "maximum_consent_validity": 90 * 86400, "psu_types": ["personal", "business"]},
                                {"name": "Autre Banque Exemple", "psu_types": ["personal"]}, {"name": "Pro Exemple", "psu_types": ["business"]}]}

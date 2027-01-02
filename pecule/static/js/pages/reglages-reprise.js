@@ -45,11 +45,11 @@ function liste(titre, lignes, classe = "") {
 
 async function reprise(boite, parametres) {
   const { reprise_le: derniere } = await api.get("/api/reprise");
-  boite.innerHTML = `<p class="st-intro">Cette page ne sert qu'à la <b>bascule</b> : elle reprend dans Pécule tout ce que
+  boite.innerHTML = `<p class="st-intro">Cette page ne sert qu'à la <b>bascule</b> : elle reprend dans Rubaro tout ce que
       contient le classeur Excel (journal des opérations, journal des imports, PayPal, catégories, comptes, règles…).
       Le classeur est lu sur une copie, il n'est jamais modifié. Tant que la bascule n'est pas faite, on peut
       reprendre autant de fois qu'on veut : chaque reprise <b>remplace</b> toutes ces données. Les personnes, leurs
-      accès et leurs préférences sont gardés, et Pécule fait une sauvegarde juste avant.</p>
+      accès et leurs préférences sont gardés, et Rubaro fait une sauvegarde juste avant.</p>
     <p class="rp-derniere">${derniere ? `${icone("clock")}Dernière reprise le <b>${heure(derniere)}</b>.`
       : `${icone("info")}Aucune reprise pour l'instant.`}</p>
     <div class="inline-actions"><label class="btn sv-fichier">${icone("upload")}Choisir le classeur…
@@ -81,7 +81,7 @@ async function reprise(boite, parametres) {
       return;
     }
     const modifs = a.modifie_depuis.map((m) =>
-      `${heure(m.quand)} — ${m.personne || "Pécule"} : ${m.quoi}${m.detail ? ` (${m.detail})` : ""}`);
+      `${heure(m.quand)} — ${m.personne || "Rubaro"} : ${m.quoi}${m.detail ? ` (${m.detail})` : ""}`);
     suite.innerHTML = `<div class="card rp-apercu">
         <h3>${icone("list")}Ce que contient «&nbsp;${echapper(a.fichier)}&nbsp;»</h3>
         ${chiffres(a.comptes)}
@@ -89,8 +89,8 @@ async function reprise(boite, parametres) {
           a.anomalies.length > 1 ? "s demandent" : " demande"} un coup d'œil (reprise${a.anomalies.length > 1 ? "s" : ""} quand même, comme indiqué).</span></p>
           ${liste("Voir les anomalies", a.anomalies)}` : `<p class="rp-ok">${icone("check")}Aucune anomalie dans le classeur.</p>`}
         ${modifs.length ? `<div class="rp-avertir">
-          <p>${icone("warning")}<span><b>${a.reprise_le ? `Pécule a été modifié depuis la dernière reprise (le ${heure(a.reprise_le)})`
-            : "Pécule a déjà été utilisé"}</b> : ${nombre(modifs.length)} action${modifs.length > 1 ? "s" : ""} — la reprise les remplacera
+          <p>${icone("warning")}<span><b>${a.reprise_le ? `Rubaro a été modifié depuis la dernière reprise (le ${heure(a.reprise_le)})`
+            : "Rubaro a déjà été utilisé"}</b> : ${nombre(modifs.length)} action${modifs.length > 1 ? "s" : ""} — la reprise les remplacera
             par le contenu du classeur.</span></p>${liste("Voir ce qui a été fait", modifs, "rp-modifs")}</div>` : ""}
         <div class="inline-actions"><button class="btn btn-primary" type="button" data-oui>Reprendre le classeur</button>
           <button class="btn btn-ghost" type="button" data-non>Annuler</button></div>
@@ -126,7 +126,7 @@ function rapport(suite, r) {
         des réglages : ajoute-le dans Réglages → Catégories, ou reclasse ces opérations.</span></p>
         ${liste("Classements absents des réglages", r.hors_liste)}` : ""}
       ${r.anomalies.length ? liste(`${nombre(r.anomalies.length)} anomalie${r.anomalies.length > 1 ? "s" : ""} du classeur`, r.anomalies) : ""}
-      <p class="rp-sauvegarde">Vérifie ensuite que Pécule retrouve les chiffres du classeur : «&nbsp;Comparer avec le classeur&nbsp;».</p>
+      <p class="rp-sauvegarde">Vérifie ensuite que Rubaro retrouve les chiffres du classeur : «&nbsp;Comparer avec le classeur&nbsp;».</p>
       <div class="inline-actions"><a class="btn btn-primary" href="#/journal">Voir le journal</a></div>
     </div>`;
   api.toast("Classeur repris.", "ok");

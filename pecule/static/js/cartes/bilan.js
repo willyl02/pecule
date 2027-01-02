@@ -60,9 +60,9 @@ function carteAnalyse(b, copie = false) {
   }
   return `<section class="card tb-carte bi-analyse" id="bi-analyse"><h2>${titre("L'analyse de Claude", b, copie)}</h2>
       <p class="an-note">${icone("info")}<span>Pas encore d'analyse pour ${nomMois(b.mois)}. Dans Claude Desktop, bouton
-        <b>+</b> → <b>Pécule</b> → <b>Bilan du mois</b> ; ou demande : « Fais le bilan de ${nomMois(b.mois)} avec Pécule et
+        <b>+</b> → <b>Rubaro</b> → <b>Bilan du mois</b> ; ou demande : « Fais le bilan de ${nomMois(b.mois)} avec Rubaro et
         enregistre-le ». Claude lit ce bilan, écrit son analyse et la range ici, pour vous deux. Avec les crédits qu'on lui
-        demande d'enregistrer, c'est tout ce qu'il peut écrire dans Pécule.</span></p></section>`;
+        demande d'enregistrer, c'est tout ce qu'il peut écrire dans Rubaro.</span></p></section>`;
 }
 
 function carteEcarts(b, copie = false) {

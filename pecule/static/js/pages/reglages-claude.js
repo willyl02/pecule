@@ -1,6 +1,6 @@
-// Réglages → Claude : Claude dans Pécule (0.9.3 : la clé d'API, le modèle de la messagerie du Tableau de bord, la
-// fréquence de l'analyse du bilan), puis relier Pécule à Claude Desktop (ou l'en retirer). Claude lit alors les données
-// de Pécule, sans rien pouvoir modifier, sauf écrire l'analyse du bilan du mois. Desktop : depuis le PC seulement,
+// Réglages → Claude : Claude dans Rubaro (0.9.3 : la clé d'API, le modèle de la messagerie du Tableau de bord, la
+// fréquence de l'analyse du bilan), puis relier Rubaro à Claude Desktop (ou l'en retirer). Claude lit alors les données
+// de Rubaro, sans rien pouvoir modifier, sauf écrire l'analyse du bilan du mois. Desktop : depuis le PC seulement,
 // jamais en démonstration.
 import * as api from "../api.js";
 import { echapper } from "../format.js";
@@ -24,10 +24,10 @@ function ligne(fait, texte, detail = "") {
 function actions(etat) {
   if (etat.demo) {
     return `<button class="btn btn-primary" type="button" data-action="relier" disabled>${icone("chat")}Relier à Claude Desktop</button>
-      <p class="tel-note">En démonstration, Pécule ne touche pas à Claude Desktop.</p>`;
+      <p class="tel-note">En démonstration, Rubaro ne touche pas à Claude Desktop.</p>`;
   }
   if (!etat.local) {
-    return `<p class="tel-ailleurs">${icone("info")}<span>À faire depuis le PC, où Pécule et Claude Desktop sont
+    return `<p class="tel-ailleurs">${icone("info")}<span>À faire depuis le PC, où Rubaro et Claude Desktop sont
       installés.</span></p>`;
   }
   if (etat.config_invalide) return "";
@@ -39,7 +39,7 @@ function actions(etat) {
 
 const MODES = [
   ["jamais", "Jamais d'elle-même", "Tu la demandes quand tu veux (bouton ci-dessous, ou à Claude dans la messagerie)."],
-  ["import", "Dès qu'un mois complet est importé", "Pécule la fait juste après l'import du relevé qui termine le mois."],
+  ["import", "Dès qu'un mois complet est importé", "Rubaro la fait juste après l'import du relevé qui termine le mois."],
   ["mois", "Chaque mois, à partir du jour choisi", "Pour le dernier mois complet, s'il n'a pas encore d'analyse."],
 ];
 
@@ -54,7 +54,7 @@ function carteCle(a) {
       ? "Lue dans la variable d'environnement ANTHROPIC_API_KEY." : "Rangée sur ce PC, hors de la base : elle ne part pas dans les sauvegardes.")
     : ligne(false, "Pas encore de clé d'API", "Crée-la sur console.anthropic.com → API Keys, puis colle-la ici.");
   const saisie = !a.local
-    ? `<p class="tel-ailleurs">${icone("info")}<span>La clé se règle depuis le PC où Pécule est installé.</span></p>`
+    ? `<p class="tel-ailleurs">${icone("info")}<span>La clé se règle depuis le PC où Rubaro est installé.</span></p>`
     : `<form class="cl-cle-ligne" id="cl-cle">
         <input type="password" name="cle" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-label="Clé d'API Claude">
         <button class="btn btn-primary" type="submit">${c.configuree ? "Remplacer" : "Enregistrer"}</button>
@@ -68,7 +68,7 @@ function carteCle(a) {
 
 function cartePecule(a) {
   return `<section class="card tel-carte tel-ouvert" id="cl-pecule">
-      <h3>${icone("chat")}Claude dans Pécule</h3>
+      <h3>${icone("chat")}Claude dans Rubaro</h3>
       <p class="tel-note">La tuile <b>Demander à Claude</b>, en tête du Tableau de bord : une messagerie pour poser tes
         questions sur votre épargne, vos revenus, vos dépenses, vos imports… Chaque personne a sa conversation.</p>
       ${carteCle(a)}
@@ -84,7 +84,7 @@ function cartePecule(a) {
         <span><b>${titre}</b>${id === "mois" ? ` — le <input type="number" name="jour" min="1" max="28" value="${a.analyse.jour}"
           aria-label="Jour du mois"> du mois` : ""}<br><small>${detail}</small></span></label>`).join("")}</div>
       ${a.analyse.erreur ? `<p class="im-erreur" role="alert">${icone("warning")}<span>Dernier essai le ${
-  dateEnMots(a.analyse.essai_le)} : ${echapper(a.analyse.erreur)} Pécule réessaiera dans quelques heures.</span></p>` : ""}
+  dateEnMots(a.analyse.essai_le)} : ${echapper(a.analyse.erreur)} Rubaro réessaiera dans quelques heures.</span></p>` : ""}
       <div class="inline-actions"><button class="btn" type="button" data-action="analyser"${a.cle.configuree ? "" : " disabled"}>
         ${icone("chart")}Faire l'analyse maintenant</button></div>
     </section>`;
@@ -159,22 +159,22 @@ async function claude(boite, parametres) {
     ? ligne(true, "Claude Desktop est installé")
     : ligne(false, "Claude Desktop n'est pas installé", "Installe-le depuis claude.ai, ouvre-le une fois, puis reviens ici.");
   const relie = etat.relie
-    ? ligne(true, "Pécule est relié", "Claude Desktop lance le connecteur de Pécule à son ouverture.")
-    : ligne(false, "Pécule n'est pas encore relié");
+    ? ligne(true, "Rubaro est relié", "Claude Desktop lance le connecteur de Rubaro à son ouverture.")
+    : ligne(false, "Rubaro n'est pas encore relié");
   boite.innerHTML = `${cartePecule(a)}
-    <p class="st-intro">Relié à Claude Desktop, Pécule répond aux questions que tu poses à Claude sur vos
+    <p class="st-intro">Relié à Claude Desktop, Rubaro répond aux questions que tu poses à Claude sur vos
       finances&nbsp;: il lit le journal, la prévision et les analyses, <b>sans rien pouvoir modifier, sauf écrire l'analyse
       du bilan du mois</b> (page Bilan).</p>
     <section class="card tel-carte${etat.relie ? " tel-ouvert" : ""}" id="cl-etat">
       <h3>${icone("chat")}Claude Desktop</h3>
       <ul class="tel-etapes">${installe}${relie}</ul>
       ${etat.config_invalide ? `<p class="im-erreur" role="alert">${icone("warning")}<span>Le fichier de configuration de
-        Claude Desktop n'est pas un JSON valide : Pécule n'y touche pas. Corrige-le (ou supprime-le), puis reviens ici.<br>
+        Claude Desktop n'est pas un JSON valide : Rubaro n'y touche pas. Corrige-le (ou supprime-le), puis reviens ici.<br>
         <code>${echapper(etat.chemin)}</code></span></p>` : ""}
       <div class="inline-actions" id="cl-actions">${actions(etat)}</div>
       <label class="cl-coche"><input type="checkbox" id="cl-raccourci"${
   parametres.moi?.preferences?.raccourci_claude === "non" ? "" : " checked"}>
-        <span><b>Afficher le raccourci Claude Desktop</b> à côté du titre Pécule, en haut à gauche<br><small>Un clic
+        <span><b>Afficher le raccourci Claude Desktop</b> à côté du titre Rubaro, en haut à gauche<br><small>Un clic
         ouvre Claude Desktop, sur le PC où il est installé.</small></span></label>
     </section>
     <section class="card tel-carte">
@@ -208,8 +208,8 @@ async function claude(boite, parametres) {
         await envoyer(true);
       }
       api.toast(action === "relier"
-        ? "Pécule est relié : ouvre Claude Desktop et pose ta question."
-        : "Pécule est retiré de Claude Desktop.", "ok");
+        ? "Rubaro est relié : ouvre Claude Desktop et pose ta question."
+        : "Rubaro est retiré de Claude Desktop.", "ok");
     } catch (e) {
       if (e.statut !== 409) api.toast(e.message, "erreur");
     }

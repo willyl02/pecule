@@ -96,7 +96,7 @@ export async function ouvrir(redessiner, { de = "", vers = "" } = {}) {
       <label class="field"><span>Date</span><input type="date" name="date" required value="${aujourdhui()}"></label>
     </div>
     <label class="field"><span>Note (facultatif)</span><input type="text" name="note" maxlength="120" autocomplete="off"></label>
-    <p class="cr-aide">Pécule ne fait pas le virement : fais-le aussi chez ta banque. Il le guette à la banque, si elle est reliée, et
+    <p class="cr-aide">Rubaro ne fait pas le virement : fais-le aussi chez ta banque. Il le guette à la banque, si elle est reliée, et
       dans tes prochains relevés, puis le classe tout seul. Les soldes changent quand la ligne arrive.</p>
     <p class="ma-erreur" role="alert"></p>
     <div class="inline-actions"><button class="btn btn-primary" type="submit">Noter ce virement</button>

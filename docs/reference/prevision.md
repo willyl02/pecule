@@ -64,16 +64,16 @@ différés 400, charges du mois suivant 1 300 → marge 2 050 − 400 − 1 300 
 - La ligne 22 en Réel est un reste (`dépenses − budgets variables`) : elle contient aussi les dépenses
   exceptionnelles hors des neuf postes.
 - Le mois en cours en `Auto` est en `Simulation` : dans le classeur, son solde est un mois complet simulé, ajouté au
-  solde réel du 1er. Pécule (0.21.0) le fait finir comme la **Projection du mois** : solde réel, plus ce qui est encore
+  solde réel du 1er. Rubaro (0.21.0) le fait finir comme la **Projection du mois** : solde réel, plus ce qui est encore
   attendu ([a-venir.md](a-venir.md)), moins les débits différés et le reste des budgets. Une saisie par-dessus remplace ce
   qui est attendu (il en reste la saisie moins ce qui est déjà au journal). Seuls écarts possibles avec la Projection :
   les charges cochées pour l'une et pas pour l'autre, et un revenu réglé à la main sans revenu récurrent.
-- Les neuf postes variables sont écrits en dur dans les formules. Pécule les tire d'un drapeau « budget
+- Les neuf postes variables sont écrits en dur dans les formules. Rubaro les tire d'un drapeau « budget
   variable » sur la catégorie.
-- Les saisies par-dessus ne survivent pas à un changement de mode : Pécule les garde (poste × mois) et les
+- Les saisies par-dessus ne survivent pas à un changement de mode : Rubaro les garde (poste × mois) et les
   ignore tant que le mois n'est pas en simulation.
 
-## 5. D'une année à l'autre (Pécule 0.21.0)
+## 5. D'une année à l'autre (Rubaro 0.21.0)
 
 - Une année pas encore réglée **reprend**, poste par poste, le réglage de la dernière année réglée avant elle
   (`repris_de` : l'année d'origine). De même pour les montants du mois des revenus irréguliers. Au 1er janvier, budgets et

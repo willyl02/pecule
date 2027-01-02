@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 0.44.0 — Pécule devient Rubaro
+
+- **Nouveau nom** : l'application s'appelle maintenant Rubaro, dans toutes ses pages, sa fenêtre, ses messages et ses raccourcis Windows.
+- **Nouveau logo** : la pièce d'or porte un R.
+- **Rien à refaire** : tes données, tes sauvegardes, ta banque, tes téléphones et Claude restent reliés. Le dossier des données et le
+  fichier d'installation gardent l'ancien nom, pour que les mises à jour continuent.
+
 ## 0.43.1 — Le pointage s'efface
 
 - **Journal** : quand ta banque est reliée, le pointage n'est plus affiché (coches, filtre, « Tout pointer », sélection), puisque Pécule vérifie

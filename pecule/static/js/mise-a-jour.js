@@ -1,7 +1,7 @@
 // L'alerte « Une nouvelle version est disponible ! » (reprise de Foulée), dans le bandeau en haut à droite : le
 // serveur ne demande à GitHub que toutes les 3 heures, l'interface redemande toutes les 30 minutes et au retour sur
 // l'onglet. Un clic ouvre une fenêtre : la version, sa date, ses nouveautés, et « Installer maintenant » (sur le PC où
-// Pécule est installé ; ailleurs, la fenêtre dit où le faire). L'installation est celle de Réglages → Mises à jour.
+// Rubaro est installé ; ailleurs, la fenêtre dit où le faire). L'installation est celle de Réglages → Mises à jour.
 import * as api from "./api.js";
 import { echapper, MOIS } from "./format.js";
 import { icone } from "./icones.js";
@@ -15,7 +15,7 @@ let derniere = null;
 let demandeeLe = 0;
 let installation = false;
 
-/** Attend que Pécule, relancé par l'installateur, réponde de nouveau ; puis recharge la page. */
+/** Attend que Rubaro, relancé par l'installateur, réponde de nouveau ; puis recharge la page. */
 export async function attendreLeRetour(tant = () => true) {
   await attendre(4000);
   const limite = Date.now() + 3 * 60 * 1000;
@@ -45,7 +45,7 @@ export async function rafraichirAlerte() {
   try {
     derniere = await api.get("/api/mises-a-jour/alerte");
   } catch {
-    return;   // Pécule occupé : l'alerte attendra la prochaine fois
+    return;   // Rubaro occupé : l'alerte attendra la prochaine fois
   }
   peindre();
 }
@@ -58,7 +58,7 @@ function peindre() {
   }
   zone.hidden = false;
   zone.innerHTML = `<button class="mj-pastille" type="button" aria-haspopup="dialog"
-      title="Pécule ${echapper(derniere.version)}${derniere.beta ? " (bêta)" : ""} : voir les nouveautés et installer">
+      title="Rubaro ${echapper(derniere.version)}${derniere.beta ? " (bêta)" : ""} : voir les nouveautés et installer">
     <span class="mj-point" aria-hidden="true"></span>${icone("download")}<span>Une nouvelle version est disponible !</span></button>`;
   zone.querySelector("button").addEventListener("click", ouvrir);
 }
@@ -89,16 +89,16 @@ function ouvrir() {
   const date = dateLongue(info.publiee_le);
   let action;
   if (info.peut_installer) {
-    action = `<p class="tel-note">Une sauvegarde est faite d'abord ; Pécule se ferme une minute environ, s'installe et
+    action = `<p class="tel-note">Une sauvegarde est faite d'abord ; Rubaro se ferme une minute environ, s'installe et
       se relance tout seul. Tes données et tes réglages sont conservés.</p>`;
   } else if (info.mode !== "exe") {
-    action = `<p class="tel-note">Pécule tourne depuis le code source : mets-le à jour avec <code>git pull</code>.</p>`;
+    action = `<p class="tel-note">Rubaro tourne depuis le code source : mets-le à jour avec <code>git pull</code>.</p>`;
   } else {
-    action = `<p class="tel-note">La mise à jour s'installe depuis le PC où Pécule est installé : ouvre Pécule sur ce
+    action = `<p class="tel-note">La mise à jour s'installe depuis le PC où Rubaro est installé : ouvre Rubaro sur ce
       PC, puis clique sur l'alerte.</p>`;
   }
   d.innerHTML = `<div class="mj-fenetre">
-      <h2 id="mj-titre">${icone("download")}Pécule ${echapper(info.version)} est disponible${info.beta ? ' <span class="mj-beta">bêta</span>' : ""}</h2>
+      <h2 id="mj-titre">${icone("download")}Rubaro ${echapper(info.version)} est disponible${info.beta ? ' <span class="mj-beta">bêta</span>' : ""}</h2>
       <p class="mj-sous-titre">Tu as la version ${echapper(info.installee)}${date ? ` · publiée le ${date}` : ""}</p>
       ${info.nouveautes.length ? `<p class="mj-lead">Les nouveautés</p>
         <ul class="mj-nouveautes">${info.nouveautes.map((n) => `<li>${echapper(n)}</li>`).join("")}</ul>` : ""}
@@ -116,7 +116,7 @@ function ouvrir() {
 }
 
 async function installer(d, info) {
-  if (!confirm(`Installer Pécule ${info.version} maintenant ? Pécule se fermera une minute environ.`)) return;
+  if (!confirm(`Installer Rubaro ${info.version} maintenant ? Rubaro se fermera une minute environ.`)) return;
   const progression = d.querySelector(".mj-progression");
   const boutons = d.querySelectorAll(".inline-actions [data-mj]");
   const dire = (texte, erreur = false) => {
@@ -150,7 +150,7 @@ async function installer(d, info) {
       return;
     }
     if (travail.statut === "termine") {
-      dire("Pécule se ferme, s'installe et se relance tout seul : cette page se rechargera d'elle-même (une minute environ).");
+      dire("Rubaro se ferme, s'installe et se relance tout seul : cette page se rechargera d'elle-même (une minute environ).");
       await attendreLeRetour(() => d.isConnected);
       return;
     }

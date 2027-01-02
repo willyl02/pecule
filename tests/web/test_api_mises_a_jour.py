@@ -88,7 +88,7 @@ def test_quitter_depuis_le_pc(client, deux_personnes):
 
 
 def test_quitter_marche_aussi_en_installation(client):
-    """L'installateur ferme Pécule avant de le remplacer, même si personne n'est encore déclaré."""
+    """L'installateur ferme Rubaro avant de le remplacer, même si personne n'est encore déclaré."""
     fermee = []
     client.app.state.quitter = lambda: fermee.append(True)
     assert client.post("/api/app/quitter", headers=ECRIRE).status_code == 200
@@ -127,7 +127,7 @@ def test_alerte_suit_le_canal(client, deux_personnes, monkeypatch):
 
 
 @pytest.mark.parametrize("check", [
-    lambda canal: {**_dispo(canal), "retard": False, "message": "Pécule est à jour."},
+    lambda canal: {**_dispo(canal), "retard": False, "message": "Rubaro est à jour."},
     lambda canal: (_ for _ in ()).throw(updates.ErreurMiseAJour("GitHub injoignable")),
 ])
 def test_alerte_rien_de_nouveau(client, deux_personnes, monkeypatch, check):

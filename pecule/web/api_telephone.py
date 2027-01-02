@@ -45,7 +45,7 @@ async def etat(request: Request, c: sqlite3.Connection = Depends(conn)) -> dict:
 def basculer(corps: Bascule, request: Request, c: sqlite3.Connection = Depends(conn),
              qui: Personne = Depends(personne)) -> dict:
     if not request.state.local:
-        raise HTTPException(403, "Ce réglage se fait sur le PC où Pécule est installé.")
+        raise HTTPException(403, "Ce réglage se fait sur le PC où Rubaro est installé.")
     info = telephone.enable() if corps.actif else telephone.disable()
     _accepter(c, info["nom"] if corps.actif else None)
     actions.noter(c, qui.id, "accès téléphone", "ouvert" if corps.actif else "coupé")

@@ -1,4 +1,4 @@
-"""Pécule lancé pour de vrai (uvicorn sur un port libre, base vide dans un dossier temporaire) et Chromium.
+"""Rubaro lancé pour de vrai (uvicorn sur un port libre, base vide dans un dossier temporaire) et Chromium.
 
 Sans Chromium, ces tests sont sautés : « uv run playwright install chromium » l'installe.
 """
@@ -59,7 +59,7 @@ def en_decembre_2026():
 
 @pytest.fixture(autouse=True)
 def sans_github(monkeypatch):
-    """L'alerte de mise à jour ne demande rien à GitHub pendant les tests : Pécule est à jour, sauf si un test dit
+    """L'alerte de mise à jour ne demande rien à GitHub pendant les tests : Rubaro est à jour, sauf si un test dit
     autre chose (updates.ALERTE remplacée)."""
     from pecule import updates
     monkeypatch.setattr(updates, "ALERTE", updates.Alerte(source=lambda canal: {"retard": False}))
@@ -97,7 +97,7 @@ def faux_claude(monkeypatch):
 
 @pytest.fixture
 def appli(tmp_path, monkeypatch):
-    """L'adresse de Pécule, sur une base vide ; rien n'est écrit hors de tmp_path (sauvegardes comprises)."""
+    """L'adresse de Rubaro, sur une base vide ; rien n'est écrit hors de tmp_path (sauvegardes comprises)."""
     monkeypatch.setenv("PECULE_DATA", str(tmp_path / "donnees"))
     for variable in ("HOME", "USERPROFILE"):
         monkeypatch.setenv(variable, str(tmp_path / "maison"))
@@ -110,7 +110,7 @@ def appli(tmp_path, monkeypatch):
 
 @pytest.fixture
 def demo(tmp_path, monkeypatch):
-    """L'adresse de Pécule sur la base de démonstration (le foyer fictif repris, deux personnes), lancée comme
+    """L'adresse de Rubaro sur la base de démonstration (le foyer fictif repris, deux personnes), lancée comme
     « pecule --demo » mais dans tmp_path. Les pages du lot 4 sont montrées même avant que le lot soit publié."""
     from pecule.cli import preparer_demo
     from pecule.web import navigation

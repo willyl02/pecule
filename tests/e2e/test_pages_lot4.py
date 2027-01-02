@@ -145,7 +145,7 @@ def test_epargne_saisie(ouvrir):
 
 
 def test_epargne_solde_a_date(ouvrir):
-    """Reprendre un livret en cours d'année : un solde à une date, dont Pécule déduit le solde au 1er janvier."""
+    """Reprendre un livret en cours d'année : un solde à une date, dont Rubaro déduit le solde au 1er janvier."""
     page, erreurs, _capturer = ouvrir("epargne", "#ep-table tbody tr")
     page.click("#ep-table tbody tr [data-action=solde-a-date]")
     page.fill("#ep-solde-date [name=date]", "2026-11-30")

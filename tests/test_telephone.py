@@ -129,7 +129,7 @@ def test_relais_sur_le_bon_port(tailscale, web):
 
 def test_un_autre_port_ou_un_refus(tailscale, web, monkeypatch):
     tailscale(serve={"Web": {f"{NOM}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:9999"}}}}})
-    assert telephone.status()["actif"] is False   # relaie autre chose que Pécule
+    assert telephone.status()["actif"] is False   # relaie autre chose que Rubaro
     tailscale(refus=True)
     monkeypatch.setattr(sys, "platform", "linux")
     r = web.put("/api/telephone", headers=ECRIRE, json={"actif": True})

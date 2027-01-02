@@ -1,4 +1,4 @@
-// Rappels : ce qui attend un geste, les dates de l'année à venir (les miennes et celles que Pécule connaît), les
+// Rappels : ce qui attend un geste, les dates de l'année à venir (les miennes et celles que Rubaro connaît), les
 // garanties, et l'export vers l'agenda.
 import * as api from "../api.js";
 import { MOIS, dateCourte, echapper, euros, pourChamp, versCentimes } from "../format.js";
@@ -63,7 +63,7 @@ export async function afficher(conteneur, parametres) {
     <div class="ra-page">
       <section class="card tb-carte" id="ra-attente"><h2>À traiter</h2><div></div></section>
       <section class="card tb-carte" id="ra-dates"><h2>L'année à venir</h2>
-        ${lire(`<p>Tes rappels, et les dates que Pécule connaît déjà : dernière mensualité d'un crédit, paiements en plusieurs fois,
+        ${lire(`<p>Tes rappels, et les dates que Rubaro connaît déjà : dernière mensualité d'un crédit, paiements en plusieurs fois,
           dépenses prévues, charges qui ne tombent pas tous les mois, fins de garantie. Un tiret remplace le jour quand seul le mois est connu.</p>`)}
         ${presents.length > 1 ? `<label class="field ra-filtre"><span class="sr-only">Montrer</span><select id="ra-filtre"><option value="">Toutes les dates</option>${
     presents.map(([g, nom]) => `<option value="${g}">${echapper(nom)}</option>`).join("")}</select></label>` : ""}
@@ -72,7 +72,7 @@ export async function afficher(conteneur, parametres) {
           <small>${dateCourte(f.date)}</small></span><button type="button" class="btn btn-ghost" data-refaire="${f.id}">Remettre</button></li>`).join("")}</ul></details>` : ""}</section>
       <section class="card tb-carte" id="ra-garanties"><div class="ra-tete"><h2>Garanties</h2>
           <button class="btn" type="button" id="ra-garantie">${icone("plus")}Ajouter</button></div>
-        ${lire(`<p>Un achat neuf chez un professionnel est garanti deux ans par la loi ; certains vendeurs donnent plus. Pécule prévient
+        ${lire(`<p>Un achat neuf chez un professionnel est garanti deux ans par la loi ; certains vendeurs donnent plus. Rubaro prévient
           un mois avant la fin. Depuis le Journal, ouvre la dépense puis « Garantie » : la date, le montant et le vendeur sont repris.
           Aucune facture n'est gardée ici.</p>`)}
         ${courent.length ? `<ul class="ra-liste">${courent.map(garantie).join("")}</ul>` : '<p class="tb-vide">Aucune garantie en cours : un lave-linge, un téléphone, un vélo…</p>'}
@@ -179,7 +179,7 @@ function saisirGarantie(g, apres) {
 
 function exporter(d) {
   const cases = [...Object.entries(d.genres), ["toutes-les-charges", "Toutes les charges, mois par mois"]];
-  boite("Mettre dans mon agenda", `<p>Pécule prépare un fichier de l'année à venir. Ouvre-le sur ton téléphone ou ton PC : ton agenda propose d'ajouter les dates.
+  boite("Mettre dans mon agenda", `<p>Rubaro prépare un fichier de l'année à venir. Ouvre-le sur ton téléphone ou ton PC : ton agenda propose d'ajouter les dates.
       Refais-le quand elles ont changé ; la plupart des agendas mettent alors à jour les mêmes rendez-vous au lieu de les doubler.</p>
     <fieldset class="ra-choix"><legend class="sr-only">Quoi mettre</legend>${cases.map(([g, nom]) => `<label class="check"><input type="checkbox" name="genre" value="${g}"${
   ["rappel", "garantie", "credit", "depense"].includes(g) ? " checked" : ""}> ${echapper(nom)}</label>`).join("")}

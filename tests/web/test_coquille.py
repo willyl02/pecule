@@ -50,7 +50,7 @@ def test_chaque_page_a_un_identifiant_unique_et_un_lot():
 
 def test_page_servie(client):
     r = client.get("/")
-    assert r.status_code == 200 and "Pécule" in r.text
+    assert r.status_code == 200 and "Rubaro" in r.text
     assert client.get("/static/css/app.css").status_code == 200
 
 

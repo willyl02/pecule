@@ -1,5 +1,5 @@
 """Appliquer la reprise du classeur : aperçu (ce que contient le classeur, ses anomalies, ce qui a changé dans
-Pécule depuis la dernière reprise), puis remplacement de toutes les données reprises (après une sauvegarde).
+Rubaro depuis la dernière reprise), puis remplacement de toutes les données reprises (après une sauvegarde).
 
 Tant que la bascule n'est pas faite, le classeur fait foi : la reprise se relance autant de fois que nécessaire.
 Les personnes, leurs identités, leurs préférences et le journal des actions sont gardés.
@@ -62,7 +62,7 @@ def reprise_le(conn: sqlite3.Connection) -> str | None:
 
 
 def modifie_depuis(conn: sqlite3.Connection) -> list[dict]:
-    """Ce qui a été fait dans Pécule depuis la dernière reprise (depuis toujours s'il n'y en a pas eu)."""
+    """Ce qui a été fait dans Rubaro depuis la dernière reprise (depuis toujours s'il n'y en a pas eu)."""
     depuis = reprise_le(conn) or "0000"
     return [a for a in actions.depuis(conn, depuis) if a["quoi"] not in SANS_EFFET]
 
@@ -111,7 +111,7 @@ def _classee_main(classeur: Classeur, op: dict) -> int:
 
 
 def _ecrire(conn: sqlite3.Connection, d: DonneesClasseur, quand: str) -> None:
-    # les hypothèses propres à Pécule (le classeur ne les connaît pas) survivent au remplacement
+    # les hypothèses propres à Rubaro (le classeur ne les connaît pas) survivent au remplacement
     gardees = [dict(r) for r in conn.execute(
         f"SELECT cle, libelle, valeur, commentaire FROM hypotheses WHERE cle IN"
         f" ({', '.join('?' * len(HYPOTHESES_DE_PECULE))})", HYPOTHESES_DE_PECULE)]

@@ -35,7 +35,7 @@ def test_style_pecule_et_etats_egalent_app_css(mode, selecteur):
 def test_noms_des_styles():
     assert list(apparence.STYLES["clair"]) == ["pecule", "sable", "ciel", "contraste"]
     assert list(apparence.STYLES["sombre"]) == ["pecule", "ardoise", "encre", "braise"]
-    assert [s["libelle"] for s in apparence.STYLES["sombre"].values()] == ["Pécule", "Ardoise", "Encre", "Braise"]
+    assert [s["libelle"] for s in apparence.STYLES["sombre"].values()] == ["Rubaro", "Ardoise", "Encre", "Braise"]
 
 
 @pytest.mark.parametrize("mode", ["clair", "sombre"])
@@ -88,7 +88,7 @@ def test_accent_et_etats_controles():
 def test_series_regle_des_90_pour_cent():
     base = {"page": "#101010", "surface": "#3a3a3a", "ink": "#ffffff", "accent": "#ffd75e"}
     problemes = apparence.verifier(base, "sombre", "pecule")
-    assert any(re.match(r"La couleur 1 des graphiques ressort moins bien que sur le style Pécule : contraste \d,\d au"
+    assert any(re.match(r"La couleur 1 des graphiques ressort moins bien que sur le style Rubaro : contraste \d,\d au"
                         r" lieu de \d,\d\.", p) for p in problemes)
 
 

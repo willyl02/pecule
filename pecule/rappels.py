@@ -1,4 +1,4 @@
-"""Les rappels du foyer, les garanties des achats, et les dates que Pécule connaît déjà : dernières mensualités des
+"""Les rappels du foyer, les garanties des achats, et les dates que Rubaro connaît déjà : dernières mensualités des
 crédits, paiements en plusieurs fois, dépenses prévues, charges qui ne tombent pas tous les mois. Le tout se lit sur un
 an et s'exporte vers l'agenda du téléphone ou du PC (fichier .ics).
 """
@@ -209,7 +209,7 @@ def _des_rappels(conn, aujourdhui: date, jusqu_a: str) -> list[dict]:
 
 
 def _connues(conn, aujourdhui: date, mois: list[tuple[int, int]], toutes_les_charges: bool) -> list[dict]:
-    """Ce que Pécule sait déjà, sans saisie."""
+    """Ce que Rubaro sait déjà, sans saisie."""
     sortie, cles = [], {f"{a:04d}-{m:02d}" for a, m in mois}
     if conn.execute("SELECT 1 FROM credits LIMIT 1").fetchone():
         for liberation in credits.calculer(conn, aujourdhui)["liberations"]:
@@ -287,7 +287,7 @@ def agenda(conn: sqlite3.Connection, aujourdhui: date, *, genres: set[str], mont
     avant = {r["id"]: r["avant"] for r in conn.execute("SELECT id, avant FROM rappels")}
     horodatage = f"{aujourdhui:%Y%m%d}T000000Z"
     lignes = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Pecule//Rappels//FR", "CALSCALE:GREGORIAN",
-              "METHOD:PUBLISH", "X-WR-CALNAME:Pécule"]
+              "METHOD:PUBLISH", "X-WR-CALNAME:Rubaro"]
     for e in dates(conn, aujourdhui, toutes_les_charges=toutes_les_charges):
         if e["genre"] not in genres:
             continue

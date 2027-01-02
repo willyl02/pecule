@@ -62,7 +62,7 @@ function reponse(d) {
 
 function pot(d) {
   const livret = d.livrets.find((l) => l.id === d.livret_id);
-  const ou = livret ? `${d.montant ? "une part de" : "tout le solde de"} ${echapper(livret.nom)}` : d.pot ? "montant que tu as donné" : "dis à Pécule ce que tu as déjà";
+  const ou = livret ? `${d.montant ? "une part de" : "tout le solde de"} ${echapper(livret.nom)}` : d.pot ? "montant que tu as donné" : "dis à Rubaro ce que tu as déjà";
   return `<p class="cg-pot"><span>Déjà de côté : <b class="montant">${euros(d.pot)}</b> <small>${ou}</small></span>
     <button type="button" class="btn" data-regler>${icone("settings")}Régler</button></p>`;
 }
@@ -94,7 +94,7 @@ function detail(d) {
 const IDEES = ["Révision de la voiture", "Vacances", "Travaux", "Cadeaux de Noël"];
 
 function carte(d) {
-  const intro = `<p class="cg-intro">Ce que tu prévois de payer en plus de tes charges : une révision, des vacances, des travaux… Pécule calcule
+  const intro = `<p class="cg-intro">Ce que tu prévois de payer en plus de tes charges : une révision, des vacances, des travaux… Rubaro calcule
     combien mettre de côté pour que l'argent soit là le moment venu ; il ne déplace pas d'argent.</p>`;
   if (!d.depenses.length) {
     return `${intro}<div class="cg-reponse"><p class="cg-grand">Que prévois-tu ?</p><div class="cg-choix cg-idees">${IDEES.map((x) => `
@@ -111,7 +111,7 @@ function carte(d) {
 
 const AIDE = lire(`<p>Exemple : 1 200 € de vacances dans six mois, c'est 200 € par mois. Le moment venu, l'argent est là.</p>
     <p>Tes <b>charges</b>, même annuelles, n'y sont pas : elles partent de ton compte courant.</p>
-    <p>Si une dépense arrive bientôt, Pécule demande <b>plus au début</b>, puis moins. Ce que tu as déjà de côté va d'abord à la
+    <p>Si une dépense arrive bientôt, Rubaro demande <b>plus au début</b>, puis moins. Ce que tu as déjà de côté va d'abord à la
     dépense qui arrive en premier : c'est la barre sous chaque ligne.</p>
     <p><b>C'est payé</b> (la coche) : une dépense qui revient chaque année passe à l'année suivante, les autres quittent la liste.</p>
     <p><b>Sur mes primes</b> : rien chaque mois, mais une part de chaque prime, assez pour tenir jusqu'à la suivante.</p>
@@ -150,7 +150,7 @@ function regler(d, relire) {
       <label class="field"><span data-nom></span><input type="text" name="montant" inputmode="decimal" autocomplete="off"
         value="${d.montant ? pourChamp(d.montant) : ""}"><small data-aide></small></label>
       <label class="field"><span>Ce que je mets chaque mois (€)</span><input type="text" name="versement" inputmode="decimal" autocomplete="off"
-        value="${d.versement ? pourChamp(d.versement) : ""}" placeholder="calculé par Pécule"><small>vide : Pécule calcule le montant ;
+        value="${d.versement ? pourChamp(d.versement) : ""}" placeholder="calculé par Rubaro"><small>vide : Rubaro calcule le montant ;
         sinon, il te dit si le tien suffit</small></label>`, async () => {
     await api.put("/api/cagnotte", { livret_id: f.elements.livret.value ? Number(f.elements.livret.value) : null,
       montant: lireMontant(f.elements.montant), versement: lireMontant(f.elements.versement) });

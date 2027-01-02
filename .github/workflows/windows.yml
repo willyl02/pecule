@@ -145,7 +145,7 @@ jobs:
           set -euo pipefail
           python3 packaging/notes_de_version.py "$VERSION" > notes.md
           (cd out && ls -la && sha256sum -c SHA256SUMS.txt)
-          flags=(--target "$GITHUB_SHA" --title "Pécule $VERSION" --notes-file notes.md)
+          flags=(--target "$GITHUB_SHA" --title "Rubaro $VERSION" --notes-file notes.md)
           if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); else flags+=(--latest); fi
           gh release create "v$VERSION" out/* "${flags[@]}"
-          echo "::notice title=Publié::Pécule $VERSION est en ligne (étiquette v$VERSION)"
+          echo "::notice title=Publié::Rubaro $VERSION est en ligne (étiquette v$VERSION)"

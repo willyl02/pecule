@@ -48,5 +48,5 @@ dépense 9 000 pour 8 400 de charges récurrentes → 8 400 incompressible, 600 
 
 **Cas limites**
 - Les dépenses hors liste sont rangées dans le compressible.
-- Les formules lisent 25 catégories (lignes 18 à 42) ; une 26e passerait en hors liste. Pécule prend toutes les
+- Les formules lisent 25 catégories (lignes 18 à 42) ; une 26e passerait en hors liste. Rubaro prend toutes les
   catégories.

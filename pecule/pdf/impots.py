@@ -1,6 +1,6 @@
 """Les lecteurs des avis de taxe foncière et d'impôt sur le revenu, et de l'échéancier du service déchets (spec lot 8
 § 6.2) : les champs des formulaires de la page Fiscalité (docs/reference/fiscalite.md). Les montants de ces avis
-sont en euros entiers ; Pécule compte en centimes.
+sont en euros entiers ; Rubaro compte en centimes.
 """
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 # Ce qui reste à venir
 
-Page propre à Pécule (0.21.0), sans équivalent dans le classeur. Module `pecule/a_venir.py` ; il nourrit la projection du
+Page propre à Rubaro (0.21.0), sans équivalent dans le classeur. Module `pecule/a_venir.py` ; il nourrit la projection du
 mois, les revenus et dépenses à venir des douze mois, le mois en cours de la prévision et le découvert à venir.
 
 L'échéancier ([echeancier.md](echeancier.md)) dit quand une charge ou un revenu est **prévu**. Le journal dit ce qui est
@@ -47,7 +47,7 @@ entier. Un budget dépassé compte pour zéro (il ne rend pas l'argent aux autre
 Ils comptent par leur mensualité, de leur début à leur fin estimée, au jour du crédit : « Crédit : nom », catégorie Crédits.
 Le taux de charges fixes lit la même liste.
 
-## 5. « À traiter », rappels et garanties (Pécule, 0.35.0)
+## 5. « À traiter », rappels et garanties (Rubaro, 0.35.0)
 
 **À traiter** (`pecule/a_traiter.py`) se recalcule à chaque lecture. Une ligne a une clé faite de ce qui la cause (la charge et son
 nouveau montant, le mois du découvert…) : « Plus tard » la cache sept jours et la croix pour de bon, pour une seule personne ; une

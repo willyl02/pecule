@@ -1,6 +1,6 @@
 # Bilan de l'année et « Qui achète quoi »
 
-Page propre à Pécule (0.22.0), sans équivalent dans le classeur.
+Page propre à Rubaro (0.22.0), sans équivalent dans le classeur.
 
 ## 1. Le bilan de l'année (`pecule/bilan_annuel.py`)
 

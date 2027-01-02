@@ -25,14 +25,14 @@ function conseil(d) {
   ? (d.mois ? " : de quoi payer ce qui tombe jusqu'à la prime suivante" : " : de quoi payer tes dépenses prévues d'ici un an") : c.genre === "credit" ? `${enEntier(d, c)} : il coûte plus que l'épargne ne rapporte` : ""}.</li>`).join("")}</ol>
     ${d.mois && d.credits.length ? `<p class="pr-origine" data-solde-prevu>${icone("calendar")}<span>Les crédits sont pris à leur solde prévu fin ${nomMois(d.mois)}, une fois
       payées toutes les mensualités jusque-là, pas à celui d'aujourd'hui.</span></p>` : ""}
-    <p class="pr-origine">C'est une simulation : Pécule n'enregistre rien et ne déplace pas d'argent. La
+    <p class="pr-origine">C'est une simulation : Rubaro n'enregistre rien et ne déplace pas d'argent. La
       <a href="#/charges">cagnotte</a>, c'est ce que tu gardes de côté pour les dépenses que tu prévois : vacances, travaux…</p></section>`;
 }
 
 function credit(c) {
   const lignes = [c.mois ? `restera <b class="montant">${euros(c.restant)}</b> fin ${nomMois(c.mois)} (<span class="montant">${euros(c.restant_aujourdhui)}</span> aujourd'hui)`
     : `reste <b class="montant">${euros(c.restant)}</b>`,
-  c.sans_taux ? "sans taux connu, Pécule ne peut pas compter les intérêts" : `<b class="montant">${euros(c.economie_interets)}</b> d'intérêts en moins`,
+  c.sans_taux ? "sans taux connu, Rubaro ne peut pas compter les intérêts" : `<b class="montant">${euros(c.economie_interets)}</b> d'intérêts en moins`,
     c.solde ? `crédit soldé : <span class="montant">${euros(c.mensualite)}</span> de moins par mois` : c.mois_gagnes > 0
       ? `fini ${c.mois_gagnes} mois plus tôt (${nomMois(c.nouvelle_fin)})` : "",
     c.indemnite_max ? `jusqu'à <span class="montant">${euros(c.indemnite_max)}</span> d'indemnité : vérifie ton contrat` : "",
@@ -54,10 +54,10 @@ function resultat(d) {
       ${d.credits.map((x) => credit({ ...x, demande: d.montant, mois: d.mois })).join("")}
       <li class="pr-option"><h4>${e ? `${echapper(e.nom)} <small>${taux(e.taux)}</small>` : "Un livret"}</h4><ul><li>${e
   ? `<b class="montant">${euros(e.interets_un_an)}</b> d'intérêts en un an, et l'argent reste disponible`
-  : 'aucun livret dans <a href="#/epargne">Épargne</a> : Pécule ne connaît pas de taux'}</li></ul></li></ul>`;
+  : 'aucun livret dans <a href="#/epargne">Épargne</a> : Rubaro ne connaît pas de taux'}</li></ul></li></ul>`;
 }
 
-const AIDE = lire(`<p>Tape un montant : Pécule compare la même somme mise dans la <b>cagnotte</b> des dépenses prévues, dans le
+const AIDE = lire(`<p>Tape un montant : Rubaro compare la même somme mise dans la <b>cagnotte</b> des dépenses prévues, dans le
     <b>remboursement anticipé</b> de chaque crédit (durée raccourcie) et sur ton <b>livret</b> au meilleur taux.</p>
     <p>Une <b>prime prévue</b> (les boutons) est comparée à sa date : la cagnotte prend ce qu'il faut garder jusqu'à la prime
     suivante, et chaque crédit est pris au solde qu'il aura à la fin de ce mois-là. Pour une somme que tu as déjà, tape-la et choisis « je l'ai déjà ».</p>

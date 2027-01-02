@@ -1,5 +1,5 @@
 // Réglages → Mises à jour : la version installée, le canal (stable ou bêta), vérifier, puis installer sur le PC.
-// L'installation fait une sauvegarde, remplace le programme et relance Pécule : la page attend son retour.
+// L'installation fait une sauvegarde, remplace le programme et relance Rubaro : la page attend son retour.
 import * as api from "../api.js";
 import { echapper } from "../format.js";
 import { icone } from "../icones.js";
@@ -27,13 +27,13 @@ function resultat(etat) {
   let installer = "";
   if (t.retard) {
     if (etat.mode !== "exe") {
-      installer = `<p class="tel-note">Pécule tourne depuis le code source : mets-le à jour avec <code>git pull</code>.</p>`;
+      installer = `<p class="tel-note">Rubaro tourne depuis le code source : mets-le à jour avec <code>git pull</code>.</p>`;
     } else if (!etat.ici) {
-      installer = `<p class="tel-note">La mise à jour s'installe depuis le PC où Pécule est installé.</p>`;
+      installer = `<p class="tel-note">La mise à jour s'installe depuis le PC où Rubaro est installé.</p>`;
     } else {
       installer = `<div class="inline-actions"><button class="btn btn-primary" type="button" data-installer>
           ${icone("download")}Installer la version ${echapper(t.disponible)}</button></div>
-        <p class="tel-note">Une sauvegarde est faite d'abord ; Pécule se ferme, s'installe et se relance tout seul
+        <p class="tel-note">Une sauvegarde est faite d'abord ; Rubaro se ferme, s'installe et se relance tout seul
           (moins d'une minute).</p>`;
     }
   }
@@ -50,7 +50,7 @@ async function misesAJour(boite, parametres) {
     return;
   }
   const enCours = etat.travail?.statut === "en_cours";
-  boite.innerHTML = `<p class="st-intro">Pécule vérifie sur GitHub s'il existe une version plus récente. Rien ne part de
+  boite.innerHTML = `<p class="st-intro">Rubaro vérifie sur GitHub s'il existe une version plus récente. Rien ne part de
       chez vous : la demande ne contient que le numéro de version.</p>
     <section class="card tel-carte">
       <h3>${icone("info")}Version installée : ${echapper(etat.installee)}</h3>

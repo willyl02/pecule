@@ -55,7 +55,7 @@ def test_ecart_signale_au_centime(conn, repris):
     assert {(l.bloc, l.libelle) for l in rouges} == {
         ("Journal", "Total des dépenses"), ("Indicateurs de l'année", "Dépenses 2026"),
         ("Indicateurs de l'année", "Solde 2026"), ("Douze mois", "Mars — dépenses")}
-    assert sorted(l.ecart for l in rouges) == [-1, 1, 1, 1]   # écart = Pécule − classeur, en centimes
+    assert sorted(l.ecart for l in rouges) == [-1, 1, 1, 1]   # écart = Rubaro − classeur, en centimes
 
 
 def test_bloc_ajoutable(conn, repris, monkeypatch):
@@ -170,7 +170,7 @@ def test_comparaison_sur_les_categories_du_classeur(conn, qui, tmp_path):
     fabriquer(chemin, foyer, abimer={"categorie_inconnue": "Catégorie Exemple"})
     appliquer.remplacer_tout(conn, qui, lire(chemin))
     assert "Catégorie Exemple" in appliquer.hors_liste(conn)   # la reprise la signale sans l'ajouter
-    # puis on l'ajoute dans Pécule : le référentiel de Pécule n'est plus celui du classeur
+    # puis on l'ajoute dans Rubaro : le référentiel de Rubaro n'est plus celui du classeur
     referentiels.enregistrer_categorie(conn, qui, id=None, nom="Catégorie Exemple", type="Dépense", nature=None,
                                        budget_variable=True)
     pecule = {(l.bloc, l.libelle): l.pecule for l in comparaison.comparer(conn)}
@@ -228,7 +228,7 @@ def test_comparaison_cartes_comme_le_classeur(conn, repris):
                     "Détaillé — année", "Par catégorie — Sorties", "Par catégorie — total", "Achats du mois — Juin"):
         assert ("Cartes", libelle) in lignes, libelle
     assert lignes[("Cartes", f"Achats — {CARTE_A}")].unite == "nombre"
-    # un remboursement en juin sur la carte 2222 : le classeur l'ajoute, Pécule hors comparaison le retranche
+    # un remboursement en juin sur la carte 2222 : le classeur l'ajoute, Rubaro hors comparaison le retranche
     total_pecule = {l["compte"]: l["total"] for l in cartes.vue(conn, ANNEE)["synthese"]["lignes"]}[CARTE_B]
     assert lignes[("Cartes", f"Total des achats — {CARTE_B}")].excel == total_pecule + 2 * 3500
 
@@ -253,7 +253,7 @@ def test_epargne_estimee_comparee(conn, repris):
     versements = sum(o["montant"] for o in foyer.operations if o["categorie"] == "Épargne")
     [l] = [l for l in comparaison.comparer(conn) if l.libelle == "Épargne estimée"]
     assert l.bloc == "Indicateurs de l'année" and l.egal and l.excel == 250000 + versements
-    conn.execute("DELETE FROM livrets")   # sans livret, Pécule n'estime rien : rouge
+    conn.execute("DELETE FROM livrets")   # sans livret, Rubaro n'estime rien : rouge
     [l] = [l for l in comparaison.comparer(conn) if l.libelle == "Épargne estimée"]
     assert not l.egal and l.pecule is None
 

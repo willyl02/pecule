@@ -1,4 +1,4 @@
-"""Le connecteur Claude : un serveur MCP en lecture seule sur la base de Pécule. Données inventées."""
+"""Le connecteur Claude : un serveur MCP en lecture seule sur la base de Rubaro. Données inventées."""
 import asyncio
 import importlib.util
 from concurrent.futures import ThreadPoolExecutor
@@ -133,7 +133,7 @@ def test_statut_base_absente(tmp_path):
     chemin = tmp_path / "rien" / "pecule.db"
     serveur = mcp_serveur.creer(chemin)
     for nom in ("statut", "categories"):
-        assert _appeler(serveur, nom) == {"erreur": "Pécule n'a pas encore de base : ouvre Pécule une première fois."}
+        assert _appeler(serveur, nom) == {"erreur": "Rubaro n'a pas encore de base : ouvre Rubaro une première fois."}
     assert not chemin.parent.exists()
 
 
@@ -188,7 +188,7 @@ def test_epargne_par_claude(base):
 
 
 def test_compteurs_par_claude(base):
-    """Les factures reçues, puis celles que Pécule projette ; l'électricité sans facture répond aussi."""
+    """Les factures reçues, puis celles que Rubaro projette ; l'électricité sans facture répond aussi."""
     from pecule import compteurs
 
     conn = db.connecter(base)
@@ -278,7 +278,7 @@ def test_analyse_base_non_migree(base):
     conn.execute("DROP TABLE analyses")
     conn.close()
     r = _appeler(mcp_serveur.creer(base), "enregistrer_analyse", mois="2026-01", texte="X")
-    assert r == {"erreur": "Ouvre Pécule une fois après sa mise à jour, puis recommence."}
+    assert r == {"erreur": "Ouvre Rubaro une fois après sa mise à jour, puis recommence."}
 
 
 @pytest.mark.parametrize("mois, texte", [("2026-01", "   "), ("2026-01", "x" * 4001), ("2026-13", "X"),

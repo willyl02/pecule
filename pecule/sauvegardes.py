@@ -1,11 +1,11 @@
 """Sauvegardes de la base et restauration.
 
-Une sauvegarde est une copie cohérente de la base (API de sauvegarde de SQLite, sûre pendant que Pécule tourne),
+Une sauvegarde est une copie cohérente de la base (API de sauvegarde de SQLite, sûre pendant que Rubaro tourne),
 en un seul fichier `pecule-AAAAMMJJ-HHMMSS-<motif>.db` du dossier des sauvegardes. On en fait une avant chaque
 import, reprise, restauration et mise à jour, et une par jour d'utilisation ; les plus anciennes sont effacées
 au-delà du nombre à conserver (20 par défaut).
 
-Restaurer : Pécule vérifie que le fichier est bien une de ses bases, sauvegarde l'état actuel, recopie la
+Restaurer : Rubaro vérifie que le fichier est bien une de ses bases, sauvegarde l'état actuel, recopie la
 sauvegarde dans la base ouverte puis la met à niveau (migrations). Pendant la recopie, les autres requêtes
 attendent (VERROU).
 """
@@ -63,7 +63,7 @@ def conservees(conn: sqlite3.Connection) -> int:
 
 def regler(conn: sqlite3.Connection, personne_id: int | None, *, dossier: str | None = None,
            conservees: int | None = None) -> None:
-    """Change le dossier (chemin complet, où Pécule peut écrire) et / ou le nombre de sauvegardes conservées."""
+    """Change le dossier (chemin complet, où Rubaro peut écrire) et / ou le nombre de sauvegardes conservées."""
     if conservees is not None and (isinstance(conservees, bool) or not isinstance(conservees, int)
                                    or not 1 <= conservees <= MAX_CONSERVEES):
         raise ValueError(f"On conserve de 1 à {MAX_CONSERVEES} sauvegardes.")
@@ -87,7 +87,7 @@ def regler(conn: sqlite3.Connection, personne_id: int | None, *, dossier: str | 
 # ================================================================ écriture
 def _impossible(chemin: Path, e: OSError) -> SauvegardeImpossible:
     if isinstance(e, PermissionError):
-        texte = f"Pécule n'a pas le droit d'écrire dans le dossier des sauvegardes « {chemin} » (lecture seule ?)."
+        texte = f"Rubaro n'a pas le droit d'écrire dans le dossier des sauvegardes « {chemin} » (lecture seule ?)."
     elif e.errno == errno.ENOSPC:
         texte = f"Le disque du dossier des sauvegardes « {chemin} » est plein."
     elif isinstance(e, (FileNotFoundError, NotADirectoryError, FileExistsError)):
@@ -220,8 +220,8 @@ def _version_courante() -> int:
 
 
 def _lire_copie(fichier: Path, dossier_temp: str) -> Path:
-    """Recopie le fichier (sans y toucher) dans un dossier temporaire, et vérifie que c'est une base de Pécule."""
-    pas_pecule = ValueError(f"« {Path(fichier).name} » n'est pas une sauvegarde de Pécule.")
+    """Recopie le fichier (sans y toucher) dans un dossier temporaire, et vérifie que c'est une base de Rubaro."""
+    pas_pecule = ValueError(f"« {Path(fichier).name} » n'est pas une sauvegarde de Rubaro.")
     copie = Path(dossier_temp) / "sauvegarde.db"
     try:
         shutil.copyfile(fichier, copie)
@@ -239,8 +239,8 @@ def _lire_copie(fichier: Path, dossier_temp: str) -> Path:
     if version < 1 or not {"operations", "meta", "personnes"} <= tables:
         raise pas_pecule
     if version > _version_courante():
-        raise ValueError(f"« {Path(fichier).name} » vient d'une version plus récente de Pécule : "
-                         "mets d'abord Pécule à jour.")
+        raise ValueError(f"« {Path(fichier).name} » vient d'une version plus récente de Rubaro : "
+                         "mets d'abord Rubaro à jour.")
     return copie
 
 
@@ -259,7 +259,7 @@ def _decrire_copie(copie: Path) -> dict:
 
 def decrire(fichier: Path) -> dict:
     """Ce que contient une sauvegarde : date de la copie, nombre d'opérations, dernière date, version du schéma.
-    Le fichier n'est pas modifié. ValueError si ce n'est pas une base de Pécule."""
+    Le fichier n'est pas modifié. ValueError si ce n'est pas une base de Rubaro."""
     with tempfile.TemporaryDirectory(prefix="pecule-") as temp:
         return _decrire_copie(_lire_copie(Path(fichier), temp))
 

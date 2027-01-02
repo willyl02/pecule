@@ -1,7 +1,7 @@
-"""Claude dans Pécule : la messagerie du Tableau de bord, et l'analyse du bilan du mois faite toute seule.
+"""Claude dans Rubaro : la messagerie du Tableau de bord, et l'analyse du bilan du mois faite toute seule.
 
-Pécule appelle l'API de Claude avec la clé du foyer. La clé est rangée dans un fichier du dossier de données, jamais
-dans la base (elle ne part donc pas dans les sauvegardes) ; à défaut, Pécule lit ANTHROPIC_API_KEY. L'écran n'en voit
+Rubaro appelle l'API de Claude avec la clé du foyer. La clé est rangée dans un fichier du dossier de données, jamais
+dans la base (elle ne part donc pas dans les sauvegardes) ; à défaut, Rubaro lit ANTHROPIC_API_KEY. L'écran n'en voit
 que les quatre derniers caractères.
 
 Claude lit les données avec les outils du connecteur (mcp_serveur : les mêmes que pour Claude Desktop, en lecture
@@ -52,19 +52,19 @@ QUESTION_MAX = 4000
 APRES_ECHEC = timedelta(hours=6)
 
 SYSTEME = mcp_serveur.INSTRUCTIONS + """
-Ici, tu réponds dans la messagerie de Pécule (la tuile « Demander à Claude » du Tableau de bord), à une personne du
+Ici, tu réponds dans la messagerie de Rubaro (la tuile « Demander à Claude » du Tableau de bord), à une personne du
 foyer, sur son épargne, ses revenus, ses dépenses, ses imports, ses factures, ses impôts…
 - Va chercher les chiffres avec les outils plutôt que de supposer, et dis de quelle période tu parles.
 - Réponds en français, simplement et brièvement : quelques phrases ou une courte liste, les montants en euros.
 - Mise en forme simple : des paragraphes séparés par une ligne vide, des listes dont chaque ligne commence par « - »,
   **gras** pour un chiffre clé. Pas de titre ni de tableau.
-- Tu ne modifies rien dans Pécule (sauf l'analyse du bilan, si on te la demande) : pour importer un relevé, classer
-  une opération ou changer un réglage, dis où le faire dans Pécule (Importer, Journal, Réglages…).
+- Tu ne modifies rien dans Rubaro (sauf l'analyse du bilan, si on te la demande) : pour importer un relevé, classer
+  une opération ou changer un réglage, dis où le faire dans Rubaro (Importer, Journal, Réglages…).
 """
 
 
 class AssistantErreur(ValueError):
-    """Une erreur à montrer telle quelle (en français) : renvoyée en 400 par l'API de Pécule."""
+    """Une erreur à montrer telle quelle (en français) : renvoyée en 400 par l'API de Rubaro."""
 
 
 # --- la clé ----------------------------------------------------------------------------------------------------------

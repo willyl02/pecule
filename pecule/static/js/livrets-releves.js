@@ -31,7 +31,7 @@ export function saisirSolde(livret, apres) {
       <label class="field"><span>Solde affiché (€)</span><input type="text" name="solde" inputmode="decimal" autocomplete="off" required placeholder="ex. 1 234,56"></label>
       <label class="field"><span>À la date du</span><input type="date" name="date" value="${aujourdhui()}" max="${aujourdhui()}" required></label>
     </div>
-    <p class="cr-aide">Ce solde fait foi : Pécule repart de lui et y ajoute les mouvements suivants. Saisi début janvier, il donne aussi
+    <p class="cr-aide">Ce solde fait foi : Rubaro repart de lui et y ajoute les mouvements suivants. Saisi début janvier, il donne aussi
       le solde au 31 décembre, intérêts compris.</p>
     ${saisis ? `<div><b>Déjà saisis</b><ul class="ep-soldes-dates">${saisis}</ul></div>` : ""}
     ${livret.releve_jusqu_au ? `<p class="cr-aide">Relevés de la banque importés jusqu'au ${dateCourte(livret.releve_jusqu_au)}.
@@ -90,7 +90,7 @@ export async function importerReleves(fichiers, livrets, apres) {
   try { lu = await api.faireLire("/api/livrets/releves/apercu", fichiers); } catch (err) { echec(err); return; }
   const lisibles = lu.fichiers.some((x) => !x.erreur);
   const d = fenetre("ep-releves", `<form class="ma-form"><h2>Relevés de tes livrets</h2>
-    <p class="cr-aide">Dis à quel livret va chaque fichier : Pécule s'en souviendra grâce au numéro. Le fichier de la banque ne donne pas le
+    <p class="cr-aide">Dis à quel livret va chaque fichier : Rubaro s'en souviendra grâce au numéro. Le fichier de la banque ne donne pas le
       solde : recopie celui qu'elle affiche, et tout tombera juste.</p>
     <ul class="ep-releves-liste">${lu.fichiers.map((x, i) => fichier(x, i, livrets)).join("")}</ul>
     <p class="ma-erreur" role="alert"></p>

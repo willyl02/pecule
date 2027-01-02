@@ -1,4 +1,4 @@
-"""Vérifie que le Python installé de Pécule lit le texte d'un PDF (pypdf présent et fonctionnel).
+"""Vérifie que le Python installé de Rubaro lit le texte d'un PDF (pypdf présent et fonctionnel).
 
     python pdf_check.py
 

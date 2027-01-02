@@ -21,7 +21,7 @@ function taille(octets) {
 }
 
 async function sauvegardes(boite) {
-  boite.innerHTML = `<p class="st-intro">Pécule copie sa base <b>avant chaque import, reprise, restauration et mise à
+  boite.innerHTML = `<p class="st-intro">Rubaro copie sa base <b>avant chaque import, reprise, restauration et mise à
       jour</b>, et une fois par jour d'utilisation. Choisis un dossier lui-même sauvegardé (OneDrive, disque externe…) :
       c'est aussi par là qu'on repart après une réinstallation.</p>
     <form class="card sv-reglages" id="sv-reglages">
@@ -66,7 +66,7 @@ async function sauvegardes(boite) {
         <h3 id="sv-titre">${icone("warning")}Restaurer «&nbsp;${echapper(nomAffiche)}&nbsp;»&nbsp;?</h3>
         <p>Sauvegarde du <b>${heure(d.date)}</b> : <b>${d.operations.toLocaleString("fr-FR")}</b> opération${d.operations > 1 ? "s" : ""}${
           d.derniere_date ? `, la dernière le <b>${dateCourte(d.derniere_date)}</b>` : ""}.</p>
-        <p>Toutes les données actuelles seront remplacées par celles-ci, pour les deux personnes. Pécule sauvegarde
+        <p>Toutes les données actuelles seront remplacées par celles-ci, pour les deux personnes. Rubaro sauvegarde
           d'abord l'état actuel : on peut revenir en arrière en restaurant la copie «&nbsp;Avant une restauration&nbsp;».</p>
         <div class="inline-actions"><button class="btn btn-primary" type="button" data-oui>Restaurer</button>
           <button class="btn btn-ghost" type="button" data-non>Annuler</button></div>

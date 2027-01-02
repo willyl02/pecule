@@ -43,10 +43,10 @@ Exemple inventé : carte 1111, 42 achats pour 1 260 € → panier 30 € ; règ
 
 **Cas limites**
 - Les sommes ne regardent **pas le type** : un remboursement sur la carte s'**ajoute** aux achats au lieu de s'en
-  retrancher (la neutralisation de l'import, elle, le retranche). Pécule retranche partout les revenus d'une
+  retrancher (la neutralisation de l'import, elle, le retranche). Rubaro retranche partout les revenus d'une
   carte.
 - Les noms des cartes sont écrits en dur dans les formules, et les répartitions ne connaissent que deux cartes.
-  Pécule prend tous les comptes de nature « carte à débit différé ».
+  Rubaro prend tous les comptes de nature « carte à débit différé ».
 - La synthèse filtre l'année sur la **date de la ligne**, le rapprochement sur la **date de règlement** : les deux
   ne se comparent pas en début d'année.
 

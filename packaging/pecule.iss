@@ -1,13 +1,13 @@
-﻿; Installateur Windows de Pécule (Inno Setup 6), repris de Foulée.
+﻿; Installateur Windows de Rubaro (Inno Setup 6), repris de Foulée.
 ;
 ; Construit par packaging\build.ps1 (sur GitHub Actions, workflow « Windows ») :
 ;   iscc /DAppVersion=0.2.0b1 /DNumericVersion=0.2.0.1 /DStageDir=...\build\stage /DOutputDir=...\build\out pecule.iss
 ;
 ; - installation pour l'utilisateur seul, sans droits d'administrateur :
 ;   %LOCALAPPDATA%\Programs\Pecule (programme) ; les données vont dans %LOCALAPPDATA%\Pecule ;
-; - une mise à jour se fait par-dessus : Pécule se ferme, le programme est remplacé, Pécule se relance ;
+; - une mise à jour se fait par-dessus : Rubaro se ferme, le programme est remplacé, Rubaro se relance ;
 ; - la désinstallation garde toujours les données (base, sauvegardes, copie du classeur) : on les retrouve en
-;   réinstallant Pécule, et on les efface soi-même si on le veut vraiment.
+;   réinstallant Rubaro, et on les efface soi-même si on le veut vraiment.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -26,19 +26,19 @@
 
 [Setup]
 AppId={#StringChange(AppGuid, "{", "{{")}
-AppName=Pécule
+AppName=Rubaro
 AppVersion={#AppVersion}
-AppVerName=Pécule {#AppVersion}
-AppPublisher=Pécule
+AppVerName=Rubaro {#AppVersion}
+AppPublisher=Rubaro
 AppPublisherURL=https://github.com/willyl02/pecule
 AppSupportURL=https://github.com/willyl02/pecule
 AppUpdatesURL=https://github.com/willyl02/pecule/releases
 VersionInfoVersion={#NumericVersion}
-VersionInfoProductName=Pécule
+VersionInfoProductName=Rubaro
 VersionInfoProductTextVersion={#AppVersion}
-VersionInfoDescription=Installation de Pécule
+VersionInfoDescription=Installation de Rubaro
 DefaultDirName={localappdata}\Programs\Pecule
-DefaultGroupName=Pécule
+DefaultGroupName=Rubaro
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
@@ -47,7 +47,7 @@ OutputDir={#OutputDir}
 OutputBaseFilename=Pecule-Setup-{#AppVersion}
 SetupIconFile={#StageDir}\Pecule.ico
 UninstallDisplayIcon={app}\Pecule.ico
-UninstallDisplayName=Pécule
+UninstallDisplayName=Rubaro
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -66,9 +66,9 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 
 [CustomMessages]
 fr.TaskDesktop=Créer une icône sur le Bureau
-fr.TaskStartup=Lancer Pécule à l'ouverture de session (pour l'avoir sur vos téléphones)
-fr.RunNow=Ouvrir Pécule maintenant
-fr.KeptData=Pécule est désinstallé. Tes données sont conservées dans %1 : tu les retrouveras en réinstallant Pécule.
+fr.TaskStartup=Lancer Rubaro à l'ouverture de session (pour l'avoir sur vos téléphones)
+fr.RunNow=Ouvrir Rubaro maintenant
+fr.KeptData=Rubaro est désinstallé. Tes données sont conservées dans %1 : tu les retrouveras en réinstallant Rubaro.
 
 [Tasks]
 Name: "bureau"; Description: "{cm:TaskDesktop}"
@@ -77,13 +77,16 @@ Name: "demarrage"; Description: "{cm:TaskStartup}"
 [InstallDelete]
 ; L'ancien Python et ses bibliothèques partent avant la copie du nouveau : rien ne traîne d'une version à l'autre
 Type: filesandordirs; Name: "{app}\python"
+; L'application s'appelait Pécule jusqu'à la 0.43 : ses anciens raccourcis laissent la place à ceux de Rubaro
+Type: files; Name: "{autoprograms}\Pécule.lnk"
+Type: files; Name: "{autodesktop}\Pécule.lnk"
 
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\Pécule"; Filename: "{app}\python\Pecule.exe"; Parameters: "-m pecule"; WorkingDir: "{app}"; IconFilename: "{app}\Pecule.ico"; Comment: "Les finances du foyer, sur ton PC"
-Name: "{autodesktop}\Pécule"; Filename: "{app}\python\Pecule.exe"; Parameters: "-m pecule"; WorkingDir: "{app}"; IconFilename: "{app}\Pecule.ico"; Comment: "Les finances du foyer, sur ton PC"; Tasks: bureau
+Name: "{autoprograms}\Rubaro"; Filename: "{app}\python\Pecule.exe"; Parameters: "-m pecule"; WorkingDir: "{app}"; IconFilename: "{app}\Pecule.ico"; Comment: "Les finances du foyer, sur ton PC"
+Name: "{autodesktop}\Rubaro"; Filename: "{app}\python\Pecule.exe"; Parameters: "-m pecule"; WorkingDir: "{app}"; IconFilename: "{app}\Pecule.ico"; Comment: "Les finances du foyer, sur ton PC"; Tasks: bureau
 
 [Registry]
 ; Seulement à la première installation : ensuite, c'est le menu de l'icône (près de l'horloge) qui décide
@@ -91,7 +94,7 @@ Root: HKCU; Subkey: "{#RunKey}"; ValueType: string; ValueName: "Pecule"; ValueDa
 
 [Run]
 Filename: "{app}\python\Pecule.exe"; Parameters: "-m pecule"; WorkingDir: "{app}"; Description: "{cm:RunNow}"; Flags: postinstall nowait skipifsilent
-; Mise à jour silencieuse lancée depuis Pécule : il se relance tout seul
+; Mise à jour silencieuse lancée depuis Rubaro : il se relance tout seul
 Filename: "{app}\python\Pecule.exe"; Parameters: "-m pecule --after-update"; WorkingDir: "{app}"; Flags: nowait; Check: WizardSilent
 
 [UninstallDelete]
@@ -118,7 +121,7 @@ begin
   Result := (PageID = wpSelectTasks) and WasInstalledFlag;
 end;
 
-{ Demande à Pécule de se fermer proprement (il répond à « --quit »), puis arrête ce qui tournerait encore
+{ Demande à Rubaro de se fermer proprement (il répond à « --quit »), puis arrête ce qui tournerait encore
   depuis le dossier du programme }
 procedure CloseApp;
 var
@@ -152,7 +155,7 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     CloseApp;
-    { Retire Pécule de Claude Desktop (seulement l'entrée de cette installation), avant que Python soit effacé }
+    { Retire Rubaro de Claude Desktop (seulement l'entrée de cette installation), avant que Python soit effacé }
     if FileExists(ExpandConstant('{app}\python\python.exe')) then
       Exec(ExpandConstant('{app}\python\python.exe'), '-m pecule --retirer-claude', '', SW_HIDE,
         ewWaitUntilTerminated, ResultCode);

@@ -1,4 +1,4 @@
-"""API de Claude dans Pécule : la messagerie de chaque personne, le modèle, la fréquence de l'analyse du bilan et la
+"""API de Claude dans Rubaro : la messagerie de chaque personne, le modèle, la fréquence de l'analyse du bilan et la
 clé d'API (rangée hors de la base ; l'écran n'en voit que la fin, et ne la change que depuis le PC)."""
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def _etat(c: sqlite3.Connection, request: Request, qui: Personne | None = None) 
 
 def _depuis_le_pc(request: Request) -> None:
     if not request.state.local:
-        raise HTTPException(403, "La clé d'API se règle depuis le PC où Pécule est installé.")
+        raise HTTPException(403, "La clé d'API se règle depuis le PC où Rubaro est installé.")
 
 
 @routeur.get("/assistant")

@@ -10,7 +10,7 @@ export async function ouvrirClaudeDesktop() {
     if (r.relie) {
       api.toast("Claude Desktop s'ouvre : demande-lui ce que tu veux savoir sur vos finances.", "ok");
     } else {
-      api.toast("Claude Desktop s'ouvre. Pour qu'il lise Pécule, relie-le dans Réglages → Claude.");
+      api.toast("Claude Desktop s'ouvre. Pour qu'il lise Rubaro, relie-le dans Réglages → Claude.");
     }
   } catch (e) {
     api.toast(e.message, "erreur");

@@ -1,6 +1,6 @@
 # Budgets du mois, cagnotte et primes
 
-Page propre à Pécule (0.22.0), sans équivalent dans le classeur.
+Page propre à Rubaro (0.22.0), sans équivalent dans le classeur.
 
 ## 1. Les budgets du mois en direct (`pecule/budgets_en_direct.py`)
 

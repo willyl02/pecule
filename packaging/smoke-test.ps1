@@ -36,7 +36,7 @@ function Fail($text) {
     throw $text
 }
 
-# Attend la fin du processus lui-même, pas celle de ce qu'il lance (l'installateur relance Pécule)
+# Attend la fin du processus lui-même, pas celle de ce qu'il lance (l'installateur relance Rubaro)
 function Run-Wait($file, [string[]]$arguments) {
     $process = Start-Process $file -ArgumentList $arguments -PassThru
     $null = $process.Handle  # sans ça, le code de sortie se perd
@@ -78,7 +78,7 @@ foreach ($file in @("python\Pecule.exe", "python\python.exe", "Pecule.ico", "uni
 }
 Ok "programme dans $Dir"
 $Version = (& $Python -m pecule --version).Trim()
-if ($Version -ne "Pécule $Expected") { Fail "version : « $Version » au lieu de « Pécule $Expected »" }
+if ($Version -ne "Rubaro $Expected") { Fail "version : « $Version » au lieu de « Rubaro $Expected »" }
 Ok $Version
 $Packaged = (& $Python -c "from pecule import config; print(config.est_installe(), config.dossier_donnees())").Trim()
 if ($Packaged -ne "True $Base") { Fail "mode installé : $Packaged" }
@@ -86,7 +86,7 @@ Ok "données dans $Base"
 $Startup = (Get-ItemProperty $RunKey -Name Pecule -ErrorAction SilentlyContinue).Pecule
 if (-not $Startup -or $Startup -notlike "*Pecule.exe*--at-login*") { Fail "lancement à l'ouverture de session absent : $Startup" }
 Ok "lancement à l'ouverture de session : $Startup"
-if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath("Desktop")) "Pécule.lnk"))) { Fail "raccourci du Bureau absent" }
+if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath("Desktop")) "Rubaro.lnk"))) { Fail "raccourci du Bureau absent" }
 Ok "raccourci sur le Bureau"
 
 Step "Relance automatique après l'installation silencieuse"
@@ -117,7 +117,12 @@ if ($LASTEXITCODE -ne 0) { Write-Host ($pdf | Out-String); Fail "lecture des PDF
 Ok ($pdf | Select-Object -Last 1)
 
 Step "Mise à jour par-dessus l'application ouverte"
+$Bureau = [Environment]::GetFolderPath("Desktop")
+Copy-Item (Join-Path $Bureau "Rubaro.lnk") (Join-Path $Bureau "Pécule.lnk")   # le raccourci d'avant le changement de nom
 Install "installation-2"
+if (Test-Path (Join-Path $Bureau "Pécule.lnk")) { Fail "l'ancien raccourci Pécule est resté sur le Bureau" }
+if (-not (Test-Path (Join-Path $Bureau "Rubaro.lnk"))) { Fail "raccourci Rubaro absent après la mise à jour" }
+Ok "ancien raccourci remplacé"
 $second = Wait-App $first.pid
 if (Get-Process -Id $first.pid -ErrorAction SilentlyContinue) { Fail "l'ancienne application tourne encore" }
 Ok "ancienne application fermée, nouvelle relancée (processus $($second.pid))"

@@ -1,4 +1,4 @@
-﻿# Construit l'installateur Windows de Pécule : build\out\Pecule-Setup-<version>.exe + SHA256SUMS.txt
+﻿# Construit l'installateur Windows de Rubaro : build\out\Pecule-Setup-<version>.exe + SHA256SUMS.txt
 # (repris de Foulée)
 #
 #   powershell -ExecutionPolicy Bypass -File packaging\build.ps1
@@ -6,8 +6,8 @@
 # Il faut uv (https://docs.astral.sh/uv/) et Inno Setup 6.3 ou plus récent (iscc).
 # Étapes :
 #  1. un Python autonome (python-build-standalone, celui qu'installe uv), copié dans le programme ;
-#  2. Pécule et ses bibliothèques, aux versions exactes du fichier uv.lock (empreintes vérifiées) ;
-#  3. Pecule.exe (pythonw.exe renommé, avec l'icône de Pécule) et Pecule.ico ;
+#  2. Rubaro et ses bibliothèques, aux versions exactes du fichier uv.lock (empreintes vérifiées) ;
+#  3. Pecule.exe (pythonw.exe renommé, avec l'icône de Rubaro) et Pecule.ico ;
 #  4. l'installateur (Inno Setup) et ses empreintes SHA-256.
 
 param(
@@ -38,7 +38,7 @@ if (-not $Version) {
 if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)(?:(a|b|rc)(\d+))?$') { throw "Version illisible : $Version" }
 # Version numérique pour les propriétés du fichier (0.2.0b1 -> 0.2.0.1 ; 0.2.0 -> 0.2.0.0)
 $Numeric = "$($Matches[1]).$($Matches[2]).$($Matches[3]).$(if ($Matches[5]) { $Matches[5] } else { 0 })"
-Write-Host "Pécule $Version ($Numeric)"
+Write-Host "Rubaro $Version ($Numeric)"
 
 if (Test-Path $Build) { Remove-Item -Recurse -Force $Build }
 New-Item -ItemType Directory -Force $Stage, $Out | Out-Null
@@ -55,7 +55,7 @@ $Python = Join-Path $Stage "python\python.exe"
 Remove-Item (Join-Path $Stage "python\Lib\EXTERNALLY-MANAGED") -ErrorAction SilentlyContinue
 Run $Python @("--version")
 
-Step "2. Pécule et ses bibliothèques (uv.lock)"
+Step "2. Rubaro et ses bibliothèques (uv.lock)"
 $Requirements = Join-Path $Build "requirements.txt"
 Push-Location $Root
 try {
@@ -65,7 +65,7 @@ try {
 $Wheel = Get-ChildItem (Join-Path $Build "dist") -Filter "pecule-*.whl" | Select-Object -First 1
 Run uv @("pip", "install", "--python", $Python, "--break-system-packages", "--no-cache", "--require-hashes", "-r", $Requirements)
 Run uv @("pip", "install", "--python", $Python, "--break-system-packages", "--no-cache", "--no-deps", $Wheel.FullName)
-# Ce qui ne sert pas à Pécule : tests, IDLE, Tk, lanceurs de pip…
+# Ce qui ne sert pas à Rubaro : tests, IDLE, Tk, lanceurs de pip…
 foreach ($useless in @("Lib\test", "Lib\idlelib", "Lib\tkinter\test", "Lib\lib2to3\tests", "Lib\ensurepip", "Scripts")) {
     Remove-Item (Join-Path $Stage "python\$useless") -Recurse -Force -ErrorAction SilentlyContinue
 }
@@ -85,9 +85,9 @@ $Rcedit = Join-Path $Build "rcedit-x64.exe"
 try {
     Invoke-WebRequest "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" -OutFile $Rcedit
     Run $Rcedit @($Exe, "--set-icon", $Ico,
-        "--set-version-string", "FileDescription", "Pécule",
-        "--set-version-string", "ProductName", "Pécule",
-        "--set-version-string", "CompanyName", "Pécule",
+        "--set-version-string", "FileDescription", "Rubaro",
+        "--set-version-string", "ProductName", "Rubaro",
+        "--set-version-string", "CompanyName", "Rubaro",
         "--set-version-string", "OriginalFilename", "Pecule.exe",
         "--set-version-string", "InternalName", "Pecule",
         "--set-product-version", $Version,

@@ -75,9 +75,9 @@ B104 base de la dernière année réelle de taxe foncière ; B105 taux de TEOM d
 réel de la redevance = dernier service déchets non vide ; B110 écart = `B109 − B108`.
 
 **Cas limites**
-- B96 prend toujours les **trois premières** années, pas les trois dernières. Pécule prend les trois dernières
+- B96 prend toujours les **trois premières** années, pas les trois dernières. Rubaro prend les trois dernières
   années saisies.
-- La constante de la part déchets de la première année n'est pas une donnée de saisie : Pécule la recalcule à partir
+- La constante de la part déchets de la première année n'est pas une donnée de saisie : Rubaro la recalcule à partir
   de la cotisation TEOM de la taxe foncière de cette année-là (cotisation + frais).
 
 ## 3. Impôt sur le revenu (*Impôt sur le revenu*, une ligne par année de revenus)

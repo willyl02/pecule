@@ -1,1 +1,1 @@
-"""Le serveur web de Pécule : pages, API JSON, sécurité."""
+"""Le serveur web de Rubaro : pages, API JSON, sécurité."""

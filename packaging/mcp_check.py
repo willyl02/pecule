@@ -1,6 +1,6 @@
-"""Vérifie que le connecteur Claude de Pécule démarre et répond, comme Claude Desktop le lancerait.
+"""Vérifie que le connecteur Claude de Rubaro démarre et répond, comme Claude Desktop le lancerait.
 
-    python mcp_check.py <python de Pécule>
+    python mcp_check.py <python de Rubaro>
 
 Sort en erreur si le serveur ne répond pas, si un outil autre que l'analyse du mois n'est pas en lecture seule (ou si
 elle l'est) ou si « statut » échoue.

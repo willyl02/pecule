@@ -34,10 +34,10 @@ Colonnes : nom, catégorie, montant déclaré, jour, date du dernier prélèveme
 - `Rien trouvé ce mois-ci` : sinon.
 
 « Due ce mois » suit la règle de [echeancier.md](echeancier.md) — mais la macro calcule le pas comme `12 / occ`
-(s'il est entier, sinon 1) **sans** l'exception `Mensuel`, et prend le 1er mois de la seule périodicité. Pécule
+(s'il est entier, sinon 1) **sans** l'exception `Mensuel`, et prend le 1er mois de la seule périodicité. Rubaro
 utilise la règle de l'échéancier.
 
-**Pécule (0.21.0)** : « passé » se mesure au relevé du compte où la charge passe d'habitude, pas à la dernière date du journal
+**Rubaro (0.21.0)** : « passé » se mesure au relevé du compte où la charge passe d'habitude, pas à la dernière date du journal
 tout entier ; un prélèvement tombé jusqu'à 10 jours en avance ou en retard, même dans le mois voisin, vaut pour
 l'échéance. Le rattachement sert aussi à dire ce qui reste à venir ([a-venir.md](a-venir.md)).
 
@@ -74,4 +74,4 @@ Colonnes : libellé (clé), nombre de lignes du journal dont le libellé **comme
 
 **Cas limites**
 - Le bloc 4 couvre tout le journal, pas l'année analysée.
-- Les quatre blocs ne se mettent à jour qu'au lancement de la macro. Pécule les recalcule à l'ouverture de la page.
+- Les quatre blocs ne se mettent à jour qu'au lancement de la macro. Rubaro les recalcule à l'ouverture de la page.

@@ -9,7 +9,7 @@ _CHAMPS = ("SELECT a.id, a.quand, a.personne_id, p.nom AS personne, a.quoi, a.de
 
 def noter(conn: sqlite3.Connection, personne_id: int | None, quoi: str, detail: str = "", *,
           depuis_pdf: bool = False) -> None:
-    """personne_id None : Pécule lui-même (reprise, tâche automatique). `depuis_pdf` : saisie pré-remplie par la
+    """personne_id None : Rubaro lui-même (reprise, tâche automatique). `depuis_pdf` : saisie pré-remplie par la
     lecture d'un PDF, que le détail mentionne."""
     if depuis_pdf:
         detail = f"{detail} (lue dans un PDF)".strip()

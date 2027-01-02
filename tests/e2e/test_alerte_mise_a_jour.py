@@ -35,7 +35,7 @@ def test_alerte_et_fenetre(ouvrir, nouvelle_version):
     page.click(pastille)
     page.wait_for_selector("#mj-dialogue[open]")
     texte = page.inner_text("#mj-dialogue")
-    assert "Pécule 9.9.9 est disponible" in texte and f"Tu as la version {__version__}" in texte
+    assert "Rubaro 9.9.9 est disponible" in texte and f"Tu as la version {__version__}" in texte
     assert "publiée le 1er décembre 2026" in texte and "Une nouveauté inventée" in texte
     # depuis le code source : pas d'installation d'ici, la fenêtre dit comment faire
     assert page.locator("#mj-dialogue [data-mj=installer]").count() == 0 and "git pull" in texte
@@ -63,7 +63,7 @@ def test_installer_depuis_la_fenetre(ouvrir, nouvelle_version, monkeypatch):
     page.click("#mj-dialogue [data-mj=installer]")
     page.wait_for_selector("#mj-dialogue .mj-progression.mj-erreur")
     assert lances == [("installer", "stable")]
-    assert confirmations == ["Installer Pécule 9.9.9 maintenant ? Pécule se fermera une minute environ."]
+    assert confirmations == ["Installer Rubaro 9.9.9 maintenant ? Rubaro se fermera une minute environ."]
     assert "GitHub injoignable" in page.inner_text("#mj-dialogue .mj-progression")
     assert not page.is_disabled("#mj-dialogue [data-mj=installer]")   # on peut réessayer
     page.keyboard.press("Escape")

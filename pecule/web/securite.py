@@ -24,7 +24,7 @@ from ..personnes import HOTES_LOCAUX, Personne, identifier
 NOMS_LOCAUX = frozenset({"127.0.0.1", "localhost", "::1"})
 METHODES_SURES = frozenset({"GET", "HEAD", "OPTIONS"})
 # Ce qu'on peut faire en mode installation (aucune personne encore) : se présenter, créer la première personne,
-# et laisser l'installateur fermer Pécule avant de le remplacer.
+# et laisser l'installateur fermer Rubaro avant de le remplacer.
 OUVERT_EN_INSTALLATION = frozenset({("GET", "/api/moi"), ("GET", "/api/navigation"), ("POST", "/api/personnes"),
                                     ("POST", "/api/app/quitter")})
 ATTENTE_RESTAURATION = 60  # secondes
@@ -55,16 +55,16 @@ def _ip_client(request: Request) -> str:
 
 def _refus_page(login: str | None) -> HTMLResponse:
     if login:
-        raison = (f"Ton identité Tailscale <b>{html.escape(login)}</b> n'est pas encore connue de Pécule.</p>"
-                  "<p>Demande à la personne qui utilise Pécule sur le PC de l'ajouter dans "
+        raison = (f"Ton identité Tailscale <b>{html.escape(login)}</b> n'est pas encore connue de Rubaro.</p>"
+                  "<p>Demande à la personne qui utilise Rubaro sur le PC de l'ajouter dans "
                   "<b>Réglages → Personnes</b>, puis recharge cette page.")
     else:
-        raison = ("Pécule ne s'ouvre que sur le PC où il est installé, ou depuis un appareil du réseau "
-                  "Tailscale du foyer connecté avec un compte que Pécule connaît.")
+        raison = ("Rubaro ne s'ouvre que sur le PC où il est installé, ou depuis un appareil du réseau "
+                  "Tailscale du foyer connecté avec un compte que Rubaro connaît.")
     corps = f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Pécule — accès refusé</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Rubaro — accès refusé</title>
 <link rel="stylesheet" href="/static/css/app.css"></head>
-<body><main class="refus"><h1>Pécule</h1><p>{raison}</p></main></body></html>"""
+<body><main class="refus"><h1>Rubaro</h1><p>{raison}</p></main></body></html>"""
     return HTMLResponse(corps, status_code=403)
 
 
@@ -77,7 +77,7 @@ def installer(app: FastAPI) -> None:
         limite = time.monotonic() + ATTENTE_RESTAURATION
         while sauvegardes.VERROU.locked():
             if time.monotonic() > limite:
-                return PlainTextResponse("Pécule restaure une sauvegarde : réessaie dans un instant.", status_code=503)
+                return PlainTextResponse("Rubaro restaure une sauvegarde : réessaie dans un instant.", status_code=503)
             await asyncio.sleep(0.05)
         conn = db.connecter(request.app.state.chemin_base)
         try:
@@ -99,7 +99,7 @@ def installer(app: FastAPI) -> None:
                 return await call_next(request)
             if qui is None:
                 if api:
-                    return JSONResponse({"detail": "Accès refusé : identité inconnue de Pécule."}, status_code=403)
+                    return JSONResponse({"detail": "Accès refusé : identité inconnue de Rubaro."}, status_code=403)
                 return _refus_page(login)
             if qui == "installation" and api and (request.method, chemin) not in OUVERT_EN_INSTALLATION:
                 return JSONResponse({"detail": "Crée d'abord la première personne."}, status_code=403)

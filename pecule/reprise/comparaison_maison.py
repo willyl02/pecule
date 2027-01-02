@@ -2,7 +2,7 @@
 (docs/reference/compteurs.md, fiscalite.md).
 
 Chaque bloc lit les cellules calculées du classeur — seulement celles qui ne sont pas vides — et compte ses lignes
-(« Factures du tableau », « Années du tableau ») pour qu'une ligne en trop ou en moins se voie. Pécule calcule
+(« Factures du tableau », « Années du tableau ») pour qu'une ligne en trop ou en moins se voie. Rubaro calcule
 « comme le classeur », sur l'horizon que le classeur affiche (`parametres`). Libellés : le champ, puis « — » et la
 facture (« facture du JJ/MM/AAAA ») ou l'année. Les contrôles sont ramenés à « OK » / « écart ».
 
@@ -86,7 +86,7 @@ def _ok(c: dict | None) -> str | None:
 
 
 def _vers(v: Valeur, unite: str):
-    """Une valeur de Pécule en valeur Excel."""
+    """Une valeur de Rubaro en valeur Excel."""
     if v is None or unite in ("nombre", "texte", "controle"):
         return v
     if unite == "date":

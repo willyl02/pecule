@@ -59,18 +59,18 @@ Exemple inventé : une assurance trimestrielle de 90 € prélevée le 12, 1er m
 ## 5. Cas limites
 
 - L'échéancier raisonne en **mois de l'année, modulo 12** : un plan limité dans le temps (paiement en 4 fois)
-  revient l'année suivante tant qu'il reste dans les charges. Pécule donne une date de fin aux échéancements (voir
+  revient l'année suivante tant qu'il reste dans les charges. Rubaro donne une date de fin aux échéancements (voir
   [recurrent.md](recurrent.md)).
 - La règle « commence par `Mensuel` » remplace la convention d'origine : sans elle, `Mensuel (4 mois)` (occ 4)
-  aurait un pas de 3 et deviendrait trimestriel. Pécule la remplace par une case « mois consécutifs » sur la
+  aurait un pas de 3 et deviendrait trimestriel. Rubaro la remplace par une case « mois consécutifs » sur la
   périodicité.
 - La macro de surveillance (`DueCeMois`, voir [surveillance.md](surveillance.md)) n'applique **pas** cette
   exception et ne lit que le 1er mois de la périodicité, pas la colonne O de la charge : elle peut se tromper de
-  mois pour `Mensuel (4 mois)`. Pécule n'a qu'une règle, celle de ce document.
+  mois pour `Mensuel (4 mois)`. Rubaro n'a qu'une règle, celle de ce document.
 - Le jour de prélèvement 29, 30 ou 31 d'un mois plus court est ramené au dernier jour du mois par la projection.
 - Une périodicité inconnue (absente de *Paramètres* J5:J30) donne occ vide : la charge ne tombe jamais.
 
-## 6. L'échéancier d'une facture (propre à Pécule)
+## 6. L'échéancier d'une facture (propre à Rubaro)
 
 Une facture d'eau mensualisée annonce le prélèvement de son solde et ses mensualités, à leurs dates. Posé sur une charge
 (`charges_echeances`), cet échéancier remplace sa périodicité, mois par mois :

@@ -39,13 +39,13 @@ prend la correspondance exacte si elle existe, sinon celle de « Santé » seule
 
 **Cas limites**
 - La recherche est une **inclusion de sous-chaîne** : la règle `GAZ` reconnaît aussi `GAZETTE`. C'est pourquoi le
-  plus long passe d'abord ; à Pécule de garder ce comportement, pas de le « corriger ».
-- Le classeur ne garantissait l'ordre que si l'on relançait `TrierReglesParPrecision` après chaque ajout. Pécule
+  plus long passe d'abord ; à Rubaro de garder ce comportement, pas de le « corriger ».
+- Le classeur ne garantissait l'ordre que si l'on relançait `TrierReglesParPrecision` après chaque ajout. Rubaro
   applique toujours l'ordre « plus long d'abord » : plus rien à trier.
 - La comparaison passe en majuscules mais garde les accents (`É` ≠ `E`). Les libellés bancaires n'ont
   pratiquement jamais d'accents.
 - Une catégorie produite par une règle peut ne pas exister dans le référentiel (règle restée après un renommage) :
-  elle est écrite telle quelle. Pécule garde ces valeurs « hors liste » et les signale.
+  elle est écrite telle quelle. Rubaro garde ces valeurs « hors liste » et les signale.
 
 ## 3. Ligne « non classée »
 
@@ -61,7 +61,7 @@ après normalisation (majuscules, accents retirés, ponctuation remplacée par d
   correspondances bancaires (la catégorie banque n'est pas conservée au journal). Une ligne sans règle ne bouge
   pas.
 
-Pécule remplace le mode 2 par un drapeau « classée à la main » sur chaque opération : rejouer les règles ne touche
+Rubaro remplace le mode 2 par un drapeau « classée à la main » sur chaque opération : rejouer les règles ne touche
 jamais une ligne classée à la main.
 
 ## 5. Reclassement en masse (`AppliquerReclassement`)
@@ -82,12 +82,12 @@ sous-catégorie (R16), nouveau nom (R17), et un aperçu calculé :
 **Cas limites**
 - Le renommage ne touche pas une cellule qui contient une formule.
 - Le renommage ne met pas à jour les revenus récurrents, la nature 50/30/20 (AH:AI se recopie seule), ni les
-  postes de la prévision annuelle écrits en dur dans les formules. Pécule stocke les noms dans des tables liées :
+  postes de la prévision annuelle écrits en dur dans les formules. Rubaro stocke les noms dans des tables liées :
   un renommage les met tous à jour.
 - Mode 1 avec une règle existante sur le même mot-clé (même texte, sans casse) : la règle est mise à jour, pas
   dupliquée.
 
-## 6. Partager une opération (Pécule, 0.22.0)
+## 6. Partager une opération (Rubaro, 0.22.0)
 
 Une opération peut être répartie entre plusieurs catégories (deux parts au moins, dont la somme fait son montant). La
 première part **garde la ligne** du relevé (son id, sa référence, son import) avec un montant réduit ; `montant_releve` y
@@ -100,7 +100,7 @@ garde le montant d'origine et `partage`, sur toutes les parts, désigne cette li
 - Pointer une part les pointe toutes. Le montant d'une part ne se change, et une part ne se supprime, qu'en refaisant ou en
   annulant le partage. Une opération hors budget ne se partage pas.
 
-## 7. « À classer », une opération à la fois (Pécule, 0.35.0)
+## 7. « À classer », une opération à la fois (Rubaro, 0.35.0)
 
 `pecule/a_classer.py`. Trois propositions au plus, dans l'ordre : ce qui a déjà été choisi pour le même commerce (les mots du
 libellé, sans dates ni références), pour un libellé qui commence pareil, pour le même montant, puis les classements les plus

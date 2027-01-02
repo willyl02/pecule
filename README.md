@@ -1,7 +1,7 @@
-# Pécule
+# Rubaro
 
 Les finances du foyer, sur ton PC : le journal des opérations, l'import des relevés bancaires, la prévision,
-les charges, les analyses, l'eau, l'électricité et les impôts. Pécule tourne sur ton PC Windows, s'ouvre
+les charges, les analyses, l'eau, l'électricité et les impôts. Rubaro tourne sur ton PC Windows, s'ouvre
 dans sa propre fenêtre et sur ton téléphone par Tailscale. **Tes données restent chez toi** : ce dépôt ne
 contient que le programme.
 
@@ -23,19 +23,19 @@ l'historique dans `CHANGELOG.md`.
 ## Poser tes questions à Claude
 
 En tête du Tableau de bord, la tuile **Demander à Claude** est une messagerie : Claude répond aux questions sur
-l'épargne, les revenus, les dépenses, les imports… en lisant Pécule avec les mêmes outils que ci-dessous. Elle
-demande une clé d'API Claude (**Réglages → Claude → Claude dans Pécule**, depuis le PC), rangée dans le dossier de
-données (`claude-api.json`), hors de la base et des sauvegardes ; à défaut, Pécule lit `ANTHROPIC_API_KEY`. Le modèle
+l'épargne, les revenus, les dépenses, les imports… en lisant Rubaro avec les mêmes outils que ci-dessous. Elle
+demande une clé d'API Claude (**Réglages → Claude → Claude dans Rubaro**, depuis le PC), rangée dans le dossier de
+données (`claude-api.json`), hors de la base et des sauvegardes ; à défaut, Rubaro lit `ANTHROPIC_API_KEY`. Le modèle
 (Opus 5.5 par défaut, Sonnet 5.5, Haiku 5.5, Fable 5.2) et la fréquence de l'analyse du bilan (jamais, après l'import
 d'un mois complet, ou chaque mois à partir d'un jour) se règlent au même endroit.
 
-Pécule peut se relier à **Claude Desktop**, installé sur le même PC : **Réglages → Claude → Relier à Claude
+Rubaro peut se relier à **Claude Desktop**, installé sur le même PC : **Réglages → Claude → Relier à Claude
 Desktop**. Claude lit alors le journal, la prévision, les analyses, les cartes, la surveillance, l'épargne, l'eau,
 l'électricité, la fiscalité, le bilan du mois et de l'année, les budgets, les rappels, le patrimoine et les projets d'épargne (35 outils) pour
 répondre (« combien en courses ce trimestre ? »), sans rien pouvoir modifier, sauf écrire l'analyse du bilan du mois
 (commande « Bilan du mois ») : le connecteur (`python -m pecule --mcp`) ouvre la base en lecture seule pour tout le
 reste. Ce que Claude lit pour répondre part dans la conversation avec Claude. « Retirer », ou la désinstallation de
-Pécule, enlève Pécule de la configuration de Claude Desktop.
+Rubaro, enlève Rubaro de la configuration de Claude Desktop.
 
 ## Installer
 
@@ -44,7 +44,7 @@ d'être administrateur ; l'installateur n'est pas signé : « Informations compl
 Le programme va dans `%LOCALAPPDATA%\Programs\Pecule`, tes données dans `%LOCALAPPDATA%\Pecule` ; une mise à jour
 ou une désinstallation ne touche jamais aux données.
 
-Ensuite, Pécule se met à jour depuis **Réglages → Mises à jour** (canal stable ou bêta) : il vérifie l'empreinte
+Ensuite, Rubaro se met à jour depuis **Réglages → Mises à jour** (canal stable ou bêta) : il vérifie l'empreinte
 SHA-256 de l'installateur, fait une sauvegarde, s'installe et se relance tout seul. Quand une version sort,
 « Une nouvelle version est disponible ! » s'affiche en haut à droite : un clic montre les nouveautés et l'installe.
 

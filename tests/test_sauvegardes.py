@@ -118,7 +118,7 @@ def test_restaurer_refuse_un_fichier_qui_n_est_pas_pecule(conn, ici, qui, tmp_pa
     autre = tmp_path / "autre.db"
     sqlite3.connect(autre).execute("CREATE TABLE t (x)").connection.close()
     for fichier in (texte, autre):
-        with pytest.raises(ValueError, match="pas une sauvegarde de Pécule"):
+        with pytest.raises(ValueError, match="pas une sauvegarde de Rubaro"):
             S.restaurer(conn, qui, fichier)
     assert [r[0] for r in conn.execute("SELECT libelle FROM operations")] == ["GARDEE"]
     assert not ici.exists() or not list(ici.glob("*avant-restauration*"))

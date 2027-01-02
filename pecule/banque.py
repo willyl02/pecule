@@ -4,7 +4,7 @@ Une lecture remplace la précédente (un achat annoncé puis débité ne compte 
 relevé » tant qu'aucune ligne d'un relevé n'a son montant à trois jours près. La banque ne dit pas quelle carte a payé :
 c'est le relevé de la carte qui le dit. Ce que les comptes et le journal en font est dans `banque_journal`.
 
-Une lecture sans personne devant l'écran est limitée à quatre en vingt-quatre heures par la loi. Pécule compte toutes les
+Une lecture sans personne devant l'écran est limitée à quatre en vingt-quatre heures par la loi. Rubaro compte toutes les
 siennes comme ça (il ne dit pas à la banque qui regarde) : trois au plus toutes seules, et il en reste toujours une à la main.
 """
 from __future__ import annotations
@@ -34,7 +34,7 @@ PAR_JOUR, JOURNEE = 4, timedelta(hours=24)   # lectures permises par la loi
 PERIMEE = timedelta(hours=36)             # au-delà, le témoin signale une lecture ancienne
 APRES_ECHEC = timedelta(hours=6)
 DUREE = timedelta(days=180)               # ce que la loi permet au plus ; certaines banques donnent moins
-BIENTOT = 14                              # jours avant la fin où Pécule propose de renouveler
+BIENTOT = 14                              # jours avant la fin où Rubaro propose de renouveler
 ATTENTE = 30 * 60                         # secondes pour donner son accord à la banque
 SOLDES = ("CLBD", "ITBD", "OPBD", "CLAV", "ITAV", "XPCD")      # du plus comparable au moins sûr
 COMPTABLES = {"CLBD", "ITBD"}
@@ -123,7 +123,7 @@ def banques() -> list[str]:
 
 
 def adresse_de_retour(connues: list[str], nom_reseau: str | None) -> tuple[str, bool]:
-    """L'adresse où la banque renvoie, et si Pécule y répond (elle est en https : c'est le cas de l'accès depuis le
+    """L'adresse où la banque renvoie, et si Rubaro y répond (elle est en https : c'est le cas de l'accès depuis le
     téléphone). Sinon la page ne s'affiche pas, et son adresse se recopie."""
     directe = f"https://{nom_reseau}/banque/retour" if nom_reseau else None
     if directe and (not connues or directe in connues):
@@ -167,7 +167,7 @@ def commencer(conn: sqlite3.Connection, personne_id: int | None, banque: str, no
 
 
 def _cible(conn: sqlite3.Connection, iban: str, type_: str, pris: set[str]) -> str | None:
-    """Le compte ou le livret de Pécule dont le numéro est dans cet IBAN ; à défaut, le seul compte courant."""
+    """Le compte ou le livret de Rubaro dont le numéro est dans cet IBAN ; à défaut, le seul compte courant."""
     sans_espaces = "".join(iban.split()).upper()
     for table, genre in (("comptes", "compte"), ("livrets", "livret")):
         colonne = "numero_compte" if genre == "compte" else "numero"
@@ -185,10 +185,10 @@ def terminer(conn: sqlite3.Connection, *, code: str | None, jeton: str | None, e
     """Le retour de la banque : l'accord devient une connexion, ou en renouvelle une (ses comptes gardent leur place)."""
     attente = _ATTENTES.get(jeton or "")
     if attente is None or attente["expire"] < time.monotonic():
-        raise ValueError("Cette autorisation a déjà servi ou a trop attendu : recommence depuis Pécule.")
+        raise ValueError("Cette autorisation a déjà servi ou a trop attendu : recommence depuis Rubaro.")
     _ATTENTES.pop(jeton)
     if erreur or not code:
-        raise ValueError("La banque n'a pas donné son accord. Recommence depuis Pécule quand tu veux.")
+        raise ValueError("La banque n'a pas donné son accord. Recommence depuis Rubaro quand tu veux.")
     session = banque_api.api().appel("POST", "/sessions", json={"code": code})
     recus = [c for c in session.get("accounts") or [] if isinstance(c, dict) and c.get("uid")]
     if not session.get("session_id") or not recus:
@@ -240,21 +240,21 @@ def _pris(conn: sqlite3.Connection, sauf: int | None = None) -> set[str]:
 
 
 def cibles(conn: sqlite3.Connection) -> list[dict]:
-    """Ce qu'un compte de la banque peut être dans Pécule (une carte n'a pas de compte à la banque)."""
+    """Ce qu'un compte de la banque peut être dans Rubaro (une carte n'a pas de compte à la banque)."""
     return [{"ref": f"compte:{r['id']}", "nom": r["nom"], "genre": "Comptes"} for r in conn.execute(
                 "SELECT id, nom FROM comptes WHERE nature NOT IN ('carte', 'epargne') ORDER BY ordre, id")] + [
             {"ref": f"livret:{l['id']}", "nom": l["nom"] or l["titulaire"], "genre": "Épargne"} for l in epargne.lister_livrets(conn)]
 
 
 def rattacher(conn: sqlite3.Connection, personne_id: int | None, id: int, ref: str) -> None:
-    """Dit quel compte de Pécule est ce compte de la banque ; vide : Pécule ne le lit pas."""
+    """Dit quel compte de Rubaro est ce compte de la banque ; vide : Rubaro ne le lit pas."""
     compte = conn.execute("SELECT * FROM banque_comptes WHERE id = ?", (id,)).fetchone()
     if compte is None:
         raise ValueError("Ce compte n'existe plus.")
     if ref and ref not in {c["ref"] for c in cibles(conn)}:
         raise ValueError("Choisis un compte de la liste.")
     if ref in _pris(conn, sauf=id):
-        raise ValueError("Ce compte de Pécule est déjà relié à un autre compte de la banque.")
+        raise ValueError("Ce compte de Rubaro est déjà relié à un autre compte de la banque.")
     genre, _, quoi = ref.partition(":")
     with transaction(conn):
         conn.execute("DELETE FROM operations WHERE banque = ?", (id,))
@@ -316,7 +316,7 @@ def lire(conn: sqlite3.Connection, id: int) -> None:
         comptes = conn.execute("SELECT * FROM banque_comptes WHERE connexion_id = ? AND (compte_id IS NOT NULL OR livret_id"
                                " IS NOT NULL)", (id,)).fetchall()
         if not comptes:
-            raise ValueError("Dis d'abord à Pécule quels comptes de la banque il doit suivre.")
+            raise ValueError("Dis d'abord à Rubaro quels comptes de la banque il doit suivre.")
         quand, aujourdhui = _maintenant(), date.today()
         try:
             if connexion["finie"] or connexion["valide_jusqu_au"] < aujourdhui.isoformat():

@@ -2,7 +2,7 @@
 
 Un virement n'écrit rien au journal. Chaque côté qui passe par un compte attend sa ligne : la sortie du compte de départ,
 l'entrée du compte d'arrivée (un livret n'a pas de relevé, son mouvement se lit sur le compte en face). Quand la ligne
-arrive, Pécule la relie et la classe : au livret, dont le solde suit, ou hors budget entre deux comptes (ni une dépense
+arrive, Rubaro la relie et la classe : au livret, dont le solde suit, ou hors budget entre deux comptes (ni une dépense
 ni un revenu). Une ligne du bon montant qui ne ressemble pas à un virement est proposée, jamais prise d'office ; refusée, elle ne
 revient plus pour ce virement. Un paiement PayPal n'est proposé que si PayPal est un des deux bouts.
 
@@ -52,7 +52,7 @@ def ajouter(conn: sqlite3.Connection, personne_id: int | None, *, de: str, vers:
     if de == vers:
         raise ValueError("Le départ et l'arrivée sont le même compte.")
     if connus[de]["genre"] == connus[vers]["genre"] == "livret":
-        raise ValueError("Un virement entre deux livrets n'apparaît sur aucun relevé importé : Pécule ne peut pas le guetter.")
+        raise ValueError("Un virement entre deux livrets n'apparaît sur aucun relevé importé : Rubaro ne peut pas le guetter.")
     if isinstance(montant, bool) or not isinstance(montant, int) or montant <= 0:
         raise ValueError("Le montant du virement est plus grand que zéro.")
     jour = _jour(date)

@@ -12,7 +12,7 @@ def _var(page, nom):
 
 
 def _en_ligne(page):
-    """Les jetons posés en ligne sur <html> (ceux d'un style autre que Pécule)."""
+    """Les jetons posés en ligne sur <html> (ceux d'un style autre que Rubaro)."""
     return page.evaluate("""() => { const s = document.documentElement.style; const r = {};
         for (let i = 0; i < s.length; i++) r[s[i]] = s.getPropertyValue(s[i]).trim(); return r; }""")
 
@@ -41,7 +41,7 @@ def test_choisir_un_style_sombre(ouvrir):
     assert _var(page, "--surface-2") == attendus["--surface-2"]
     assert _en_ligne(page) == attendus
     assert page.get_attribute("#st-style-sombre [data-style='ardoise']", "aria-pressed") == "true"
-    # au rechargement, le script d'index.html pose les jetons avant le premier dessin (pas d'éclair du style Pécule)
+    # au rechargement, le script d'index.html pose les jetons avant le premier dessin (pas d'éclair du style Rubaro)
     page.add_init_script("""document.addEventListener('DOMContentLoaded', () => { window.__premier =
         getComputedStyle(document.documentElement).getPropertyValue('--surface').trim(); });""")
     page.reload()

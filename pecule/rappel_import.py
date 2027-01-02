@@ -1,4 +1,4 @@
-"""Le rappel d'import : tous les calculs partent du journal, alors Pécule prévient quand il prend du retard.
+"""Le rappel d'import : tous les calculs partent du journal, alors Rubaro prévient quand il prend du retard.
 
 Chaque relevé (compte suivi, cartes) est regardé à part. Une carte ou un compte dont plus rien n'arrive depuis deux mois,
 quand d'autres sont à jour, est tenu pour fermé. Le seuil est le même pour tout le foyer ; « plus tard » ne vaut que

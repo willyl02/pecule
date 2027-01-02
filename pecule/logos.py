@@ -1,5 +1,5 @@
 """Les logos de banque : des PNG importés par le foyer, avec un nom. Chacun choisit celui qui s'affiche en haut du menu,
-à côté de « Pécule » (préférence `logo_banque`), ou aucun."""
+à côté de « Rubaro » (préférence `logo_banque`), ou aucun."""
 from __future__ import annotations
 
 import sqlite3

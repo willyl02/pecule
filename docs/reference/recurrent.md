@@ -30,7 +30,7 @@ Exemple inventé : abonnement 15 € mensuel → 180 €/an, 15 €/mois ; assur
 **Cas limites** : la table a 39 lignes ; une ligne vide de A n'est pas une charge même si d'autres colonnes sont
 remplies. Une charge sans périodicité connue a un coût annuel vide (comptée 0).
 
-**Charge en pause** (Pécule, sans équivalent dans le classeur) : `suspendue_le` porte la date de la pause. Une charge
+**Charge en pause** (Rubaro, sans équivalent dans le classeur) : `suspendue_le` porte la date de la pause. Une charge
 en pause garde tous ses champs mais sort de la synthèse et des totaux, de l'échéancier (projection, prévision,
 calendrier), des versements prévus d'un livret, de la surveillance (attendues, écarts) et du contrôle doublon ; la
 détection des récurrences la connaît toujours, pour ne pas la reproposer. Un prélèvement trouvé au journal après la
@@ -47,7 +47,7 @@ Même forme que les charges sur A:J (libellé, catégorie, sous-catégorie, mont
 total annuel `D × F`, mensualisé `G / 12`, jour d'encaissement, commentaire), plus K = Projection. Pas de colonne
 « 1er mois », pas de libellé bancaire, pas de contrôle de doublon. Totaux G26, H26.
 
-**Revenus irréguliers (Pécule 0.10.2, sans équivalent dans le classeur).** Un revenu coché `variable` a un montant
+**Revenus irréguliers (Rubaro 0.10.2, sans équivalent dans le classeur).** Un revenu coché `variable` a un montant
 prévu par mois et par année (table `revenus_mois`) : un mois prévu remplace le montant habituel (0 : rien ce mois-là),
 un mois sans montant prévu reprend le montant habituel s'il tombe ce mois-là. Le total annuel devient la somme des
 douze mois de l'année ; l'échéancier (projection du mois) prend le montant du mois. Dans la Prévision, le poste d'une
@@ -97,9 +97,9 @@ encore par `Échelonné :`) puis le plan, et remonte les plans restants.
 
 **Cas limites**
 - Les échéances sont des **anniversaires mensuels** ; un paiement « tous les 30 jours » glisse d'un ou deux jours.
-- `ARRONDI(total / n, 2) × n` peut différer du total de quelques centimes. Pécule (0.21.0) met l'écart sur la première
+- `ARRONDI(total / n, 2) × n` peut différer du total de quelques centimes. Rubaro (0.21.0) met l'écart sur la première
   échéance (100 € en 3 : 33,34 puis 33,33 et 33,33) et le reste à payer est la somme des échéances à venir.
-- Les plans prennent des lignes de la table des charges : quand elle est pleine, l'ajout est refusé. Pécule
+- Les plans prennent des lignes de la table des charges : quand elle est pleine, l'ajout est refusé. Rubaro
   stocke les échéancements à part et les donne directement à l'échéancier, avec une date de fin : plus de
   nettoyage.
 
@@ -124,7 +124,7 @@ groupe d'au moins **3** lignes :
   | 340 à 380 | Annuel |
   | autre | aucune : le groupe n'est pas retenu |
 
-**Charges annuelles et semestrielles (Pécule 0.21.0)** : la fenêtre de douze mois n'en voit jamais trois. Pécule les cherche
+**Charges annuelles et semestrielles (Rubaro 0.21.0)** : la fenêtre de douze mois n'en voit jamais trois. Rubaro les cherche
 sur 37 mois : au moins **deux** lignes, tous les écarts dans la même tranche (160 à 200 ou 340 à 380 jours), un montant qui
 ne bouge pas de plus de 15 % d'une fois à l'autre, et la dernière pas plus vieille qu'une période (sinon, la charge est
 arrêtée). Le montant est le dernier, pas la médiane. Par libellé exact d'abord ; puis, pour ce qui reste, sans les mots de
@@ -141,7 +141,7 @@ Sur accord, toutes les lignes des groupes retenus passent à `Récurrent = Oui`.
 mêmes calculs (périodicité `Mensuel` à défaut). La charge correspondante est celle dont le **libellé bancaire**
 (N) est contenu dans le libellé ; si **plusieurs** charges déclarent un libellé bancaire contenu, le libellé est
 laissé de côté (ne pas mêler deux contrats) ; à défaut, la charge dont le nom (A) égale le libellé ou dont le
-commentaire (J) le contient. Charge trouvée : montant, périodicité, jour mis à jour (Pécule garde la périodicité de
+commentaire (J) le contient. Charge trouvée : montant, périodicité, jour mis à jour (Rubaro garde la périodicité de
 la charge quand elle a déjà le même écart : « Mensuel (10 mois) » ne devient pas « Mensuel »). Sinon, sur accord, une charge
 créée : nom = libellé en casse de titre, catégorie, montant, périodicité, jour, Projection et Prévision `Oui`,
 libellé bancaire = le libellé, commentaire « Créée depuis le journal le … ».
@@ -170,4 +170,4 @@ Exemple inventé : « Assurance auto exemple » et « Assurance auto » → `TRE
 ## 6. Macros ponctuelles
 
 `CorrigerPasEcheancier`, l'ajout d'un abonnement particulier et `RenseignerMoisDepartPayPal` ont corrigé une
-fois des données ; leur effet est déjà dans le classeur repris. Pécule ne les refait pas.
+fois des données ; leur effet est déjà dans le classeur repris. Rubaro ne les refait pas.

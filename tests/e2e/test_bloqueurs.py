@@ -1,9 +1,9 @@
 """Les bloqueurs de publicité (uBlock Origin, AdGuard… avec la liste EasyPrivacy) bloquent, sur tous les sites, les
 scripts qui portent certains noms de traceurs : « /analyse.js » et « /beacon.js » en font partie. Aucune adresse de
-Pécule ne doit porter un tel nom ; et une page qui ne se charge pas le dit, au lieu de se dire « en construction »."""
+Rubaro ne doit porter un tel nom ; et une page qui ne se charge pas le dit, au lieu de se dire « en construction »."""
 import re
 
-# Règles génériques d'EasyPrivacy (easyprivacy_general.txt) qui visent des noms qu'une page de Pécule pourrait porter
+# Règles génériques d'EasyPrivacy (easyprivacy_general.txt) qui visent des noms qu'une page de Rubaro pourrait porter
 BLOQUEES = re.compile(r"/(analyse|beacon)\.js(\?|$)")
 
 

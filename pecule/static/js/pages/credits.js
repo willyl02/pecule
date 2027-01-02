@@ -403,7 +403,7 @@ function formulaireAnticipe(c, { montant = "", date = "" } = {}) {
         <small>Souvent le cas quand le courrier dit « après paiement de votre échéance de ce mois ».</small></span></label>
     </fieldset>
     <label class="cr-surveiller"><input type="checkbox" name="surveiller" checked><span>Surveiller l'opération de remboursement anticipé
-      <small>À chaque import de relevé, Pécule cherche la sortie d'argent de ce montant (jusqu'à 7 % de plus pour les indemnités),
+      <small>À chaque import de relevé, Rubaro cherche la sortie d'argent de ce montant (jusqu'à 7 % de plus pour les indemnités),
       de 10 jours avant à 2 mois après la date.</small></span></label>
     ${note}
     <p class="ma-erreur" role="alert"></p>
@@ -702,17 +702,17 @@ function entete(titre, sous, rubrique = "") {
 
 const LIRE = `<details class="tb-lire cr-lire"><summary>${icone("info")}Comment lire</summary>
       <p>Pour chaque crédit, donne ce qui reste dû d'après la banque et à quelle date, la mensualité et le taux (le
-      taux nominal ; à défaut, le TAEG). Pécule déroule l'échéancier : chaque mois, les intérêts sur le capital
+      taux nominal ; à défaut, le TAEG). Rubaro déroule l'échéancier : chaque mois, les intérêts sur le capital
       restant, le reste de la mensualité rembourse le capital. Il en déduit le restant dû aujourd'hui, la dernière
       échéance et les intérêts encore à payer. Mets le restant dû à jour de temps en temps pour recaler le calcul.</p>
       <p>Le <b>libellé bancaire</b> (un mot du prélèvement, souvent la référence du prêt) retrouve les échéances
       payées dans le journal et dit si celle du mois est passée. Deux crédits du même organisme peuvent avoir le même
       libellé : chaque prélèvement va alors au crédit dont l'échéance est la plus proche de son montant. Sans libellé,
-      Pécule propose les prélèvements du même montant : « Raccorder » les relie.</p>
+      Rubaro propose les prélèvements du même montant : « Raccorder » les relie.</p>
       <p>Un <b>achat en plusieurs fois</b> sur un crédit renouvelable ou une carte se rattache à lui : il a son propre
       échéancier, et compte dans le crédit renouvelable quand celui-ci n'a pas de mensualité à lui.</p>
       <p>Chaque crédit se range dans une <b>rubrique</b> : l'immobilier, la banque, ou les organismes de crédit et
-      cartes de magasin. Pécule la déduit du prêteur ; elle se change dans la fiche du crédit.</p>
+      cartes de magasin. Rubaro la déduit du prêteur ; elle se change dans la fiche du crédit.</p>
       <p><b>Importer un fichier</b> (.json) ajoute plusieurs crédits d'un coup ; le réimporter les met à jour sans
       doublon. Avec le connecteur Claude, Claude Desktop peut aussi les saisir d'après des captures de l'espace
       client.</p></details>`;

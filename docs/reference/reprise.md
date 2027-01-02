@@ -1,8 +1,8 @@
 # Reprise du classeur : où lire chaque donnée
 
-Pour chaque entité de Pécule (spec § 7), la feuille, la plage et la colonne de chaque champ. La reprise
+Pour chaque entité de Rubaro (spec § 7), la feuille, la plage et la colonne de chaque champ. La reprise
 (spec § 10) ouvre une **copie** du classeur en lecture seule et lit les **valeurs enregistrées** : les
-cellules calculées ne sont jamais reprises comme données (Pécule les recalcule) ; elles servent seulement à la
+cellules calculées ne sont jamais reprises comme données (Rubaro les recalcule) ; elles servent seulement à la
 comparaison avec le classeur.
 
 ## Règles communes
@@ -33,7 +33,7 @@ comparaison avec le classeur.
 | **Périodicités** | J5:L40 (clé J) | J nom, K nombre d'échéances par an, L 1er mois (nom de mois ou vide) ; **mois consécutifs** = `oui` si le nom commence par `Mensuel`, sinon `non` (voir [echeancier.md](echeancier.md)). |
 | **Règles de classement** | M5:O200 (clé M) | M mot-clé, N catégorie, O sous-catégorie. L'ordre des lignes n'est pas repris : les règles s'appliquent du mot-clé le plus long au plus court. Deux règles au même mot-clé : la première l'emporte, la seconde est signalée. |
 | **Correspondances bancaires** | U5:X200 (clé U) | U catégorie banque, V sous-catégorie banque, W notre catégorie, X notre sous-catégorie. |
-| **Hypothèses** | R5:R11, F5 | R5 frais de gestion taxes foncières et GEMAPI, R6 frais TEOM, R7 frais TSE, R8 revalorisation des bases, R9 année analysée, R10 dossier de sauvegarde (non repris : Pécule a le sien), R11 nombre de sauvegardes conservées ; F5 taux du Livret A. Le libellé (Q) et le commentaire de source (S) sont repris avec chaque valeur. |
+| **Hypothèses** | R5:R11, F5 | R5 frais de gestion taxes foncières et GEMAPI, R6 frais TEOM, R7 frais TSE, R8 revalorisation des bases, R9 année analysée, R10 dossier de sauvegarde (non repris : Rubaro a le sien), R11 nombre de sauvegardes conservées ; F5 taux du Livret A. Le libellé (Q) et le commentaire de source (S) sont repris avec chaque valeur. |
 
 Non repris : G5:G6 (liste des types, fixe), Q13:R19 (saisie du reclassement en masse, éphémère), Z:AD (listes
 des filtres, calculées).
@@ -42,7 +42,7 @@ des filtres, calculées).
 
 Clé : A (date). Une ligne par opération, dans l'ordre de la table.
 
-| Col. | En-tête | Champ Pécule |
+| Col. | En-tête | Champ Rubaro |
 |---|---|---|
 | A | Date | date |
 | B | Type | type (`Revenu` / `Dépense`) |
@@ -181,7 +181,7 @@ Les déclarants restent « déclarant 1 » et « déclarant 2 » : aucun nom n'e
 ## Non repris
 
 - Les feuilles de calcul et d'affichage (*Analyse*, *Tendances*, *Explorateur*, *Graphiques*, *Données graph*,
-  *Cartes*, *Surveillance*, *Lisez-moi*, *Code VBA*) : Pécule les recalcule. Leurs valeurs enregistrées servent
+  *Cartes*, *Surveillance*, *Lisez-moi*, *Code VBA*) : Rubaro les recalcule. Leurs valeurs enregistrées servent
   à la comparaison avec le classeur.
 - *Import CSV* : feuille de transit de l'ancien import, vide entre deux imports.
 - Les macros : leur logique est décrite dans les autres pages de cette référence ; les données qu'elles

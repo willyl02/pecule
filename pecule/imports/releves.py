@@ -73,7 +73,7 @@ class Releve:
 
 
 class ReleveInconnu(Exception):
-    """Le fichier n'est pas un relevé que Pécule sait lire."""
+    """Le fichier n'est pas un relevé que Rubaro sait lire."""
 
 
 class LigneIllisible(Exception):
@@ -216,6 +216,6 @@ def reconnaitre_tous(nom_fichier: str, contenu: bytes) -> list[Releve]:
 
 
 def _inconnu(nom: str):
-    raise ReleveInconnu(f"« {nom} » n'est pas un relevé reconnu. Pécule lit les exports OFX, QIF et CAMT.053, les CSV et les "
+    raise ReleveInconnu(f"« {nom} » n'est pas un relevé reconnu. Rubaro lit les exports OFX, QIF et CAMT.053, les CSV et les "
                         "classeurs Excel qui ont une colonne de date, un libellé et un montant (ou un débit et un crédit), et "
                         f"le relevé PayPal. Il reconnaît aussi, d'après leur nom, {FORMATS_ATTENDUS}.")

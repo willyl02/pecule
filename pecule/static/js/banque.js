@@ -49,7 +49,7 @@ const liste = (operations) => `<ul class="lv-mouvements">${operations.map(ligne)
 /** « Pas encore sur tes relevés », ou l'invitation à relier la banque. */
 export function carte(banque) {
   if (!banque.connectee) {
-    return `<p class="an-note" id="bq-inviter">${icone("bank")}<span>Pécule peut aussi lire ta banque chaque jour, son solde et les derniers
+    return `<p class="an-note" id="bq-inviter">${icone("bank")}<span>Rubaro peut aussi lire ta banque chaque jour, son solde et les derniers
       achats : <a href="#/reglages?section=banque">relier ma banque</a>.</span></p>`;
   }
   const recentes = banque.attente.filter((o) => !o.ancienne), anciennes = banque.attente.filter((o) => o.ancienne);

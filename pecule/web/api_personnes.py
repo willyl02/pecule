@@ -119,7 +119,7 @@ def definir_preference(corps: PreferenceEnvoyee, c: sqlite3.Connection = Depends
         personnes.definir_preference(c, qui.id, corps.cle, json.dumps(composition, separators=(",", ":"),
                                                                       ensure_ascii=False))
         return {"ok": True}
-    if corps.cle == "apparence":   # les styles clair et sombre (objet JSON), ou rien (le style Pécule)
+    if corps.cle == "apparence":   # les styles clair et sombre (objet JSON), ou rien (le style Rubaro)
         if corps.valeur is None:
             c.execute("DELETE FROM preferences WHERE personne_id = ? AND cle = ?", (qui.id, corps.cle))
             return {"ok": True}

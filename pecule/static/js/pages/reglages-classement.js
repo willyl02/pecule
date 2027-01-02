@@ -194,7 +194,7 @@ function brancherEssai(zone) {
 function correspondances(zone, categories) {
   return listeEnLignes(zone, categories, {
     url: "/api/correspondances",
-    intro: `Quand aucune règle ne reconnaît une ligne importée, Pécule reprend la catégorie que la banque lui a donnée, traduite
+    intro: `Quand aucune règle ne reconnaît une ligne importée, Rubaro reprend la catégorie que la banque lui a donnée, traduite
       ici dans les tiennes. Une sous-catégorie de la banque laissée vide vaut pour toutes ses sous-catégories. Les
       majuscules ne comptent pas, les accents si.`,
     entete: ["Catégorie banque", "Sous-catégorie banque", "Catégorie", "Sous-catégorie"],
@@ -236,7 +236,7 @@ async function reclasser(zone, categories, prerempli) {
         <small>S'il existe déjà, les deux sont réunies.</small></label>`;
   };
   const peindre = () => {
-    zone.innerHTML = `${listesDeChoix(categories)}<p class="st-intro">Pour corriger beaucoup de lignes d'un coup. Pécule montre
+    zone.innerHTML = `${listesDeChoix(categories)}<p class="st-intro">Pour corriger beaucoup de lignes d'un coup. Rubaro montre
         d'abord ce qui sera touché. Renommer change le nom partout : catégories, journal, règles, correspondances. Les lignes
         reclassées par libellé comptent ensuite comme <b>classées à la main</b> : rejouer les règles ne les touchera plus.</p>
       <div class="segmented cl-vues" id="mode">${MODES.map(([v, l]) => `<button type="button" data-mode="${v}" aria-pressed="${v === mode}">${l}</button>`).join("")}</div>

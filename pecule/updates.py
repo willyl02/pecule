@@ -1,8 +1,8 @@
-"""Mises à jour de Pécule, sur le canal stable ou bêta (repris de Foulée, sans jeton : le dépôt est public).
+"""Mises à jour de Rubaro, sur le canal stable ou bêta (repris de Foulée, sans jeton : le dépôt est public).
 
-Installé par Pecule-Setup.exe (« exe ») : Pécule cherche sur GitHub la dernière version publiée du canal,
+Installé par Pecule-Setup.exe (« exe ») : Rubaro cherche sur GitHub la dernière version publiée du canal,
 télécharge son installateur, vérifie son empreinte SHA-256, fait une sauvegarde, puis lance l'installateur en mode
-silencieux ; il remplace le programme et relance Pécule. Lancé depuis le code source (« dev ») : git pull.
+silencieux ; il remplace le programme et relance Rubaro. Lancé depuis le code source (« dev ») : git pull.
 """
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ def _get(url: str, *, binaire: bool = False, **kwargs) -> requests.Response:
 
 def _expliquer(reponse) -> ErreurMiseAJour:
     if reponse.status_code == 404:
-        return ErreurMiseAJour("GitHub ne trouve pas le dépôt de Pécule (il est peut-être encore privé) : "
+        return ErreurMiseAJour("GitHub ne trouve pas le dépôt de Rubaro (il est peut-être encore privé) : "
                                "réessaie plus tard.")
     if reponse.status_code == 403 and reponse.headers.get("X-RateLimit-Remaining") == "0":
         return ErreurMiseAJour("Trop de demandes à GitHub pour l'instant : réessaie dans une heure.")
@@ -131,7 +131,7 @@ def check(canal: str) -> dict:
         message = (f"Tu utilises une bêta ({installee}) : tu repasseras sur le canal stable dès qu'une version "
                    f"stable plus récente sortira (dernière : {meilleure['version']}).")
     else:
-        message = f"Pécule est à jour (version {installee})."
+        message = f"Rubaro est à jour (version {installee})."
     return {"installee": installee, "disponible": meilleure["version"], "retard": retard, "canal": canal, "beta": est_beta,
             "nouveautes": _nouveautes(meilleure["publication"].get("body")) if retard else [],
             "publiee_le": (meilleure["publication"].get("published_at") or "")[:10], "message": message,
@@ -179,7 +179,7 @@ def download(meilleure: dict, dossier: Path, progression: Callable[[float], None
 
 def launch_installer(chemin: Path, conn: sqlite3.Connection | None = None) -> None:
     """Sauvegarde (sans elle, pas d'installation), puis l'installateur en mode silencieux ; il remplace le
-    programme et relance Pécule."""
+    programme et relance Rubaro."""
     propre = conn is None
     conn = conn or db.connecter(config.chemin_base())
     try:
@@ -289,12 +289,12 @@ class Travail:
                 self._regler("verifie", message, **info)
                 return
             dossier = Path(tempfile.mkdtemp(prefix="pecule-maj-"))
-            self._regler("en_cours", f"Téléchargement de Pécule {info['disponible']}…", **info)
+            self._regler("en_cours", f"Téléchargement de Rubaro {info['disponible']}…", **info)
             chemin = download(meilleure, dossier, progression=lambda f: self._regler(
-                "en_cours", f"Téléchargement de Pécule {info['disponible']} : {int(f * 100)} %", **info))
+                "en_cours", f"Téléchargement de Rubaro {info['disponible']} : {int(f * 100)} %", **info))
             self._regler("en_cours", "Sauvegarde avant la mise à jour…", **info)
             launch_installer(chemin)
-            self._regler("termine", f"Installation de Pécule {info['disponible']} : l'application redémarre toute "
+            self._regler("termine", f"Installation de Rubaro {info['disponible']} : l'application redémarre toute "
                                     "seule…", **info)
             _sortir_bientot()
         except (ErreurMiseAJour, sauvegardes.SauvegardeImpossible) as exc:

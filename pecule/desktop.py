@@ -1,11 +1,11 @@
-"""Application de bureau : Pécule tourne en arrière-plan, avec son icône près de l'horloge (repris de Foulée).
+"""Application de bureau : Rubaro tourne en arrière-plan, avec son icône près de l'horloge (repris de Foulée).
 
 C'est ce que lancent le menu Démarrer, le raccourci du Bureau et l'ouverture de session (« pecule ») :
 - l'interface tourne dans ce processus, sur http://127.0.0.1:8771 (ce PC seulement ; Tailscale la relaie vers les
   téléphones, voir telephone.py) ;
-- l'icône près de l'horloge : Ouvrir Pécule, Sauvegarder maintenant, Lancer au démarrage de Windows, Quitter ;
+- l'icône près de l'horloge : Ouvrir Rubaro, Sauvegarder maintenant, Lancer au démarrage de Windows, Quitter ;
 - une sauvegarde par jour d'utilisation (au démarrage, puis chaque heure si le PC reste allumé) ;
-- une seule copie à la fois : relancer Pécule ouvre simplement l'interface.
+- une seule copie à la fois : relancer Rubaro ouvre simplement l'interface.
 """
 from __future__ import annotations
 
@@ -134,7 +134,7 @@ def quitter_copie_en_cours(attente: float = 20) -> bool:
     try:
         urllib.request.build_opener(urllib.request.ProxyHandler({})).open(demande, timeout=5).close()
     except (urllib.error.URLError, OSError):
-        LOG.info("Aucune copie de Pécule ne répond sur le port %s", info["port"])
+        LOG.info("Aucune copie de Rubaro ne répond sur le port %s", info["port"])
         return False
     limite = time.monotonic() + attente
     while time.monotonic() < limite:
@@ -219,7 +219,7 @@ class ServeurWeb:
     def __init__(self, app, sock: socket.socket) -> None:
         import uvicorn
 
-        # log_config=None : les messages vont dans le journal de Pécule (pas de console ici)
+        # log_config=None : les messages vont dans le journal de Rubaro (pas de console ici)
         self.serveur = uvicorn.Server(uvicorn.Config(app, log_config=None, log_level="warning", access_log=False,
                                                      proxy_headers=False, lifespan="off"))
         self.fil = threading.Thread(target=self.serveur.run, kwargs={"sockets": [sock]}, name="pecule-web",
@@ -259,7 +259,7 @@ def demarrage_possible() -> bool:
 
 
 def demarrage_actif() -> bool:  # pragma: no cover - Windows
-    """Pécule se lance-t-il à l'ouverture de session (et Windows ne l'a-t-il pas désactivé) ?"""
+    """Rubaro se lance-t-il à l'ouverture de session (et Windows ne l'a-t-il pas désactivé) ?"""
     if not demarrage_possible():
         return False
     import winreg
@@ -352,7 +352,7 @@ def afficher_erreur(message: str) -> None:
     if sys.platform == "win32":  # pragma: no cover - Windows
         import ctypes
 
-        ctypes.windll.user32.MessageBoxW(None, message, "Pécule", 0x10 | 0x40000)  # erreur, premier plan
+        ctypes.windll.user32.MessageBoxW(None, message, "Rubaro", 0x10 | 0x40000)  # erreur, premier plan
     else:
         print(message, file=sys.stderr)
 
@@ -393,7 +393,7 @@ class Bureau:
         LOG.info("Notification : %s", message)
         if self.icone is not None:
             try:
-                self.icone.notify(message, "Pécule")
+                self.icone.notify(message, "Rubaro")
             except Exception:  # notifications coupées dans Windows : sans importance
                 LOG.debug("Notification impossible", exc_info=True)
 
@@ -421,7 +421,7 @@ class Bureau:
             if self._arrete.is_set():
                 return
             self._arrete.set()
-        LOG.info("Arrêt de Pécule")
+        LOG.info("Arrêt de Rubaro")
         if self.sauvegarde:
             self.sauvegarde.arreter()
         if self.web:
@@ -440,11 +440,11 @@ class Bureau:
         os.environ["PECULE_PORT"] = str(self.port)   # telephone.py relaie ce port-là
         app = create_app()
         app.state.quitter = self.arreter
-        updates.regler_sortie(self.arreter)   # une mise à jour ferme Pécule proprement
+        updates.regler_sortie(self.arreter)   # une mise à jour ferme Rubaro proprement
         self.web = ServeurWeb(app, sock)
         self.web.demarrer()
         ecrire_instance(self.port)
-        LOG.info("Pécule %s prêt sur %s", __version__, self.url())
+        LOG.info("Rubaro %s prêt sur %s", __version__, self.url())
         self.sauvegarde = SauvegardeQuotidienne(config.chemin_base(), self.notifier)
         self.sauvegarde.demarrer()
         from . import assistant, banque
@@ -458,7 +458,7 @@ class Bureau:
                 try:
                     self._icone()  # rend la main quand on quitte
                 except Exception:  # session sans bureau, Explorer redémarré… : on continue sans icône
-                    LOG.exception("Icône près de l'horloge impossible : Pécule continue sans elle")
+                    LOG.exception("Icône près de l'horloge impossible : Rubaro continue sans elle")
                     self.icone = None
             while not self._arrete.wait(0.5):
                 pass
@@ -473,21 +473,21 @@ class Bureau:
         from .icone import dessiner
 
         menu = pystray.Menu(
-            pystray.MenuItem("Ouvrir Pécule", lambda icone, item: self.ouvrir_interface(), default=True),
+            pystray.MenuItem("Ouvrir Rubaro", lambda icone, item: self.ouvrir_interface(), default=True),
             pystray.MenuItem("Sauvegarder maintenant", lambda icone, item: self.sauvegarder_maintenant()),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Lancer au démarrage de Windows", lambda icone, item: self.basculer_demarrage(),
                              checked=lambda item: demarrage_actif(), visible=demarrage_possible()),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Quitter Pécule", lambda icone, item: self.arreter()),
+            pystray.MenuItem("Quitter Rubaro", lambda icone, item: self.arreter()),
         )
-        titre = f"Pécule {__version__}" + (" — démo" if config.est_demo() else "")
+        titre = f"Rubaro {__version__}" + (" — démo" if config.est_demo() else "")
         self.icone = pystray.Icon("Pecule", dessiner(64), titre, menu)
 
         def pret(icone) -> None:
             icone.visible = True
             if self.apres_mise_a_jour:
-                self.notifier(f"Pécule {__version__} est installé.")
+                self.notifier(f"Rubaro {__version__} est installé.")
 
         self.icone.run(setup=pret)
 
@@ -517,8 +517,8 @@ def main(*, port: int, at_login: bool, after_update: bool, no_browser: bool, no_
         return Bureau(port=port, ouvrir=not (at_login or after_update or no_browser), icone=not no_tray,
                       apres_mise_a_jour=after_update).lancer()
     except Exception as exc:
-        LOG.exception("Pécule n'a pas pu démarrer")
-        afficher_erreur(f"Pécule n'a pas pu démarrer :\n\n{exc}\n\nDétails dans "
+        LOG.exception("Rubaro n'a pas pu démarrer")
+        afficher_erreur(f"Rubaro n'a pas pu démarrer :\n\n{exc}\n\nDétails dans "
                         f"{config.dossier_donnees() / 'pecule.log'}")
         return 1
     finally:

@@ -1,4 +1,4 @@
-// Pécule : chef d'orchestre de l'interface (barres, routeur, thème, année, recherche, premier lancement) ; le menu est dans menu.js.
+// Rubaro : chef d'orchestre de l'interface (barres, routeur, thème, année, recherche, premier lancement) ; le menu est dans menu.js.
 // Chaque page est un module pages/<id>.js qui exporte afficher(conteneur, parametres).
 import * as api from "./api.js";
 import { charger as chargerATraiter, quandCaChange } from "./cartes/a-traiter.js";
@@ -42,7 +42,7 @@ async function demarrer() {
   try {
     [etat.moi, etat.menu] = await Promise.all([api.get("/api/moi"), api.get("/api/navigation")]);
   } catch (err) {
-    $("#page").innerHTML = `<p class="msg">Pécule ne répond pas (${echapper(err.message)}). Relance Pécule depuis le menu Démarrer.</p>`;
+    $("#page").innerHTML = `<p class="msg">Rubaro ne répond pas (${echapper(err.message)}). Relance Rubaro depuis le menu Démarrer.</p>`;
     return;
   }
   etat.pages = Object.fromEntries(etat.menu.flatMap((g) => g.pages.map((p) => [p.id, { ...p, theme: g.groupe }])));
@@ -188,7 +188,7 @@ function rafraichirCloche(tout_de_suite = false) {
   chargerATraiter().catch(() => { /* la prochaine page redemandera */ });
 }
 
-/** Le logo de banque choisi (Réglages → Logo et site de la banque), à côté de « Pécule ». */
+/** Le logo de banque choisi (Réglages → Logo et site de la banque), à côté de « Rubaro ». */
 function peindreLogoBanque(l) {
   document.querySelectorAll("[data-logo-banque]").forEach((el) => {
     el.hidden = !l;
@@ -245,7 +245,7 @@ async function router(ailleurs = false) {
   rafraichirCloche();
   temoin.rafraichir();
   basculerMenu(false);
-  document.title = `${page.complet || page.titre} — Pécule`;
+  document.title = `${page.complet || page.titre} — Rubaro`;
   // Un lien peut choisir l'année (« #/prevision?annee=2027 ») : elle devient l'année affichée.
   const demandee = Number(new URLSearchParams(requete || "").get("annee"));
   if (etat.moi.annees.includes(demandee) && demandee !== annee()) {
@@ -269,7 +269,7 @@ async function router(ailleurs = false) {
     if (passage !== etat.passage) return;
     $("#page").replaceChildren(conteneur);
     conteneur.innerHTML = `<div class="head"><h1>${echapper(page.titre)}</h1></div><p class="msg">Cette page n'a pas pu
-      se charger. Si un bloqueur de publicité est installé dans ce navigateur, autorise l'adresse de Pécule dans ses
+      se charger. Si un bloqueur de publicité est installé dans ce navigateur, autorise l'adresse de Rubaro dans ses
       réglages, puis recharge la page.<br><small>${echapper(err.message)}</small></p>`;
     return;
   }
@@ -379,13 +379,13 @@ function ouvrirRecherche() {
 function afficherInstallation() {
   document.body.classList.add("installation");
   $("#page").innerHTML = `<div class="bienvenue">
-    <div class="brand">${logo(40)}<span class="brand-name">Pécule</span></div>
+    <div class="brand">${logo(40)}<span class="brand-name">Rubaro</span></div>
     <h1>Bienvenue</h1>
-    <p>Pécule tient les finances du foyer, ici, sur ce PC. Pour commencer, dis-moi qui l'utilise sur ce PC.</p>
+    <p>Rubaro tient les finances du foyer, ici, sur ce PC. Pour commencer, dis-moi qui l'utilise sur ce PC.</p>
     <form class="card" id="premiere">
       <label class="field"><span>Ton prénom</span><input type="text" name="nom" required autocomplete="given-name"></label>
       <label class="field"><span>Ton identité Tailscale (facultatif)</span><input type="text" name="login" placeholder="prenom@exemple.fr">
-        <small>L'adresse de ton compte Tailscale, pour ouvrir Pécule depuis ton téléphone. Tu pourras l'ajouter plus tard
+        <small>L'adresse de ton compte Tailscale, pour ouvrir Rubaro depuis ton téléphone. Tu pourras l'ajouter plus tard
         dans Réglages → Personnes, avec la seconde personne du foyer.</small></label>
       <button class="btn btn-accent" type="submit">Commencer</button>
     </form>
